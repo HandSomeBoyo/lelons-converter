@@ -1766,6 +1766,11 @@ class Handler(BaseHTTPRequestHandler):
                 result = {"clips": replays.clips(), "prefs": replays.prefs()}
             elif action == "obs":
                 result = replays.obs_state()
+            elif action == "status":  # (3.5.0) VaultHub's own recorder, or OBS
+                result = replays.status()
+            elif action == "mics":
+                import cliprec
+                result = {"mics": cliprec.mics()}
             elif action == "turn-on":
                 result = replays.turn_on()
             elif action == "now":  # the key (or the button): saving takes a moment, the pop-up shows how it went
@@ -3030,6 +3035,9 @@ def start_clip_popup(port):
     folder = os.path.join(settings.DATA_DIR, "webview")
     replays.popup = lambda show: appwindow.clip_popup(url, folder, WINDOW_ICON, show)
     replays.watch_start()
+    import cliprec  # (3.5.0) VaultHub's own clip recorder: starts when it's on and you have a clip key
+    atexit.register(cliprec.stop_all)
+    threading.Thread(target=cliprec.sync, daemon=True).start()
 
 
 def start_myvault_watch(port):
