@@ -2,6 +2,12 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.5.1", items: [
+    "Live: signing in with Twitch is all you need now. Before, if you didn't also type your channel name, chat stayed empty and the pre-stream check said Twitch wasn't set up.",
+    "Live: the stream preview loads more reliably, starts as soon as OBS is streaming, and tries again by itself instead of getting stuck on \"Loading\".",
+    "Live: simpler Set up, with two steps (Twitch, then OBS) that show when each one is done.",
+    "Live: chat keeps showing messages even if Twitch turns down your sign-in, and the Twitch/YouTube buttons only show if you use both.",
+  ] },
   { version: "3.5.0", items: [
     "Clips work without OBS now. VaultHub records the last moments by itself, so you only pick a key and press it. Your graphics card does the work, so games stay smooth.",
     "Clips: choose how long a clip is (15 seconds to 2 minutes) and add your mic if you want your voice in it. Prefer OBS? You can still pick it.",

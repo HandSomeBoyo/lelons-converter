@@ -81,6 +81,10 @@ function lvTake(res) {
   if (typeof lvRecapCheck === "function") lvRecapCheck(res);
   const live = !!res.session;
   $("lvOnAir").hidden = !live;
+  if (!$("lvSetupModal").hidden && $("lvObsStat")) {
+    const h = lvObsSetupHtml();
+    if ($("lvObsStat").dataset.html !== h) { $("lvObsStat").innerHTML = h; $("lvObsStat").dataset.html = h; }
+  }
   if (!$("liveTab").hidden) lvDrawConsole(fresh);
 }
 
@@ -97,6 +101,7 @@ function lvDrawConsole(fresh) {
   lvDrawHealth();
   lvDrawGoals();
   lvDrawEvents();
+  if ($("lvFilter")) $("lvFilter").hidden = !(c.twitch && c.youtube);
   lvAppendChat(fresh || []);
   lvDrawSendState();
   if (typeof lvDrawPreview === "function") lvDrawPreview();
@@ -112,22 +117,20 @@ function lvDrawConsole(fresh) {
 }
 
 function lvDrawWelcome() {
+  // (3.5.1) Short and plain: what it is, and the two steps to get going.
   $("lvTop").innerHTML = "";
   $("lvTop").dataset.html = "";
   $("lvBody").innerHTML = `
-    <h1 class="headline">Live console.<br><em>Everything about your stream in one place.</em></h1>
+    <h1 class="headline">Live.<br><em>Your stream, chat and OBS in one place.</em></h1>
     <div class="lv-welcome">
       <div class="lv-card">
-        <h3>While you stream, see</h3>
-        <ul class="lv-list">
-          <li>Twitch and YouTube chat together, and a small chat window that stays on top of your game</li>
-          <li>How many people watch, on a graph, with raids marked</li>
-          <li>How OBS is doing: upload speed, dropped frames, CPU and graphics card, with a warning when something goes wrong</li>
-          <li>Followers, subs, raids, Super Chats and members as they happen, and goals for the stream</li>
-          <li>If OBS is recording, and how much disk space is left</li>
-        </ul>
+        <h3>Get going in two steps</h3>
+        <ol class="lv-wsteps">
+          <li><span class="lv-step-n">1</span><div><b>Sign in with Twitch</b><span>Your chat, viewers, title and game show up here.</span></div></li>
+          <li><span class="lv-step-n">2</span><div><b>Connect OBS</b><span>See if your stream is healthy, switch scenes and add alerts.</span></div></li>
+        </ol>
         <button type="button" class="small-button" id="lvStartSetup">Set it up</button>
-        <p class="lv-muted" style="margin-top:12px">It's free. Type your Twitch name and YouTube channel, and turn on OBS's WebSocket server. That's it.</p>
+        <p class="lv-muted" style="margin-top:12px">Free, and takes about a minute. Streaming on YouTube too? You can add it in the same place.</p>
       </div>
     </div>`;
   $("lvStartSetup").addEventListener("click", lvOpenSetup);
@@ -480,7 +483,9 @@ function confirmBan(item) {
 
 function lvShown(item) {
   if (item.guest && typeof lvCoSide === "function" && lvCoSide()) return false;  // (in its own column)
-  return LV.filter === "both" || item.p === LV.filter;
+  const c = LV.cfg || {};
+  // (3.5.1) Only one site set up: show everything (a "YouTube" filter left on hid all of Twitch chat).
+  return LV.filter === "both" || !(c.twitch && c.youtube) || item.p === LV.filter;
 }
 
 function lvRedrawChat() {
@@ -497,9 +502,10 @@ function lvRedrawChat() {
 }
 function lvChatEmptyText() {
   const s = LV.state || {}, c = LV.cfg || {};
-  if (c.twitch && s.twitch && s.twitch.chat === "on") return "Connected to your Twitch chat. Messages show up here.";
+  if (c.twitch && s.twitch && s.twitch.chat === "on") return `Connected to twitch.tv/${lvEsc(c.twitch)}. Messages show up here.`;
+  if (c.twitch && s.twitch && s.twitch.chat === "reconnecting") return "Connecting to Twitch chat...";
   if (c.twitch || c.youtube) return "Chat shows up here when you're live.";
-  return "Add your Twitch name or YouTube channel in Set up.";
+  return "Sign in to Twitch in Set up, and your chat shows up here.";
 }
 
 function lvAppendChat(fresh) {
@@ -536,6 +542,10 @@ function lvSendOptions() {
       + co.map((n) => `<option value="co:${lvEsc(n)}">${lvEsc(n)}'s chat</option>`).join("");
   }
   if (!want.includes(LV.sendTo)) LV.sendTo = "both";
+  // (3.5.1) Only one site and no friends' chats: nothing to pick, so no picker (and never "YouTube" with only Twitch).
+  const c = LV.cfg || {}, one = !(c.twitch && c.youtube) && !co.length;
+  if (one && !LV.sendTo.startsWith("co:")) LV.sendTo = "both";
+  sel.hidden = one;
   sel.value = LV.sendTo;
 }
 
@@ -548,6 +558,8 @@ function lvDrawSendState() {
   let text = "";
   if (to.startsWith("co:") && !c.twitchSignedIn) text = "Sign in to Twitch in Set up to write in your friend's chat.";
   else if ((to === "tw" || to === "both") && c.twitch && !c.twitchSignedIn) text = "Sign in to Twitch in Set up to write in Twitch chat.";
+  else if ((to === "tw" || to === "both") && s.twitch && s.twitch.chatNote) text = s.twitch.chatNote;
+  else if ((to === "tw" || to === "both") && c.twitch && s.twitch && s.twitch.chat === "reconnecting") text = "Connecting to Twitch chat again...";
   else if ((to === "yt" || to === "both") && c.youtube && s.youtube && !s.youtube.canWrite) text = "To write in YouTube chat, sign in with Google on the Comments tab.";
   note.textContent = text;
 }
@@ -577,37 +589,57 @@ async function lvPopOut() {
 function lvOpenSetup() {
   const c = LV.cfg || {}, s = LV.state || {};
   $("lvSetupError").textContent = "";
+  // (3.5.1) Two clear steps: sign in to Twitch (that's your channel too, nothing to type), and connect OBS.
+  // The rest (another channel, YouTube, port and password) is tucked away until you need it.
+  const other = c.twitch && c.twitch !== c.twitchLogin;
   $("lvSetupBody").innerHTML = `
     <section class="lv-set">
-      <h4><span class="lv-logo tw">${LV_ICONS.tw}</span>Twitch</h4>
-      <label class="fx-field"><span>Your Twitch name</span><span class="input"><input id="lvSetTwitch" placeholder="twitch.tv/yourname" value="${lvEsc(c.twitch)}" spellcheck="false"></span></label>
+      <h4><span class="lv-step-n">1</span><span class="lv-logo tw">${LV_ICONS.tw}</span>Twitch</h4>
       <div class="lv-set-sign" id="lvTwSign">${lvTwitchSignHtml()}</div>
+      <details class="lv-more-box" ${other || (!c.twitchSignedIn && c.twitch) ? "open" : ""}><summary>${c.twitchSignedIn ? "Show a different channel" : "Or just type your channel name (chat only)"}</summary>
+        <label class="fx-field"><span>Twitch channel</span><span class="input"><input id="lvSetTwitch" placeholder="${lvEsc(c.twitchLogin || "yourname")}" value="${other || !c.twitchSignedIn ? lvEsc(c.twitch) : ""}" spellcheck="false"></span></label>
+        ${c.twitchSignedIn ? `<p class="lv-muted">Leave it empty to show your own channel, ${lvEsc(c.twitchLogin)}.</p>` : ""}
+      </details>
     </section>
     <section class="lv-set">
-      <h4><span class="lv-logo yt">${LV_ICONS.yt}</span>YouTube</h4>
-      <label class="fx-field"><span>Your channel</span><span class="input"><input id="lvSetYoutube" placeholder="youtube.com/@yourname" value="${lvEsc(c.youtube)}" spellcheck="false"></span></label>
-      <p class="lv-muted">${s.youtube && s.youtube.canWrite ? "Signed in with Google: you can write in chat and time people out from here." : c.google ? "Reading chat works. To write in chat, sign in again on the Comments tab (it asks to manage your channel)." : "Reading chat works with no sign-in. To write in chat too, sign in with Google on the Comments tab."}</p>
-    </section>
-    <section class="lv-set">
-      <h4><span class="lv-logo obs">OBS</span>OBS<span class="sp"></span><label class="check"><input type="checkbox" id="lvSetObs" ${c.obsOn ? "checked" : ""}></label></h4>
-      <ol class="lv-steps"><li>In OBS, open <b>Tools &gt; WebSocket Server Settings</b>.</li><li>Tick <b>Enable WebSocket server</b> and press OK.</li><li>If <b>Enable Authentication</b> is ticked, press <b>Show Connect Info</b> and copy the password here.</li></ol>
+      <h4><span class="lv-step-n">2</span><span class="lv-logo obs">OBS</span>OBS<span class="sp"></span><label class="check" title="Use OBS with VaultHub"><input type="checkbox" id="lvSetObs" ${c.obsOn ? "checked" : ""}></label></h4>
+      <div id="lvObsStat">${lvObsSetupHtml()}</div>
+      <details class="lv-more-box"><summary>Port and password</summary>
       <div class="lv-row">
         <label class="fx-field" style="width:120px"><span>Port</span><span class="input"><input id="lvSetPort" value="${+c.obsPort || 4455}" inputmode="numeric"></span></label>
         <label class="fx-field" style="flex:1"><span>Password</span><span class="input"><input id="lvSetPass" type="password" placeholder="${c.obsPassword ? "Saved (type to change)" : "Only if OBS asks for one"}" autocomplete="off"></span></label>
-      </div>
+      </div></details>
+    </section>
+    <section class="lv-set">
+      <details class="lv-more-box" ${c.youtube ? "open" : ""}><summary>Also streaming on YouTube?</summary>
+      <label class="fx-field"><span>Your channel</span><span class="input"><input id="lvSetYoutube" placeholder="youtube.com/@yourname" value="${lvEsc(c.youtube)}" spellcheck="false"></span></label>
+      <p class="lv-muted">${s.youtube && s.youtube.canWrite ? "Signed in with Google: you can write in chat and time people out from here." : c.google ? "Reading chat works. To write in chat, sign in again on the Comments tab (it asks to manage your channel)." : "Reading chat works with no sign-in. To write in chat too, sign in with Google on the Comments tab."}</p>
+      </details>
     </section>`;
   lvWireTwitchSign();
+  $("lvSetObs").addEventListener("change", () => { $("lvObsStat").innerHTML = lvObsSetupHtml(); });
   $("lvSetupModal").hidden = false;
+}
+
+// OBS in Set up: connected, or the three steps to turn its connection on (updates by itself).
+function lvObsSetupHtml() {
+  const obs = (LV.state && LV.state.obs) || {}, c = LV.cfg || {};
+  const on = $("lvSetObs") ? $("lvSetObs").checked : c.obsOn;
+  if (!on) return `<p class="lv-muted">Off. Tick the box to see OBS's health, scenes and alerts here.</p>`;
+  if (obs.connected) return `<p class="lv-ok-line"><i class="lv-obs-dot ok"></i>Connected to OBS. You're all set.</p>`;
+  const why = obs.error && !/isn't open|can't reach/i.test(obs.error) ? `<p class="lv-muted">${lvEsc(obs.error)}</p>` : "";
+  return `<ol class="lv-steps"><li>Open OBS and go to <b>Tools &gt; WebSocket Server Settings</b>.</li><li>Tick <b>Enable WebSocket server</b> and press <b>OK</b>.</li><li>If <b>Enable Authentication</b> is ticked, press <b>Show Connect Info</b> and copy the password under <i>Port and password</i> below.</li></ol>${why}
+    <p class="lv-muted lv-wait-line"><i class="lv-obs-dot"></i>Waiting for OBS...</p>`;
 }
 
 function lvTwitchSignHtml() {
   const c = LV.cfg || {};
   if (c.twitchSignedIn) {
-    return `<p class="lv-muted">Signed in as <b style="color:var(--text)">${lvEsc(c.twitchLogin)}</b>. You get followers, exact viewers, writing in chat, time-outs and changing your title and game. <button type="button" class="link" id="lvTwOut">Sign out</button></p>`;
+    return `<p class="lv-ok-line"><i class="lv-obs-dot ok"></i><span>Signed in as <b>${lvEsc(c.twitchLogin)}</b>. Chat, viewers, title and game all work.</span><span class="sp"></span><button type="button" class="link" id="lvTwOut">Sign out</button></p>`;
   }
   return `<div class="lv-tw-easy">
       <button type="button" class="small-button lv-tw-btn" id="lvTwEasy">${LV_ICONS.tw}Sign in with Twitch</button>
-      <p class="lv-muted">Optional and free. Gives you followers, writing in chat, time-outs, clips and changing your title and game.</p>
+      <p class="lv-muted">Free. Your chat, viewers, title and game show up here, and you can write in chat.</p>
     </div>
     <div id="lvTwCode"></div>
     <details class="lv-more-box lv-tw-own"><summary>Use your own Twitch app instead</summary>
@@ -623,7 +655,7 @@ function lvTwitchSignHtml() {
 function lvWireTwitchSign() {
   const box = $("lvTwSign");
   box.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", () => api("/api/live-open", { url: b.dataset.open })));
-  $("lvTwOut")?.addEventListener("click", async () => { await api("/api/live-twitch-signout", {}); await lvLoadConfig(); box.innerHTML = lvTwitchSignHtml(); lvWireTwitchSign(); });
+  $("lvTwOut")?.addEventListener("click", async () => { await api("/api/live-twitch-signout", {}); await lvLoadConfig(); lvOpenSetup(); });
   const start = async (clientId) => {
     $("lvSetupError").textContent = "";
     const name = $("lvSetTwitch").value.trim();
@@ -643,7 +675,7 @@ function lvWireTwitchSign() {
       if (r && r.ok && r.done) {
         clearInterval(LV.signTimer);
         await lvLoadConfig();
-        if (!$("lvSetupModal").hidden && $("lvTwSign") === box) { box.innerHTML = lvTwitchSignHtml(); lvWireTwitchSign(); }
+        if (!$("lvSetupModal").hidden && $("lvTwSign") === box) lvOpenSetup();
         lvToast({ emoji: "✅", title: "Signed in to Twitch", text: "Everything Twitch in the console works now." });
       } else if (r && !r.ok) {
         clearInterval(LV.signTimer);

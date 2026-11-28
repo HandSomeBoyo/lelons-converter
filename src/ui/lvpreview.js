@@ -3,7 +3,7 @@
 // It only plays while the Console is open and the preview is on, so it doesn't use your internet otherwise.
 // Uses $, api(), loadPref/savePref from app.js and LV, LV_ICONS, lvEsc from livecon.js / liveui.js.
 
-const LVP = { hls: null, key: "", loading: false, waitUntil: 0, msg: "" };
+const LVP = { hls: null, key: "", loading: false, waitUntil: 0, msg: "", tries: 0, watch: 0 };
 const LVP_ICONS = {
   on: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>',
   off: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9zm12.6 3 2.7-2.7-1.3-1.3-2.7 2.7-2.7-2.7-1.3 1.3 2.7 2.7-2.7 2.7 1.3 1.3 2.7-2.7 2.7 2.7 1.3-1.3z"/></svg>',
@@ -23,7 +23,8 @@ function lvpTarget() {
   const sites = lvpSites(), pref = lvpPrefs();
   const p = sites.includes(pref.p) ? pref.p : sites[0];
   const s = LV.state || {}, c = LV.cfg || {};
-  if (p === "tw") return { p, name: c.twitch || "", live: !!(s.twitch && s.twitch.live) };
+  // (3.5.1) OBS streaming counts too: Twitch's own "you're live" can lag a minute (or not come at all).
+  if (p === "tw") return { p, name: c.twitch || "", live: !!((s.twitch && s.twitch.live) || (s.obs && s.obs.streaming)) };
   return { p, name: (s.youtube && s.youtube.video) || "", live: !!(s.youtube && s.youtube.live && s.youtube.video) };
 }
 
@@ -42,7 +43,8 @@ function lvDrawPreview() {
   if (!pref.on) return;
   if (!t.live) {
     lvStopPreview();
-    return lvpMessage(`You're not live on ${t.p === "tw" ? "Twitch" : "YouTube"} right now. The preview starts by itself when you are.`);
+    LVP.tries = 0;
+    return lvpMessage("Not live yet. Your stream shows up here by itself when you go live.");
   }
   if (LVP.key === t.p + ":" + t.name || LVP.loading || Date.now() < LVP.waitUntil) return;
   lvpStart(t);
@@ -89,7 +91,7 @@ function lvpBuild(card, pref, sites, p) {
   };
   $("lvpMute").onclick = () => { v.muted = !v.muted; lvpSave({ muted: v.muted }); lvpDrawSound(); v.play().catch(() => {}); };
   $("lvpBig").onclick = () => ($("lvpBox").requestFullscreen ? $("lvpBox").requestFullscreen() : null);
-  v.addEventListener("playing", () => lvpMessage(""));
+  v.addEventListener("playing", () => { LVP.tries = 0; lvpMessage(""); });
   v.addEventListener("waiting", () => lvpMessage("Loading..."));
   lvpDrawSound();
 }
@@ -102,23 +104,30 @@ function lvpDrawSound() {
   $("lvpNote").hidden = v.muted;
 }
 
-function lvpMessage(text) {
+// (3.5.1) withOpen: also a button that opens the stream on Twitch / YouTube, so it's never a dead end.
+function lvpMessage(text, withOpen) {
   LVP.msg = text;
   const m = $("lvpMsg");
-  if (m) { m.textContent = text; m.hidden = !text; }
+  if (!m) return;
+  m.hidden = !text;
+  const t = withOpen && lvpTarget();
+  const url = t && t.name ? (t.p === "tw" ? "https://www.twitch.tv/" + t.name : "https://www.youtube.com/watch?v=" + t.name) : "";
+  m.innerHTML = `<div><span>${lvEsc(text)}</span>${url ? `<br><button type="button" class="link lvp-open">Watch it on ${t.p === "tw" ? "Twitch" : "YouTube"} instead</button>` : ""}</div>`;
+  m.querySelector(".lvp-open")?.addEventListener("click", () => api("/api/live-open", { url }));
 }
 
 async function lvpStart(t) {
   LVP.loading = true;
   lvpMessage("Loading your stream...");
   const key = t.p + ":" + t.name;
-  const res = await api("/api/live-preview", { p: t.p, name: t.name }).catch(() => null);
+  const res = await api("/api/live-preview", { p: t.p, name: t.name, fresh: LVP.tries > 0 }).catch(() => null);
   LVP.loading = false;
   const v = $("lvpVideo");
   if (!v || lvpTarget().p !== t.p || !lvpPrefs().on) return;
   if (!res || !res.ok) {
     LVP.waitUntil = Date.now() + 20000;  // (try again in a bit: a stream that just started can take a moment)
-    return lvpMessage((res && res.error) || "Couldn't load the stream just now.");
+    LVP.tries++;
+    return lvpMessage((res && res.error) || "Couldn't load the stream just now.", LVP.tries >= 2);
   }
   lvStopPreview(true);
   LVP.key = key;
@@ -130,13 +139,25 @@ async function lvpStart(t) {
       if (d.type === Hls.ErrorTypes.MEDIA_ERROR) return hls.recoverMediaError();
       lvStopPreview(true);
       LVP.waitUntil = Date.now() + 8000;
-      lvpMessage("The preview stopped. Trying again...");
+      LVP.tries++;
+      lvpMessage("The preview stopped. Trying again...", LVP.tries >= 2);
     });
     hls.loadSource(res.url);
     hls.attachMedia(v);
   } else {
     v.src = res.url;  // (a browser that plays these by itself)
   }
+  // (3.5.1) Nothing playing after 25 seconds: start over with a fresh link instead of "Loading" forever.
+  clearTimeout(LVP.watch);
+  LVP.watch = setTimeout(() => {
+    const vid = $("lvpVideo");
+    if (LVP.key !== key || !vid || vid.readyState >= 3) return;
+    lvStopPreview(true);
+    LVP.tries++;
+    LVP.waitUntil = Date.now() + (LVP.tries >= 2 ? 30000 : 0);
+    lvpMessage(LVP.tries >= 2 ? "Your stream won't load here right now. VaultHub keeps trying." : "Still loading. Trying again...", LVP.tries >= 2);
+    lvDrawPreview();
+  }, 25000);
   v.play().catch(() => {
     // Sound can only start after a click: start muted instead.
     v.muted = true;
@@ -148,6 +169,7 @@ async function lvpStart(t) {
 
 // Stops the video (keepBox: leave the player on the page, ready for the next start).
 function lvStopPreview(keepBox) {
+  clearTimeout(LVP.watch);
   if (LVP.hls) { LVP.hls.destroy(); LVP.hls = null; }
   LVP.key = "";
   const v = $("lvpVideo");
