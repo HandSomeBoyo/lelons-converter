@@ -10076,3 +10076,8 @@ html.side-small .mv-side-btn .mv-side-state { display: none; }
 .rd-res-opt.on { background: rgba(var(--accent-rgb), .14); color: var(--accent); }
 .rd-res-opt small { color: var(--muted); font-size: 12px; }
 .rd-res-pop .rd-used { margin: 4px 6px 0; }
+/* (3.5.0) Clips: VaultHub records by itself */
+.cl-rec { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 11px; border-radius: 999px; background: var(--panel2, rgba(255, 255, 255, .05)); color: var(--muted); font: 500 12.5px var(--head); }
+.cl-rec i { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: cl-beat 2.4s ease-in-out infinite; }
+@keyframes cl-beat { 50% { opacity: .35; } }
+.cl-setup .cl-alt { margin-right: 4px; white-space: nowrap; }

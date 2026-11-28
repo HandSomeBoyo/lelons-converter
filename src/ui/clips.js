@@ -4,7 +4,7 @@
 // Uses $, api(), clock(), setDrag(), callToast() from app.js/callplus.js, recSure() from games.js,
 // lvVk(), lvKeyLabel(), lvSendHotkeys(), lvPads(), lvoKeyList() from the Live console.
 
-const CL = { clips: [], prefs: { key: {} }, obs: null, sig: "", game: "", open: null, timer: 0, catching: false, loaded: false, setupOpen: false };
+const CL = { clips: [], prefs: { key: {} }, st: null, obs: null, sig: "", game: "", open: null, timer: 0, catching: false, loaded: false, setupOpen: false };
 const CL_KEY_ID = 300; // (the window's hotkey id: 1-99 soundboard, 100 Twitch clip, 200+ OBS scenes)
 
 const clIcon = (p, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -47,7 +47,8 @@ async function clLoad() {
 }
 
 async function clCheckObs() {
-  CL.obs = await api("/api/clips-obs", {}).catch(() => null);
+  const st = await api("/api/clips-status", {}).catch(() => null);
+  if (st && st.ok) { CL.st = st; CL.obs = st.obs; }
   clDrawTop();
 }
 
@@ -57,10 +58,12 @@ function clipsTabChanged(tab) {
   clDraw();
   clLoad();
   clCheckObs();
-  CL.timer = setInterval(() => { if (!$("clipsTab").hidden) { clLoad(); if (!clReady()) clCheckObs(); } }, 4000);
+  CL.timer = setInterval(() => { if (!$("clipsTab").hidden) { clLoad(); if (!clObs() || !clReady()) clCheckObs(); } }, 4000);
 }
 
-const clReady = () => !!(CL.obs && CL.obs.obs && CL.obs.replay && CL.prefs.key && CL.prefs.key.vk);
+const clObs = () => !!(CL.st && CL.st.source === "obs");
+const clRecording = () => (clObs() ? !!(CL.obs && CL.obs.replay) : !!(CL.st && CL.st.rec && CL.st.rec.running));
+const clReady = () => !!(clRecording() && CL.prefs.key && CL.prefs.key.vk);
 
 // ---------------------------------------------------------------- drawing
 
@@ -76,43 +79,69 @@ function clDraw() {
   clDrawGrid();
 }
 
-// The bar at the top: your key, a Clip now button, the folder. Before it all works: three short steps.
+// (3.5.0) VaultHub records by itself: the only step is picking a key. With OBS: its three steps.
+function clSteps() {
+  const o = CL.obs, key = CL.prefs.key || {}, rec = (CL.st && CL.st.rec) || {};
+  const keyStep = { done: !!key.vk, title: "Pick your clip key", text: key.vk ? `Your key is ${clKeyLabel(key)}.` : "Like F8 or Alt+C. It works in any game.", btn: key.vk ? null : ["clKey2", "Pick a key"] };
+  if (!clObs()) {
+    if (key.vk && !rec.running && rec.error) {
+      return [keyStep, { done: false, title: "The recorder couldn't start", text: rec.error, btn: ["clRestart", "Try again"], alt: ["clUseObs", "Use OBS instead"] }];
+    }
+    if (key.vk && !rec.running && CL.prefs.keepOn === false) {
+      return [keyStep, { done: false, title: "The recorder is off", text: "Turn it on to start clipping.", btn: ["clRecOn", "Turn it on"] }];
+    }
+    return [keyStep];
+  }
+  return [
+    { done: !!(o && o.obs), title: "Open OBS", text: o && o.error && !o.obs ? o.error.replace("Live console's Set up", "Live > Console > Set up") : "VaultHub talks to OBS to save your clips.", btn: o && !o.obs ? ["clRetry", "Check again"] : null, alt: ["clUseVh", "Let VaultHub record"] },
+    { done: !!(o && o.replay), title: "Turn on the clip recorder", text: "OBS's Replay Buffer keeps the last moments ready to save.", btn: o && o.obs && !o.replay ? ["clTurnOn", "Turn it on"] : null },
+    keyStep,
+  ];
+}
+
+// The bar at the top: your key, a Clip now button, the folder. Before it all works: a short setup.
 function clDrawTop() {
   const bar = $("clBar"), setup = $("clSetup");
   if (!bar || CL.catching) return;
-  const o = CL.obs, key = CL.prefs.key || {};
-  const steps = [
-    { done: !!(o && o.obs), title: "Open OBS", text: o && o.error && !o.obs ? o.error.replace("Live console's Set up", "Live > Console > Set up") : "VaultHub talks to OBS to save your clips.", btn: o && !o.obs ? ["clRetry", "Check again"] : null },
-    { done: !!(o && o.replay), title: "Turn on the clip recorder", text: "OBS's Replay Buffer keeps the last moments ready to save.", btn: o && o.obs && !o.replay ? ["clTurnOn", "Turn it on"] : null },
-    { done: !!key.vk, title: "Pick your clip key", text: key.vk ? `Your key is ${clKeyLabel(key)}.` : "Like F8 or Alt+C. It works in any game.", btn: key.vk ? null : ["clKey2", "Pick a key"] },
-  ];
-  const show = o && (!clReady() || CL.setupOpen);
+  const key = CL.prefs.key || {}, rec = (CL.st && CL.st.rec) || {};
+  const steps = clSteps();
+  const show = CL.st && (!clReady() || CL.setupOpen) && !(steps.length === 1 && steps[0].done && !CL.setupOpen);
+  const head = clReady() ? "All set" : steps.length === 1 ? "Pick a key to start clipping" : clObs() ? "Get clipping in three steps" : "Almost there";
   setup.innerHTML = show ? `
     <div class="cl-setup">
-      <div class="cl-setup-head"><b>${clReady() ? "All set" : "Get clipping in three steps"}</b>${clReady() ? `<button type="button" class="link" id="clSetupClose">Done</button>` : ""}</div>
+      <div class="cl-setup-head"><b>${head}</b>${clReady() ? `<button type="button" class="link" id="clSetupClose">Done</button>` : ""}</div>
       <ol>${steps.map((s, i) => `
         <li class="${s.done ? "done" : ""}"><span class="cl-num">${s.done ? CL_I.check : i + 1}</span>
           <div><b>${s.title}</b><small id="clStep${i}">${clEsc(s.text)}</small></div>
+          ${s.alt ? `<button type="button" class="link cl-alt" id="${s.alt[0]}">${s.alt[1]}</button>` : ""}
           ${s.btn ? `<button type="button" class="small-button" id="${s.btn[0]}">${s.btn[1]}</button>` : ""}</li>`).join("")}</ol>
     </div>` : "";
-  const len = o && o.seconds ? `${o.seconds} seconds` : "the last moments";
+  const secs = clObs() ? (CL.obs && CL.obs.seconds) : CL.prefs.seconds;
+  const len = secs ? `the last ${secs} seconds` : "the last moments";
+  const live = clRecording() && key.vk;
   bar.innerHTML = `
     <div class="cl-bar">
-      <button type="button" class="cl-now" id="clNow" ${o && o.replay ? "" : "disabled"}>${CL_I.clip}<span>Clip now</span></button>
+      <button type="button" class="cl-now" id="clNow" ${clRecording() ? "" : "disabled"}>${CL_I.clip}<span>Clip now</span></button>
       <div class="cl-key"><span>${key.vk ? `Press <kbd>${clEsc(clKeyLabel(key))}</kbd> to save ${len}` : "No clip key yet"}</span>
         <button type="button" class="link" id="clKey">${key.vk ? "Change" : "Pick a key"}</button></div>
       <span class="sp"></span>
+      ${live ? `<span class="cl-rec" title="${clObs() ? "OBS is keeping the last moments ready" : `VaultHub is keeping the last moments ready (on your ${clEsc(rec.how || "PC")})`}"><i></i>${clObs() ? "OBS" : "Ready"}</span>` : ""}
       <button type="button" class="cl-icon-btn" id="clFolder" title="Open your clips folder">${CL_I.folder}</button>
-      <button type="button" class="cl-icon-btn" id="clMore" title="More">${CL_I.more}</button>
+      <button type="button" class="cl-icon-btn" id="clMore" title="Settings">${CL_I.more}</button>
     </div>`;
   $("clNow").onclick = clNow;
   $("clKey").onclick = () => clPickKey($("clKey"));
   $("clFolder").onclick = () => api("/api/clips-open-folder", {});
   $("clMore").onclick = clMenu;
-  if ($("clKey2")) $("clKey2").onclick = () => clPickKey($("clKey2"));
-  if ($("clRetry")) $("clRetry").onclick = clCheckObs;
-  if ($("clTurnOn")) $("clTurnOn").onclick = clTurnOn;
-  if ($("clSetupClose")) $("clSetupClose").onclick = () => { CL.setupOpen = false; clDrawTop(); };
+  const on = (id, fn) => { if ($(id)) $(id).onclick = fn; };
+  on("clKey2", () => clPickKey($("clKey2")));
+  on("clRetry", clCheckObs);
+  on("clTurnOn", clTurnOn);
+  on("clRestart", async () => { $("clRestart").disabled = true; await clSetPrefs({ keepOn: true }); setTimeout(clCheckObs, 2500); });
+  on("clRecOn", async () => { await clSetPrefs({ keepOn: true }); setTimeout(clCheckObs, 2500); });
+  on("clUseObs", async () => { await clSetPrefs({ source: "obs" }); clCheckObs(); });
+  on("clUseVh", async () => { await clSetPrefs({ source: "vaulthub" }); setTimeout(clCheckObs, 1500); });
+  on("clSetupClose", () => { CL.setupOpen = false; clDrawTop(); });
 }
 
 function clDrawGrid() {
@@ -213,6 +242,7 @@ function clPickKey(btn) {
     if (res && res.ok) CL.prefs = res.prefs;
     lvSendHotkeys();
     done();
+    setTimeout(clCheckObs, 1500);
     setTimeout(() => { if (key.vk && LV.taken && LV.taken.has(CL_KEY_ID)) callToast(`Another program already uses ${clKeyLabel(key)}. Pick another key.`); }, 700);
   };
   document.addEventListener("keydown", grab, true);
@@ -238,17 +268,33 @@ function clPop(anchor, items) {
 }
 
 function clMenu() {
+  const p = CL.prefs, obs = p.source === "obs";
+  const tick = (on, label) => (on ? "✓ " : "") + label;
+  clPop($("clMore"), [
+    ...(obs ? [] : [[`Clip length: ${p.seconds} seconds`, () => clPop($("clMore"), [15, 30, 60, 120].map((n) => [tick(p.seconds === n, `${n} seconds`), () => clSetPrefs({ seconds: n }).then(() => setTimeout(clCheckObs, 1500))]))],
+      [p.mic ? "Your mic: on" : "Your mic: off", clMicMenu]]),
+    [tick(p.keepOn, obs ? "Keep OBS's clip recorder on" : "Clip recorder on"), () => clSetPrefs({ keepOn: !p.keepOn }).then(() => setTimeout(clCheckObs, 1200))],
+    [obs ? "Record with VaultHub instead" : "Record with OBS instead", () => clSetPrefs({ source: obs ? "vaulthub" : "obs" }).then(() => setTimeout(clCheckObs, 1200))],
+    ["Change clips folder...", async () => { const res = await api("/api/clips-pick-folder", {}).catch(() => null); if (res && res.ok) { CL.prefs = res.prefs; CL.sig = ""; clLoad(); } }],
+  ]);
+}
+
+// Your voice in the clips too: pick the mic (or none).
+async function clMicMenu() {
+  const res = await api("/api/clips-mics", {}).catch(() => null);
+  const mics = (res && res.mics) || [];
   const p = CL.prefs;
   clPop($("clMore"), [
-    [p.keepOn ? "✓ Keep the clip recorder on" : "Keep the clip recorder on", () => clSetPrefs({ keepOn: !p.keepOn })],
-    ["Change clips folder...", async () => { const res = await api("/api/clips-pick-folder", {}).catch(() => null); if (res && res.ok) { CL.prefs = res.prefs; CL.sig = ""; clLoad(); } }],
-    ["Set up again", () => { CL.setupOpen = true; clCheckObs(); }],
+    [(p.mic ? "" : "✓ ") + "No mic, just the game", () => clSetPrefs({ mic: "" })],
+    ...mics.map((m) => [(p.mic === m ? "✓ " : "") + m, () => clSetPrefs({ mic: m })]),
+    ...(mics.length ? [] : [["No mics found", () => {}]]),
   ]);
 }
 
 async function clSetPrefs(changes) {
   const res = await api("/api/clips-prefs", changes).catch(() => null);
   if (res && res.ok) CL.prefs = res.prefs;
+  clDrawTop();
 }
 
 function clClipMenu(c, anchor) {
