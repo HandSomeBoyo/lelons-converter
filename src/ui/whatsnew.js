@@ -2,6 +2,10 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.5.1", items: [
+    "Clips: fixed clips coming out empty (0:00, no picture). If a game stops the recording, VaultHub now starts it again by itself, and it never saves an empty clip.",
+    "Clips and Live: the right game is named now. The game you're playing wins over other programs, like Wallpaper Engine.",
+  ] },
   { version: "3.5.0", items: [
     "Clips work without OBS now. VaultHub records the last moments by itself, so you only pick a key and press it. Your graphics card does the work, so games stay smooth.",
     "Clips: choose how long a clip is (15 seconds to 2 minutes) and add your mic if you want your voice in it. Prefer OBS? You can still pick it.",

@@ -10107,3 +10107,7 @@ html.side-small .mv-side-btn .mv-side-state { display: none; }
 .cl-rec i { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: cl-beat 2.4s ease-in-out infinite; }
 @keyframes cl-beat { 50% { opacity: .35; } }
 .cl-setup .cl-alt { margin-right: 4px; white-space: nowrap; }
+
+/* (3.5.1) a clip with no picture */
+.cl-view-empty { display: grid; gap: 6px; place-content: center; text-align: center; min-height: 220px; padding: 24px; color: var(--muted); }
+.cl-view-empty b { color: var(--text); font-size: 15px; }
