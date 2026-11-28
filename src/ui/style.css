@@ -10076,3 +10076,28 @@ html.side-small .mv-side-btn .mv-side-state { display: none; }
 .rd-res-opt.on { background: rgba(var(--accent-rgb), .14); color: var(--accent); }
 .rd-res-opt small { color: var(--muted); font-size: 12px; }
 .rd-res-pop .rd-used { margin: 4px 6px 0; }
+
+/* (3.4.2) Narrow Live cards: stack things instead of squeezing the text (lvc-narrow < 380px, lvc-small < 270px, set by lvFit) */
+#lvGrid .small-button, #lvGrid .seg button, #lvGrid .lv-seg button, #lvGrid h3 .link, .lv-health-pill, .lvo-scene-now, .lvx-earn b { white-space: nowrap; }
+#lvGrid .lv-card h3 { flex-wrap: wrap; row-gap: 6px; }
+.lvc-narrow .lv-offline { flex-wrap: wrap; align-items: flex-start; row-gap: 12px; }
+.lvc-narrow .lv-offline > div { flex: 1 1 0; min-width: 0; }
+.lvc-narrow .lv-offline .lv-off-dot { margin-top: 6px; }
+.lvc-narrow .lv-offline .sp { display: none; }
+.lvc-narrow .lv-offline [data-pre], .lvc-narrow #lviEdit { flex: 1 1 100%; box-sizing: border-box; justify-content: center; text-align: center; }
+.lvc-narrow .lvi-row { flex-wrap: wrap; row-gap: 12px; }
+#lvGrid .lvi-text b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.lvt-modes { grid-template-columns: minmax(0, 1fr); }
+.lvt-mode-text small { white-space: normal; overflow: visible; }
+.lvc-small .lvt-mode { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; }
+.lvc-small .lvt-mode select { grid-row: 2; justify-self: start; }
+.lvo-input { grid-template-columns: 30px minmax(60px, 140px) minmax(40px, 1fr); }
+.lvc-small .lvco-add { flex-wrap: wrap; }
+.lvc-small .lvco-add .input { flex: 1 0 100%; }
+.lvc-small .lvco-add .small-button { flex: 1; }
+.lvc-small .lvx-earn b { font-size: 18px; }
+.lvc-small .lvp-sub { display: none; }
+.lvc-small .lvt-clip { font-size: 14px; }
+.lvc-small .lv-seg button { padding: 4px 7px; }
+.lvc-small .lv-chat-head { flex-wrap: wrap; row-gap: 8px; }
+.lvc-small .ad-acts { grid-template-columns: minmax(0, 1fr); }

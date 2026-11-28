@@ -2,6 +2,9 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.4.2", items: [
+    "Live: narrow cards on the Console look right again. Text and buttons stack neatly instead of getting squeezed, like the Pre-stream check button and the Chat modes, Title, Ad timer and Co-stream cards.",
+  ] },
   { version: "3.4.1", items: [
     "Remote: new Instant mouse. You see your own arrow, so it moves the moment you move instead of trailing behind. It switches off in Game mode.",
     "Remote: new screen size button at the top. Pick a smaller size for a big screen so everything is easier to see, and the picture gets smoother too. The normal size comes back when you disconnect.",

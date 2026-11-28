@@ -84,8 +84,10 @@ function lvLayoutInit() {
 }
 
 // How many 4px rows a card needs (its own height plus the gap below it).
+// (3.4.2) Narrow cards get lvc-narrow / lvc-small, so their insides can stack instead of squeezing text.
 function lvFit(el) {
-  const h = el.getBoundingClientRect().height;
+  const r = el.getBoundingClientRect(), h = r.height;
+  if (r.width) { el.classList.toggle("lvc-narrow", r.width < 380); el.classList.toggle("lvc-small", r.width < 270); }
   el.style.gridRowEnd = h ? `span ${Math.max(1, Math.ceil((h + LV_GAP) / LV_ROW))}` : "";
 }
 
