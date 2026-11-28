@@ -2,8 +2,10 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
-  { version: "3.4.2", items: [
-    "Live: narrow cards on the Console look right again. Text and buttons stack neatly instead of getting squeezed, like the Pre-stream check button and the Chat modes, Title, Ad timer and Co-stream cards.",
+  { version: "3.5.0", items: [
+    "Clips work without OBS now. VaultHub records the last moments by itself, so you only pick a key and press it. Your graphics card does the work, so games stay smooth.",
+    "Clips: choose how long a clip is (15 seconds to 2 minutes) and add your mic if you want your voice in it. Prefer OBS? You can still pick it.",
+    "Live: narrow cards on the Console look right again. Text and buttons stack neatly instead of getting squeezed.",
   ] },
   { version: "3.4.1", items: [
     "Remote: new Instant mouse. You see your own arrow, so it moves the moment you move instead of trailing behind. It switches off in Game mode.",

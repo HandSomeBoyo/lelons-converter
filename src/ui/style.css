@@ -10077,7 +10077,7 @@ html.side-small .mv-side-btn .mv-side-state { display: none; }
 .rd-res-opt small { color: var(--muted); font-size: 12px; }
 .rd-res-pop .rd-used { margin: 4px 6px 0; }
 
-/* (3.4.2) Narrow Live cards: stack things instead of squeezing the text (lvc-narrow < 380px, lvc-small < 270px, set by lvFit) */
+/* (3.5.0) Narrow Live cards: stack things instead of squeezing the text (lvc-narrow < 380px, lvc-small < 270px, set by lvFit) */
 #lvGrid .small-button, #lvGrid .seg button, #lvGrid .lv-seg button, #lvGrid h3 .link, .lv-health-pill, .lvo-scene-now, .lvx-earn b { white-space: nowrap; }
 #lvGrid .lv-card h3 { flex-wrap: wrap; row-gap: 6px; }
 .lvc-narrow .lv-offline { flex-wrap: wrap; align-items: flex-start; row-gap: 12px; }
@@ -10101,3 +10101,9 @@ html.side-small .mv-side-btn .mv-side-state { display: none; }
 .lvc-small .lv-seg button { padding: 4px 7px; }
 .lvc-small .lv-chat-head { flex-wrap: wrap; row-gap: 8px; }
 .lvc-small .ad-acts { grid-template-columns: minmax(0, 1fr); }
+
+/* (3.5.0) Clips: VaultHub records by itself */
+.cl-rec { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 11px; border-radius: 999px; background: var(--panel2, rgba(255, 255, 255, .05)); color: var(--muted); font: 500 12.5px var(--head); }
+.cl-rec i { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: cl-beat 2.4s ease-in-out infinite; }
+@keyframes cl-beat { 50% { opacity: .35; } }
+.cl-setup .cl-alt { margin-right: 4px; white-space: nowrap; }

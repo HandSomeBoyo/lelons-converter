@@ -1,5 +1,8 @@
 """(3.4.0) The Clips page: press your key (even in a game) and the last moments are saved as a clip.
 
+(3.5.0) VaultHub records by itself now (cliprec.py), so OBS doesn't need to be open. OBS's Replay
+Buffer is still there as a choice ("Record with: OBS"), for people who'd rather use OBS's own recording.
+
 It uses OBS's Replay Buffer: OBS always keeps the last 30 seconds or so in memory, and "save" writes them
 to a file. VaultHub asks OBS to save, waits for the file, names it after the game you're playing and moves
 it into your clips folder (Videos\\VaultHub Clips unless you pick another one). Everything in that folder
@@ -16,6 +19,7 @@ import shutil
 import threading
 import time
 
+import cliprec
 import media
 import obsctl
 import settings
@@ -84,10 +88,16 @@ def _safe(name):
 
 # ---------------------------------------------------------------- the page
 
+def source():
+    """Who records: "vaulthub" (cliprec.py, the default) or "obs" (OBS's Replay Buffer)."""
+    return "obs" if settings.load().get("clips_source") == "obs" else "vaulthub"
+
+
 def prefs():
     s = settings.load()
     key = s.get("clips_key") if isinstance(s.get("clips_key"), dict) else {}
-    return {"keepOn": s.get("clips_keep_on") is not False, "folder": folder(),
+    return {"keepOn": s.get("clips_keep_on") is not False, "folder": folder(), "source": source(),
+            "seconds": cliprec.seconds(), "mic": str(s.get("clips_mic") or ""),
             "key": {"vk": int(key.get("vk") or 0), "mods": int(key.get("mods") or 0)}}
 
 
@@ -100,9 +110,30 @@ def set_prefs(data):
         if path and not os.path.isdir(path):
             raise Error("That folder isn't there.")
         changes["clips_dir"] = path
+    if data.get("source") in ("vaulthub", "obs"):
+        changes["clips_source"] = data["source"]
+    if "seconds" in data:
+        try:
+            n = int(data["seconds"])
+        except (TypeError, ValueError):
+            n = 0
+        if n in cliprec.LENGTHS:
+            changes["clips_seconds"] = n
+    if "mic" in data:
+        changes["clips_mic"] = str(data["mic"] or "")[:200]
     if changes:
         settings.save(**changes)
+    if "clips_mic" in changes:
+        cliprec.restart()
+    else:
+        cliprec.sync()
     return prefs()
+
+
+def status():
+    """How clipping is doing, for the page: {"source", "rec": the VaultHub recorder, "obs": OBS (only with OBS)}."""
+    src = source()
+    return {"source": src, "rec": cliprec.sync(), "obs": obs_state() if src == "obs" else None}
 
 
 def obs_state():
@@ -319,6 +350,14 @@ def clip_now():
 
 def _save():
     game = _game()
+    if source() == "vaulthub":
+        os.makedirs(cliprec.FOLDER, exist_ok=True)
+        part = os.path.join(cliprec.FOLDER, f"clip-{int(time.time() * 1000)}.mp4")
+        try:
+            cliprec.save(part)
+        except cliprec.Error as e:
+            raise Error(str(e))
+        return _keep(part, game)
     try:
         conn, own = obsctl.connect_once()
     except obsctl.Error as e:
@@ -424,7 +463,8 @@ def _keep_on():
     while True:
         time.sleep(KEEP_ON_EVERY)
         s = settings.load()
-        if s.get("clips_keep_on") is False or not (s.get("clips_key") or {}).get("vk") or s.get("lv_obs_on") is False:
+        if s.get("clips_source") != "obs" or s.get("clips_keep_on") is False or not (s.get("clips_key") or {}).get("vk") \
+                or s.get("lv_obs_on") is False:
             continue
         try:
             status = obsctl.ask_once("GetReplayBufferStatus")
