@@ -24,6 +24,7 @@ import media
 import settings
 
 PIECE = 2  # seconds per piece
+STUCK = 12  # (3.5.1) no new piece for this long: the recording is stuck, start it again
 LENGTHS = (15, 30, 60, 120)
 FOLDER = os.path.join(tempfile.gettempdir(), "LelonsConverter", "clip-buffer")
 LOW_PRIORITY = 0x00004000  # BELOW_NORMAL_PRIORITY_CLASS: games stay first
@@ -156,6 +157,12 @@ class Recorder:
             threading.Thread(target=self._feed, args=(sound,), daemon=True).start()
         while not self.stop_now.is_set() and self.proc.poll() is None:
             self.stop_now.wait(0.5)
+            if self._stuck():
+                # (3.5.1) A game going fullscreen or changing its size can stop the picture while the
+                # sound goes on. Then ffmpeg never starts a new piece and every clip comes out empty
+                # (seen on a real PC: one piece grew for hours). Start the recording again.
+                self._end()
+                raise Error("The picture stopped, so the recorder started again.")
         if self.proc.poll() is None:
             self._end()
         elif not self.stop_now.is_set():
@@ -206,6 +213,24 @@ class Recorder:
         except (OSError, ValueError):
             pass
 
+    def _last_piece_at(self):
+        try:
+            return os.path.getmtime(os.path.join(FOLDER, "pieces.csv"))
+        except OSError:
+            return self.started
+
+    def _stuck(self):
+        return self.running and time.time() - max(self.started, self._last_piece_at()) > STUCK
+
+    def kick(self):
+        """Stop ffmpeg now; the loop starts it again."""
+        p = self.proc
+        if p and p.poll() is None:
+            try:
+                p.kill()
+            except OSError:
+                pass
+
     def _end(self):
         p = self.proc
         if not p or p.poll() is not None:
@@ -238,6 +263,9 @@ class Recorder:
         """The last `length` seconds into target (an .mp4). Returns its length in seconds."""
         if not self.running or not self.proc or self.proc.poll() is not None:
             raise Error(self.error or "The clip recorder isn't running.")
+        if self._stuck() or time.time() - self._last_piece_at() > PIECE * 3 + 2:
+            self.kick()
+            raise Error("The recorder got stuck, so it's starting again. Clip again in a few seconds.")
         pieces = self._pieces()
         if not pieces:
             raise Error("The recorder just started. Try again in a few seconds.")
@@ -270,6 +298,14 @@ class Recorder:
                                 capture_output=True, timeout=60, creationflags=media.NO_WINDOW)
         if result.returncode != 0 or not os.path.isfile(target) or os.path.getsize(target) < 1000:
             raise Error("Couldn't put the clip together. Try again.")
+        info = media.probe(target)
+        if not info.get("video") or (info.get("duration") or 0) < 1:  # (3.5.1) never keep an empty clip
+            try:
+                os.remove(target)
+            except OSError:
+                pass
+            self.kick()
+            raise Error("The clip came out empty, so the recorder is starting again. Clip again in a few seconds.")
         return min(want, pressed - first)
 
 

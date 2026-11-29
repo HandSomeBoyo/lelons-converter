@@ -39,7 +39,10 @@ KNOWN = {
 SKIP = {"steam.exe", "steamwebhelper.exe", "epicgameslauncher.exe", "obs64.exe", "obs32.exe", "vaulthub.exe", "discord.exe",
         "chrome.exe", "msedge.exe", "firefox.exe", "explorer.exe", "msedgewebview2.exe", "spotify.exe", "python.exe",
         "pythonw.exe", "unitycrashhandler64.exe", "crashreportclient.exe", "easyanticheat.exe", "battleye.exe",
-        "eadesktop.exe", "upc.exe", "galaxyclient.exe", "riotclientservices.exe", "battle.net.exe"}
+        "eadesktop.exe", "upc.exe", "galaxyclient.exe", "riotclientservices.exe", "battle.net.exe",
+        # (3.5.1) apps from Steam that aren't games (Wallpaper Engine was taken for a game)
+        "wallpaper64.exe", "wallpaper32.exe", "webwallpaper32.exe", "ui32.exe", "losslessscaling.exe", "soundpad.exe",
+        "vrmonitor.exe", "vrserver.exe", "vrcompositor.exe", "vrdashboard.exe", "steamtours.exe", "fpsmonitor.exe"}
 
 _lock = threading.Lock()
 _state = {"seeing": None, "same": 0, "last": [], "ask": None, "error": "", "asked": 0, "applied": ""}
@@ -100,32 +103,51 @@ def start(twitch):
 # ---------------------------------------------------------------- what's running (Windows)
 
 def _windows_processes():
+    """[(path, is_front, has_window, started)] for what's running. (3.5.1) has_window: it shows a window
+    you can see (not minimized); started: when it was started, so a newer game beats an old one."""
     import ctypes
     from ctypes import wintypes
     k32, u32 = ctypes.windll.kernel32, ctypes.windll.user32
     k32.OpenProcess.restype = wintypes.HANDLE
 
-    def path_of(pid):
+    def info(pid):
         h = k32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
         if not h:
-            return ""
+            return "", 0
         try:
             buf = ctypes.create_unicode_buffer(1024)
             size = wintypes.DWORD(1024)
-            return buf.value if k32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size)) else ""
+            path = buf.value if k32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size)) else ""
+            times = [wintypes.FILETIME() for _ in range(4)]
+            started = 0
+            if k32.GetProcessTimes(h, *[ctypes.byref(t) for t in times]):
+                started = (times[0].dwHighDateTime << 32) | times[0].dwLowDateTime
+            return path, started
         finally:
             k32.CloseHandle(h)
 
     front_pid = wintypes.DWORD()
     u32.GetWindowThreadProcessId(u32.GetForegroundWindow(), ctypes.byref(front_pid))
+    shown = set()
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def each(hwnd, _):
+        if u32.IsWindowVisible(hwnd) and not u32.IsIconic(hwnd):
+            r = wintypes.RECT()
+            if u32.GetWindowRect(hwnd, ctypes.byref(r)) and r.right - r.left >= 320 and r.bottom - r.top >= 240:
+                pid = wintypes.DWORD()
+                u32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+                shown.add(pid.value)
+        return True
+    u32.EnumWindows(each, 0)
     pids = (wintypes.DWORD * 4096)()
     got = wintypes.DWORD()
     ctypes.windll.psapi.EnumProcesses(pids, ctypes.sizeof(pids), ctypes.byref(got))
     out = []
     for pid in list(pids)[: got.value // ctypes.sizeof(wintypes.DWORD)]:
-        p = path_of(pid)
+        p, started = info(pid)
         if p:
-            out.append((p, pid == front_pid.value))
+            out.append((p, pid == front_pid.value, pid in shown, started))
     return out
 
 
@@ -160,20 +182,37 @@ def guess(path):
 
 
 def _pick():
-    """(exe, game name or taught game) for what you're playing, front window first."""
+    """(exe, game name or taught game) for what you're playing. (3.5.1) The game in front wins. When
+    something else is in front (VaultHub, Discord...), the game you last had in front is kept while it
+    still runs; else a game with a window you can see, the newest first. Before, any old game program
+    left running in the back (like ARK) could win over the game you were playing."""
     known = _known()
-    rows = sorted(_running(), key=lambda r: not r[1])
-    for path, _front in rows:
+    found = []
+    for row in _running():
+        path, front = row[0], row[1]
+        shown = row[2] if len(row) > 2 else True
+        started = row[3] if len(row) > 3 else 0
         exe = os.path.basename(path.replace("\\", "/")).lower()
         k = known.get(exe)
         if k and k.get("ignore"):
             continue
-        if k and k.get("id"):
-            return exe, path, k
-        name = guess(path)
-        if name:
-            return exe, path, name
-    return None
+        what = k if k and k.get("id") else guess(path)
+        if what:
+            found.append((front, shown, started, exe, path, what))
+    if not found:
+        return None
+    for front, _s, _t, exe, path, what in found:
+        if front:
+            with _lock:
+                _state["front"] = exe
+            return exe, path, what
+    last = _state.get("front")
+    for _f, _s, _t, exe, path, what in found:
+        if exe == last:
+            return exe, path, what
+    found.sort(key=lambda f: (not f[1], -f[2]))
+    _f, _s, _t, exe, path, what = found[0]
+    return exe, path, what
 
 
 def _clean(s):

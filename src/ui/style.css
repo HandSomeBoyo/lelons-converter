@@ -7437,6 +7437,7 @@ html.side-small .sidebar .tabs .lv-onair { position: absolute; top: 4px; right: 
 .lv-speed { font: 600 11.5px var(--head); color: var(--muted); background: var(--panel2); padding: 3px 8px; border-radius: 99px; }
 .lv-speed.hot { color: var(--ink); background: var(--accent); }
 .lv-seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--panel2); gap: 2px; }
+.lv-seg[hidden] { display: none; }
 .lv-seg button { all: unset; cursor: pointer; padding: 4px 9px; border-radius: 8px; font: 500 12px var(--head); color: var(--muted); display: inline-flex; align-items: center; gap: 5px; }
 .lv-seg button svg { width: 11px; height: 11px; }
 .lv-seg button:first-child svg { display: none; }
@@ -10107,3 +10108,21 @@ html.side-small .mv-side-btn .mv-side-state { display: none; }
 .cl-rec i { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: cl-beat 2.4s ease-in-out infinite; }
 @keyframes cl-beat { 50% { opacity: .35; } }
 .cl-setup .cl-alt { margin-right: 4px; white-space: nowrap; }
+
+/* (3.5.1) a clip with no picture */
+.cl-view-empty { display: grid; gap: 6px; place-content: center; text-align: center; min-height: 220px; padding: 24px; color: var(--muted); }
+.cl-view-empty b { color: var(--text); font-size: 15px; }
+
+/* (3.5.1) Live set up: numbered steps, plain "all set" lines */
+.lv-step-n { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--panel2); color: var(--text); font: 700 12px var(--head); flex: none; }
+.lv-ok-line { display: flex; align-items: center; gap: 8px; margin: 2px 0 6px; font-size: 13.5px; color: var(--text); }
+.lv-ok-line .sp { flex: 1; }
+.lv-ok-line .lv-obs-dot, .lv-wait-line .lv-obs-dot { flex: none; display: inline-block; }
+.lv-wait-line { display: flex; align-items: center; gap: 8px; }
+.lv-wsteps { list-style: none; margin: 6px 0 18px; padding: 0; display: grid; gap: 14px; }
+.lv-wsteps li { display: flex; gap: 12px; align-items: flex-start; }
+.lv-wsteps li div { display: grid; gap: 2px; }
+.lv-wsteps b { font: 600 14.5px var(--head); }
+.lv-wsteps span:not(.lv-step-n) { color: var(--muted); font-size: 13px; }
+.lv-set > .lv-more-box > summary { margin-top: 0; }
+.lvp-msg .link { margin-top: 10px; display: inline-block; }

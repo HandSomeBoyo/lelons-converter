@@ -33,7 +33,7 @@ def allowed(url):
     return u.scheme == "https" and any(host.endswith(h) or host == h[1:] for h in HOSTS)
 
 
-def source(p, name):
+def source(p, name, fresh=False):
     """The local address of the live playlist for Twitch channel / YouTube video id `name`."""
     if p == "tw" and re.fullmatch(r"\w{2,25}", name or ""):
         page = "https://www.twitch.tv/" + name.lower()
@@ -43,7 +43,7 @@ def source(p, name):
         raise Error("Nothing to show yet.")
     with _lock:
         hit = _found.get(page)
-    if hit and time.time() - hit[0] < 60:
+    if hit and time.time() - hit[0] < 60 and not fresh:
         return local(hit[1])
     import yt_dlp
 
@@ -51,9 +51,10 @@ def source(p, name):
         with yt_dlp.YoutubeDL(live._options()) as ydl:
             info = ydl.extract_info(page, download=False) or {}
     except Exception as e:  # noqa: BLE001 (yt-dlp says "not live" in many ways)
-        raise Error("Couldn't find your stream. Are you live?" if live._not_live(e) else "Couldn't load the stream just now.")
+        raise Error("Twitch isn't showing your stream yet. It can take a minute after you go live." if live._not_live(e) and p == "tw"
+                    else "Couldn't find your stream. Are you live?" if live._not_live(e) else "Couldn't load the stream just now.")
     if info.get("is_live") is False:
-        raise Error("You're not live there right now.")
+        raise Error("Twitch isn't showing your stream yet. It can take a minute after you go live." if p == "tw" else "You're not live there right now.")
     playlist = ""
     for f in reversed(info.get("formats") or []):  # (best last)
         if "m3u8" in str(f.get("protocol") or ""):
@@ -71,10 +72,32 @@ def local(url):
     return "/live-hls?u=" + urllib.parse.quote(url, safe="")
 
 
+NEW_CODECS = re.compile(r'CODECS="[^"]*\b(hvc1|hev1|av01|dvh1)', re.I)
+
+
+def _plain_variants(lines):
+    """(3.5.1) Leaves out the H.265 / AV1 versions of the stream. Twitch makes those for "Enhanced
+    Broadcasting" on newer graphics cards, and the app's window often can't play them: the preview
+    stayed black on "Loading". Every stream also has normal H.264 versions, which always play."""
+    if not any(l.startswith("#EXT-X-STREAM-INF") and not NEW_CODECS.search(l) for l in lines):
+        return lines  # (nothing else to play: keep them all)
+    out, skip = [], False
+    for line in lines:
+        if line.startswith("#EXT-X-STREAM-INF"):
+            skip = bool(NEW_CODECS.search(line))
+            if skip:
+                continue
+        elif skip and line.strip() and not line.startswith("#"):
+            skip = False
+            continue
+        out.append(line)
+    return out
+
+
 def _rewrite(text, base):
     """Points every address in a playlist back through this app."""
     out = []
-    for line in text.splitlines():
+    for line in _plain_variants(text.splitlines()):
         s = line.strip()
         if not s:
             out.append(line)

@@ -163,7 +163,7 @@ function clDrawGrid() {
   grid.innerHTML = list.map((c) => `
     <div class="cl-card" data-id="${c.id}">
       <div class="cl-thumb"><img src="/clip-thumb/${c.id}?${c.size}" alt="" loading="lazy"><span class="cl-play">${CL_I.play}</span>
-        ${c.seconds ? `<i class="cl-len">${clLength(c.seconds)}</i>` : ""}${c.fav ? `<i class="cl-fav">${CL_I.star}</i>` : ""}</div>
+        ${clBroken(c) ? `<i class="cl-len">Empty</i>` : c.seconds ? `<i class="cl-len">${clLength(c.seconds)}</i>` : ""}${c.fav ? `<i class="cl-fav">${CL_I.star}</i>` : ""}</div>
       <div class="cl-info"><div><b title="${clEsc(c.name)}">${clEsc(c.game || c.name)}</b><small>${clWhen(c.at)}</small></div>
         <button type="button" class="cl-icon-btn" data-more="${c.id}" title="More">${CL_I.more}</button></div>
     </div>`).join("");
@@ -362,13 +362,13 @@ function clView(id) {
   }
   box.innerHTML = `
     <div class="cl-view-card">
-      <div class="cl-view-head"><div><b id="clViewName">${clEsc(c.name)}</b><small>${clEsc([c.game, clWhen(c.at), clLength(c.seconds)].filter(Boolean).join(" · "))}</small></div>
+      <div class="cl-view-head"><div><b id="clViewName">${clEsc(c.name)}</b><small>${clEsc([c.game, clWhen(c.at), clBroken(c) ? "" : clLength(c.seconds)].filter(Boolean).join(" · "))}</small></div>
         <span class="sp"></span>
         <button type="button" class="cl-icon-btn ${c.fav ? "on" : ""}" id="clViewFav" title="${c.fav ? "Unstar" : "Star"}">${CL_I.star}</button>
         <button type="button" class="cl-icon-btn" id="clViewMore" title="More">${CL_I.more}</button>
         <button type="button" class="cl-icon-btn" id="clViewX" title="Close (Esc)">${CL_I.x}</button></div>
       <div class="cl-view-video">
-        <video id="clVideo" src="/clip-video/${c.id}?${c.size}" controls autoplay></video>
+        ${clBroken(c) ? `<div class="cl-view-empty"><b>This clip has no picture</b><small>The recorder got stuck while you played. That's fixed now, so new clips save properly. You can delete this one.</small></div>` : `<video id="clVideo" src="/clip-video/${c.id}?${c.size}" controls autoplay></video>`}
         ${i > 0 ? `<button type="button" class="cl-nav prev" id="clPrev" title="Newer">${CL_I.left}</button>` : ""}
         ${i < list.length - 1 ? `<button type="button" class="cl-nav next" id="clNext" title="Older">${CL_I.right}</button>` : ""}
       </div>
@@ -412,3 +412,6 @@ api("/api/clips-list", {}).then((res) => {
   if (CL.prefs.key && CL.prefs.key.vk) lvSendHotkeys();
 }).catch(() => {});
 if (!$("clipsTab").hidden) clipsTabChanged("clips");
+
+// (3.5.1) A clip from when the recorder got stuck: a tiny file with no picture.
+function clBroken(c) { return !c.w && c.size < 50000; }

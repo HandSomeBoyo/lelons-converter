@@ -141,9 +141,9 @@ def _check_sound(st):
 def _check_twitch():
     c = streamlive.config()
     if not c["twitch"]:
-        return _row("twitch", "warn", "Twitch isn't set up", "Type your Twitch name in Set up to check your title and game.", "setup")
+        return _row("twitch", "warn", "Twitch isn't set up", "Sign in with Twitch to check your title and game.", "signin")
     if not c["twitchSignedIn"]:
-        return _row("twitch", "warn", "Sign in to Twitch", "Then VaultHub can check your title and game.", "setup")
+        return _row("twitch", "warn", "Sign in to Twitch", "Then VaultHub can check your title and game.", "signin")
     try:
         info = streamlive.twitch().info()
     except streamtwitch.Error as e:
