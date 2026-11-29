@@ -50,6 +50,16 @@ def name_of(text):
     return name.lower() if re.fullmatch(r"[A-Za-z0-9_]{1,25}", name) else ""
 
 
+def channel_of(s):
+    """(3.5.1) The channel the console follows: the name typed in Set up, or else the account you
+    signed in with. Before, signing in without typing your name left the console with no channel at all
+    (no chat, no live check, and the pre-stream check said "Twitch isn't set up" while you were signed in)."""
+    name = name_of(s.get("lv_twitch"))
+    if not name and s.get("lv_tw_refresh"):
+        name = name_of(s.get("lv_tw_login"))
+    return name
+
+
 def guests_of(names):
     """The friends' channels for co-streaming: plain names, at most 3, no doubles."""
     out = []
@@ -223,13 +233,14 @@ class Twitch:
         self.seen_follows = set()
         self.user_id = ""
         self.me_id = ""
+        self.anon_until = 0  # (3.5.1) read chat without the sign-in until then
         self.guests = guests_of(settings.load().get("lv_co"))  # (2.42.0) friends' chats shown too (co-streaming)
 
     # ---- setup
 
     def config(self):
         s = settings.load()
-        return {"channel": name_of(s.get("lv_twitch")), "client": s.get("lv_tw_client") or "",
+        return {"channel": channel_of(s), "client": s.get("lv_tw_client") or "",
                 "refresh": s.get("lv_tw_refresh") or "", "login": s.get("lv_tw_login") or ""}
 
     def start(self):
@@ -263,6 +274,7 @@ class Twitch:
                 pass
 
     def restart(self):
+        self.anon_until = 0
         with self.lock:
             self.channel = ""
         self.start()
@@ -303,7 +315,10 @@ class Twitch:
         self.device = None
         self.access.update(token=r["access_token"], until=time.time() + int(r.get("expires_in") or 3600) - 60)
         who = _http(ID + "validate", token=r["access_token"])
-        settings.save(lv_tw_refresh=r.get("refresh_token") or "", lv_tw_login=who.get("login") or "")
+        login = who.get("login") or ""
+        settings.save(lv_tw_refresh=r.get("refresh_token") or "", lv_tw_login=login)
+        if login and not name_of(settings.load().get("lv_twitch")):
+            settings.save(lv_twitch=login)  # (3.5.1) your own channel, so there's nothing to type
         self.me_id = who.get("user_id") or ""
         self.restart()
         return True
@@ -527,7 +542,9 @@ class Twitch:
         while not stop.is_set():
             c = self.config()
             try:
-                tok = self.token() if c["refresh"] else ""
+                # (3.5.1) After Twitch turned down the sign-in for chat, read the chat without it for a while,
+                # so messages still show up (before, it tried the same sign-in again and again and showed nothing).
+                tok = self.token() if c["refresh"] and time.time() > self.anon_until else ""
             except Error:
                 tok = ""
             try:
@@ -544,7 +561,9 @@ class Twitch:
                 for g in self.guests:
                     if g != self.channel:
                         sock.sendall(f"JOIN #{g}\r\n".encode())
-                self.status.update(chat="on", error="")
+                self.status.update(chat="on", error="", chatAs=c["login"] if tok and c["login"] else "")
+                if tok:
+                    self.status["chatNote"] = ""
                 wait = 2
                 buf = b""
                 while not stop.is_set():
@@ -561,8 +580,10 @@ class Twitch:
                         _, _, command, params = parse(text)
                         if command == "RECONNECT":
                             raise OSError("reconnect")
-                        if command == "NOTICE" and params and "authentication failed" in params[-1].lower():
+                        if command == "NOTICE" and params and any(w in params[-1].lower() for w in ("authentication failed", "improperly formatted auth", "invalid nick")):
                             self.access.update(token="", until=0)
+                            self.anon_until = time.time() + 600
+                            self.status["chatNote"] = "Reading chat without your sign-in (Twitch said no to it). Sign in again in Set up to write in chat."
                             raise OSError("auth")
                         items = to_item(text)
                         if items:
@@ -602,8 +623,10 @@ class Twitch:
             raise Error("That chat isn't open in the console.")
         if not (c["refresh"] and c["login"]):
             raise Error("Sign in to Twitch to write in chat.")
-        if not sock:
-            raise Error("Twitch chat isn't connected right now.")
+        if not sock or self.status.get("chat") != "on":
+            raise Error("Twitch chat isn't connected right now. Give it a few seconds.")
+        if not self.status.get("chatAs"):
+            raise Error("Twitch chat is open for reading only right now. Sign in again in Set up to write in chat.")
         text = re.sub(r"[\r\n]+", " ", str(text or "")).strip()[:500]
         if not text:
             return None

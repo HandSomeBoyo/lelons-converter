@@ -5,6 +5,10 @@ const CHANGES = [
   { version: "3.5.1", items: [
     "Clips: fixed clips coming out empty (0:00, no picture). If a game stops the recording, VaultHub now starts it again by itself, and it never saves an empty clip.",
     "Clips and Live: the right game is named now. The game you're playing wins over other programs, like Wallpaper Engine.",
+    "Live: signing in with Twitch is all you need now. Before, if you didn't also type your channel name, chat stayed empty and the pre-stream check said Twitch wasn't set up.",
+    "Live: the stream preview loads more reliably, starts as soon as OBS is streaming, and tries again by itself instead of getting stuck on \"Loading\".",
+    "Live: simpler Set up, with two steps (Twitch, then OBS) that show when each one is done.",
+    "Live: chat keeps showing messages even if Twitch turns down your sign-in, and the Twitch/YouTube buttons only show if you use both.",
   ] },
   { version: "3.5.0", items: [
     "Clips work without OBS now. VaultHub records the last moments by itself, so you only pick a key and press it. Your graphics card does the work, so games stay smooth.",
