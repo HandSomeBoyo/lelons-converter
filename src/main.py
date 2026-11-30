@@ -1077,7 +1077,7 @@ class Handler(BaseHTTPRequestHandler):
                                              on=None if on is None else bool(on), move=None if "move" not in data else bool(data.get("move")),
                                              placement=settings.load().get("lv_gamechat_at"),
                                              on_closed=lambda at: at and settings.save(lv_gamechat_at=at))
-                return self.send_json({"ok": ok, "error": "" if ok else "The chat over your game needs the app's own window.",
+                return self.send_json({"ok": ok, "error": "" if ok else "The chat overlay needs the app's own window.",
                                        **appwindow.game_chat_state(), "look": streamoverlay.game_prefs(),
                                        "wanted": bool(settings.load().get("lv_gamechat_on"))})
             elif action == "chat-ov-obs":

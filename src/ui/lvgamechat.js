@@ -11,7 +11,7 @@ async function lvgcApi(body) {
 
 function lvgcButton() {
   const on = LVGC.state.on;
-  return `<button type="button" class="lv-ghost lvgc-btn ${on ? "on" : ""}" id="lvGcOpen" title="See your chat on top of the game you're playing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M8 21h8M12 17v4"/><path d="M6.5 13.5h5M6.5 10.5h7.5"/></svg>Chat over game${on ? `<i class="lvgc-dot"></i>` : ""}</button>`;
+  return `<button type="button" class="lv-ghost lvgc-btn ${on ? "on" : ""}" id="lvGcOpen" title="See your chat on top of the game you're playing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M8 21h8M12 17v4"/><path d="M6.5 13.5h5M6.5 10.5h7.5"/></svg>Chat overlay${on ? `<i class="lvgc-dot"></i>` : ""}</button>`;
 }
 
 function lvgcHtml() {
@@ -19,7 +19,7 @@ function lvgcHtml() {
   const seg = (k, items) => `<div class="lvgc-seg" data-k="${k}">${items.map(([v, t]) => `<button type="button" data-v="${v}" class="${String(look[k]) === String(v) ? "on" : ""}">${t}</button>`).join("")}</div>`;
   return `
     <div class="lvgc-head">
-      <div><b>Chat over game</b><small>Shows your chat on top of your game. Clicks go through to the game.</small></div>
+      <div><b>Chat overlay</b><small>Shows your chat on top of your game. Clicks go through to the game.</small></div>
       <button type="button" class="lvgc-switch ${s.on ? "on" : ""}" id="lvGcOn" role="switch" aria-checked="${s.on}" title="${s.on ? "Turn off" : "Turn on"}"><i></i></button>
     </div>
     <div class="lvgc-row"><span>Size</span>${seg("size", [["s", "Small"], ["m", "Medium"], ["l", "Big"]])}</div>
@@ -85,7 +85,7 @@ async function lvgcClick(e) {
     lvgcDraw();
     res = await lvgcApi({ [k]: v });
   }
-  if (res && !res.ok && typeof lvToast === "function") lvToast({ title: "Can't show the chat over your game", text: res.error || "Try again.", quiet: true });
+  if (res && !res.ok && typeof lvToast === "function") lvToast({ title: "Can't show the chat overlay", text: res.error || "Try again.", quiet: true });
   lvgcDraw();
 }
 

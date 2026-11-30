@@ -3,7 +3,7 @@
 
 const CHANGES = [
   { version: "3.6.0", items: [
-    "Live: new Chat over game. Your Twitch chat shows right on top of the game you're playing, so you never miss a message. It's see-through and your clicks go straight to the game. Turn it on with the Chat over game button at the top of the Live page.",
+    "Live: new Chat overlay. Your Twitch chat shows right on top of the game you're playing, so you never miss a message. It's see-through and your clicks go straight to the game. Turn it on with the Chat overlay button at the top of the Live page.",
     "Press Ctrl+Shift+C to hide it or show it again, even in a game. Pick the size, the background (dark box, light box or just a shadow), how long messages stay, and drag it where you want it. New follows, subs and raids can show in it too, and it comes back on by itself next time if you leave it on.",
   ] },
   { version: "3.5.1", items: [
