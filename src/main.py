@@ -46,7 +46,6 @@ import titles  # noqa: E402
 import copycheck as copyright_check  # noqa: E402
 import docs  # noqa: E402
 import trash  # noqa: E402
-import film  # noqa: E402
 import editprojects  # noqa: E402
 import projectsync  # noqa: E402
 import games  # noqa: E402
@@ -108,8 +107,6 @@ if sys.stderr is None:
 
 # ---------------------------------------------------------------- app state
 
-PAGE_PREFS = ("tab", "sfxSort", "fileOptions", "imageOptions", "chatSeen", "chatSound", "homeSeen", "volume", "tourSeen", "tourVoice", "sideSmall", "settingsPage", "sfxPlaylist", "callMic", "callSpeaker", "callQuality", "boardOpen", "callNoise", "callCam", "gamesSaleSeen", "chDays", "chChart", "chUpsellHidden", "notes", "notesOn", "povsSeen", "sideGroupsShut", "feedSeen", "feedNoted", "feedOpts", "callBitrate", "callMusic", "callPtt", "callVolumes", "callBoardVolume", "callShareSound", "chCmp", "pageBg", "lvRecapSeen", "lvCoView",
-              "lvFilter", "lvSendTo", "lvAlerts", "lvPads", "lvBoardPrefs", "lvPop", "lvPreview", "lvGames", "lvLayout", "lvClipKey", "lvSceneKeys", "lvObsView", "lvWelcomed", "dragTipSeen")  # what the page may remember
 page_pref_lock = threading.Lock()
 
 def live_or_recording():
@@ -860,36 +857,6 @@ class Handler(BaseHTTPRequestHandler):
                 webbrowser.open(channelstats.connect_url(self.server.server_port, bool(data.get("replies"))))
             elif action == "disconnect":
                 channelstats.disconnect(bool(data.get("forgetClient")))
-            elif action == "ms-config":  # (2.36.0) multistreaming
-                return self.send_json({"ok": True, "config": multistream.config()})
-            elif action == "ms-setup":
-                return self.send_json({"ok": True, "config": multistream.setup(data)})
-            elif action == "ms-switch":
-                return self.send_json({"ok": True, "ms": multistream.switch(bool(data.get("on")))})
-            elif action == "ms-site":
-                return self.send_json({"ok": True, "ms": multistream.site_switch(str(data.get("site") or ""), bool(data.get("on")))})
-            elif action == "ms-test":
-                return self.send_json({"ok": True, "test": multistream.speed_test()})
-            elif action == "ms-obs":
-                ok = multistream.point_obs(bool(multistream.config()["on"]))
-                return self.send_json({"ok": True, "done": ok, "ms": multistream.status()})
-            elif action == "ads-run":  # (2.36.0) the ad timer
-                return self.send_json({"ok": True, "ads": adtimer.run_now(data.get("length"))})
-            elif action == "ads-snooze":
-                return self.send_json({"ok": True, "ads": adtimer.snooze()})
-            elif action == "ads-end":
-                return self.send_json({"ok": True, "ads": adtimer.end_now()})
-            elif action == "ads-set":
-                return self.send_json({"ok": True, "prefs": adtimer.set_prefs(data.get("prefs") or {})})
-            elif action == "ads-scenes":
-                return self.send_json({"ok": True, "scenes": adtimer.scenes()})
-            elif action == "close-ask":  # (2.36.0) what the "You're live. Close anyway?" box lists
-                return self.send_json({"ok": True, "sites": multistream.live_sites()})
-            elif action == "hide":
-                return self.send_json({"ok": appwindow.hide()})
-            elif action == "close-now":
-                multistream.stop_all()
-                threading.Thread(target=appwindow.close, daemon=True).start()
             elif action == "open":
                 url = str(data.get("url") or "")
                 if re.match(r"^https://(www\.youtube\.com|studio\.youtube\.com|console\.cloud\.google\.com)/", url):
@@ -1570,67 +1537,6 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": False, "error": "Couldn't save the board. Try again."})
         self.send_json({"ok": True, **result})
 
-    def handle_film(self, action, data):
-        """The Film assets tab. Every answer is {"ok": true, ...} or {"ok": false, "error": "..."}."""
-        f = film.film
-        pack_id = str(data.get("pack") or "") or None
-        try:
-            if action == "list":
-                result = f.list()
-            elif action == "pack":
-                result = f.pack(pack_id)
-            elif action == "setup":
-                result = f.setup(data.get("keyId"), data.get("key"))
-            elif action == "new-pack":
-                result = {"pack": f.new_pack(data)}
-            elif action == "edit-pack":
-                result = {"pack": f.edit_pack(pack_id, data)}
-            elif action == "delete-pack":
-                f.delete_pack(pack_id)
-                result = {}
-            elif action == "delete-clip":
-                f.delete_clip(pack_id, data.get("clip"))
-                result = {}
-            elif action == "pick":  # choose clips to upload (Windows' Open window)
-                if os.name != "nt":
-                    return self.send_json({"ok": False, "fallback": True})
-                import folder_picker
-                try:
-                    paths = folder_picker.pick_files("Pick the clips for this pack", film.PICK_KINDS)
-                except OSError:
-                    return self.send_json({"ok": False, "fallback": True})
-                if paths:
-                    f.add_paths(pack_id, paths)
-                result = {"added": len(paths)}
-            elif action == "download":
-                f.download(pack_id, save_folder(data, "vfx"), str(data.get("clip") or "") or None)
-                result = {}
-            elif action == "jobs":
-                result = f.snapshot()
-            elif action == "cancel":
-                f.cancel(str(data.get("id") or ""))
-                result = f.snapshot()
-            elif action == "clear":
-                f.clear_done()
-                result = f.snapshot()
-            elif action == "show":
-                path = str(data.get("path") or "")
-                if path and path in [d["path"] for d in f.downloads] and os.path.exists(path):
-                    if os.path.isdir(path):
-                        open_folder(path)
-                    else:
-                        show_in_folder(path)
-                result = {}
-            else:
-                return self.send_error(404)
-        except sfx.LoggedOut as e:
-            return self.send_json({"ok": False, "error": str(e), "loggedOut": True})
-        except (film.Error, sfx.Error) as e:
-            return self.send_json({"ok": False, "error": str(e)})
-        except OSError:
-            return self.send_json({"ok": False, "error": "Couldn't open that file or folder."})
-        self.send_json({"ok": True, **result})
-
     def handle_projects(self, action, data):
         """(Beta) Projects: edit videos together. Every answer is {"ok": true, ...} or {"ok": false, "error": "..."}."""
         p = editprojects.projects
@@ -1663,9 +1569,9 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "delete":
                 p.delete(pid)
                 result = {}
-            elif action in ("note", "note_done", "note_delete", "ask_turn", "move_file", "shot_add", "shot_edit", "shot_done", "shot_delete"):
+            elif action in ("note", "note_done", "note_delete", "ask_turn", "shot_add", "shot_edit", "shot_done", "shot_delete"):
                 keep = {"note": ("cut", "at", "body"), "note_done": ("id", "done"), "note_delete": ("id",),
-                        "ask_turn": (), "move_file": ("id", "folder"), "shot_add": ("title", "about", "who"),
+                        "ask_turn": (), "shot_add": ("title", "about", "who"),
                         "shot_edit": ("id", "title", "about", "who"), "shot_done": ("id", "done"), "shot_delete": ("id",)}[action]
                 if action == "shot_edit":
                     keep = tuple(k for k in keep if k in data)
@@ -1735,9 +1641,6 @@ class Handler(BaseHTTPRequestHandler):
                 result = projectsync.sync.can_send(pid, str(data.get("id") or ""))
             elif action == "net-start":
                 result = projectsync.sync.start(str(data.get("id") or ""))
-            elif action == "net-forget":
-                projectsync.sync.forget(str(data.get("id") or ""))
-                result = {}
             elif action == "net-options":
                 result = {"options": projectsync.set_options(data.get("options") or {}) if data.get("options") else projectsync.options()}
             elif action == "show":  # a file or folder inside a project's folder on this PC
@@ -1755,7 +1658,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_error(404)
         except sfx.LoggedOut as e:
             return self.send_json({"ok": False, "error": str(e), "loggedOut": True})
-        except (film.Error, sfx.Error, projectsync.Error) as e:
+        except (editprojects.Error, sfx.Error, projectsync.Error) as e:
             return self.send_json({"ok": False, "error": str(e)})
         except OSError:
             return self.send_json({"ok": False, "error": "Couldn't open that file or folder."})
@@ -1870,11 +1773,6 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if action == "list":
                 result = p.list()
-            elif action == "new-session":
-                result = p.new_session(data.get("title"), data.get("game"))
-            elif action == "edit-session":
-                p.edit_session(item, data.get("title"), data.get("game"))
-                result = {}
             elif action == "delete-session":
                 p.delete_session(item)
                 result = {}
@@ -2401,16 +2299,7 @@ class Handler(BaseHTTPRequestHandler):
                 editprojects.projects.add_stream(self.headers.get("X-Project") or "", urllib.parse.unquote(self.headers.get("X-Folder") or ""),
                                                  os.path.basename(name), self.rfile, length, self.headers.get("X-Shot") or None)
                 return self.send_json({"ok": True})
-            except film.Error as e:
-                return self.send_json({"ok": False, "error": str(e)})
-            except OSError:
-                return self.send_json({"ok": False, "error": "Couldn't open this file."})
-        if self.path == "/api/fx-add":  # the body is a clip for a Film assets pack
-            name = urllib.parse.unquote(self.headers.get("X-File-Name") or "clip")
-            try:
-                film.film.add_stream(self.headers.get("X-Pack") or "", os.path.basename(name), self.rfile, length)
-                return self.send_json({"ok": True})
-            except film.Error as e:
+            except editprojects.Error as e:
                 return self.send_json({"ok": False, "error": str(e)})
             except OSError:
                 return self.send_json({"ok": False, "error": "Couldn't open this file."})
@@ -2720,8 +2609,6 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_trash(self.path[len("/api/trash-"):], data)
         elif self.path.startswith("/api/pj-"):
             self.handle_projects(self.path[len("/api/pj-"):], data)
-        elif self.path.startswith("/api/fx-"):
-            self.handle_film(self.path[len("/api/fx-"):], data)
         elif self.path.startswith("/api/ch-"):
             self.handle_channel(self.path[len("/api/ch-"):], data)
         elif self.path.startswith("/api/cm-"):
@@ -2923,9 +2810,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"ok": True, "clicked": appwindow.take_clicked()})
         elif self.path == "/api/page-pref":  # something the page remembers (see ui/theme.js)
             key, value = data.get("key"), data.get("value")
-            # (3.0) Any plain name is kept now. Only the names on the PAGE_PREFS list were kept before, so
-            # things added later without being put on it (the Home layout, chat GIFs, Remote's settings...)
-            # were forgotten whenever the app closed.
+            # (3.0) Any plain name is kept.
             if isinstance(key, str) and re.fullmatch(r"[A-Za-z][\w:.-]{0,60}", key) and len(json.dumps(value)) < 40000:
                 with page_pref_lock:
                     saved = settings.load().get("page") or {}

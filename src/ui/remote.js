@@ -243,7 +243,6 @@ function rdAsking(asking) {
     const answer = async (yes) => { await rdPost("/api/remote-answer", { id: asking.id, yes }); rdModalClose(); };
     m.querySelector("#rdNo").addEventListener("click", () => answer(false));
     m.querySelector("#rdYes").addEventListener("click", () => answer(true));
-    if (typeof appwindowFlash === "function") appwindowFlash();
   } else if (!asking && was && $("rdModal") && $("rdModal").querySelector("#rdYes")) {
     rdModalClose(); // it gave up waiting
   }

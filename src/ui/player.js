@@ -61,11 +61,6 @@ function playerTabChanged() {
   document.body.classList.toggle("has-player", show);
 }
 
-// Is this the sound in the bar, and is it actually playing (not paused)?
-function playerPlaying(audio, key) {
-  return playerAudio === audio && playerMeta && playerMeta.key === key && !audio.paused;
-}
-
 // For the page to call when something on the sound changed (a favorite, a waveform that arrived).
 function playerRefresh() {
   if (playerMeta) drawPlayerState();

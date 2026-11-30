@@ -5,7 +5,7 @@
 // and new videos or games being recorded also go to the bell.
 // Uses $, api(), clock(), setDrag(), DRAG_HINT from app.js, setChildren()/keptNode() from motion.js,
 // showTab() from images.js, avatarEl(), sfxAgo(), sfxUser(), openLogin(), SFX_ICONS, CAT_NAMES from
-// sfx.js/profile.js, profileLink() from profile.js, openWatch() from watch.js, homeConvert() from home.js,
+// sfx.js/profile.js, profileLink(), pfEl() from profile.js, openWatch() from watch.js, homeConvert() from home.js,
 // openGame()/gmGames from games.js, qkOpenBoard() from quick.js, bdBg() from boards.js, notifyAdd() from notify.js.
 
 const FD_SVG = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -37,13 +37,7 @@ for (const type of ["play", "pause"]) fdAudio.addEventListener(type, () => { if 
 
 const fdLoggedIn = () => typeof sfxUser === "function" && !!sfxUser();
 const fdTabOpen = () => !$("feedTab").hidden;
-function fdEl(tag, cls, text) {
-  const el = document.createElement(tag);
-  if (cls) el.className = cls;
-  if (text != null) el.textContent = text;
-  return el;
-}
-const fdB = (t) => fdEl("b", "", t);
+const fdB = (t) => pfEl("b", "", t);
 
 // ---------------------------------------------------------------- loading
 
@@ -219,12 +213,12 @@ function drawFeed() {
   // Filters, with how many of each.
   const count = (k) => all.filter((r) => (!fdWho || r.username === fdWho) && (k === "all" || r.kind === k)).length;
   setChildren($("fdPills"), FD_FILTERS.map((k) => keptNode(fdEls, "pill" + k, [k, fdFilter === k, count(k)].join(), () => {
-    const b = fdEl("button", "gm-pill" + (fdFilter === k ? " active" : ""));
+    const b = pfEl("button", "gm-pill" + (fdFilter === k ? " active" : ""));
     b.type = "button";
     if (k !== "all") b.innerHTML = FD_KINDS[k].icon;
     b.append(k === "all" ? "Everything" : FD_KINDS[k].name);
     const n = count(k);
-    if (n) b.append(fdEl("small", "", String(n)));
+    if (n) b.append(pfEl("small", "", String(n)));
     b.onclick = () => { fdFilter = k; drawFeed(); };
     return b;
   })));
@@ -244,13 +238,13 @@ function drawFeed() {
   if (fdWho && !people.has(fdWho)) busy.unshift({ username: fdWho, avatarUrl: "", n: 0 });
   $("fdPeople").hidden = !busy.length;
   setChildren($("fdPeopleList"), busy.map((p) => keptNode(fdEls, "who" + p.username, [p.username, p.avatarUrl, p.n, fdWho === p.username, !!fdWho].join(), () => {
-    const b = fdEl("button", "fd-person" + (fdWho === p.username ? " on" : fdWho ? " dim" : ""));
+    const b = pfEl("button", "fd-person" + (fdWho === p.username ? " on" : fdWho ? " dim" : ""));
     b.type = "button";
     b.title = fdWho === p.username ? "Show everyone again" : `Only ${p.username}`;
-    const face = fdEl("span", "fd-person-face");
+    const face = pfEl("span", "fd-person-face");
     face.append(avatarEl(p.avatarUrl, p.username, "big"));
-    if (p.n) face.append(fdEl("i", "", p.n > 99 ? "99+" : String(p.n)));
-    b.append(face, fdEl("span", "", p.username));
+    if (p.n) face.append(pfEl("i", "", p.n > 99 ? "99+" : String(p.n)));
+    b.append(face, pfEl("span", "", p.username));
     b.onclick = () => { fdWho = fdWho === p.username ? "" : p.username; drawFeed(); };
     return b;
   })));
@@ -264,7 +258,7 @@ function drawFeed() {
     const name = fdDayName(r.at);
     if (name !== day) {
       day = name;
-      nodes.push(keptNode(fdEls, "day" + name, name, () => fdEl("h3", "fd-day", name)));
+      nodes.push(keptNode(fdEls, "day" + name, name, () => pfEl("h3", "fd-day", name)));
     }
     const playing = r.kind === "sound" && r.many.some((s) => s.id === fdPlaying);
     const sig = JSON.stringify([r.many.map((x) => [x.id, x.at, x.text, x.what]), r.username, r.avatarUrl, sfxAgo(r.at * 1000),
@@ -290,27 +284,27 @@ function drawFeed() {
 
 // One row: a face, what they did, when, and something to click (a video, a game, a sound...).
 function fdRow(r) {
-  const row = fdEl("div", "fd-item k-" + r.kind);
+  const row = pfEl("div", "fd-item k-" + r.kind);
   const face = profileLink(avatarEl(r.avatarUrl, r.username, "big"), r.username);
-  const kind = fdEl("i", "fd-kind k-" + r.kind);
+  const kind = pfEl("i", "fd-kind k-" + r.kind);
   kind.innerHTML = FD_KINDS[r.kind].icon;
-  const faceBox = fdEl("span", "fd-face");
+  const faceBox = pfEl("span", "fd-face");
   faceBox.append(face, kind);
-  const text = fdEl("div", "fd-text");
-  const line = fdEl("p");
+  const text = pfEl("div", "fd-text");
+  const line = pfEl("p");
   const who = profileLink(fdB(r.me ? "You" : r.username), r.username);
-  const meta = fdEl("small", "", FD_KINDS[r.kind].one + " · " + fdWhen(r.at));
+  const meta = pfEl("small", "", FD_KINDS[r.kind].one + " · " + fdWhen(r.at));
   text.append(line, meta);
   row.append(faceBox, text);
 
   if (r.kind === "video") {
     line.append(who, " posted a new video");
-    const title = fdEl("button", "fd-title", r.title);
+    const title = pfEl("button", "fd-title", r.title);
     title.type = "button";
     title.onclick = () => openWatch(r.url, { title: r.title, sub: r.channel });
     text.insertBefore(title, meta);
     meta.textContent = [r.channel, r.views != null ? shortNumber(r.views) + " views" : "", fdWhen(r.at)].filter(Boolean).join(" · ");
-    const get = fdEl("button", "small-button fd-get", "Download");
+    const get = pfEl("button", "small-button fd-get", "Download");
     get.type = "button";
     get.title = "Get it as MP3 or MP4";
     get.onclick = () => homeConvert(r.url, false);
@@ -318,7 +312,7 @@ function fdRow(r) {
     row.append(fdThumb(r.thumbnail, r.seconds, "Watch it", () => openWatch(r.url, { title: r.title, sub: r.channel }), true));
   } else if (r.kind === "pov") {
     line.append(who, " shared a POV");
-    const title = fdEl("button", "fd-title", r.title);
+    const title = pfEl("button", "fd-title", r.title);
     title.type = "button";
     title.onclick = () => fdGo("povs");
     text.insertBefore(title, meta);
@@ -339,9 +333,9 @@ function fdRow(r) {
       if (names.length > 3) line.append(` and ${names.length - 3} more`);
       line.append(" want to record ", game);
     } else line.append(who, say[0], game, say[1]);
-    if (r.what === "comment" && r.text) text.insertBefore(fdEl("q", "fd-quote", r.text), meta);
+    if (r.what === "comment" && r.text) text.insertBefore(pfEl("q", "fd-quote", r.text), meta);
     if (r.what === "done" && r.video) {
-      const watch = fdEl("button", "small-button fd-get", "Watch the video");
+      const watch = pfEl("button", "small-button fd-get", "Watch the video");
       watch.type = "button";
       watch.onclick = () => openWatch(r.video, { title: r.name, sub: r.username });
       text.append(watch);
@@ -352,21 +346,21 @@ function fdRow(r) {
     line.append(who, one ? " added " : ` added ${r.many.length} sounds to the Library`);
     if (one) line.append(fdB(r.name), " to the Library");
     else meta.textContent = "Library · " + fdWhen(r.at);
-    const list = fdEl("div", "fd-sounds");
+    const list = pfEl("div", "fd-sounds");
     for (const s of r.many.slice(0, 6)) {
       const on = fdPlaying === s.id && !fdAudio.paused;
-      const b = fdEl("button", "fd-sound" + (fdPlaying === s.id ? " playing" : ""));
+      const b = pfEl("button", "fd-sound" + (fdPlaying === s.id ? " playing" : ""));
       b.type = "button";
       b.title = (on ? "Pause" : "Play") + " · " + DRAG_HINT;
-      const play = fdEl("span", "fd-play");
+      const play = pfEl("span", "fd-play");
       play.innerHTML = on ? SFX_ICONS.pause : SFX_ICONS.play;
-      b.append(play, fdEl("b", "", s.name), fdEl("small", "", [s.genre || CAT_NAMES[s.category] || "SFX", clock(s.seconds, false)].join(" · ")));
+      b.append(play, pfEl("b", "", s.name), pfEl("small", "", [s.genre || CAT_NAMES[s.category] || "SFX", clock(s.seconds, false)].join(" · ")));
       b.onclick = () => fdPlay(s);
       setDrag(b, { kind: "sound", url: s.url, name: s.name });
       list.append(b);
     }
     if (r.many.length > 6) {
-      const more = fdEl("button", "link fd-more", `+ ${r.many.length - 6} more in the Library`);
+      const more = pfEl("button", "link fd-more", `+ ${r.many.length - 6} more in the Library`);
       more.type = "button";
       more.onclick = () => fdGo("sfx");
       list.append(more);
@@ -377,16 +371,16 @@ function fdRow(r) {
     if (r.many.length === 1) line.append(who, " " + r.text.replace(/ this board$/, "") + " on ", board);
     else line.append(who, ` made ${r.many.length} changes on `, board);
     if (r.many.length > 1) {
-      const list = fdEl("ul", "fd-changes");
-      for (const c of r.many.slice(0, 3)) list.append(fdEl("li", "", c.text));
-      if (r.many.length > 3) list.append(fdEl("li", "fd-more-line", `and ${r.many.length - 3} more`));
+      const list = pfEl("ul", "fd-changes");
+      for (const c of r.many.slice(0, 3)) list.append(pfEl("li", "", c.text));
+      if (r.many.length > 3) list.append(pfEl("li", "fd-more-line", `and ${r.many.length - 3} more`));
       text.insertBefore(list, meta);
     }
-    const swatch = fdEl("button", "fd-board");
+    const swatch = pfEl("button", "fd-board");
     swatch.type = "button";
     swatch.title = "Open the board";
     swatch.style.background = typeof bdBg === "function" ? bdBg(r.bg) : "";
-    swatch.append(fdEl("span", "", r.title));
+    swatch.append(pfEl("span", "", r.title));
     swatch.onclick = () => fdOpenBoard(r.id);
     row.append(swatch);
   } else if (r.kind === "joined") {
@@ -401,19 +395,19 @@ function fdWhen(at) {
 }
 
 function fdThumb(src, seconds, title, onclick, play, cls = "") {
-  const b = fdEl("button", "fd-thumb" + (cls ? " " + cls : ""));
+  const b = pfEl("button", "fd-thumb" + (cls ? " " + cls : ""));
   b.type = "button";
   b.title = title;
   if (src) {
-    const img = fdEl("img");
+    const img = pfEl("img");
     img.alt = "";
     img.loading = "lazy";
     img.src = src;
     img.onerror = () => img.remove();
     b.append(img);
   }
-  if (seconds) b.append(fdEl("i", "fd-len", clock(seconds, false)));
-  if (play) b.append(Object.assign(fdEl("span", "fd-thumb-play"), { innerHTML: SFX_ICONS.play }));
+  if (seconds) b.append(pfEl("i", "fd-len", clock(seconds, false)));
+  if (play) b.append(Object.assign(pfEl("span", "fd-thumb-play"), { innerHTML: SFX_ICONS.play }));
   b.onclick = onclick;
   return b;
 }
