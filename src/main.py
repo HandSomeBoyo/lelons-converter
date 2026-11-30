@@ -947,6 +947,24 @@ class Handler(BaseHTTPRequestHandler):
                     data.get("title"), data.get("gameId"), tags if isinstance(tags, list) else None)})
             elif action == "twitch-signout":
                 streamlive.twitch().sign_out()
+            elif action == "tw-stats":  # (3.6.0) Live > Twitch stats
+                channel = streamlive.config()["twitch"]
+                days = max(1, min(365, int(data.get("days") or 30)))
+                if not channel:
+                    return self.send_json({"ok": True, "channel": ""})
+                try:
+                    stats = streamlive.twitch().stats_page(channel, days)
+                except streamtwitch.SignedOut as e:
+                    stats = {"signedIn": False, "error": str(e)}
+                except streamtwitch.Error as e:
+                    return self.send_json({"ok": False, "error": str(e)})
+                since = time.time() - days * 86400
+                past = [p for p in streamlive.streams() if p["start"] >= since]
+                return self.send_json({"ok": True, "channel": channel, "days": days, "stats": stats, "streams": past,
+                                       "totals": {"streams": len(past), "minutes": sum(p["minutes"] for p in past),
+                                                  "average": round(sum(p["average"] for p in past) / len(past)) if past else None,
+                                                  "peak": max((p["peak"] for p in past), default=None),
+                                                  "hoursWatched": round(sum(p["hoursWatched"] for p in past), 1)}})
             elif action == "home":  # (3.0) the Your Twitch widget on Home: no channel set up, nothing is started
                 channel = streamlive.config()["twitch"]
                 if not channel:

@@ -3,7 +3,8 @@
 
 const CHANGES = [
   { version: "3.6.0", items: [
-    "Home: Your Twitch now shows your channel's stats, like your followers (and how many came this week), subscribers, average viewers, how much you streamed this month and your latest streams.",
+    "Live: new Twitch stats page. See your followers over time, subscribers, average viewers, how long you streamed, all your past streams and your top clips, for 7, 30 or 90 days.",
+    "Home: Your Twitch now shows your followers (and how many came this week), subscribers, average viewers and your latest streams. Click it to open Twitch stats.",
     "Home: once you've signed in with Twitch on the Live page, Your Twitch is added to Home by itself. Don't want it? Remove it in Customize and it stays gone.",
   ] },
   { version: "3.5.1", items: [

@@ -733,8 +733,8 @@ async function hwDrawTwitch() {
   const open = (url) => api("/api/games-open", { url }).catch(() => {});
   const head = hwEl("button", "hw-tw-head");
   head.type = "button";
-  head.title = "Open your channel on Twitch";
-  head.onclick = () => open("https://www.twitch.tv/" + hwTw.channel);
+  head.title = "See all your Twitch stats";
+  head.onclick = () => showTab("lvtwitch");
   const text = hwEl("span", "hw-row-text");
   text.append(hwEl("b", "", st.name || hwTw.channel), hwEl("small", "", live ? (st.title || t.title || "Live now")
     : st.partner === "partner" ? "Twitch Partner" : st.partner === "affiliate" ? "Twitch Affiliate" : "Offline"));
@@ -781,7 +781,7 @@ async function hwDrawTwitch() {
   if (followers == null && !hwTw.signedIn) out.push(hwEl("p", "home-muted hw-note", "Sign in with Twitch on the Live page to see your followers."));
   setChildren(box, out);
 }
-$("hwTwOpen").addEventListener("click", () => showTab("live"));
+$("hwTwOpen").addEventListener("click", () => showTab("lvtwitch"));
 
 // ---- crew this week: the crew's channels by subscribers gained in 7 days
 

@@ -10136,3 +10136,36 @@ html.side-small .mv-side-btn .mv-side-state { display: none; }
 .lv-wsteps span:not(.lv-step-n) { color: var(--muted); font-size: 13px; }
 .lv-set > .lv-more-box > summary { margin-top: 0; }
 .lvp-msg .link { margin-top: 10px; display: inline-block; }
+
+/* 3.6.0: Live > Twitch stats */
+.lts-head { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+.lts-head .sp { flex: 1; }
+.lts-who { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 14px; min-width: 0; }
+.lts-who .hw-tw-face { width: 56px; height: 56px; font-size: 20px; }
+.lts-who b { display: block; font: 700 26px/1.15 var(--head); letter-spacing: -.02em; }
+.lts-who small { display: block; color: var(--muted); font-size: 13px; margin-top: 3px; }
+.lts-live { margin: -6px 0 14px; }
+.lts-nums { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin-bottom: 16px; }
+.lv-num i.lts-plain { color: var(--muted); }
+.lts-chart-card { margin-bottom: 16px; }
+.lts-chart { position: relative; }
+.lts-stream { display: flex; align-items: center; gap: 12px; padding: 8px 0; min-width: 0; }
+.lts-stream + .lts-stream { border-top: 1px solid color-mix(in srgb, var(--text) 7%, transparent); }
+.lts-thumb { all: unset; flex: none; cursor: pointer; width: 112px; aspect-ratio: 16 / 9; border-radius: var(--r-sm); overflow: hidden; background: var(--panel2); }
+.lts-thumb:disabled { cursor: default; }
+.lts-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .3s ease; }
+.lts-thumb:not(:disabled):hover img { transform: scale(1.05); }
+.lts-stream-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.lts-stream-text b { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lts-stream-text small { font-size: 12px; color: var(--muted); }
+.lts-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.lts-chips span { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--panel2); color: var(--muted); }
+.lts-chips span.up { color: var(--green); background: color-mix(in srgb, var(--green) 14%, transparent); }
+.lts-more { flex: none; font-size: 12.5px; }
+.lts-clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+.lts-empty { display: flex; align-items: center; gap: 14px; }
+.lts-empty .hw-tw-logo { width: 28px; height: 28px; border-radius: 7px; flex: none; }
+.lts-empty p { flex: 1; margin: 0; display: flex; flex-direction: column; gap: 3px; }
+.lts-empty p span { color: var(--muted); font-size: 13px; }
+.lts-foot { margin-top: 14px; font-size: 12px; }
+.lts-clips .hw-tw-vod small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
