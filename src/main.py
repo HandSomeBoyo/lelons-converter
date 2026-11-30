@@ -1061,6 +1061,22 @@ class Handler(BaseHTTPRequestHandler):
                 import streamoverlay
                 streamoverlay.set_chat_prefs(data)
                 return self.send_json({"ok": True, "chat": streamoverlay.chat_status()})
+            elif action == "gamechat":  # (3.6.0) your chat over the game you're playing (on your screen only)
+                import streamoverlay
+                if "size" in data or "fade" in data:
+                    streamoverlay.set_game_prefs(data)
+                ok = True
+                if "on" in data or "move" in data:
+                    on = data.get("on")
+                    port = streamoverlay.start() if on else 0
+                    if on and not port:
+                        return self.send_json({"ok": False, "error": "VaultHub couldn't open the chat page. Close other programs using ports 17771-17780."})
+                    ok = appwindow.game_chat(f"http://127.0.0.1:{port}/chat?game=1", os.path.join(settings.DATA_DIR, "webview"), WINDOW_ICON,
+                                             on=None if on is None else bool(on), move=None if "move" not in data else bool(data.get("move")),
+                                             placement=settings.load().get("lv_gamechat_at"),
+                                             on_closed=lambda at: at and settings.save(lv_gamechat_at=at))
+                return self.send_json({"ok": ok, "error": "" if ok else "The chat over your game needs the app's own window.",
+                                       **appwindow.game_chat_state(), "look": streamoverlay.game_prefs()})
             elif action == "chat-ov-obs":
                 import streamoverlay
                 try:

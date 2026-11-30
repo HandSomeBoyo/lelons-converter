@@ -21,6 +21,8 @@
   .tag.host { background: #e5484d; } .tag.mod { background: #30a46c; } .tag.vip { background: #d6409f; } .tag.sub { background: #8e4ec6; }
   .m img { height: 1.5em; vertical-align: -.4em; margin: 0 1px; }
   .m.me .t { font-style: italic; }
+  /* (3.6.0) over a game: a bit more solid so it's easy to read on anything */
+  .game body.box .m { background: rgba(14, 14, 18, .8); box-shadow: 0 2px 10px rgba(0, 0, 0, .25); }
   @keyframes in { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
   @keyframes out { to { opacity: 0; transform: translateY(-6px); } }
 </style>
@@ -29,6 +31,9 @@
 <div id="list"></div>
 <script>
 const demo = /[?&]demo=1/.test(location.search);
+// (3.6.0) ?game=1: the chat over your game, on your own screen (its own size and fade settings)
+const game = /[?&]game=1/.test(location.search);
+if (game) document.documentElement.classList.add("game");
 const list = document.getElementById("list");
 let since = -1, look = {};
 const TAGS = { host: "HOST", mod: "MOD", vip: "VIP", sub: "SUB" };
@@ -74,7 +79,7 @@ function removeGone(removed) {
 
 async function poll() {
   try {
-    const res = await (await fetch("/chat/feed?since=" + Math.max(0, since), { cache: "no-store" })).json();
+    const res = await (await fetch("/chat/feed?since=" + Math.max(0, since) + (game ? "&game=1" : ""), { cache: "no-store" })).json();
     setLook(res.look);
     if (res.seq < since) since = 0;  // VaultHub was opened again
     if (since >= 0) for (const m of res.msgs || []) add(m);

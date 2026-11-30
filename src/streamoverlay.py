@@ -364,7 +364,7 @@ class _Handler(BaseHTTPRequestHandler):
                     return self._send(f.read(), "text/html; charset=utf-8")
             if path == "/chat/feed":
                 m = re.search(r"(?:^|&)since=(\d+)", query)
-                return self._send(json.dumps(chat_feed(int(m.group(1)) if m else 0)).encode(), "application/json")
+                return self._send(json.dumps(chat_feed(int(m.group(1)) if m else 0, "game=1" in query)).encode(), "application/json")
             if path == "/alerts/feed":
                 m = re.search(r"(?:^|&)since=(\d+)", query)
                 return self._send(json.dumps(feed(int(m.group(1)) if m else 0)).encode(), "application/json")
@@ -482,10 +482,39 @@ def set_chat_prefs(data):
     return p
 
 
-def chat_feed(since):
+GAME_DEFAULTS = {"size": "m", "fade": 30, "box": True}
+
+
+def game_prefs():
+    """(3.6.0) The chat over your game (on your own screen): its own size, and messages go after a while."""
+    saved = settings.load().get("lv_gamechat")
+    saved = saved if isinstance(saved, dict) else {}
+    out = {k: saved.get(k, v) for k, v in GAME_DEFAULTS.items()}
+    out["size"] = out["size"] if out["size"] in ("s", "m", "l") else "m"
+    out["fade"] = out["fade"] if out["fade"] in (0, 15, 30, 60) else 30
+    out["box"] = True
+    return out
+
+
+def set_game_prefs(data):
+    p = game_prefs()
+    if data.get("size") in ("s", "m", "l"):
+        p["size"] = data["size"]
+    try:
+        f = int(data.get("fade", p["fade"]))
+        p["fade"] = f if f in (0, 15, 30, 60) else p["fade"]
+    except (TypeError, ValueError):
+        pass
+    settings.save(lv_gamechat=p)
+    return p
+
+
+def chat_feed(since, game=False):
     global _chat_seen
-    _chat_seen = time.time()
     import streamlive
+    if game:  # the chat over your game doesn't count as OBS showing it
+        return {"ok": True, **streamlive.chat_since(since), "look": game_prefs()}
+    _chat_seen = time.time()
     return {"ok": True, **streamlive.chat_since(since), "look": chat_prefs()}
 
 

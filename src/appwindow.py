@@ -36,7 +36,10 @@ WM_HOTKEYS = WM_APP + 6  # "use these keys", from another thread (the Live sound
 WM_POPSET = WM_APP + 7  # the pop-out chat: on top or not, how see-through
 WM_HIDE = WM_APP + 8  # (2.36.0) "hide to the tray": the window goes, the app keeps running
 WM_BUBBLE = WM_APP + 9  # (3.2.0) MyVault's login pop-up: show (wparam 1) or hide it, from another thread
+WM_GAMESET = WM_APP + 10  # (3.6.0) the chat over your game: moving it or not, from another thread
 WM_HOTKEY = 0x0312
+GAME_KEY = 0xBF01  # (3.6.0) Ctrl+Shift+C: show or hide the chat over your game
+GAME_BAR = 30  # (3.6.0) the "drag me" bar at the top while you move the chat over your game
 NIN_BALLOONUSERCLICK = 0x0405
 
 _lock = threading.Lock()
@@ -49,6 +52,8 @@ _dark = True  # a dark title bar (the theme)
 _engines = {}  # data folder -> hidden window: the Remote desktop's screen sender (2.37.0), a call's extra screen (3.0.1)
 _args_lock = threading.Lock()
 _popup = None  # (3.4.0) the Clips page's "Clipped!" pop-up (on top of everything, even a game)
+_game = None  # (3.6.0) the chat over your game (see-through, clicks go to the game), if it's open
+_game_key_taken = False
 _bubble = None  # (3.2.0) MyVault's login pop-up window (made the first time it's needed, then kept hidden)
 _close_guard = None  # (2.36.0) a function: a reason not to close right away (you're multistreaming), or ""
 
@@ -338,6 +343,42 @@ def popout(url, data_folder, icon, on_top=True, see=100, close=False, on_closed=
     return pop.ok
 
 
+def game_chat(url, data_folder, icon, on=None, move=None, placement=None, on_closed=None):
+    """(3.6.0) Your chat over the game you're playing: no window around it, see-through, always on top,
+    and your mouse clicks go straight through to the game. move=True lets you drag and size it
+    (then it gets a dark background and a bar to grab), move=False locks it again.
+    on=False closes it. Returns False when there's no window of our own."""
+    global _game
+    if not available():
+        return False
+    with _lock:
+        g = _game if _game and _game.alive else None
+        if on is False:
+            if g:
+                g.cancel()
+            return True
+        if g:
+            if move is not None:
+                g.game_move = bool(move)
+                g.user32.PostMessageW(g.hwnd, WM_GAMESET, 0, 0)
+            return True
+        if on is None:
+            return True
+        g = _game = Window(url, data_folder, icon, on_closed or (lambda placement: None), placement,
+                           popout=True, game=True)
+        g.game_move = bool(move)
+    g.thread.start()
+    if not g.started.wait(30):
+        g.cancel()
+        return False
+    return g.ok
+
+
+def game_chat_state():
+    g = _game if _game and _game.alive else None
+    return {"on": bool(g), "move": bool(g and g.game_move), "shown": bool(g and g.game_shown), "keyTaken": _game_key_taken}
+
+
 def bubble(url, data_folder, icon, show, near=None, height=None):
     """(3.2.0) MyVault's small login pop-up in the corner of the screen the login window is on. It's on top
     of everything, has no title bar and isn't in the taskbar. near: the login window's (left, top, right,
@@ -464,13 +505,14 @@ def _window_procedure(hwnd, message, wparam, lparam):
 
 class Window:
     def __init__(self, url, data_folder, icon, on_closed, placement=None, popout=False, on_top=False, see=100,
-                 hidden=False, browser_args="", bubble=False):
+                 hidden=False, browser_args="", bubble=False, game=False):
         self.url, self.data_folder, self.icon, self.on_closed = url, data_folder, icon, on_closed
         self.hidden, self.browser_args = hidden, browser_args  # (2.37.0) the Remote desktop's screen sender
         self.popout, self.pop_on_top, self.pop_see = popout, on_top, max(30, min(100, int(see or 100)))
         self.placement = placement
         self.bubble, self.bubble_near, self.bubble_h = bubble, None, 230  # (3.2.0) MyVault's login pop-up
         self.popup = False  # (3.4.0) a bubble that's the Clips page's "Clipped!" pop-up instead
+        self.game, self.game_move, self.game_shown = game, False, True  # (3.6.0) the chat over your game
         self.cancelled = False
         self.webview = None
         self.hwnd = None
@@ -583,10 +625,14 @@ class Window:
         self.small_icon = small
         user32.RegisterClassExW(ctypes.byref(cls))  # fails harmlessly when already registered
 
-        width, height = (int(n * scale) for n in ((360, 230) if self.bubble else (360, 560) if self.popout else SIZE))
+        width, height = (int(n * scale) for n in ((360, 230) if self.bubble else (380, 440) if self.game else (360, 560) if self.popout else SIZE))
         self.scale = scale
         self.closed_at = None
-        if self.bubble:  # no title bar, not in the taskbar, on top, and clicking it doesn't take the keyboard
+        x = y = -0x80000000  # CW_USEDEFAULT: Windows picks the spot
+        if self.game:  # on top, not in the taskbar, never takes the keyboard, see-through and clicks go through
+            ex, style = 0x8 | 0x80 | 0x08000000 | 0x80000 | 0x20, 0x80000000 | 0x02000000  # +LAYERED|TRANSPARENT; POPUP
+            x, y = int(24 * scale), max(0, (user32.GetSystemMetrics(1) - height) // 3)  # left side, a bit above the middle
+        elif self.bubble:  # no title bar, not in the taskbar, on top, and clicking it doesn't take the keyboard
             ex, style = 0x8 | 0x80 | 0x08000000, 0x80000000 | 0x02000000  # TOPMOST|TOOLWINDOW|NOACTIVATE; POPUP|CLIPCHILDREN
         else:
             ex, style = (0x8 if self.popout and self.pop_on_top else 0), 0x00CF0000 | 0x02000000
@@ -594,12 +640,14 @@ class Window:
                                            "LelonsConverterWindow", TITLE + (" clipped" if self.popup else " login" if self.bubble else " chat" if self.popout else ""), style,
                                            # WS_OVERLAPPEDWINDOW, and WS_CLIPCHILDREN so the window
                                            # doesn't paint its background over the page
-                                           -0x80000000, -0x80000000, width, height,  # CW_USEDEFAULT: Windows picks the spot
+                                           x, y, width, height,
                                            None, None, instance, None)
         if not self.hwnd:
             raise OSError("no window")
         _windows[self.hwnd] = self
-        if self.bubble:
+        if self.game:
+            self._game_look(self.hwnd)
+        if self.bubble or self.game:
             try:  # Windows 11: rounded corners
                 corner = ctypes.c_int(2)  # DWMWCP_ROUND
                 ctypes.windll.dwmapi.DwmSetWindowAttribute(wintypes.HWND(self.hwnd), 33, ctypes.byref(corner), 4)
@@ -667,7 +715,8 @@ class Window:
         if _method(controller, 0, ctypes.POINTER(GUID), ctypes.POINTER(ctypes.c_void_p))(
                 ctypes.byref(iid), ctypes.byref(controller2)) == S_OK and controller2.value:
             r, g, b = BACKGROUND
-            _method(controller2.value, 27, Color)(Color(255, r, g, b))
+            # (3.6.0) The chat over your game has no background at all: you see the game behind it.
+            _method(controller2.value, 27, Color)(Color(0, 0, 0, 0) if self.game else Color(255, r, g, b))
             _method(controller2.value, 2)()
 
         settings = ctypes.c_void_p()
@@ -700,13 +749,17 @@ class Window:
         self._fit()
         self._zoom()
         _method(self.webview, 5, wintypes.LPCWSTR)(self.url)  # Navigate
-        if not self.hidden:
+        if self.game:
+            self.user32.ShowWindow(self.hwnd, 4)  # SW_SHOWNOACTIVATE: your game keeps the keyboard
+        elif not self.hidden:
             self.user32.ShowWindow(self.hwnd, 3 if self.maximized else 1)  # SW_SHOWMAXIMIZED / SW_SHOWNORMAL
             self.user32.SetForegroundWindow(self.hwnd)
         _method(controller, 4, wintypes.BOOL)(True)  # put_IsVisible
         _method(controller, 12, ctypes.c_int)(0)  # MoveFocus: typing goes to the page
         self.ok = self.alive = True
-        if self.popout and not self.bubble:
+        if self.game:
+            self._game_start(self.hwnd)
+        elif self.popout and not self.bubble:
             self._pop_style(self.hwnd)
         elif _hotkeys and not self.hidden:
             self._use_hotkeys(self.hwnd)
@@ -906,10 +959,139 @@ class Window:
         if self.webview:
             _method(self.webview, 33, wintypes.LPCWSTR)("bubble:show")  # PostWebMessageAsString
 
+    # ---- (3.6.0) the chat over your game
+
+    def _game_look(self, hwnd):
+        """See-through where the page draws nothing (the game shows through), or, while you move it,
+        a dark rounded box with a bar to grab."""
+        user32 = ctypes.windll.user32
+        user32.SetLayeredWindowAttributes.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_ubyte, wintypes.DWORD]
+        user32.SetLayeredWindowAttributes(hwnd, 0, 255, 0x2)  # LWA_ALPHA, fully drawn (the see-through comes from below)
+
+        class BLURBEHIND(ctypes.Structure):
+            _fields_ = [("dwFlags", wintypes.DWORD), ("fEnable", wintypes.BOOL), ("hRgnBlur", wintypes.HANDLE),
+                        ("fTransitionOnMaximized", wintypes.BOOL)]
+        try:
+            gdi32 = ctypes.windll.gdi32
+            gdi32.CreateRectRgn.restype = wintypes.HANDLE
+            region = gdi32.CreateRectRgn(0, 0, -1, -1)  # an empty region: no blur, just per-pixel see-through
+            blur = BLURBEHIND(0x1 | 0x2, not self.game_move, region, False)  # DWM_BB_ENABLE | DWM_BB_BLURREGION
+            ctypes.windll.dwmapi.DwmEnableBlurBehindWindow(wintypes.HWND(hwnd), ctypes.byref(blur))
+            gdi32.DeleteObject.argtypes = [wintypes.HANDLE]
+            gdi32.DeleteObject(region)
+        except (AttributeError, OSError):
+            pass
+
+    def _game_start(self, hwnd):
+        global _game_key_taken
+        user32 = ctypes.windll.user32
+        user32.RegisterHotKey.argtypes = [wintypes.HWND, ctypes.c_int, wintypes.UINT, wintypes.UINT]
+        _game_key_taken = not user32.RegisterHotKey(hwnd, GAME_KEY, 0x2 | 0x4 | 0x4000, 0x43)  # Ctrl+Shift+C
+        user32.SetTimer.argtypes = [wintypes.HWND, ctypes.c_size_t, wintypes.UINT, ctypes.c_void_p]
+        user32.SetTimer(hwnd, 1, 2000, None)  # a game going fullscreen can push it down: put it back on top
+        self._game_set(hwnd)
+
+    def _game_set(self, hwnd):
+        user32 = ctypes.windll.user32
+        get = getattr(user32, "GetWindowLongPtrW", user32.GetWindowLongW)
+        put = getattr(user32, "SetWindowLongPtrW", user32.SetWindowLongW)
+        get.restype = put.restype = ctypes.c_ssize_t
+        get.argtypes = [wintypes.HWND, ctypes.c_int]
+        put.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t]
+        style = get(hwnd, -20)  # GWL_EXSTYLE
+        put(hwnd, -20, (style & ~0x20) if self.game_move else (style | 0x20))  # WS_EX_TRANSPARENT: clicks go through
+        self._game_look(hwnd)
+        self._fit()
+        user32.InvalidateRect.argtypes = [wintypes.HWND, ctypes.c_void_p, wintypes.BOOL]
+        user32.InvalidateRect(hwnd, None, True)
+        self._game_top(hwnd)
+
+    def _game_top(self, hwnd):
+        user32 = ctypes.windll.user32
+        user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT]
+        user32.SetWindowPos(hwnd, wintypes.HWND(-1), 0, 0, 0, 0, 0x1 | 0x2 | 0x10)  # TOPMOST; NOSIZE|NOMOVE|NOACTIVATE
+
+    def _game_done_rect(self, w):
+        s = self.scale
+        return (w - int(76 * s), int(5 * s), w - int(8 * s), int((GAME_BAR - 5) * s))
+
+    def _game_paint(self, hwnd):
+        user32, gdi32 = ctypes.windll.user32, ctypes.windll.gdi32
+
+        class PAINTSTRUCT(ctypes.Structure):
+            _fields_ = [("hdc", wintypes.HDC), ("fErase", wintypes.BOOL), ("rcPaint", wintypes.RECT),
+                        ("fRestore", wintypes.BOOL), ("fIncUpdate", wintypes.BOOL), ("rgbReserved", ctypes.c_byte * 32)]
+        ps = PAINTSTRUCT()
+        user32.BeginPaint.restype = wintypes.HDC
+        user32.BeginPaint.argtypes = [wintypes.HWND, ctypes.POINTER(PAINTSTRUCT)]
+        user32.EndPaint.argtypes = [wintypes.HWND, ctypes.POINTER(PAINTSTRUCT)]
+        user32.FillRect.argtypes = [wintypes.HDC, ctypes.POINTER(wintypes.RECT), wintypes.HANDLE]
+        gdi32.CreateSolidBrush.restype = wintypes.HANDLE
+        gdi32.DeleteObject.argtypes = [wintypes.HANDLE]
+        hdc = user32.BeginPaint(hwnd, ctypes.byref(ps))
+        rect = wintypes.RECT()
+        user32.GetClientRect(hwnd, ctypes.byref(rect))
+        # Not moving: black, which is see-through here. Moving: a dark box with a bar to grab.
+        back = gdi32.CreateSolidBrush(0x00221c1a if self.game_move else 0)
+        user32.FillRect(hdc, ctypes.byref(rect), back)
+        gdi32.DeleteObject(back)
+        if self.game_move:
+            s = self.scale
+            bar = wintypes.RECT(0, 0, rect.right, int(GAME_BAR * s))
+            brush = gdi32.CreateSolidBrush(0x00302826)
+            user32.FillRect(hdc, ctypes.byref(bar), brush)
+            gdi32.DeleteObject(brush)
+            l, t, r, b = self._game_done_rect(rect.right)
+            done = wintypes.RECT(l, t, r, b)
+            yellow = gdi32.CreateSolidBrush(0x0032d2ff)  # the app's yellow (BGR)
+            user32.FillRect(hdc, ctypes.byref(done), yellow)
+            gdi32.DeleteObject(yellow)
+            gdi32.CreateFontW.restype = wintypes.HANDLE
+            font = gdi32.CreateFontW(-int(13 * s), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI")
+            gdi32.SelectObject.restype = wintypes.HANDLE
+            gdi32.SelectObject.argtypes = [wintypes.HDC, wintypes.HANDLE]
+            old = gdi32.SelectObject(hdc, font)
+            gdi32.SetBkMode(hdc, 1)  # TRANSPARENT
+            user32.DrawTextW.argtypes = [wintypes.HDC, wintypes.LPCWSTR, ctypes.c_int, ctypes.POINTER(wintypes.RECT), wintypes.UINT]
+            gdi32.SetTextColor(hdc, 0x00d8d8d8)
+            text = wintypes.RECT(int(12 * s), 0, l - int(8 * s), int(GAME_BAR * s))
+            user32.DrawTextW(hdc, "Drag to move, edges to size", -1, ctypes.byref(text), 0x20 | 0x4 | 0x8000)  # SINGLELINE|VCENTER|END_ELLIPSIS
+            gdi32.SetTextColor(hdc, 0x00141414)
+            user32.DrawTextW(hdc, "Done", -1, ctypes.byref(done), 0x20 | 0x4 | 0x1)  # SINGLELINE|VCENTER|CENTER
+            gdi32.SelectObject(hdc, old)
+            gdi32.DeleteObject(font)
+        user32.EndPaint(hwnd, ctypes.byref(ps))
+
+    def _game_hit(self, hwnd, lparam):
+        """While you move it: the bar drags it, the edges size it, Done locks it again."""
+        if not self.game_move:
+            return 0  # HTNOWHERE (clicks go through anyway)
+        x, y = ctypes.c_short(lparam & 0xFFFF).value, ctypes.c_short((lparam >> 16) & 0xFFFF).value
+        rect = wintypes.RECT()
+        self.user32.GetWindowRect(hwnd, ctypes.byref(rect))
+        x, y = x - rect.left, y - rect.top
+        w, h, e = rect.right - rect.left, rect.bottom - rect.top, int(8 * self.scale)
+        left, right, top, bottom = x < e, x >= w - e, y < e, y >= h - e
+        if top and left: return 13  # HTTOPLEFT
+        if top and right: return 14  # HTTOPRIGHT
+        if bottom and left: return 16  # HTBOTTOMLEFT
+        if bottom and right: return 17  # HTBOTTOMRIGHT
+        if left: return 10  # HTLEFT
+        if right: return 11  # HTRIGHT
+        if top: return 12  # HTTOP
+        if bottom: return 15  # HTBOTTOM
+        l, t, r, b = self._game_done_rect(w)
+        if l <= x < r and t <= y < b:
+            return 1  # HTCLIENT: the Done button
+        return 2  # HTCAPTION: drag
+
     def _fit(self):
         if self.controller:
             rect = wintypes.RECT()
             self.user32.GetClientRect(self.hwnd, ctypes.byref(rect))
+            if self.game and self.game_move:  # room for the bar and the edges you grab (the window draws those)
+                e = int(8 * self.scale)
+                rect = wintypes.RECT(e, int(GAME_BAR * self.scale), max(e + 1, rect.right - e), max(int(GAME_BAR * self.scale) + 1, rect.bottom - e))
             _method(self.controller, 6, wintypes.RECT)(rect)  # put_Bounds
 
     def _message(self, hwnd, message, wparam, lparam):
@@ -969,6 +1151,43 @@ class Window:
         elif message == WM_HOTKEYS:
             self._use_hotkeys(hwnd)
             return 0
+        elif message == WM_HOTKEY and self.game:
+            if wparam == GAME_KEY:  # Ctrl+Shift+C: hide it or show it again
+                self.game_shown = not self.game_shown
+                self.user32.ShowWindow(hwnd, 4 if self.game_shown else 0)  # SW_SHOWNOACTIVATE / SW_HIDE
+            return 0
+        elif self.game and message == WM_GAMESET:
+            self._game_set(hwnd)
+            return 0
+        elif self.game and message == 0x0084:  # WM_NCHITTEST
+            return self._game_hit(hwnd, lparam)
+        elif self.game and message == 0x000F:  # WM_PAINT
+            self._game_paint(hwnd)
+            return 0
+        elif self.game and message == 0x0014:  # WM_ERASEBKGND: WM_PAINT does it
+            return 1
+        elif self.game and message == 0x0113:  # WM_TIMER
+            if not self.game_move:
+                self._game_top(hwnd)
+            return 0
+        elif self.game and message == 0x0202:  # WM_LBUTTONUP: on Done
+            rect = wintypes.RECT()
+            self.user32.GetClientRect(hwnd, ctypes.byref(rect))
+            l, t, r, b = self._game_done_rect(rect.right)
+            x, y = ctypes.c_short(lparam & 0xFFFF).value, ctypes.c_short((lparam >> 16) & 0xFFFF).value
+            if self.game_move and l <= x < r and t <= y < b:
+                self.game_move = False
+                self._game_set(hwnd)
+            return 0
+        elif self.game and message == 0x0232:  # WM_EXITSIZEMOVE: remember where you put it
+            self._remember_placement(hwnd)
+            try:
+                self.on_closed(self.closed_at)
+            except Exception:  # noqa: BLE001
+                pass
+            return 0
+        elif self.game and message == 0x0021:  # WM_MOUSEACTIVATE: never take the keyboard from the game
+            return 3  # MA_NOACTIVATE
         elif message == WM_HOTKEY:
             if self.webview:
                 _method(self.webview, 33, wintypes.LPCWSTR)("hotkey:%d" % wparam)  # PostWebMessageAsString

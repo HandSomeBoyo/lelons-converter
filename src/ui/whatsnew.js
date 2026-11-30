@@ -2,6 +2,10 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.6.0", items: [
+    "Live: new Chat over game. Your Twitch chat shows right on top of the game you're playing, so you never miss a message. It's see-through and your clicks go straight to the game. Turn it on with the Chat over game button at the top of the Live page.",
+    "Press Ctrl+Shift+C to hide it or show it again, even in a game. Pick the size, how long messages stay, and drag it where you want it.",
+  ] },
   { version: "3.5.1", items: [
     "Clips: fixed clips coming out empty (0:00, no picture). If a game stops the recording, VaultHub now starts it again by itself, and it never saves an empty clip.",
     "Clips and Live: the right game is named now. The game you're playing wins over other programs, like Wallpaper Engine.",
