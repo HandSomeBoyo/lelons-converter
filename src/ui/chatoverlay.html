@@ -14,7 +14,8 @@
   .m { align-self: flex-start; max-width: 100%; box-sizing: border-box; font-size: var(--fs); line-height: 1.35; font-weight: 550; overflow-wrap: anywhere; padding: 6px 11px; border-radius: 12px;
     text-shadow: 0 1px 2px rgba(0, 0, 0, .9), 0 0 6px rgba(0, 0, 0, .6); animation: in .35s cubic-bezier(.2, 1.2, .4, 1) both; }
   body.box .m { background: rgba(14, 14, 18, .72); text-shadow: none; }
-  .m.out { animation: out 1.2s ease both; }
+  /* (3.6.3) a calm fade: only the see-through changes (no blur, no jump), slow at the end */
+  .m.out { animation: none; opacity: 0; transform: translateY(-3px); transition: opacity 1.6s cubic-bezier(.4, 0, .2, 1), transform 1.6s cubic-bezier(.4, 0, .2, 1); will-change: opacity; }
   .m b { font-weight: 800; }
   .m .tag { display: inline-block; font-size: .62em; font-weight: 800; letter-spacing: .04em; padding: 2px 5px; border-radius: 5px; margin-right: 5px;
     vertical-align: .15em; background: rgba(255, 255, 255, .16); text-shadow: none; }
@@ -27,7 +28,6 @@
   body:not(.box) .m.alert { background: rgba(14, 14, 18, .55); }
   .game body.box.soft .m { background: rgba(14, 14, 18, .42); box-shadow: none; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); }
   @keyframes in { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
-  @keyframes out { to { opacity: 0; transform: translateY(-4px); filter: blur(1px); } }
 </style>
 </head>
 <body class="box">
@@ -70,7 +70,7 @@ function add(m) {
   requestAnimationFrame(() => {
     for (const x of [...list.children]) if (x.getBoundingClientRect().bottom < 0) x.remove();
   });
-  if (look.fade) setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 1200); }, look.fade * 1000);
+  if (look.fade) setTimeout(() => { lvFade(el); }, look.fade * 1000);
 }
 
 // (3.6.0) Over your game: follows, subs, raids... show as a line in the chat, so you notice them mid-game.
@@ -84,7 +84,17 @@ function addAlert(a) {
   el.innerHTML = `<span class="em">${esc(a.emoji)}</span>${words}`;
   list.append(el);
   while (list.children.length > 30) list.firstElementChild.remove();
-  if (look.fade) setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 1200); }, Math.max(look.fade, 30) * 1000);
+  if (look.fade) setTimeout(() => { lvFade(el); }, Math.max(look.fade, 30) * 1000);
+}
+
+// (3.6.3) Start from where it is now (fully shown), then let the transition fade it out smoothly
+function lvFade(el) {
+  el.style.opacity = getComputedStyle(el).opacity;
+  el.style.animation = "none";
+  void el.offsetWidth;
+  el.style.opacity = "";
+  el.classList.add("out");
+  setTimeout(() => el.remove(), 1700);
 }
 
 function removeGone(removed) {

@@ -647,7 +647,12 @@ class Window:
         _windows[self.hwnd] = self
         if self.game:
             self._game_look(self.hwnd)
-        if self.bubble or self.game:
+            try:  # (3.6.3) Windows 11 draws a thin outline around windows: none on the chat overlay
+                none = ctypes.c_uint(0xFFFFFFFE)  # DWMWA_COLOR_NONE
+                ctypes.windll.dwmapi.DwmSetWindowAttribute(wintypes.HWND(self.hwnd), 34, ctypes.byref(none), 4)  # DWMWA_BORDER_COLOR
+            except (AttributeError, OSError):
+                pass
+        if self.bubble:
             try:  # Windows 11: rounded corners
                 corner = ctypes.c_int(2)  # DWMWCP_ROUND
                 ctypes.windll.dwmapi.DwmSetWindowAttribute(wintypes.HWND(self.hwnd), 33, ctypes.byref(corner), 4)
