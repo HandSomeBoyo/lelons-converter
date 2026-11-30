@@ -2,6 +2,11 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.6.1", items: [
+    "Playing a song in the Library uses a lot less CPU now. The player bar no longer redraws 60 times a second.",
+    "On PCs without a real graphics card (like a virtual PC), VaultHub turns off the see-through blur so it stays light. Everything else looks the same.",
+    "Home, MyVault and Clips stop checking for updates while you're on another page or the app is minimized.",
+  ] },
   { version: "3.6.0", items: [
     "Live: new Chat overlay. Your Twitch chat shows right on top of your game, see-through, and your clicks go straight to the game. Turn it on at the top of the Live page, and press Ctrl+Shift+C to hide or show it.",
     "Chat overlay and the chat on your stream in OBS: type how many seconds messages stay, and they fade out smoothly after that.",
