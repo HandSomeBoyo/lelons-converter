@@ -21,6 +21,24 @@ function savePref(key, value) {
 function sideSmallNow() { return loadPref("sideSmall") === true || innerWidth <= 900; }
 document.documentElement.classList.toggle("side-small", sideSmallNow());
 
+// No real graphics card (a virtual PC, or Hardware acceleration off): the glass blur and the looping
+// animations are drawn by the CPU there, so the app uses flat panels instead. Real PCs keep the look.
+(function () {
+  let soft = false;
+  try {
+    const gl = document.createElement("canvas").getContext("webgl", { failIfMajorPerformanceCaveat: true });
+    if (!gl) soft = true;
+    else {
+      const info = gl.getExtension("WEBGL_debug_renderer_info");
+      const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
+      if (/swiftshader|basic render|llvmpipe|softpipe|software/i.test(name)) soft = true;
+      const lose = gl.getExtension("WEBGL_lose_context");
+      if (lose) lose.loseContext();
+    }
+  } catch (e) { /* keep the guess */ }
+  document.documentElement.classList.toggle("no-gpu", soft);
+})();
+
 // accent -> [color on dark themes, darker color for the light theme]
 const ACCENT_COLORS = {
   yellow: ["#ffcf3f", "#e9ab00"],

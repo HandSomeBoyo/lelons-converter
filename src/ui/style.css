@@ -10206,3 +10206,13 @@ html.side-small .mv-side-btn .mv-side-state { display: none; }
 .lts-empty p span { color: var(--muted); font-size: 13px; }
 .lts-foot { margin-top: 14px; font-size: 12px; }
 .lts-clips .hw-tw-vod small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 3.6.1: no real graphics card (virtual PC, Hardware acceleration off). The CPU draws everything there,
+   and redrawing a blur behind the player bar while a song plays kept it busy. Flat panels, same colors. */
+html.no-gpu *, html.no-gpu *::before, html.no-gpu *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.no-gpu .tabs, html.no-gpu .dialog, html.no-gpu .account-panel, html.no-gpu .help-pop, html.no-gpu .people-pop,
+html.no-gpu .volume-pop, html.no-gpu .lib-menu, html.no-gpu .player-bar, html.no-gpu .chat-msg .msg-tools,
+html.no-gpu .lib-genres, html.no-gpu .chat-panel, html.no-gpu .sidebar { background: var(--panel); }
+html.no-gpu .modal { background: rgba(0, 0, 0, .5); }
+/* the "playing" bars on a Library row move in a few steps instead of every frame */
+html.no-gpu .sound .play .eq i { animation-timing-function: steps(5, jump-none); }

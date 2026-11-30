@@ -106,7 +106,9 @@ function drawPlayerTime() {
   if (!a) return;
   const total = Number.isFinite(a.duration) ? a.duration : 0;
   const done = total ? Math.min(1, a.currentTime / total) : 0;
-  const clip = `inset(0 ${(100 - done * 100).toFixed(1)}% 0 0)`;
+  // In whole pixels: the bar only repaints when the fill really moves (every repaint also redraws the glass blur).
+  const width = pbEl("pbWave").clientWidth || 400;
+  const clip = `inset(0 ${Math.round(width - done * width)}px 0 0)`;
   const now = clock(a.currentTime || 0, false);
   const all = clock(total, false);
   if (clip !== playerShown.clip) pbEl("pbDone").style.clipPath = playerShown.clip = clip;
@@ -114,10 +116,18 @@ function drawPlayerTime() {
   if (all !== playerShown.total) pbEl("pbTotal").textContent = playerShown.total = all;
 }
 
+// Not every frame: about once per pixel of the waveform (at most 30 times a second, at least twice),
+// and not at all while the window is hidden. 60 redraws a second kept the CPU busy on PCs without a real GPU.
 function playerTick() {
-  drawPlayerTime();
-  playerFrame = playerAudio && !playerAudio.paused ? requestAnimationFrame(playerTick) : 0;
+  playerFrame = 0;
+  const a = playerAudio;
+  if (!a || a.paused) return;
+  if (!document.hidden) drawPlayerTime();
+  const width = pbEl("pbWave").clientWidth || 400;
+  const perPixel = Number.isFinite(a.duration) && a.duration > 0 ? a.duration * 1000 / width : 250;
+  playerFrame = setTimeout(playerTick, document.hidden ? 1000 : Math.min(500, Math.max(33, perPixel)));
 }
+document.addEventListener("visibilitychange", () => { if (!document.hidden && playerFrame) { clearTimeout(playerFrame); playerTick(); } });
 
 function drawPlayerState() {
   const a = playerAudio;
@@ -142,7 +152,7 @@ function drawPlayerState() {
   }
   drawPlayerPeaks();
   drawPlayerTime();
-  if (playing && !playerFrame) playerFrame = requestAnimationFrame(playerTick);
+  if (playing && !playerFrame) playerFrame = setTimeout(playerTick, 33);
 }
 
 function closePlayer() {
