@@ -18,6 +18,7 @@ import os
 import re
 import shutil
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -27,13 +28,99 @@ from fractions import Fraction
 from xml.sax.saxutils import quoteattr
 
 import fcpxml
-import film
 import media
 import names
 import settings
 import sfx
 import waveform
-from film import B2, B2_FRIENDLY, Cancelled, Error, _quote_path
+
+B2_API = "https://api.backblazeb2.com"
+
+
+class Error(Exception):
+    """Something went wrong; the message is shown as it is."""
+
+
+class Cancelled(Error):
+    pass
+
+
+# ---------------------------------------------------------------- talking to Backblaze (files from before 2.41.0)
+
+B2_FRIENDLY = {
+    "bad_auth_token": "Backblaze didn't accept the key.",
+    "unauthorized": "Backblaze didn't accept the key.",
+    "storage_cap_exceeded": "The Backblaze storage is full (10 GB is free). Delete some packs first.",
+    "cap_exceeded": "The Backblaze storage is full (10 GB is free). Delete some packs first.",
+    "download_cap_exceeded": "Today's free Backblaze downloads are used up. Try again tomorrow.",
+    "transaction_cap_exceeded": "Backblaze's free daily limit is used up. Try again tomorrow.",
+    "too_many_buckets": "Your Backblaze account has too many buckets. Delete one on backblaze.com first.",
+}
+
+
+class B2Error(Error):
+    def __init__(self, message, code="", status=0):
+        super().__init__(message)
+        self.code, self.status = code, status
+
+
+def _b2_call(url, body=None, headers=None, data=None, timeout=60):
+    """One Backblaze request. body: JSON to send (data: raw bytes or a file-like object instead)."""
+    if body is not None:
+        data = json.dumps(body).encode()
+        headers = {**(headers or {}), "Content-Type": "application/json"}
+    request = urllib.request.Request(url, data=data, headers=headers or {}, method="POST" if data is not None else "GET")
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return json.loads(response.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        try:
+            details = json.loads(e.read() or b"{}")
+        except ValueError:
+            details = {}
+        code = str(details.get("code") or "")
+        message = B2_FRIENDLY.get(code) or f"Backblaze said no ({e.code}{': ' + str(details.get('message'))[:120] if details.get('message') else ''})."
+        raise B2Error(message, code, e.code) from None
+    except Cancelled:
+        raise
+    except (urllib.error.URLError, OSError, ValueError):
+        raise B2Error("Couldn't reach Backblaze. Check your internet connection.") from None
+
+
+class B2:
+    """A logged-in Backblaze key."""
+
+    def __init__(self, key_id, key):
+        self.key_id, self.key = key_id, key
+        self.at = 0
+        self.info = {}
+
+    def login(self, force=False):
+        if force or not self.info or time.time() - self.at > 20 * 3600:  # (logins last 24 hours)
+            import base64
+            basic = base64.b64encode(f"{self.key_id}:{self.key}".encode()).decode()
+            self.info = _b2_call(B2_API + "/b2api/v2/b2_authorize_account", headers={"Authorization": "Basic " + basic})
+            self.at = time.time()
+        return self.info
+
+    def call(self, name, body, retry=True):
+        info = self.login()
+        try:
+            return _b2_call(f"{info['apiUrl']}/b2api/v2/{name}", body, {"Authorization": info["authorizationToken"]})
+        except B2Error as e:
+            if retry and e.code == "expired_auth_token":
+                self.login(force=True)
+                return self.call(name, body, retry=False)
+            raise
+
+    def download_base(self, bucket):
+        info = self.login()
+        return f"{info['downloadUrl']}/file/{urllib.parse.quote(bucket)}/", info["authorizationToken"]
+
+
+def _quote_path(path):
+    return "/".join(urllib.parse.quote(part, safe="") for part in path.split("/"))
+
 
 FOLDER = os.path.join(waveform.FOLDER, "projects")  # thumbnails being made and dropped files (cleaned up)
 TIMELINE_MAX = 3_000_000
@@ -362,7 +449,7 @@ class Projects:
         master = B2(key_id, key)
         try:
             info = master.login()
-        except film.B2Error as e:
+        except B2Error as e:
             if e.status in (400, 401):
                 raise Error("Backblaze didn't accept that key. Check that you copied both parts.") from None
             raise
@@ -423,7 +510,7 @@ class Projects:
         self._delete_files(_rpc("delete", project_id).get("files") or [])
 
     def simple(self, project_id, what, data):
-        """note / note_done / note_delete / ask_turn / move_file: straight to the database."""
+        """notes, shots and ask_turn: straight to the database."""
         return _rpc(what, project_id, data)
 
     def delete_file(self, project_id, file_id):
@@ -443,17 +530,6 @@ class Projects:
         _rpc("lock", project_id, {"take": False})
 
     # ---- Backblaze
-
-    def _writer(self, project_id):
-        with self.lock:
-            if self.writer:
-                return self.writer
-        found = _rpc("upload_key", project_id)
-        with self.lock:
-            if not self.writer:
-                self.writer = B2(found["key_id"], found["key"])
-                self.bucket, self.bucket_id = found["bucket"], found["bucket_id"]
-            return self.writer
 
     def _delete_files(self, files):
         if not files:

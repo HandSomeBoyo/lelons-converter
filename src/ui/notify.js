@@ -210,7 +210,6 @@ setInterval(() => { if (!$("notePanel").hidden) noteDraw(); }, 60000); // ("2 mi
 
 // ---- the little card in the corner
 
-let notePopTimer = null;
 function notePop(n) {
   const box = $("notePop");
   const card = noteRow(n, true);

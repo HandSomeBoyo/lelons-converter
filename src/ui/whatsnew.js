@@ -2,6 +2,10 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.6.2", items: [
+    "Live: the pre-stream check now catches a mic that's on the wrong audio track in OBS, so viewers can actually hear you. Press Fix it and your stream gets its own track with all your sound. Your recording tracks stay just how you set them.",
+    "Tidied up a lot of old code behind the scenes. Everything looks and works the same.",
+  ] },
   { version: "3.6.1", items: [
     "Playing a song in the Library uses a lot less CPU now. The player bar no longer redraws 60 times a second.",
     "On PCs without a real graphics card (like a virtual PC), VaultHub turns off the see-through blur so it stays light. Everything else looks the same.",

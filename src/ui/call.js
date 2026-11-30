@@ -1137,17 +1137,6 @@ function drawCallPeople() {
   }));
 }
 
-// The page moves down by the call card's height, so the card never covers what's under it.
-let callCardSeen = null;
-function callWatchCardHeight() {
-  const card = document.querySelector("#callBox .call-card");
-  if (!card || callCardSeen === card || typeof ResizeObserver === "undefined") return;
-  callCardSeen = card;
-  new ResizeObserver(() => {
-    if (card.offsetHeight) document.documentElement.style.setProperty("--call-h", card.offsetHeight + "px");
-  }).observe(card);
-}
-
 let callDrawn = "";
 function drawCall() {
   const box = $("callBox");

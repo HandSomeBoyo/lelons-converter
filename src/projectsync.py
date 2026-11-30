@@ -286,18 +286,5 @@ class Sync:
             pass  # (the next sync tells it)
         return {"done": True}
 
-    def forget(self, file_id):
-        """Stop getting a file for good (its half-done file is deleted)."""
-        with self._wlock(file_id):
-            with self.lock:
-                d = self.parts.pop(file_id, None)
-                self.progress.pop(file_id, None)
-                self._save(True)
-            if d:
-                try:
-                    os.remove(d["part"])
-                except OSError:
-                    pass
-
 
 sync = Sync()

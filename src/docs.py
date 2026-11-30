@@ -240,13 +240,13 @@ def _rpc(name, **args):
 
 
 def _with_avatars(people):
-    return [{**p, "avatarUrl": sfx.public_url(p["avatar"]) if p.get("avatar") else ""} for p in people or []]
+    return [sfx.pictured(p) for p in people or []]
 
 
 def collab_list():
     result = _rpc("lelons_docs") or {}
     return {"docs": [{**d, "people": _with_avatars(d.get("people"))} for d in result.get("docs") or []],
-            "invites": [{**i, "avatarUrl": sfx.public_url(i["avatar"]) if i.get("avatar") else ""}
+            "invites": [sfx.pictured(i)
                         for i in result.get("invites") or []]}
 
 
@@ -303,7 +303,7 @@ def collab_delete(doc_id):
 
 
 def _comments(found):
-    return [{**c, "avatarUrl": sfx.public_url(c["avatar"]) if c.get("avatar") else ""} for c in found or []]
+    return [sfx.pictured(c) for c in found or []]
 
 
 def collab_comments(doc_id):

@@ -627,21 +627,3 @@ def _save_wav(audio, target):
         w.setsampwidth(2)
         w.setframerate(SAMPLE_RATE)
         w.writeframes((np.clip(audio, -1, 1) * 32767).astype("<i2").tobytes())
-
-
-def read_srt(path):
-    """[(start, end, text)] from an .srt file."""
-    with open(path, encoding="utf-8-sig") as f:
-        blocks = re.split(r"\n\s*\n", f.read().replace("\r\n", "\n").strip())
-    cues = []
-    for block in blocks:
-        lines = block.split("\n")
-        for i, line in enumerate(lines):
-            found = re.match(r"(\d+):(\d+):(\d+)[,.](\d+)\s*-->\s*(\d+):(\d+):(\d+)[,.](\d+)", line.strip())
-            if found:
-                g = [int(x) for x in found.groups()]
-                start = g[0] * 3600 + g[1] * 60 + g[2] + g[3] / 1000
-                end = g[4] * 3600 + g[5] * 60 + g[6] + g[7] / 1000
-                cues.append((start, end, "\n".join(lines[i + 1:]).strip()))
-                break
-    return cues

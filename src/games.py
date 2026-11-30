@@ -254,7 +254,7 @@ class Games:
 
     def comments(self, game_id):
         rows = _rpc("comments", game_id).get("comments") or []
-        return [{**c, "avatarUrl": sfx.public_url(c["avatar"]) if c.get("avatar") else ""} for c in rows]
+        return [sfx.pictured(c) for c in rows]
 
     def comment(self, game_id, text):
         text = str(text or "").strip()
