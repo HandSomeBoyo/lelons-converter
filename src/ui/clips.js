@@ -58,7 +58,7 @@ function clipsTabChanged(tab) {
   clDraw();
   clLoad();
   clCheckObs();
-  CL.timer = setInterval(() => { if (!$("clipsTab").hidden) { clLoad(); if (!clObs() || !clReady()) clCheckObs(); } }, 4000);
+  CL.timer = setInterval(() => { if (!$("clipsTab").hidden && !document.hidden) { clLoad(); if (!clObs() || !clReady()) clCheckObs(); } }, 4000);
 }
 
 const clObs = () => !!(CL.st && CL.st.source === "obs");

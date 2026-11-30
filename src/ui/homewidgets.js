@@ -453,7 +453,8 @@ function hwDrawCalls() {
   hwMarkBlank("calls", !rows.length);
   setChildren($("hwCalls"), rows.length ? rows : [hwEmpty("Nobody's in a call right now. Start one from any chat.", "Open the chat", () => openChat(""))]);
 }
-setInterval(() => { if (!document.hidden) { hwDrawCalls(); hwDrawNow(); } }, 4000);
+// (3.6.1) only while Home is the page you see: it redrew the call list on every page, every 4 seconds
+setInterval(() => { if (!document.hidden && !$("homeTab").hidden) { hwDrawCalls(); hwDrawNow(); } }, 4000);
 $("hwCallsOpen").addEventListener("click", () => openChat(""));
 
 // ---- game sales

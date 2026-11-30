@@ -10216,3 +10216,6 @@ html.no-gpu .lib-genres, html.no-gpu .chat-panel, html.no-gpu .sidebar { backgro
 html.no-gpu .modal { background: rgba(0, 0, 0, .5); }
 /* the "playing" bars on a Library row move in a few steps instead of every frame */
 html.no-gpu .sound .play .eq i { animation-timing-function: steps(5, jump-none); }
+/* the little "breathing" dots and live pulses hold still (they made the CPU draw the window 60 times a second) */
+html.no-gpu .online-dot::after { animation: none; opacity: .6; }
+html.no-gpu .live-dot, html.no-gpu .watch-icon.live, html.no-gpu .mode-dot.m-recording, html.no-gpu .rec-dot { animation-timing-function: steps(2, jump-none); }

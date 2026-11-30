@@ -1232,6 +1232,8 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // Every few seconds: locked by itself (time ran out, or from the login pop-up)?
-setInterval(() => { if (mv.open || (mv.st && mv.st.open)) mvLoad(); }, 5000);
+setInterval(() => { if (!document.hidden && (mv.open || (mv.st && mv.st.open))) mvLoad(); }, 5000);
+// (3.6.1) not while minimized: checked again the moment you come back
+document.addEventListener("visibilitychange", () => { if (!document.hidden && (mv.open || (mv.st && mv.st.open))) mvLoad(); });
 mv.open = !!($("myvaultTab") && !$("myvaultTab").hidden); // (the app may have opened right on MyVault)
 mvLoad(true);
