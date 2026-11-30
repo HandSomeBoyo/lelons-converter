@@ -877,6 +877,8 @@ function lvSendHotkeys() {
   if (typeof lvoKeyList === "function") lvoKeyList().forEach(([, k], n) => keys.push({ id: 200 + n, mods: k.mods || 0, vk: k.vk }));  // (OBS scenes, lvobs.js)
   const saveClip = typeof CL !== "undefined" && CL.prefs.key;
   if (saveClip && saveClip.vk) keys.push({ id: 300, mods: saveClip.mods || 0, vk: saveClip.vk });  // (3.4.0) the Clips page's key, clips.js
+  const swap = loadPref("auSwapKey");
+  if (swap && swap.vk) keys.push({ id: 400, mods: swap.mods || 0, vk: swap.vk });  // (3.7.0) the Audio page's swap key, audio.js
   api("/api/live-hotkeys", { keys }).then((res) => { LV.taken = new Set((res && res.taken) || []); if (!$("lvboardTab").hidden) lvDrawBoard(); }).catch(() => {});
 }
 function lvPlayPad(i) {
@@ -1044,6 +1046,7 @@ if (window.chrome && window.chrome.webview) {
   window.chrome.webview.addEventListener("message", (e) => {
     const m = /^hotkey:(\d+)$/.exec(String(e.data || ""));
     if (m && +m[1] === 300) { if (typeof clHotkey === "function") clHotkey(); }
+    else if (m && +m[1] === 400) { if (typeof auSwapKey === "function") auSwapKey(); }
     else if (m && +m[1] >= 200) lvoSceneKey(+m[1]);
     else if (m && +m[1] === 100) lvClipNow();
     else if (m) lvPlayPad(+m[1] - 1);

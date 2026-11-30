@@ -2,6 +2,13 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.7.0", items: [
+    "New Audio page in the side bar. The Mixer has a volume and a mute for every app, with level meters, and presets like Gaming and Just chatting that set everything in one click.",
+    "Volume pop-up by the clock: turn it on in Audio and click VaultHub's icon by the clock for a slider for each app, like EarTrumpet. VaultHub can start with Windows for it.",
+    "Audio > OBS: the volume, mute and tracks of every OBS sound source, and \"hear it\" for each one. Audio > Mic: noise suppression, gate, compressor, an EQ and Hear myself for your mic in OBS.",
+    "Audio > Smart rules: lower the music when you talk, quiet the game when friends talk in Discord, mute Discord on stream when you go live, and more. All off until you turn them on.",
+    "Audio > Devices: switch between headphones and speakers (with a swap key), and keep your mic from being switched.",
+  ] },
   { version: "3.6.3", items: [
     "Chat overlay: messages fade out more smoothly now, and the thin outline around the overlay is gone.",
   ] },

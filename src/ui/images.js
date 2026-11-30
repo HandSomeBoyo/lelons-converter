@@ -20,7 +20,8 @@ function saveImageOptions() {
 // The side bar has 8 places. Some hold a few pages, picked with the bar at the top of the page.
 const TAB_SECTIONS = { convert: ["video", "files", "images", "history"], 
   recording: ["games", "povs", "clips"], youtube: ["channel", "comments", "titles", "copyright"],
-  live: ["live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch"] };
+  live: ["live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch"],
+  audio: ["audio", "auobs", "aumic", "aurules", "audev"] };
 const sectionOf = (tab) => Object.keys(TAB_SECTIONS).find((k) => TAB_SECTIONS[k].includes(tab) && document.querySelector(`.sub-tabs button[data-tab="${tab}"]`)) || "";
 // A page that belongs in a place but still sits in the side bar (like Comments) moves into that place's bar.
 for (const [section, tabs] of Object.entries(TAB_SECTIONS)) {
@@ -46,7 +47,7 @@ function showTab(tab) {
     b.classList.toggle("active", b.dataset.tab === (tab === "stats" ? "home" : tab));
     if (b.closest(".sub-tabs")) b.setAttribute("aria-selected", String(b.dataset.tab === tab));
   });
-  for (const name of ["home", "feed", "stats", "video", "files", "images", "resolve", "remote", "myvault", "sfx", "projects", "docs", "boards", "games", "povs", "clips", "channel", "comments", "titles", "copyright", "history", "account", "live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch"]) $(name + "Tab").hidden = tab !== name;
+  for (const name of ["home", "feed", "stats", "video", "files", "images", "resolve", "remote", "myvault", "sfx", "projects", "docs", "boards", "games", "povs", "clips", "channel", "comments", "titles", "copyright", "history", "account", "live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch", "audio", "auobs", "aumic", "aurules", "audev"]) $(name + "Tab").hidden = tab !== name;
   if (tab === "home" && typeof openHome === "function") openHome();
   if (tab === "stats" && typeof openStats === "function") openStats();
   if (tab === "history" && typeof loadHistory === "function") loadHistory();
@@ -62,6 +63,7 @@ function showTab(tab) {
   if (typeof gamesTabChanged === "function") gamesTabChanged(tab);
   if (typeof povsTabChanged === "function") povsTabChanged(tab);
   if (typeof clipsTabChanged === "function") clipsTabChanged(tab);
+  if (typeof audioTabChanged === "function") audioTabChanged(tab);
   if (typeof feedTabChanged === "function") feedTabChanged(tab);
   if (typeof channelTabChanged === "function") channelTabChanged(tab);
   if (typeof commentsTabChanged === "function") commentsTabChanged(tab);

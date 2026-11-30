@@ -1,0 +1,24 @@
+/* (3.7.0) The volume pop-up by the clock (audio-popup.js): just the volumes, nothing else. */
+@font-face { font-family: InterVar; src: url(fonts/intervariable.woff2) format("woff2"); font-weight: 100 900; }
+:root { --bg: #1b1b1b; --panel2: #262626; --line: #2e2e2e; --text: #f1efe9; --muted: #8d8a83; --accent: #ffcf3f; color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px InterVar, "Segoe UI", system-ui, sans-serif; overflow: hidden; user-select: none; }
+.vp { padding: 14px 14px 10px; }
+.hd { display: flex; align-items: baseline; gap: 8px; padding: 0 4px 10px; font-weight: 600; white-space: nowrap; overflow: hidden; }
+.hd small { color: var(--muted); font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
+.r { display: flex; align-items: center; gap: 12px; padding: 7px 4px; }
+.r.main { background: var(--panel2); border-radius: 14px; padding: 10px 12px; margin-bottom: 6px; }
+.ic { width: 30px; height: 30px; border-radius: 9px; background: var(--panel2); display: grid; place-items: center; flex: none; font-weight: 700; font-size: 14px; border: 0; color: var(--text); padding: 0; cursor: pointer; }
+.r.main .ic { background: #333; }
+.ic img { width: 22px; height: 22px; }
+.ic svg { width: 17px; height: 17px; color: var(--muted); }
+.ic.muted { opacity: .45; }
+.nm { width: 78px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
+.r.main .nm { display: none; }
+input[type=range] { flex: 1; min-width: 0; -webkit-appearance: none; appearance: none; height: 18px; margin: 0; background: none; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 6px; background: linear-gradient(to right, var(--accent) var(--v), #333 var(--v)); }
+.muted-row input[type=range]::-webkit-slider-runnable-track { background: linear-gradient(to right, #4a4a4a var(--v), #333 var(--v)); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 15px; height: 15px; border-radius: 50%; background: #f1efe9; margin-top: -4.5px; border: 0; }
+.v { width: 30px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; flex: none; }
+.r.main .v { color: var(--text); font-size: 15px; width: 34px; }
+.none { color: var(--muted); font-size: 13px; padding: 10px 4px 6px; }

@@ -1709,6 +1709,74 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": False, "error": "Something about that wasn't right. Try again."})
         self.send_json({"ok": True, **result})
 
+    def handle_audio(self, action, data):
+        """(3.7.0) The Audio page (ui/audio.js) and the volume pop-up by the clock (ui/audio-popup.js), see audiomix.py."""
+        import audiomix
+        try:
+            if action == "page":
+                result = audiomix.page()
+            elif action == "levels":
+                levels, master = audiomix.backend.levels()
+                result = {"levels": {k: round(v, 3) for k, v in levels.items()}, "master": round(master, 3)}
+            elif action == "app":
+                audiomix.backend.set_app(str(data.get("key") or ""), data.get("volume"), data.get("muted"))
+                audiomix.rules.forget_app(str(data.get("key") or ""))
+                result = {}
+            elif action == "master":
+                audiomix.backend.set_master(data.get("volume"), data.get("muted"))
+                result = {}
+            elif action == "devices":
+                result = {"devices": audiomix.backend.devices(), "prefs": audiomix.prefs()}
+            elif action == "use-device":
+                audiomix.backend.set_default(str(data.get("id") or ""))
+                if data.get("mic"):  # (the mic you picked is the one "Keep my mic picked" keeps)
+                    audiomix.set_prefs({"mic": str(data.get("id") or "")})
+                result = {"devices": audiomix.backend.devices()}
+            elif action == "swap":  # the swap key: the next of your two picked devices
+                result = {"device": audio_swap()}
+            elif action == "prefs":
+                p = audiomix.set_prefs(data)
+                appwindow.set_tray_keep(p["popup"])
+                result = {"prefs": p}
+            elif action == "preset-save":
+                result = {"prefs": audiomix.save_preset(str(data.get("id") or ""))}
+            elif action == "preset-use":
+                result = {"prefs": audiomix.use_preset(str(data.get("id") or ""))}
+            elif action == "obs":
+                result = {"obs": obsctl.audio_state()}
+            elif action == "obs-set":
+                result = {"obs": obsctl.audio_set(data)}
+            elif action == "mic":
+                obsctl.state()  # (connects if it isn't yet)
+                result = {"mic": obsctl.micpage_state()}
+            elif action == "mic-set":
+                if "filter" not in data and any(k in data for k in ("on", "mic", "room", "voice")):
+                    obsctl.mic_set(data)
+                result = {"mic": obsctl.micpage_set(data) if any(k in data for k in ("filter", "eq", "monitor")) else obsctl.micpage_state()}
+            elif action == "popup":  # the pop-up by the clock: just the volumes
+                m = audiomix.backend.mixer()
+                hidden = set(audiomix.prefs()["hidden"])
+                m["apps"] = [a for a in m["apps"] if a["key"] not in hidden]
+                result = m
+            elif action == "popup-size":
+                appwindow.volume_popup_height(int(data.get("height") or 300))
+                result = {}
+            elif action == "popup-hide":
+                appwindow.volume_popup(None, None, None, False)
+                result = {}
+            elif action == "open":  # the pop-up's "open the Audio page"
+                appwindow.volume_popup(None, None, None, False)
+                if appwindow._window and appwindow._window.alive:
+                    appwindow._window.show()
+                result = {}
+            else:
+                return self.send_json({"ok": False, "error": "Unknown action."})
+        except (audiomix.Error, obsctl.Error) as e:
+            return self.send_json({"ok": False, "error": str(e)})
+        except (TypeError, ValueError):
+            return self.send_json({"ok": False, "error": "Something about that wasn't right. Try again."})
+        self.send_json({"ok": True, **result})
+
     def handle_clips(self, action, data):
         """(3.4.0) The Clips page (ui/clips.js) and its "Clipped!" pop-up (ui/clip-popup.js), see replays.py."""
         cid = str(data.get("id") or "")
@@ -2630,6 +2698,8 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_povs(self.path[len("/api/pov-"):], data)
         elif self.path.startswith("/api/clips-"):
             self.handle_clips(self.path[len("/api/clips-"):], data)
+        elif self.path.startswith("/api/audio-"):
+            self.handle_audio(self.path[len("/api/audio-"):], data)
         elif self.path == "/api/cancel":
             queue.cancel(data.get("id"))
             self.send_json({"ok": True})
@@ -2973,6 +3043,55 @@ def start_clip_popup(port):
     threading.Thread(target=cliprec.sync, daemon=True).start()
 
 
+def audio_swap():
+    """(3.7.0) The Audio page's swap key: switch between your two picked speakers/headphones."""
+    import audiomix
+    p = audiomix.prefs()
+    outs = audiomix.backend.devices()["out"]
+    ids = [d["id"] for d in outs]
+    pair = [i for i in (p["swapA"], p["swapB"]) if i in ids] or ids[:2]
+    if len(pair) < 2:
+        raise audiomix.Error("Pick two devices to swap between.")
+    now = next((d["id"] for d in outs if d["default"]), "")
+    nxt = pair[1] if now == pair[0] else pair[0]
+    audiomix.backend.set_default(nxt)
+    return next((d for d in outs if d["id"] == nxt), {})
+
+
+_obs_live = [0.0, False]
+
+
+def obs_live():
+    """(3.7.0, smart rules) Are you streaming? (OBS, asked at most every 10 s.)"""
+    if time.time() - _obs_live[0] > 10:
+        _obs_live[0] = time.time()
+        try:
+            _obs_live[1] = bool((obsctl.ask_once("GetStreamStatus") or {}).get("outputActive"))
+        except Exception:  # noqa: BLE001 (OBS closed, or off in Set up)
+            _obs_live[1] = False
+    return _obs_live[1]
+
+
+def start_audio(port):
+    """(3.7.0) The Audio page: its volume pop-up by the clock, and the smart rules."""
+    import audiomix
+    url = f"http://127.0.0.1:{port}/audio-popup.html"
+    folder = os.path.join(settings.DATA_DIR, "webview")
+    appwindow.tray_click = lambda: bool(audiomix.prefs()["popup"] and appwindow.volume_popup(url, folder, WINDOW_ICON))
+    appwindow.tray_quit = lambda: state.set(quit=True)
+    rules = audiomix.rules
+    rules.toast = lambda title, text: appwindow.toast(title, text, key="audio")
+    rules.live_now = obs_live
+
+    def obs_mute(keys, muted):
+        names = []
+        for k in keys:
+            names += [os.path.splitext(os.path.basename(k))[0], audiomix.nice_name(k)]
+        return obsctl.mute_apps(names, muted)
+    rules.obs_mute = obs_mute
+    rules.wake()
+
+
 def start_myvault_watch(port):
     """(3.2.0) MyVault's login pop-up: watches for login windows (see myvault.watch_*)."""
     url = f"http://127.0.0.1:{port}/myvault-bubble.html"
@@ -3130,9 +3249,15 @@ def main():
     appwindow.set_dark(state.theme != "light")
     # (2.36.0) While VaultHub passes your stream on to other sites, closing the window asks first.
     appwindow.set_close_guard(lambda: "multistream" if multistream.live() else "")
+    try:  # (3.7.0) the volume pop-up by the clock: VaultHub can start with Windows, hidden by the clock
+        import audiomix
+        appwindow.set_tray_keep(audiomix.prefs()["popup"], hidden="--tray" in sys.argv)
+    except Exception:  # noqa: BLE001
+        pass
     open_window(f"http://127.0.0.1:{server.server_port}/?t={TOKEN}")
     start_myvault_watch(server.server_port)
     start_clip_popup(server.server_port)
+    start_audio(server.server_port)
     sfx.presence.start()
     home.on_update = sfx.library.log_channel
     state.set(last_ping=time.time())  # the window has 3 minutes to start checking in
