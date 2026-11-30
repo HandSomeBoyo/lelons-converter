@@ -144,6 +144,7 @@
       <button type="button" role="tab" data-tab="lvalerts" title="Alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg><span>Alerts</span></button>
       <button type="button" role="tab" data-tab="lvinput" title="Input overlay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="3"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/></svg><span>Input overlay</span></button>
       <button type="button" role="tab" data-tab="lvstats" title="Stream stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5h16"/><path d="M7 16v-4M11.5 16V8.5M16 16v-6"/></svg><span>Stream stats</span></button>
+      <button type="button" role="tab" data-tab="lvtwitch" title="Twitch stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5h15v10l-4 4h-4l-3 3v-3H5z"/><path d="M11 8v4M15.5 8v4"/></svg><span>Twitch stats</span></button>
 </div>
     </div>
     <!-- (3.1) The call you're in sits here, at the bottom of the side bar (it used to float at the top) -->
@@ -314,7 +315,7 @@
       </div>
 
       <div class="hw home-card" data-w="twitch">
-        <div class="home-card-head"><h3><span class="hw-tw-logo" aria-hidden="true"></span>Your Twitch</h3><button type="button" class="link" id="hwTwOpen">Live</button></div>
+        <div class="home-card-head"><h3><span class="hw-tw-logo" aria-hidden="true"></span>Your Twitch</h3><button type="button" class="link" id="hwTwOpen">Twitch stats</button></div>
         <div id="hwTwitch"></div>
       </div>
 
@@ -464,6 +465,10 @@
 
   <section class="tab-page lv-page" id="lvstatsTab" hidden>
     <div id="lvStats"></div>
+  </section>
+
+  <section class="tab-page lv-page" id="lvtwitchTab" hidden>
+    <div id="lvTwitch"></div>
   </section>
 
   <section class="tab-page" id="channelTab" hidden>
@@ -2884,8 +2889,10 @@
 <script src="lvmulti.js"></script>
 <script src="lvads.js"></script>
 <script src="lvrecap.js"></script>
+<script src="twstats.js"></script>
 <script src="lvalerts.js"></script>
 <script src="lvinput.js"></script>
+<script src="lvgamechat.js"></script>
 <script src="lvcostream.js"></script>
 <script src="lvextra.js"></script>
 <script src="lvprecheck.js"></script>

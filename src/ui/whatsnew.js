@@ -2,6 +2,12 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.6.0", items: [
+    "Live: new Chat overlay. Your Twitch chat shows right on top of your game, see-through, and your clicks go straight to the game. Turn it on at the top of the Live page, and press Ctrl+Shift+C to hide or show it.",
+    "Chat overlay and the chat on your stream in OBS: type how many seconds messages stay, and they fade out smoothly after that.",
+    "Live: new Twitch stats page. Followers over time, subscribers, average viewers, your past streams and top clips, for 7, 30 or 90 days.",
+    "Home: Your Twitch shows your followers, subscribers, average viewers and latest streams. Click it to open Twitch stats.",
+  ] },
   { version: "3.5.1", items: [
     "Clips: fixed clips coming out empty (0:00, no picture). If a game stops the recording, VaultHub now starts it again by itself, and it never saves an empty clip.",
     "Clips and Live: the right game is named now. The game you're playing wins over other programs, like Wallpaper Engine.",

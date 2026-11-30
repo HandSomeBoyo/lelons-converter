@@ -947,13 +947,42 @@ class Handler(BaseHTTPRequestHandler):
                     data.get("title"), data.get("gameId"), tags if isinstance(tags, list) else None)})
             elif action == "twitch-signout":
                 streamlive.twitch().sign_out()
+            elif action == "tw-stats":  # (3.6.0) Live > Twitch stats
+                channel = streamlive.config()["twitch"]
+                days = max(1, min(365, int(data.get("days") or 30)))
+                if not channel:
+                    return self.send_json({"ok": True, "channel": ""})
+                try:
+                    stats = streamlive.twitch().stats_page(channel, days)
+                except streamtwitch.SignedOut as e:
+                    stats = {"signedIn": False, "error": str(e)}
+                except streamtwitch.Error as e:
+                    return self.send_json({"ok": False, "error": str(e)})
+                since = time.time() - days * 86400
+                past = [p for p in streamlive.streams() if p["start"] >= since]
+                return self.send_json({"ok": True, "channel": channel, "days": days, "stats": stats, "streams": past,
+                                       "totals": {"streams": len(past), "minutes": sum(p["minutes"] for p in past),
+                                                  "average": round(sum(p["average"] for p in past) / len(past)) if past else None,
+                                                  "peak": max((p["peak"] for p in past), default=None),
+                                                  "hoursWatched": round(sum(p["hoursWatched"] for p in past), 1)}})
             elif action == "home":  # (3.0) the Your Twitch widget on Home: no channel set up, nothing is started
                 channel = streamlive.config()["twitch"]
                 if not channel:
                     return self.send_json({"ok": True, "channel": ""})
                 tw = dict(streamlive.twitch().status)
                 past = streamlive.streams()
-                return self.send_json({"ok": True, "channel": channel, "last": past[0] if past else None,
+                # (3.6.0) channel stats straight from Twitch, so they show without the Live console running
+                try:
+                    stats = streamlive.twitch().home_stats(channel)
+                except Exception:  # noqa: BLE001 (signed out or offline: the widget shows what it has)
+                    stats = {}
+                month = time.strftime("%Y-%m")
+                this_month = [p for p in past if time.strftime("%Y-%m", time.localtime(p["start"])) == month]
+                recent = past[:10]
+                return self.send_json({"ok": True, "channel": channel, "last": past[0] if past else None, "stats": stats,
+                                       "month": {"streams": len(this_month), "minutes": sum(p["minutes"] for p in this_month)},
+                                       "avg": round(sum(p["average"] for p in recent) / len(recent)) if recent else None,
+                                       "signedIn": bool(streamlive.twitch().config()["refresh"]),
                                        "twitch": {k: tw.get(k) for k in ("live", "viewers", "title", "game", "started", "followers", "signedIn")}})
             elif action == "streams":
                 return self.send_json({"ok": True, "streams": streamlive.streams()})
@@ -1061,6 +1090,25 @@ class Handler(BaseHTTPRequestHandler):
                 import streamoverlay
                 streamoverlay.set_chat_prefs(data)
                 return self.send_json({"ok": True, "chat": streamoverlay.chat_status()})
+            elif action == "gamechat":  # (3.6.0) your chat over the game you're playing (on your screen only)
+                import streamoverlay
+                if any(k in data for k in ("size", "fade", "bg", "alerts")):
+                    streamoverlay.set_game_prefs(data)
+                ok = True
+                if "on" in data or "move" in data:
+                    on = data.get("on")
+                    if on is not None:
+                        settings.save(lv_gamechat_on=bool(on))  # (3.6.0) it comes back on next time
+                    port = streamoverlay.start() if on else 0
+                    if on and not port:
+                        return self.send_json({"ok": False, "error": "VaultHub couldn't open the chat page. Close other programs using ports 17771-17780."})
+                    ok = appwindow.game_chat(f"http://127.0.0.1:{port}/chat?game=1", os.path.join(settings.DATA_DIR, "webview"), WINDOW_ICON,
+                                             on=None if on is None else bool(on), move=None if "move" not in data else bool(data.get("move")),
+                                             placement=settings.load().get("lv_gamechat_at"),
+                                             on_closed=lambda at: at and settings.save(lv_gamechat_at=at))
+                return self.send_json({"ok": ok, "error": "" if ok else "The chat overlay needs the app's own window.",
+                                       **appwindow.game_chat_state(), "look": streamoverlay.game_prefs(),
+                                       "wanted": bool(settings.load().get("lv_gamechat_on"))})
             elif action == "chat-ov-obs":
                 import streamoverlay
                 try:

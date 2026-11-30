@@ -8886,6 +8886,16 @@ body:has(.pj-jobs:not([hidden])) .ps-pillbtn, body:has(.pj-jobs:not([hidden])) .
 .hw-tw-logo { width: 14px; height: 14px; border-radius: 3px; background: #9146ff; }
 .hw-tw-head { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 12px; width: 100%; margin-bottom: 12px; }
 .hw-tw-face { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #9146ff; color: #fff; font: 700 15px var(--head); }
+/* 3.6.0: Your Twitch stats on Home */
+.hw-tw-face { overflow: hidden; }
+.hw-tw-face img { width: 100%; height: 100%; object-fit: cover; }
+.hw-tw-vods { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+.hw-tw-vod { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.hw-tw-thumb { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: var(--r-sm); overflow: hidden; background: var(--panel2); margin-bottom: 4px; }
+.hw-tw-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .3s ease; }
+.hw-tw-vod:hover .hw-tw-thumb img { transform: scale(1.04); }
+.hw-tw-vod b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hw-tw-vod small { font-size: 12px; color: var(--muted); }
 .hw-add-hint { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 16px; padding: 16px 18px;
   border-radius: var(--r); border: 1.5px dashed color-mix(in srgb, var(--text) 16%, transparent); color: var(--muted); transition: border-color .2s, background-color .2s, color .2s; }
 .hw-add-hint:hover { border-color: var(--accent); background: rgba(var(--accent-rgb), .05); color: var(--text); }
@@ -10126,3 +10136,73 @@ html.side-small .mv-side-btn .mv-side-state { display: none; }
 .lv-wsteps span:not(.lv-step-n) { color: var(--muted); font-size: 13px; }
 .lv-set > .lv-more-box > summary { margin-top: 0; }
 .lvp-msg .link { margin-top: 10px; display: inline-block; }
+
+/* (3.6.0) Chat over game (lvgamechat.js) */
+.lvgc-btn.on { color: var(--accent); }
+.lvgc-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: 1px; }
+.lvgc-pop { position: fixed; z-index: 60; width: 340px; box-sizing: border-box; padding: 16px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .35); display: grid; gap: 14px; animation: lvgc-in .2s cubic-bezier(.2, .9, .3, 1) both; }
+.lvgc-pop.out { animation: lvgc-out .16s ease-in both; }
+@keyframes lvgc-in { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
+@keyframes lvgc-out { to { opacity: 0; transform: translateY(-4px) scale(.98); } }
+.lvgc-head { display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; }
+.lvgc-head b { display: block; font: 600 15px var(--head); }
+.lvgc-head small { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.4; margin-top: 3px; }
+.lvgc-switch { all: unset; cursor: pointer; flex: none; width: 40px; height: 24px; border-radius: 12px; background: var(--panel2); position: relative; transition: background .2s; }
+.lvgc-switch i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .22s cubic-bezier(.3, 1.3, .5, 1); box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
+.lvgc-switch.on { background: var(--accent); }
+.lvgc-switch.on i { transform: translateX(16px); }
+.lvgc-row { display: grid; gap: 7px; }
+.lvgc-row > span { font-size: 12.5px; color: var(--muted); }
+.lvgc-seg { display: flex; padding: 3px; gap: 2px; border-radius: 10px; background: var(--panel2); }
+.lvgc-seg button { all: unset; cursor: pointer; flex: 1; text-align: center; padding: 6px 0; border-radius: 8px; font: 600 12.5px var(--head); color: var(--muted); transition: background .15s, color .15s; }
+.lvgc-seg button:hover { color: var(--text); }
+.lvgc-seg button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 4px rgba(0, 0, 0, .25); }
+.lvgc-move { all: unset; cursor: pointer; text-align: center; padding: 9px 0; border-radius: 10px; background: var(--panel2); font: 600 13px var(--head); transition: background .15s; }
+.lvgc-move:hover:not(:disabled) { background: var(--line2); }
+.lvgc-move:disabled { opacity: .45; cursor: default; }
+.lvgc-tip { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+.lvgc-tip b { color: var(--text); font-weight: 600; }
+.lvgc-tip kbd { font: 600 11px var(--head); padding: 1px 6px; border-radius: 5px; background: var(--panel2); color: var(--text); }
+.lvgc-check { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; cursor: pointer; }
+.lvgc-switch.sm { width: 34px; height: 20px; border-radius: 10px; }
+.lvgc-switch.sm i { width: 14px; height: 14px; }
+.lvgc-switch.sm.on i { transform: translateX(14px); }
+.lvgc-secs { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; color: var(--muted); font-size: 12.5px; transition: opacity .2s; }
+.lvgc-check .lvgc-secs + .lvgc-switch { margin-left: 4px; }
+.lvgc-secs.off { opacity: .4; }
+.lvgc-secs input { width: 52px; box-sizing: border-box; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line2); background: var(--panel2); color: var(--text); font: 600 13px var(--head); text-align: center; -moz-appearance: textfield; }
+.lvgc-secs input::-webkit-inner-spin-button, .lvgc-secs input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.lvgc-secs input:focus { outline: none; border-color: var(--accent); }
+/* 3.6.0: Live > Twitch stats */
+.lts-head { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+.lts-head .sp { flex: 1; }
+.lts-who { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 14px; min-width: 0; }
+.lts-who .hw-tw-face { width: 56px; height: 56px; font-size: 20px; }
+.lts-who b { display: block; font: 700 26px/1.15 var(--head); letter-spacing: -.02em; }
+.lts-who small { display: block; color: var(--muted); font-size: 13px; margin-top: 3px; }
+.lts-live { margin: -6px 0 14px; }
+.lts-nums { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin-bottom: 16px; }
+.lv-num i.lts-plain { color: var(--muted); }
+.lts-chart-card { margin-bottom: 16px; }
+.lts-chart { position: relative; }
+.lts-stream { display: flex; align-items: center; gap: 12px; padding: 8px 0; min-width: 0; }
+.lts-stream + .lts-stream { border-top: 1px solid color-mix(in srgb, var(--text) 7%, transparent); }
+.lts-thumb { all: unset; flex: none; cursor: pointer; width: 112px; aspect-ratio: 16 / 9; border-radius: var(--r-sm); overflow: hidden; background: var(--panel2); }
+.lts-thumb:disabled { cursor: default; }
+.lts-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .3s ease; }
+.lts-thumb:not(:disabled):hover img { transform: scale(1.05); }
+.lts-stream-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.lts-stream-text b { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lts-stream-text small { font-size: 12px; color: var(--muted); }
+.lts-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.lts-chips span { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--panel2); color: var(--muted); }
+.lts-chips span.up { color: var(--green); background: color-mix(in srgb, var(--green) 14%, transparent); }
+.lts-more { flex: none; font-size: 12.5px; }
+.lts-clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+.lts-empty { display: flex; align-items: center; gap: 14px; }
+.lts-empty .hw-tw-logo { width: 28px; height: 28px; border-radius: 7px; flex: none; }
+.lts-empty p { flex: 1; margin: 0; display: flex; flex-direction: column; gap: 3px; }
+.lts-empty p span { color: var(--muted); font-size: 13px; }
+.lts-foot { margin-top: 14px; font-size: 12px; }
+.lts-clips .hw-tw-vod small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

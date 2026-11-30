@@ -364,7 +364,8 @@ class _Handler(BaseHTTPRequestHandler):
                     return self._send(f.read(), "text/html; charset=utf-8")
             if path == "/chat/feed":
                 m = re.search(r"(?:^|&)since=(\d+)", query)
-                return self._send(json.dumps(chat_feed(int(m.group(1)) if m else 0)).encode(), "application/json")
+                a = re.search(r"(?:^|&)a=(\d+)", query)
+                return self._send(json.dumps(chat_feed(int(m.group(1)) if m else 0, "game=1" in query, int(a.group(1)) if a else -1)).encode(), "application/json")
             if path == "/alerts/feed":
                 m = re.search(r"(?:^|&)since=(\d+)", query)
                 return self._send(json.dumps(feed(int(m.group(1)) if m else 0)).encode(), "application/json")
@@ -455,13 +456,22 @@ CHAT_DEFAULTS = {"size": "m", "fade": 0, "box": True}
 _chat_seen = 0
 
 
+def _secs(value, default):
+    """(3.6.0) How long messages stay before they fade out: any number of seconds (0 = they stay)."""
+    try:
+        n = int(float(value))
+    except (TypeError, ValueError):
+        return default
+    return max(0, min(3600, n))
+
+
 def chat_prefs():
     saved = settings.load().get("lv_chatov")
     saved = saved if isinstance(saved, dict) else {}
     out = {k: saved.get(k, v) for k, v in CHAT_DEFAULTS.items()}
     if out["size"] not in ("s", "m", "l"):
         out["size"] = "m"
-    out["fade"] = out["fade"] if out["fade"] in (0, 30, 60) else 0
+    out["fade"] = _secs(out["fade"], 0)
     out["box"] = bool(out["box"])
     return out
 
@@ -472,8 +482,7 @@ def set_chat_prefs(data):
         p["size"] = data["size"]
     if "fade" in data:
         try:
-            f = int(data["fade"])
-            p["fade"] = f if f in (0, 30, 60) else p["fade"]
+            p["fade"] = _secs(data["fade"], p["fade"])
         except (TypeError, ValueError):
             pass
     if "box" in data:
@@ -482,10 +491,62 @@ def set_chat_prefs(data):
     return p
 
 
-def chat_feed(since):
+GAME_DEFAULTS = {"size": "m", "fade": 30, "bg": "dark", "alerts": True}
+
+
+def game_prefs():
+    """(3.6.0) The chat over your game (on your own screen): its own size, and messages go after a while."""
+    saved = settings.load().get("lv_gamechat")
+    saved = saved if isinstance(saved, dict) else {}
+    out = {k: saved.get(k, v) for k, v in GAME_DEFAULTS.items()}
+    out["size"] = out["size"] if out["size"] in ("s", "m", "l") else "m"
+    out["fade"] = _secs(out["fade"], 30)
+    out["bg"] = out["bg"] if out["bg"] in ("dark", "soft", "none") else "dark"
+    out["box"] = out["bg"] != "none"
+    out["alerts"] = bool(out["alerts"])
+    return out
+
+
+def set_game_prefs(data):
+    p = game_prefs()
+    if data.get("size") in ("s", "m", "l"):
+        p["size"] = data["size"]
+    if data.get("bg") in ("dark", "soft", "none"):
+        p["bg"] = data["bg"]
+    p.pop("box", None)
+    if "alerts" in data:
+        p["alerts"] = bool(data["alerts"])
+    try:
+        p["fade"] = _secs(data.get("fade", p["fade"]), p["fade"])
+    except (TypeError, ValueError):
+        pass
+    settings.save(lv_gamechat=p)
+    return p
+
+
+def game_alerts(since):
+    """(3.6.0) New follows, subs, raids... as lines for the chat over your game (if that's on)."""
+    with _lock:
+        seq = _seq
+        fresh = [a for s, a in _queue if s > since and time.time() - a["at"] < 120 and not a.get("test")]
+    kinds = prefs()["kinds"]
+    out = []
+    for a in fresh if since >= 0 else []:
+        k = kinds.get(a["kind"]) or {}
+        out.append({"id": a["id"], "kind": a["kind"], "emoji": KINDS[a["kind"]]["emoji"], "name": a.get("name") or "",
+                    "text": k.get("text") or KINDS[a["kind"]]["text"], "amount": a.get("amount") or 0,
+                    "months": a.get("months") or 0, "to": a.get("to") or "", "money": a.get("money") or ""})
+    return seq, out
+
+
+def chat_feed(since, game=False, asince=-1):
     global _chat_seen
-    _chat_seen = time.time()
     import streamlive
+    if game:  # the chat over your game doesn't count as OBS showing it
+        look = game_prefs()
+        aseq, alerts = game_alerts(asince) if look["alerts"] else (_seq, [])
+        return {"ok": True, **streamlive.chat_since(since), "look": look, "aseq": aseq, "alerts": alerts}
+    _chat_seen = time.time()
     return {"ok": True, **streamlive.chat_since(since), "look": chat_prefs()}
 
 

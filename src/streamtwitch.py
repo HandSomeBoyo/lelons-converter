@@ -180,6 +180,36 @@ def to_item(line, own_login=""):
 
 # ---------------------------------------------------------------- Twitch's web API
 
+def _when(text):
+    try:
+        return calendar.timegm(time.strptime(text or "", "%Y-%m-%dT%H:%M:%SZ"))
+    except ValueError:
+        return None
+
+
+def _follow_history(channel, followers):
+    """(3.6.0) One follower count per day on this PC, so Home can say how many came this week.
+    Returns {"week": n} once there's a count from at least a day ago."""
+    s = settings.load()
+    hist = s.get("lv_tw_follow_hist")
+    if not isinstance(hist, dict) or hist.get("channel") != channel:
+        hist = {"channel": channel, "days": {}}
+    days = hist["days"]
+    today = time.strftime("%Y-%m-%d")
+    if days.get(today) != followers:
+        days[today] = followers
+        for d in sorted(days)[:-40]:  # keep about a month and a bit
+            days.pop(d, None)
+        settings.save(lv_tw_follow_hist=hist)
+    week_ago = time.strftime("%Y-%m-%d", time.localtime(time.time() - 7 * 86400))
+    older = [d for d in sorted(days) if d < today]
+    if not older:
+        return {}
+    base = [d for d in older if d >= week_ago] or older[-1:]
+    first = base[0]
+    return {"week": followers - days[first], "since": first}
+
+
 def _revoke(client, token):
     try:
         _http(ID + "revoke", {"client_id": client, "token": token})
@@ -370,6 +400,124 @@ class Twitch:
         if not self.me_id:
             self.me_id = (_http(ID + "validate", token=self.token()) or {}).get("user_id") or ""
         return self.user_id, self.me_id
+
+    # ---- channel stats for the Home page (3.6.0)
+
+    def home_stats(self, channel):
+        """Followers, subs, picture and the newest past broadcasts of the channel, for Home's Your Twitch.
+        Asked at most every 2 minutes; works without the Live console running."""
+        cache = getattr(self, "_home", None)
+        if cache and cache["channel"] == channel and time.time() - cache["at"] < 120:
+            return cache["data"]
+        out = {}
+        if self.config()["refresh"]:
+            try:
+                users = self._helix("users", login=channel).get("data") or []
+                if users:
+                    u = users[0]
+                    uid = u["id"]
+                    out.update(name=u.get("display_name") or channel, avatar=u.get("profile_image_url") or "",
+                               partner=u.get("broadcaster_type") or "")
+                    out["followers"] = self._helix("channels/followers", broadcaster_id=uid, first=1).get("total")
+                    try:  # only for your own channel (needs the subs permission from the sign-in)
+                        out["subs"] = self._helix("subscriptions", broadcaster_id=uid, first=1).get("total")
+                    except Error:
+                        out["subs"] = None
+                    live = (self._helix("streams", user_id=uid).get("data") or [None])[0]
+                    out.update(live=bool(live), viewers=(live or {}).get("viewer_count"),
+                               title=(live or {}).get("title") or "", game=(live or {}).get("game_name") or "")
+                    vids = self._helix("videos", user_id=uid, type="archive", first=3).get("data") or []
+                    out["videos"] = [{"title": v.get("title") or "Stream", "url": v.get("url") or "",
+                                      "thumbnail": (v.get("thumbnail_url") or "").replace("%{width}", "320").replace("%{height}", "180"),
+                                      "views": v.get("view_count"), "length": v.get("duration") or "",
+                                      "when": _when(v.get("created_at"))} for v in vids]
+            except SignedOut:
+                raise
+            except Error as e:
+                out["error"] = str(e)
+        if out.get("followers") is not None:
+            out["gained"] = _follow_history(channel, out["followers"])
+        self._home = {"channel": channel, "at": time.time(), "data": out}
+        return out
+
+    # ---- the Twitch stats page (Live > Twitch stats, 3.6.0)
+
+    def _all_follows(self, uid):
+        """When everyone who follows you now started following (newest first). Twitch only tells this to the
+        channel owner, 100 at a time, so it's asked at most every 30 minutes and stops after 5,000."""
+        cache = getattr(self, "_follows", None)
+        if cache and cache["uid"] == uid and time.time() - cache["at"] < 1800:
+            return cache["times"], cache["total"]
+        times, after, total = [], "", None
+        for _ in range(50):
+            q = {"broadcaster_id": uid, "first": 100}
+            if after:
+                q["after"] = after
+            r = self._helix("channels/followers", **q)
+            total = r.get("total", total)
+            times += [t for t in (_when(f.get("followed_at")) for f in r.get("data") or []) if t]
+            after = (r.get("pagination") or {}).get("cursor") or ""
+            if not after:
+                break
+        self._follows = {"uid": uid, "at": time.time(), "times": times, "total": total}
+        return times, total
+
+    def stats_page(self, channel, days):
+        if not self.config()["refresh"]:
+            return {"signedIn": False}
+        users = self._helix("users", login=channel).get("data") or []
+        if not users:
+            return {"signedIn": True, "error": "Twitch doesn't know the channel " + channel + "."}
+        u = users[0]
+        uid = u["id"]
+        now = time.time()
+        since = now - days * 86400
+        out = {"signedIn": True, "name": u.get("display_name") or channel, "login": u.get("login") or channel,
+               "avatar": u.get("profile_image_url") or "", "partner": u.get("broadcaster_type") or "",
+               "created": _when(u.get("created_at"))}
+        live = (self._helix("streams", user_id=uid).get("data") or [None])[0]
+        out.update(live=bool(live), viewers=(live or {}).get("viewer_count"), title=(live or {}).get("title") or "",
+                   game=(live or {}).get("game_name") or "")
+        try:
+            times, total = self._all_follows(uid)
+        except Error:
+            times, total = [], self._helix("channels/followers", broadcaster_id=uid, first=1).get("total")
+        out["followers"] = total
+        if times and total is not None:
+            # followers on each day = the people following now, minus the ones who came after that day
+            series, oldest = [], min(times)
+            later = sorted(times)
+            day = time.mktime(time.localtime(since)[:3] + (0, 0, 0, 0, 0, -1)) + 86400
+            j = len(later)
+            ends = []
+            while day <= now + 86400:
+                ends.append(min(day, now))
+                day += 86400
+            import bisect
+            for end in ends:
+                if end < oldest and len(times) < (total or 0):
+                    continue  # older than the 5,000 newest: not known
+                series.append([time.strftime("%Y-%m-%d", time.localtime(end - 1)), total - (j - bisect.bisect_right(later, end))])
+            out["series"] = series
+            out["gained"] = sum(1 for t in times if t >= since)
+        try:
+            out["subs"] = self._helix("subscriptions", broadcaster_id=uid, first=1).get("total")
+        except Error:
+            out["subs"] = None
+        vids = self._helix("videos", user_id=uid, type="archive", first=20).get("data") or []
+        out["videos"] = [{"title": v.get("title") or "Stream", "url": v.get("url") or "",
+                          "thumbnail": (v.get("thumbnail_url") or "").replace("%{width}", "320").replace("%{height}", "180"),
+                          "views": v.get("view_count"), "length": v.get("duration") or "", "when": _when(v.get("created_at"))}
+                         for v in vids]
+        start = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(since))
+        try:
+            clips = self._helix("clips", broadcaster_id=uid, started_at=start, first=8).get("data") or []
+        except Error:
+            clips = []
+        out["clips"] = [{"title": c.get("title") or "Clip", "url": c.get("url") or "", "thumbnail": c.get("thumbnail_url") or "",
+                         "views": c.get("view_count"), "by": c.get("creator_name") or "", "seconds": c.get("duration"),
+                         "when": _when(c.get("created_at"))} for c in clips]
+        return out
 
     # ---- title and game (2.34.0)
 
