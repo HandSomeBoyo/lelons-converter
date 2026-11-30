@@ -131,11 +131,61 @@ def _check_sound(st):
                         f"Viewers won't hear you. Add “{mic}” to this scene in OBS.", **extra)
     if inputs[mic]["muted"]:
         return _row("sound", "bad", "Your mic is muted", f"“{mic}” is muted in OBS.", "unmute", input=mic, **extra)
+    tr = _check_tracks(st, mic, extra)
+    if tr:
+        return tr
     if extra["desktopMuted"]:
         return _row("sound", "warn", "Game sound is muted", f"“{desktop}” is muted in OBS, so viewers won't hear your game.",
                     "unmute", input=desktop, **extra)
     # (good so far: the page now listens for a few seconds and changes it to good or warn)
     return _row("sound", "listen", "Say something", f"Listening to “{mic}”...", **extra)
+
+
+def stream_track():
+    """(3.6.2) Which OBS audio track goes to the stream: (track, sure). Simple output always streams track 1;
+    Advanced output picks it under Settings > Output > Streaming > Audio Track. If OBS won't say, we guess 1."""
+    mode = _ask("GetProfileParameter", {"parameterCategory": "Output", "parameterName": "Mode"})
+    if mode is None:
+        return 1, False
+    if (mode.get("parameterValue") or "Simple") != "Advanced":
+        return 1, True
+    d = _ask("GetProfileParameter", {"parameterCategory": "AdvOut", "parameterName": "TrackIndex"}) or {}
+    try:
+        n = int(d.get("parameterValue") or d.get("defaultParameterValue") or 0)
+    except (TypeError, ValueError):
+        n = 0
+    return (n, True) if 1 <= n <= 6 else (1, False)
+
+
+def _check_tracks(st, mic, extra):
+    """(3.6.2) A mic can work fine in OBS (the bar moves) and still never reach viewers, when it's only on an
+    audio track the stream doesn't send. Looks at the mic and every other sound that's on, returns a row or None."""
+    track, sure = stream_track()
+    special = set(v for v in (_ask("GetSpecialInputs") or {}).values() if v)
+    here = {n for n, on, _p, _i in _items(st.get("scene") or "") if on}
+    off = []
+    for i in st.get("inputs") or []:
+        name = i["name"]
+        if i["muted"] or (name != mic and name not in special and name not in here):
+            continue
+        tracks = (_ask("GetInputAudioTracks", {"inputName": name}) or {}).get("inputAudioTracks")
+        if not tracks or tracks.get(str(track)):
+            continue
+        if name != mic and not any(tracks.values()):
+            continue  # (on no track at all: someone turned it off on purpose)
+        off.append(name)
+    if not off:
+        return None
+    extra = dict(extra, inputs=off, track=track)
+    guess = "" if sure else f" (OBS didn't say which track it streams, so VaultHub went with track {track}.)"
+    if mic in off:
+        others = [n for n in off if n != mic]
+        more = f" “{'”, “'.join(others)}” too." if others else ""
+        return _row("sound", "bad", "Viewers won't hear your mic",
+                    f"“{mic}” isn't on audio track {track}, the one OBS sends to your stream.{more}{guess}", "track", **extra)
+    names = "”, “".join(off)
+    return _row("sound", "warn", "Some sound won't reach viewers",
+                f"“{names}” {'isn' if len(off) == 1 else 'aren'}'t on audio track {track}, the one OBS streams.{guess}", "track", **extra)
 
 
 def _check_twitch():
@@ -273,6 +323,10 @@ def net():
 def fix(what, data):
     if what == "unmute":
         obsctl.do("mute", {"input": str(data.get("input") or ""), "muted": False})
+    elif what == "track":
+        track = int(data.get("track") or stream_track()[0])
+        for name in data.get("inputs") or []:
+            obsctl.ask_once("SetInputAudioTracks", {"inputName": str(name), "inputAudioTracks": {str(track): True}})
     elif what == "scene":
         obsctl.do("scene", {"scene": str(data.get("scene") or "")})
     elif what == "alerts":
