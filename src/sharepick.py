@@ -211,7 +211,11 @@ def _icon(hwnd):
         handle.value = user32.GetClassLongPtrW(hwnd, -14) or user32.GetClassLongPtrW(hwnd, -34)  # GCLP_HICON(SM)
     if not handle.value:
         return ""
-    size = 32
+    return icon_png(handle.value)
+
+
+def icon_png(hicon, size=32):
+    """(3.7.0) An icon (HICON) as a PNG data URL, see-through where it should be. Also the Audio page's app icons."""
     # Drawn on black and on white: the difference tells how see-through each pixel is (old icons have no alpha).
     from PIL import Image, ImageChops
 
@@ -221,7 +225,7 @@ def _icon(hwnd):
             rect = wintypes.RECT(0, 0, size, size)
             user32.FillRect(dc, ctypes.byref(rect), brush)
             gdi32.DeleteObject(brush)
-            return user32.DrawIconEx(dc, 0, 0, handle.value, size, size, 0, None, 3)  # DI_NORMAL
+            return user32.DrawIconEx(dc, 0, 0, hicon, size, size, 0, None, 3)  # DI_NORMAL
         return _bgra_image(size, size, draw)
 
     black, white = on(0x000000), on(0xFFFFFF)

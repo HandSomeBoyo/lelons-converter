@@ -37,6 +37,7 @@ WM_POPSET = WM_APP + 7  # the pop-out chat: on top or not, how see-through
 WM_HIDE = WM_APP + 8  # (2.36.0) "hide to the tray": the window goes, the app keeps running
 WM_BUBBLE = WM_APP + 9  # (3.2.0) MyVault's login pop-up: show (wparam 1) or hide it, from another thread
 WM_GAMESET = WM_APP + 10  # (3.6.0) the chat over your game: moving it or not, from another thread
+WM_TRAYSET = WM_APP + 11  # (3.7.0) the volume pop-up was turned on: put the icon by the clock now
 WM_HOTKEY = 0x0312
 GAME_KEY = 0xBF01  # (3.6.0) Ctrl+Shift+C: show or hide the chat over your game
 GAME_BAR = 30  # (3.6.0) the "drag me" bar at the top while you move the chat over your game
@@ -55,6 +56,11 @@ _popup = None  # (3.4.0) the Clips page's "Clipped!" pop-up (on top of everythin
 _game = None  # (3.6.0) the chat over your game (see-through, clicks go to the game), if it's open
 _game_key_taken = False
 _bubble = None  # (3.2.0) MyVault's login pop-up window (made the first time it's needed, then kept hidden)
+_volpop = None  # (3.7.0) the volume pop-up by the clock (the Audio page), made the first time it's clicked
+tray_keep = False  # (3.7.0) the volume pop-up is on: the icon is always by the clock, and closing the window only hides it
+start_hidden = False  # (3.7.0) started with Windows (--tray): the window starts hidden, by the clock
+tray_click = None  # (3.7.0) fn(): the icon by the clock was clicked; True when it opened the volume pop-up
+tray_quit = None  # (3.7.0) fn(): "Quit VaultHub" in the icon's menu
 _close_guard = None  # (2.36.0) a function: a reason not to close right away (you're multistreaming), or ""
 
 
@@ -434,6 +440,57 @@ def clip_popup(url, data_folder, icon, show):
     return True
 
 
+def volume_popup(url, data_folder, icon, show=None, height=None):
+    """(3.7.0) The volume pop-up above the icon by the clock: a slider for each app. show None: open it, or
+    close it if it's open. It goes away by itself when you click anywhere else. False: no window of our own."""
+    global _volpop
+    if not available():
+        return False
+    with _lock:
+        v = _volpop if _volpop and _volpop.alive else None
+        if not v and show is False:
+            return True
+        if not v:
+            v = _volpop = Window(url, data_folder, icon, lambda placement: None, None, popout=True, hidden=True, bubble=True)
+            v.volpop = True
+            v.thread.start()
+            fresh = True
+        else:
+            fresh = False
+    if fresh and (not v.started.wait(30) or not v.ok):
+        v.cancel()
+        return False
+    if height:
+        v.bubble_h = max(140, min(720, int(height)))
+    if show is None:
+        # (clicking the icon while it's open: the click itself closed it a moment ago, so it stays closed)
+        show = not (v.user32.IsWindowVisible(v.hwnd) or time.time() - v.vol_hidden_at < 0.4)
+    v.user32.PostMessageW(v.hwnd, WM_BUBBLE, 1 if show else 0, 0)
+    return True
+
+
+def volume_popup_height(height):
+    """(3.7.0) The pop-up's page says how tall it is (more apps, more sliders)."""
+    v = _volpop
+    if not (v and v.alive and v.hwnd):
+        return
+    h = max(140, min(720, int(height)))
+    if abs(h - v.bubble_h) > 2:
+        v.bubble_h = h
+        if v.user32.IsWindowVisible(v.hwnd):
+            v.user32.PostMessageW(v.hwnd, WM_BUBBLE, 1, 0)
+
+
+def set_tray_keep(on, hidden=False):
+    """(3.7.0) The volume pop-up on or off (from Settings or the Audio page)."""
+    global tray_keep, start_hidden
+    tray_keep = bool(on)
+    start_hidden = bool(hidden) and tray_keep
+    window = _window
+    if window and window.alive and window.hwnd and tray_keep:
+        window.user32.PostMessageW(window.hwnd, WM_TRAYSET, 0, 0)
+
+
 def is_bubble(hwnd):
     b = _bubble
     return bool(b and b.hwnd and int(b.hwnd) == int(hwnd))
@@ -512,6 +569,7 @@ class Window:
         self.placement = placement
         self.bubble, self.bubble_near, self.bubble_h = bubble, None, 230  # (3.2.0) MyVault's login pop-up
         self.popup = False  # (3.4.0) a bubble that's the Clips page's "Clipped!" pop-up instead
+        self.volpop, self.vol_hidden_at = False, 0.0  # (3.7.0) a bubble that's the volume pop-up by the clock
         self.game, self.game_move, self.game_shown = game, False, True  # (3.6.0) the chat over your game
         self.cancelled = False
         self.webview = None
@@ -632,12 +690,14 @@ class Window:
         if self.game:  # on top, not in the taskbar, never takes the keyboard, see-through and clicks go through
             ex, style = 0x8 | 0x80 | 0x08000000 | 0x80000 | 0x20, 0x80000000 | 0x02000000  # +LAYERED|TRANSPARENT; POPUP
             x, y = int(24 * scale), max(0, (user32.GetSystemMetrics(1) - height) // 3)  # left side, a bit above the middle
+        elif self.volpop:  # (3.7.0) like a bubble, but it takes the keyboard, so clicking anywhere else closes it
+            ex, style = 0x8 | 0x80, 0x80000000 | 0x02000000  # TOPMOST|TOOLWINDOW; POPUP|CLIPCHILDREN
         elif self.bubble:  # no title bar, not in the taskbar, on top, and clicking it doesn't take the keyboard
             ex, style = 0x8 | 0x80 | 0x08000000, 0x80000000 | 0x02000000  # TOPMOST|TOOLWINDOW|NOACTIVATE; POPUP|CLIPCHILDREN
         else:
             ex, style = (0x8 if self.popout and self.pop_on_top else 0), 0x00CF0000 | 0x02000000
         self.hwnd = user32.CreateWindowExW(ex,  # WS_EX_TOPMOST
-                                           "LelonsConverterWindow", TITLE + (" clipped" if self.popup else " login" if self.bubble else " chat" if self.popout else ""), style,
+                                           "LelonsConverterWindow", TITLE + (" clipped" if self.popup else " volume" if self.volpop else " login" if self.bubble else " chat" if self.popout else ""), style,
                                            # WS_OVERLAPPEDWINDOW, and WS_CLIPCHILDREN so the window
                                            # doesn't paint its background over the page
                                            x, y, width, height,
@@ -751,12 +811,14 @@ class Window:
         _method(self.webview, 5, wintypes.LPCWSTR)(self.url)  # Navigate
         if self.game:
             self.user32.ShowWindow(self.hwnd, 4)  # SW_SHOWNOACTIVATE: your game keeps the keyboard
-        elif not self.hidden:
+        elif not self.hidden and not (start_hidden and not self.popout):  # (3.7.0: started with Windows: by the clock)
             self.user32.ShowWindow(self.hwnd, 3 if self.maximized else 1)  # SW_SHOWMAXIMIZED / SW_SHOWNORMAL
             self.user32.SetForegroundWindow(self.hwnd)
         _method(controller, 4, wintypes.BOOL)(True)  # put_IsVisible
         _method(controller, 12, ctypes.c_int)(0)  # MoveFocus: typing goes to the page
         self.ok = self.alive = True
+        if not self.popout and tray_keep:
+            self._tray_icon(self.hwnd)
         if self.game:
             self._game_start(self.hwnd)
         elif self.popout and not self.bubble:
@@ -918,6 +980,8 @@ class Window:
             return
         if self.popup:
             return self._place_popup(hwnd)
+        if self.volpop:
+            return self._place_volpop(hwnd)
         w, h = int(360 * self.scale), int(self.bubble_h * self.scale)
         near = wintypes.RECT(*(self.bubble_near or (0, 0, 1, 1)))
         monitor = user32.MonitorFromRect
@@ -958,6 +1022,69 @@ class Window:
         self._fit()
         if self.webview:
             _method(self.webview, 33, wintypes.LPCWSTR)("bubble:show")  # PostWebMessageAsString
+
+    def _place_volpop(self, hwnd):
+        """(3.7.0) In the corner by the clock, on the screen your mouse is on, and it takes the keyboard
+        (so a click anywhere else closes it, like Windows' own volume)."""
+        user32 = self.user32
+        w, h = int(340 * self.scale), int(self.bubble_h * self.scale)
+        pt = wintypes.POINT()
+        user32.GetCursorPos(ctypes.byref(pt))
+        user32.MonitorFromPoint.restype = wintypes.HANDLE
+        user32.MonitorFromPoint.argtypes = [wintypes.POINT, wintypes.DWORD]
+
+        class MONITORINFO(ctypes.Structure):
+            _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT), ("rcWork", wintypes.RECT), ("dwFlags", wintypes.DWORD)]
+        info = MONITORINFO(cbSize=ctypes.sizeof(MONITORINFO))
+        user32.GetMonitorInfoW.argtypes = [wintypes.HANDLE, ctypes.POINTER(MONITORINFO)]
+        user32.GetMonitorInfoW(user32.MonitorFromPoint(pt, 2), ctypes.byref(info))  # NEAREST
+        work, screen = info.rcWork, info.rcMonitor
+        gap = int(12 * self.scale)
+        x, y = work.right - w - gap, work.bottom - h - gap
+        if work.top > screen.top:  # the taskbar is at the top
+            y = work.top + gap
+        if work.left > screen.left:  # or on the left
+            x = work.left + gap
+        user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT]
+        user32.SetWindowPos(hwnd, wintypes.HWND(-1), x, y, w, h, 0x40)  # TOPMOST; SHOWWINDOW
+        user32.SetForegroundWindow(hwnd)
+        self._fit()
+        if self.webview:
+            _method(self.controller, 12, ctypes.c_int)(0)  # MoveFocus: the page has the keyboard (Esc closes it)
+            _method(self.webview, 33, wintypes.LPCWSTR)("bubble:show")  # PostWebMessageAsString: look again now
+
+    def _tray_menu(self, hwnd):
+        """(3.7.0) Right-click on the icon by the clock: Open VaultHub, Volume, Quit."""
+        user32 = self.user32
+        user32.CreatePopupMenu.restype = wintypes.HANDLE
+        user32.AppendMenuW.argtypes = [wintypes.HANDLE, wintypes.UINT, ctypes.c_size_t, wintypes.LPCWSTR]
+        user32.TrackPopupMenu.argtypes = [wintypes.HANDLE, wintypes.UINT, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.HWND, ctypes.c_void_p]
+        user32.DestroyMenu.argtypes = [wintypes.HANDLE]
+        menu = user32.CreatePopupMenu()
+        user32.AppendMenuW(menu, 0, 1, "Open VaultHub")
+        if tray_keep:
+            user32.AppendMenuW(menu, 0, 2, "Volume")
+        user32.AppendMenuW(menu, 0x800, 0, None)  # MF_SEPARATOR
+        user32.AppendMenuW(menu, 0, 3, "Quit VaultHub")
+        pt = wintypes.POINT()
+        user32.GetCursorPos(ctypes.byref(pt))
+        user32.SetForegroundWindow(hwnd)
+        picked = user32.TrackPopupMenu(menu, 0x100 | 0x2 | 0x20, pt.x, pt.y, 0, hwnd, None)  # RETURNCMD|RIGHTBUTTON|BOTTOMALIGN
+        user32.PostMessageW(hwnd, 0, 0, 0)  # WM_NULL (so the menu closes properly)
+        user32.DestroyMenu(menu)
+        if picked == 1:
+            self._show_main(hwnd)
+        elif picked == 2 and tray_click:
+            tray_click()
+        elif picked == 3 and tray_quit:
+            tray_quit()
+
+    def _show_main(self, hwnd):
+        if self.user32.IsIconic(hwnd):
+            self.user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+        elif not self.user32.IsWindowVisible(hwnd):
+            self.user32.ShowWindow(hwnd, 5)  # SW_SHOW
+        self.user32.SetForegroundWindow(hwnd)
 
     # ---- (3.6.0) the chat over your game
 
@@ -1095,6 +1222,23 @@ class Window:
             _method(self.controller, 6, wintypes.RECT)(rect)  # put_Bounds
 
     def _message(self, hwnd, message, wparam, lparam):
+        if message == WM_CLOSE and not self.popout and not self.force_close and tray_keep and self.webview:
+            # (3.7.0) The volume pop-up is on: VaultHub keeps running by the clock (Quit is in the icon's menu).
+            self._tray_icon(hwnd)
+            self.user32.ShowWindow(hwnd, 0)  # SW_HIDE
+            if not getattr(self, "told_tray", False):
+                self.told_tray = True
+                try:
+                    self._toast(hwnd, TITLE, "VaultHub is still running by the clock, for your volume. Right-click the icon to quit.", True)
+                except Exception:  # noqa: BLE001
+                    pass
+            return 0
+        if message == WM_TRAYSET:
+            self._tray_icon(hwnd)
+            return 0
+        if self.volpop and message == WM_ACTIVATE and not wparam & 0xFFFF:  # (3.7.0) clicked somewhere else
+            self.vol_hidden_at = time.time()
+            self.user32.ShowWindow(hwnd, 0)  # SW_HIDE
         if message == WM_CLOSE and not self.popout and not self.force_close and _close_guard and self.webview:
             try:
                 reason = _close_guard()
@@ -1200,6 +1344,15 @@ class Window:
             return 0
         elif message == WM_TRAY:
             event = lparam & 0xFFFF
+            if event == 0x0202 and tray_keep and tray_click:  # (3.7.0) a click: the volume pop-up
+                try:
+                    if tray_click():
+                        return 0
+                except Exception:  # noqa: BLE001
+                    pass
+            if event == 0x0205:  # WM_RBUTTONUP: the menu
+                self._tray_menu(hwnd)
+                return 0
             if event in (NIN_BALLOONUSERCLICK, 0x0202, 0x0203):  # the notification, or the icon (WM_LBUTTONUP/DBLCLK)
                 if event == NIN_BALLOONUSERCLICK:
                     self.toast_clicked = True
