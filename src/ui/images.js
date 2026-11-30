@@ -46,7 +46,7 @@ function showTab(tab) {
     b.classList.toggle("active", b.dataset.tab === (tab === "stats" ? "home" : tab));
     if (b.closest(".sub-tabs")) b.setAttribute("aria-selected", String(b.dataset.tab === tab));
   });
-  for (const name of ["home", "feed", "stats", "video", "files", "images", "resolve", "remote", "myvault", "sfx", "projects", "docs", "boards", "fx", "games", "povs", "clips", "channel", "comments", "titles", "copyright", "history", "account", "live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch"]) $(name + "Tab").hidden = tab !== name;
+  for (const name of ["home", "feed", "stats", "video", "files", "images", "resolve", "remote", "myvault", "sfx", "projects", "docs", "boards", "games", "povs", "clips", "channel", "comments", "titles", "copyright", "history", "account", "live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch"]) $(name + "Tab").hidden = tab !== name;
   if (tab === "home" && typeof openHome === "function") openHome();
   if (tab === "stats" && typeof openStats === "function") openStats();
   if (tab === "history" && typeof loadHistory === "function") loadHistory();
@@ -58,7 +58,6 @@ function showTab(tab) {
   if (typeof resolveTabChanged === "function") resolveTabChanged(tab);
   if (typeof remoteTabChanged === "function") remoteTabChanged(tab);
   if (typeof myvaultTabChanged === "function") myvaultTabChanged(tab);
-  if (typeof fxTabChanged === "function") fxTabChanged(tab);
   if (typeof pjTabChanged === "function") pjTabChanged(tab);
   if (typeof gamesTabChanged === "function") gamesTabChanged(tab);
   if (typeof povsTabChanged === "function") povsTabChanged(tab);
@@ -147,7 +146,6 @@ window.addEventListener("drop", (e) => {
   // The SFX upload window takes the first file itself.
   if (typeof sfxTakesDrop === "function" && sfxTakesDrop(files)) return;
   if (typeof copyTakesDrop === "function" && copyTakesDrop(files)) return;
-  if (typeof fxTakesDrop === "function" && fxTakesDrop(files)) return;
   if (typeof pjTakesDrop === "function" && pjTakesDrop(files)) return;
   if (typeof rtTakesDrop === "function" && rtTakesDrop(files)) return;
   const isPicture = (f) => f.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|bmp|tiff?|ico)$/i.test(f.name);

@@ -2123,7 +2123,6 @@ function docSaveState(text, bad) {
   $("docSaved").classList.toggle("bad", !!bad);
   $("docSaved").classList.toggle("dirty", docDirty && !bad && doc.where !== "collab");
 }
-function docSetSaved(text, bad) { docSaveState(text, bad); }
 $("docSave").addEventListener("click", () => docSave());
 
 // ---------------------------------------------------------------- live together (collab)

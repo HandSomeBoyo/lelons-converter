@@ -4,7 +4,6 @@
 // and sfxUser(), avatarEl(), sfxLoggedOut(), openLogin(), closeMenu(), SFX_ICONS from sfx.js.
 
 const chatEls = new Map(); // message id (or "day ...") -> {el, sig}, see drawChat
-const REACTIONS = ["👍", "😂", "🔥", "❤️", "😮", "😢"];
 
 let chatWith = ""; // "" = the chat with everyone, "g:<id>" = a group chat, else the username of a private chat
 let chatGroups = []; // your group chats, newest message first

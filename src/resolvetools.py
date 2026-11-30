@@ -30,7 +30,6 @@ import subtitles
 import waveform
 
 TOOLS = ("fix", "subtitles", "silence")
-OUT_FOLDER = os.path.join(settings.DATA_DIR, "Resolve")
 OPTIONS_FILE = os.path.join(settings.DATA_DIR, "resolve-options.json")
 DEFAULTS = {"fix": "", "style": "normal", "language": "", "model": "best", "level": "normal", "pause": "0.5", "cutAs": "timeline",
             "device": "gpu", "words": ""}

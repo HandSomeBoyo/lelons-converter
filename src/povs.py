@@ -177,12 +177,6 @@ class Povs:
             self._load()
             return len(self.shared)
 
-    def new_session(self, title, game):
-        return _rpc("new_session", data={"title": str(title or "").strip()[:120], "game": str(game or "").strip()[:80]})
-
-    def edit_session(self, session_id, title, game):
-        return _rpc("edit_session", session_id, {"title": str(title or "")[:120], "game": str(game or "")[:80]})
-
     def delete_session(self, session_id):
         _rpc("delete_session", session_id)
 

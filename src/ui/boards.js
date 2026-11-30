@@ -33,7 +33,6 @@ const BD_HUES = {
   sky: ["#c6edfb", "#6cc3e0", "#227d9b"], lime: ["#d3f1a7", "#94c748", "#5b7f24"], pink: ["#fdd0ec", "#e774bb", "#ae4787"],
   black: ["#dcdfe4", "#8590a2", "#626f86"],
 };
-const BD_COLOR_LIST = Object.entries(BD_HUES).flatMap(([hue, shades]) => shades.map((c, i) => ({ key: hue + i, color: c })));
 const bdColor = (key) => { const hue = BD_HUES[String(key).slice(0, -1)]; return hue ? hue[+String(key).slice(-1)] || hue[1] : "#8590a2"; };
 const bdDarkText = (key) => String(key).endsWith("0") || /^(yellow|lime|sky|green|orange)1$/.test(key);
 const BD_TEMPLATES = {

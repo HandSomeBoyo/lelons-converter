@@ -24,7 +24,6 @@ function playHome(item) {
 }
 const homeCards = new Map(); // video id -> {el, sig}
 const homeEls = new Map(); // people, sounds, chat and recent files on Home -> {el, sig}
-const homeNumbers = new Map(); // channel url -> the subscriber number shown, so it rolls to the new one
 
 function homeVisible() { return !$("homeTab").hidden && !document.hidden; }
 
