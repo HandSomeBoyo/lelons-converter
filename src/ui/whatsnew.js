@@ -3,7 +3,7 @@
 
 const CHANGES = [
   { version: "3.6.2", items: [
-    "Live: the pre-stream check now catches a mic that's on the wrong audio track in OBS. Your mic can look fine in OBS but never reach viewers if it's only on a track the stream doesn't send. Press Fix it and VaultHub puts it on the right track.",
+    "Live: the pre-stream check now catches a mic that's on the wrong audio track in OBS. Your mic can look fine in OBS but never reach viewers if it's only on a track the stream doesn't send. Press Fix it and VaultHub gives your stream its own track with all your sound, so the tracks you record with (like desktop on 1, mic on 2) stay just how you set them.",
   ] },
   { version: "3.6.1", items: [
     "Playing a song in the Library uses a lot less CPU now. The player bar no longer redraws 60 times a second.",

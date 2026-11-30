@@ -182,10 +182,45 @@ def _check_tracks(st, mic, extra):
         others = [n for n in off if n != mic]
         more = f" “{'”, “'.join(others)}” too." if others else ""
         return _row("sound", "bad", "Viewers won't hear your mic",
-                    f"“{mic}” isn't on audio track {track}, the one OBS sends to your stream.{more}{guess}", "track", **extra)
+                    f"“{mic}” isn't on audio track {track}, the one OBS sends to your stream.{more}{guess} Fix it won't change your recording tracks.", "track", **extra)
     names = "”, “".join(off)
     return _row("sound", "warn", "Some sound won't reach viewers",
-                f"“{names}” {'isn' if len(off) == 1 else 'aren'}'t on audio track {track}, the one OBS streams.{guess}", "track", **extra)
+                f"“{names}” {'isn' if len(off) == 1 else 'aren'}'t on audio track {track}, the one OBS streams.{guess} Fix it won't change your recording tracks.", "track", **extra)
+
+
+def _adv(key):
+    d = _ask("GetProfileParameter", {"parameterCategory": "AdvOut", "parameterName": key}) or {}
+    try:
+        return int(d.get("parameterValue") or d.get("defaultParameterValue") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _fix_tracks(off):
+    """(3.6.2) Gets the missing sounds onto the stream without touching how you record.
+    Advanced output: makes a stream-only track (one no sound and no recording uses), puts everything that should
+    be heard on it and streams that. So "desktop on 1, mic on 2" for editing stays exactly as it was.
+    Simple output (it always streams track 1, and records only that too): adds track 1 to the missing sounds."""
+    track, _sure = stream_track()
+    mode = (_ask("GetProfileParameter", {"parameterCategory": "Output", "parameterName": "Mode"}) or {}).get("parameterValue")
+    names = [i["name"] for i in obsctl.state().get("inputs") or []]
+    tracks = {n: (_ask("GetInputAudioTracks", {"inputName": n}) or {}).get("inputAudioTracks") or {} for n in names}
+    if mode == "Advanced":
+        rec = _adv("RecTracks") or 1  # (which tracks recordings use, one bit per track)
+        vod = _adv("VodTrackIndex")
+        used = {int(k) for t in tracks.values() for k, on in t.items() if on and str(k).isdigit()}
+        free = [n for n in range(1, 7) if n not in used and not rec & (1 << (n - 1)) and n != vod]
+        if free:
+            new = free[-1]  # (the last free one, usually 6, out of the way of tracks people use)
+            for n in names:
+                if n in off or tracks[n].get(str(track)):
+                    obsctl.ask_once("SetInputAudioTracks", {"inputName": n, "inputAudioTracks": {str(new): True}})
+            obsctl.ask_once("SetProfileParameter", {"parameterCategory": "AdvOut", "parameterName": "TrackIndex",
+                                                   "parameterValue": str(new)})
+            return new
+    for n in off:
+        obsctl.ask_once("SetInputAudioTracks", {"inputName": n, "inputAudioTracks": {str(track): True}})
+    return track
 
 
 def _check_twitch():
@@ -324,9 +359,7 @@ def fix(what, data):
     if what == "unmute":
         obsctl.do("mute", {"input": str(data.get("input") or ""), "muted": False})
     elif what == "track":
-        track = int(data.get("track") or stream_track()[0])
-        for name in data.get("inputs") or []:
-            obsctl.ask_once("SetInputAudioTracks", {"inputName": str(name), "inputAudioTracks": {str(track): True}})
+        _fix_tracks([str(n) for n in data.get("inputs") or []])
     elif what == "scene":
         obsctl.do("scene", {"scene": str(data.get("scene") or "")})
     elif what == "alerts":
