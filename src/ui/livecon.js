@@ -27,7 +27,7 @@ function lvEsc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 function lvNum(n) { return n == null ? "–" : Number(n).toLocaleString("en-US"); }
-function lvOnPage() { const t = loadPref("tab"); return ["live", "lvboard", "lvalerts", "lvinput", "lvstats"].includes(t) && !$(t + "Tab").hidden; }
+function lvOnPage() { const t = loadPref("tab"); return ["live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch"].includes(t) && !$(t + "Tab").hidden; }
 function lvAlerts() {
   const saved = loadPref("lvAlerts") || {};
   const out = {};
@@ -1161,11 +1161,12 @@ function liveTabChanged(tab) {
   }
   if (tab === "lvinput") lvDrawInput();
   if (tab === "lvstats") lvDrawStats();
+  if (tab === "lvtwitch" && typeof ltsDraw === "function") ltsDraw();
 }
 
 lvLoadConfig().then((c) => {
   if (c && c.set) lvPoll();
   if (lvPads().length || (loadPref("lvClipKey") || {}).vk || lvoKeyList().length) lvSendHotkeys();
   const t = loadPref("tab");
-  if (["live", "lvboard", "lvalerts", "lvinput", "lvstats"].includes(t) && !$(t + "Tab").hidden) liveTabChanged(t);
+  if (["live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch"].includes(t) && !$(t + "Tab").hidden) liveTabChanged(t);
 });

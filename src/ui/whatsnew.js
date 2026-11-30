@@ -3,9 +3,10 @@
 
 const CHANGES = [
   { version: "3.6.0", items: [
-    "Live: new Chat overlay. Your Twitch chat shows right on top of the game you're playing, so you never miss a message. It's see-through and your clicks go straight to the game. Turn it on with the Chat overlay button at the top of the Live page.",
-    "Press Ctrl+Shift+C to hide it or show it again, even in a game. Pick the size, the background (dark box, light box or just a shadow), how long messages stay, and drag it where you want it. New follows, subs and raids can show in it too, and it comes back on by itself next time if you leave it on.",
-    "Chat overlay and the chat on your stream in OBS: type how many seconds messages stay (like 5), and they fade out smoothly after that.",
+    "Live: new Chat overlay. Your Twitch chat shows right on top of your game, see-through, and your clicks go straight to the game. Turn it on at the top of the Live page, and press Ctrl+Shift+C to hide or show it.",
+    "Chat overlay and the chat on your stream in OBS: type how many seconds messages stay, and they fade out smoothly after that.",
+    "Live: new Twitch stats page. Followers over time, subscribers, average viewers, your past streams and top clips, for 7, 30 or 90 days.",
+    "Home: Your Twitch shows your followers, subscribers, average viewers and latest streams. Click it to open Twitch stats.",
   ] },
   { version: "3.5.1", items: [
     "Clips: fixed clips coming out empty (0:00, no picture). If a game stops the recording, VaultHub now starts it again by itself, and it never saves an empty clip.",
