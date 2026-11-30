@@ -2,6 +2,10 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.6.0", items: [
+    "Home: Your Twitch now shows your channel's stats, like your followers (and how many came this week), subscribers, average viewers, how much you streamed this month and your latest streams.",
+    "Home: once you've signed in with Twitch on the Live page, Your Twitch is added to Home by itself. Don't want it? Remove it in Customize and it stays gone.",
+  ] },
   { version: "3.5.1", items: [
     "Clips: fixed clips coming out empty (0:00, no picture). If a game stops the recording, VaultHub now starts it again by itself, and it never saves an empty clip.",
     "Clips and Live: the right game is named now. The game you're playing wins over other programs, like Wallpaper Engine.",

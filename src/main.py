@@ -953,7 +953,18 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json({"ok": True, "channel": ""})
                 tw = dict(streamlive.twitch().status)
                 past = streamlive.streams()
-                return self.send_json({"ok": True, "channel": channel, "last": past[0] if past else None,
+                # (3.6.0) channel stats straight from Twitch, so they show without the Live console running
+                try:
+                    stats = streamlive.twitch().home_stats(channel)
+                except Exception:  # noqa: BLE001 (signed out or offline: the widget shows what it has)
+                    stats = {}
+                month = time.strftime("%Y-%m")
+                this_month = [p for p in past if time.strftime("%Y-%m", time.localtime(p["start"])) == month]
+                recent = past[:10]
+                return self.send_json({"ok": True, "channel": channel, "last": past[0] if past else None, "stats": stats,
+                                       "month": {"streams": len(this_month), "minutes": sum(p["minutes"] for p in this_month)},
+                                       "avg": round(sum(p["average"] for p in recent) / len(recent)) if recent else None,
+                                       "signedIn": bool(streamlive.twitch().config()["refresh"]),
                                        "twitch": {k: tw.get(k) for k in ("live", "viewers", "title", "game", "started", "followers", "signedIn")}})
             elif action == "streams":
                 return self.send_json({"ok": True, "streams": streamlive.streams()})

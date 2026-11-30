@@ -25,7 +25,7 @@ const HW_WIDGETS = [
   { id: "chat", name: "Live chat", desc: "The newest messages in the crew chat.", size: "s", sizes: HW_ALL, login: true },
   { id: "calls", name: "Calls", desc: "Calls going on in your groups, to jump in.", size: "s", sizes: ["s", "m"], login: true },
   { id: "since", name: "Since you were last here", desc: "What's new since you last opened VaultHub. Hides when there's nothing.", size: "l", sizes: ["m", "l"], login: true },
-  { id: "twitch", name: "Your Twitch", desc: "Your Twitch channel: live or not, followers and your last stream.", size: "m", sizes: HW_ALL },
+  { id: "twitch", name: "Your Twitch", desc: "Your Twitch channel: followers, subs, viewers and your latest streams.", size: "m", sizes: HW_ALL },
   { id: "crew", name: "Crew this week", desc: "Who gained the most subscribers in the last 7 days.", size: "s", sizes: HW_ALL },
   { id: "projects", name: "Projects", desc: "The video projects you're making with friends.", size: "m", sizes: HW_ALL, login: true },
   { id: "sales", name: "Game sales", desc: "Games on the Games list that are on sale.", size: "s", sizes: HW_ALL, login: true },
@@ -420,6 +420,7 @@ function hwDrawAll() {
   }
   hwDrawNow();
   hwDrawSince();
+  hwTwOnce();
   hwDrawTwitch();
   hwDrawCalls();
   hwDrawCrew();
@@ -698,9 +699,26 @@ $("hwSinceDone").addEventListener("click", () => { hwSinceGone = true; hwDrawSin
 // ---- your Twitch (3.0): the channel from the Live page's setup
 
 let hwTw = null, hwTwAt = 0;
+// (3.6.0) Once Twitch is set up on the Live page, Your Twitch is put on Home one time (remove it and it stays gone).
+let hwTwChecked = "", hwTwCheckedAt = 0;
+async function hwTwOnce() {
+  if ($("homeTab").hidden || (hwTwChecked === hwKey() && Date.now() - hwTwCheckedAt < 5 * 60000)) return;
+  hwTwChecked = hwKey(); hwTwCheckedAt = Date.now();
+  const key = "hwTwAdded:" + hwKey();
+  try { if (localStorage.getItem(key)) return; } catch { return; }
+  const mark = () => { try { localStorage.setItem(key, "1"); } catch {} };
+  if (hwLayout().items.some((it) => it.id === "twitch")) return mark();
+  hwTwCheckedAt = Date.now() + 1e12; // one look at a time
+  const res = await api("/api/live-home", {}).catch(() => null);
+  hwTwCheckedAt = Date.now();
+  if (!res || !res.ok || !res.channel) return; // looked again in 5 minutes
+  hwTw = res; hwTwAt = Date.now();
+  mark();
+  hwChange((l) => { l.items = [...l.items, { id: "twitch", size: "l", x: null }]; l.preset = ""; });
+}
 async function hwDrawTwitch() {
   if (!hwOn("twitch")) return;
-  if (Date.now() - hwTwAt > (hwTw && hwTw.channel && hwTw.twitch && hwTw.twitch.followers == null ? 8000 : 60000)) {
+  if (Date.now() - hwTwAt > (hwTw && hwTw.channel && hwTw.signedIn && !(hwTw.stats || {}).name ? 8000 : 60000)) {
     hwTwAt = Date.now();
     const res = await api("/api/live-home", {}).catch(() => null);
     if (res && res.ok) hwTw = res;
@@ -708,34 +726,59 @@ async function hwDrawTwitch() {
   const box = $("hwTwitch");
   if (!hwTw) return setChildren(box, [hwEmpty("Loading...")]);
   if (hwBlankIf("twitch", !hwTw.channel)) return setChildren(box, [hwEmpty("Add your Twitch channel on the Live page to see it here.", "Set up Live", () => showTab("live"))]);
-  const t = hwTw.twitch || {}, last = hwTw.last;
+  const t = hwTw.twitch || {}, last = hwTw.last, st = hwTw.stats || {};
+  const live = st.live != null ? st.live : t.live, viewers = st.viewers != null ? st.viewers : t.viewers;
+  const followers = st.followers != null ? st.followers : t.followers;
+  const size = (box.closest(".hw") || {}).dataset ? box.closest(".hw").dataset.size : "m";
+  const open = (url) => api("/api/games-open", { url }).catch(() => {});
   const head = hwEl("button", "hw-tw-head");
   head.type = "button";
   head.title = "Open your channel on Twitch";
-  head.onclick = () => api("/api/games-open", { url: "https://www.twitch.tv/" + hwTw.channel }).catch(() => {});
+  head.onclick = () => open("https://www.twitch.tv/" + hwTw.channel);
   const text = hwEl("span", "hw-row-text");
-  text.append(hwEl("b", "", hwTw.channel), hwEl("small", "", t.live ? (t.title || "Live now") : "Offline"));
-  head.append(hwEl("span", "hw-tw-face", hwTw.channel.slice(0, 1).toUpperCase()), text,
-    hwEl("span", "hw-tag " + (t.live ? "live" : ""), t.live ? (t.viewers != null ? `Live · ${shortNumber(t.viewers)}` : "Live") : "Offline"));
+  text.append(hwEl("b", "", st.name || hwTw.channel), hwEl("small", "", live ? (st.title || t.title || "Live now")
+    : st.partner === "partner" ? "Twitch Partner" : st.partner === "affiliate" ? "Twitch Affiliate" : "Offline"));
+  const face = hwEl("span", "hw-tw-face", st.avatar ? "" : hwTw.channel.slice(0, 1).toUpperCase());
+  if (st.avatar) { const img = hwEl("img"); img.alt = ""; img.src = st.avatar; face.append(img); }
+  head.append(face, text, hwEl("span", "hw-tag " + (live ? "live" : ""), live ? (viewers != null ? `Live · ${shortNumber(viewers)}` : "Live") : "Offline"));
   const nums = hwEl("div", "hw-ch-nums");
-  const num = (label, n, sub) => {
+  const num = (label, n, sub, cls) => {
     const el = hwEl("div");
     el.append(hwEl("b", "", n == null ? "–" : typeof n === "number" ? shortNumber(n) : n), hwEl("span", "", label));
-    if (sub) el.append(hwEl("small", "up", sub));
+    if (sub) el.append(hwEl("small", cls || "up", sub));
     return el;
   };
-  nums.append(num("followers", t.followers, last && last.followers ? `+${shortNumber(last.followers)} last stream` : ""));
-  if (last) {
-    nums.append(num("peak viewers, last stream", last.peak), num("average viewers", last.average));
+  const week = st.gained && st.gained.week;
+  nums.append(num("followers", followers, week ? `${week > 0 ? "+" : ""}${shortNumber(week)} this week` : "", week < 0 ? "down" : "up"));
+  if (size !== "s") {
+    if (st.subs != null) nums.append(num("subscribers", st.subs));
+    nums.append(num("average viewers", hwTw.avg));
   }
   const out = [head, nums];
-  if (last) {
-    const mins = last.minutes || 0;
-    out.push(hwEl("p", "home-muted hw-note", `Last stream: ${last.title || "Stream"} · ${mins >= 60 ? Math.floor(mins / 60) + " h " + (mins % 60) + " min" : mins + " min"} · ${sfxAgo(last.start * 1000)}`));
-  } else {
+  const m = hwTw.month || {};
+  const hours = (mins) => mins >= 60 ? Math.floor(mins / 60) + " h " + (mins % 60) + " min" : mins + " min";
+  if (m.streams) out.push(hwEl("p", "home-muted hw-note", `This month: ${m.streams} ${m.streams === 1 ? "stream" : "streams"} · ${hours(m.minutes || 0)} live`));
+  const vids = (st.videos || []).slice(0, size === "l" ? 3 : size === "m" ? 2 : 0);
+  if (vids.length) {
+    const row = hwEl("div", "hw-tw-vods");
+    for (const v of vids) {
+      const b = hwEl("button", "hw-tw-vod");
+      b.type = "button";
+      b.title = "Watch it on Twitch";
+      b.onclick = () => open(v.url);
+      const th = hwEl("span", "hw-tw-thumb");
+      if (v.thumbnail && !v.thumbnail.includes("404_processing")) { const img = hwEl("img"); img.alt = ""; img.loading = "lazy"; img.src = v.thumbnail; th.append(img); }
+      if (v.length) th.append(hwEl("span", "upload-length", (v.length.replace(/\d+s$/, "") || v.length).replace(/(\d+)([hms])/g, "$1$2 ").trim()));
+      b.append(th, hwEl("b", "", v.title), hwEl("small", "", [v.views != null ? `${shortNumber(v.views)} views` : "", v.when ? sfxAgo(v.when * 1000) : ""].filter(Boolean).join(" · ")));
+      row.append(b);
+    }
+    out.push(row);
+  } else if (last) {
+    out.push(hwEl("p", "home-muted hw-note", `Last stream: ${last.title || "Stream"} · ${hours(last.minutes || 0)} · ${sfxAgo(last.start * 1000)}`));
+  } else if (!hwTw.signedIn) {
     out.push(hwEl("p", "home-muted hw-note", "Stream with the Live page open and your stream's numbers show up here."));
   }
-  if (t.followers == null && !t.signedIn) out.push(hwEl("p", "home-muted hw-note", "Sign in with Twitch on the Live page to see your followers."));
+  if (followers == null && !hwTw.signedIn) out.push(hwEl("p", "home-muted hw-note", "Sign in with Twitch on the Live page to see your followers."));
   setChildren(box, out);
 }
 $("hwTwOpen").addEventListener("click", () => showTab("live"));

@@ -180,6 +180,36 @@ def to_item(line, own_login=""):
 
 # ---------------------------------------------------------------- Twitch's web API
 
+def _when(text):
+    try:
+        return calendar.timegm(time.strptime(text or "", "%Y-%m-%dT%H:%M:%SZ"))
+    except ValueError:
+        return None
+
+
+def _follow_history(channel, followers):
+    """(3.6.0) One follower count per day on this PC, so Home can say how many came this week.
+    Returns {"week": n} once there's a count from at least a day ago."""
+    s = settings.load()
+    hist = s.get("lv_tw_follow_hist")
+    if not isinstance(hist, dict) or hist.get("channel") != channel:
+        hist = {"channel": channel, "days": {}}
+    days = hist["days"]
+    today = time.strftime("%Y-%m-%d")
+    if days.get(today) != followers:
+        days[today] = followers
+        for d in sorted(days)[:-40]:  # keep about a month and a bit
+            days.pop(d, None)
+        settings.save(lv_tw_follow_hist=hist)
+    week_ago = time.strftime("%Y-%m-%d", time.localtime(time.time() - 7 * 86400))
+    older = [d for d in sorted(days) if d < today]
+    if not older:
+        return {}
+    base = [d for d in older if d >= week_ago] or older[-1:]
+    first = base[0]
+    return {"week": followers - days[first], "since": first}
+
+
 def _revoke(client, token):
     try:
         _http(ID + "revoke", {"client_id": client, "token": token})
@@ -370,6 +400,45 @@ class Twitch:
         if not self.me_id:
             self.me_id = (_http(ID + "validate", token=self.token()) or {}).get("user_id") or ""
         return self.user_id, self.me_id
+
+    # ---- channel stats for the Home page (3.6.0)
+
+    def home_stats(self, channel):
+        """Followers, subs, picture and the newest past broadcasts of the channel, for Home's Your Twitch.
+        Asked at most every 2 minutes; works without the Live console running."""
+        cache = getattr(self, "_home", None)
+        if cache and cache["channel"] == channel and time.time() - cache["at"] < 120:
+            return cache["data"]
+        out = {}
+        if self.config()["refresh"]:
+            try:
+                users = self._helix("users", login=channel).get("data") or []
+                if users:
+                    u = users[0]
+                    uid = u["id"]
+                    out.update(name=u.get("display_name") or channel, avatar=u.get("profile_image_url") or "",
+                               partner=u.get("broadcaster_type") or "")
+                    out["followers"] = self._helix("channels/followers", broadcaster_id=uid, first=1).get("total")
+                    try:  # only for your own channel (needs the subs permission from the sign-in)
+                        out["subs"] = self._helix("subscriptions", broadcaster_id=uid, first=1).get("total")
+                    except Error:
+                        out["subs"] = None
+                    live = (self._helix("streams", user_id=uid).get("data") or [None])[0]
+                    out.update(live=bool(live), viewers=(live or {}).get("viewer_count"),
+                               title=(live or {}).get("title") or "", game=(live or {}).get("game_name") or "")
+                    vids = self._helix("videos", user_id=uid, type="archive", first=3).get("data") or []
+                    out["videos"] = [{"title": v.get("title") or "Stream", "url": v.get("url") or "",
+                                      "thumbnail": (v.get("thumbnail_url") or "").replace("%{width}", "320").replace("%{height}", "180"),
+                                      "views": v.get("view_count"), "length": v.get("duration") or "",
+                                      "when": _when(v.get("created_at"))} for v in vids]
+            except SignedOut:
+                raise
+            except Error as e:
+                out["error"] = str(e)
+        if out.get("followers") is not None:
+            out["gained"] = _follow_history(channel, out["followers"])
+        self._home = {"channel": channel, "at": time.time(), "data": out}
+        return out
 
     # ---- title and game (2.34.0)
 

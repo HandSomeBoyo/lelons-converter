@@ -8886,6 +8886,16 @@ body:has(.pj-jobs:not([hidden])) .ps-pillbtn, body:has(.pj-jobs:not([hidden])) .
 .hw-tw-logo { width: 14px; height: 14px; border-radius: 3px; background: #9146ff; }
 .hw-tw-head { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 12px; width: 100%; margin-bottom: 12px; }
 .hw-tw-face { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #9146ff; color: #fff; font: 700 15px var(--head); }
+/* 3.6.0: Your Twitch stats on Home */
+.hw-tw-face { overflow: hidden; }
+.hw-tw-face img { width: 100%; height: 100%; object-fit: cover; }
+.hw-tw-vods { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+.hw-tw-vod { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.hw-tw-thumb { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: var(--r-sm); overflow: hidden; background: var(--panel2); margin-bottom: 4px; }
+.hw-tw-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .3s ease; }
+.hw-tw-vod:hover .hw-tw-thumb img { transform: scale(1.04); }
+.hw-tw-vod b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hw-tw-vod small { font-size: 12px; color: var(--muted); }
 .hw-add-hint { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 16px; padding: 16px 18px;
   border-radius: var(--r); border: 1.5px dashed color-mix(in srgb, var(--text) 16%, transparent); color: var(--muted); transition: border-color .2s, background-color .2s, color .2s; }
 .hw-add-hint:hover { border-color: var(--accent); background: rgba(var(--accent-rgb), .05); color: var(--text); }
