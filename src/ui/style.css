@@ -9916,7 +9916,7 @@ html.no-gpu .live-dot, html.no-gpu .watch-icon.live, html.no-gpu .rec-dot { anim
 .au-face img { width: 26px; height: 26px; }
 .au-face svg { width: 19px; height: 19px; color: var(--muted); }
 .au-name { margin-top: 9px; font: 600 13.5px/1.2 var(--head); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.au-sub { color: var(--muted); font-size: 12px; min-height: 15px; margin-top: 2px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.au-sub { display: block; color: var(--muted); font-size: 12px; min-height: 15px; margin-top: 2px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .au-fader { display: flex; gap: 9px; height: 210px; margin: 14px 0 10px; align-items: stretch; }
 .au-lv { width: 5px; border-radius: 5px; background: var(--panel2); position: relative; overflow: hidden; }
 .au-lv > i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; border-radius: 5px;

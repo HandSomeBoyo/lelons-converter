@@ -1750,7 +1750,7 @@ class Handler(BaseHTTPRequestHandler):
                 obsctl.state()  # (connects if it isn't yet)
                 result = {"mic": obsctl.micpage_state()}
             elif action == "mic-set":
-                if any(k in data for k in ("on", "mic", "room", "voice")):
+                if "filter" not in data and any(k in data for k in ("on", "mic", "room", "voice")):
                     obsctl.mic_set(data)
                 result = {"mic": obsctl.micpage_set(data) if any(k in data for k in ("filter", "eq", "monitor")) else obsctl.micpage_state()}
             elif action == "popup":  # the pop-up by the clock: just the volumes

@@ -516,7 +516,10 @@ def micpage_set(data):
         if name not in st["filters"]:
             if not data.get("on"):
                 return micpage_state()
-            mic_set({"on": True})  # (adds them all, then this one stays as asked)
+            mic_set({"on": True})  # (adds them all; only the one you turned on stays on)
+            for other, _kind, _v in _mic_filters("some", "normal"):
+                if other != name:
+                    _try(conn, "SetSourceFilterEnabled", {"sourceName": mic, "filterName": other, "filterEnabled": False})
         conn.ask("SetSourceFilterEnabled", {"sourceName": mic, "filterName": name, "filterEnabled": bool(data.get("on"))})
     if "eq" in data:
         eq = data["eq"] or {}

@@ -168,6 +168,8 @@ class WindowsSound:
         """{pid: (parent pid, exe name)} for every program running."""
         k32 = ctypes.windll.kernel32
         k32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+        k32.Process32FirstW.argtypes = k32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
+        k32.CloseHandle.argtypes = [wintypes.HANDLE]
         snap = k32.CreateToolhelp32Snapshot(2, 0)  # TH32CS_SNAPPROCESS
         out = {}
         if not snap or snap == wintypes.HANDLE(-1).value:
@@ -185,6 +187,9 @@ class WindowsSound:
     def _exe_path(self, pid):
         k32 = ctypes.windll.kernel32
         k32.OpenProcess.restype = wintypes.HANDLE
+        k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        k32.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
+        k32.CloseHandle.argtypes = [wintypes.HANDLE]
         h = k32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
         if not h:
             return ""
@@ -532,7 +537,7 @@ def kind_of(key):
     """"music", "browser", "call", "game" (a guess), "system" or "app" for an app key (its file path)."""
     if key == "system":
         return "system"
-    base = os.path.splitext(os.path.basename(key))[0].lower()
+    base = os.path.splitext(re.split(r"[\\/]", key)[-1])[0].lower()
     if any(base.startswith(m) for m in MUSIC):
         return "music"
     if base in BROWSERS:
@@ -865,4 +870,4 @@ def page():
     for a in m["apps"]:
         a["kind"] = kind_of(a["key"])
     m["apps"] = [a for a in m["apps"] if a["key"] not in p["hidden"]]
-    return {**m, "prefs": p, "today": rules.today(), "windows": os.name == "nt"}
+    return {**m, "prefs": p, "today": rules.today(), "windows": type(backend) is not NoSound}
