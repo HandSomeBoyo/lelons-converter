@@ -25,7 +25,7 @@ function lvgcHtml() {
     <div class="lvgc-row"><span>Size</span>${seg("size", [["s", "Small"], ["m", "Medium"], ["l", "Big"]])}</div>
     <div class="lvgc-row"><span>Background</span>${seg("bg", [["dark", "Dark box"], ["soft", "Light box"], ["none", "Just a shadow"]])}</div>
     <label class="lvgc-check"><span>Show follows, subs and raids in it too</span><button type="button" class="lvgc-switch sm ${look.alerts !== false ? "on" : ""}" id="lvGcAlerts" role="switch" aria-checked="${look.alerts !== false}"><i></i></button></label>
-    <div class="lvgc-row"><span>Messages go after</span>${seg("fade", [[15, "15s"], [30, "30s"], [60, "1 min"], [0, "Never"]])}</div>
+    <div class="lvgc-check"><span>Fade out messages after</span><span class="lvgc-secs ${look.fade ? "" : "off"}"><input type="number" id="lvGcSecs" min="1" max="3600" value="${look.fade || 10}" ${look.fade ? "" : "disabled"}>s</span><button type="button" class="lvgc-switch sm ${look.fade ? "on" : ""}" id="lvGcFade" role="switch" aria-checked="${!!look.fade}"><i></i></button></div>
     <button type="button" class="lvgc-move" id="lvGcMove" ${s.on ? "" : "disabled"}>${s.move ? "Done moving" : "Move and size it"}</button>
     <p class="lvgc-tip"><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>C</kbd> hides it and shows it again, even in a game.${s.keyTaken ? " <b>Another program uses that key right now.</b>" : ""}<br>Can't see it in a game? Set the game to <b>Borderless</b> or <b>Windowed</b> in its settings.</p>`;
 }
@@ -64,6 +64,7 @@ async function lvgcOpen(e) {
   pop.innerHTML = lvgcHtml();
   document.addEventListener("mousedown", lvgcOutside, true);
   pop.addEventListener("click", lvgcClick);
+  pop.addEventListener("change", lvgcSecsChanged);
   await lvgcApi();
   lvgcDraw();
 }
@@ -73,7 +74,12 @@ async function lvgcClick(e) {
   if (!b) return;
   let res;
   if (b.id === "lvGcOn") res = await lvgcApi({ on: !LVGC.state.on });
-  else if (b.id === "lvGcAlerts") {
+  else if (b.id === "lvGcFade") {
+    const v = (LVGC.state.look || {}).fade ? 0 : lvgcSecs();
+    LVGC.state.look = { ...(LVGC.state.look || {}), fade: v };
+    lvgcDraw();
+    res = await lvgcApi({ fade: v });
+  } else if (b.id === "lvGcAlerts") {
     const v = !((LVGC.state.look || {}).alerts !== false);
     LVGC.state.look = { ...(LVGC.state.look || {}), alerts: v };
     lvgcDraw();
@@ -94,3 +100,17 @@ async function lvgcClick(e) {
   const res = await lvgcApi();
   if (res && res.wanted && !res.on) { await lvgcApi({ on: true }); lvgcDraw(); }
 })();
+
+// (3.6.0) Type any number of seconds
+function lvgcSecs() {
+  const n = Math.round(Number((document.getElementById("lvGcSecs") || {}).value) || 10);
+  return Math.max(1, Math.min(3600, n));
+}
+
+async function lvgcSecsChanged(e) {
+  if (e.target.id !== "lvGcSecs") return;
+  const v = lvgcSecs();
+  e.target.value = v;
+  LVGC.state.look = { ...(LVGC.state.look || {}), fade: v };
+  await lvgcApi({ fade: v });
+}

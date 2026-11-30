@@ -10158,3 +10158,9 @@ html.side-small .mv-side-btn .mv-side-state { display: none; }
 .lvgc-switch.sm { width: 34px; height: 20px; border-radius: 10px; }
 .lvgc-switch.sm i { width: 14px; height: 14px; }
 .lvgc-switch.sm.on i { transform: translateX(14px); }
+.lvgc-secs { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; color: var(--muted); font-size: 12.5px; transition: opacity .2s; }
+.lvgc-check .lvgc-secs + .lvgc-switch { margin-left: 4px; }
+.lvgc-secs.off { opacity: .4; }
+.lvgc-secs input { width: 52px; box-sizing: border-box; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line2); background: var(--panel2); color: var(--text); font: 600 13px var(--head); text-align: center; -moz-appearance: textfield; }
+.lvgc-secs input::-webkit-inner-spin-button, .lvgc-secs input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.lvgc-secs input:focus { outline: none; border-color: var(--accent); }

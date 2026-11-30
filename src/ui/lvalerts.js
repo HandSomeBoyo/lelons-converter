@@ -247,7 +247,7 @@ function lvaChatCard() {
     <p class="lv-muted">Your Twitch and YouTube chat as a box in OBS. New messages slide in at the bottom.</p>
     <div class="lva-chat-prev"><iframe title="Chat preview" src="${lvEsc(ch.url)}?demo=1" tabindex="-1"></iframe></div>
     <div class="lva-set"><span>Text size</span><span class="sp"></span>${seg("lvaChatSize", [["s", "Small"], ["m", "Medium"], ["l", "Big"]], l.size)}</div>
-    <div class="lva-set"><span>Old messages</span><span class="sp"></span>${seg("lvaChatFade", [[0, "Stay"], [30, "Go after 30 s"], [60, "60 s"]], l.fade)}</div>
+    <div class="lva-set"><span>Fade out messages after</span><span class="sp"></span><span class="lvgc-secs ${l.fade ? "" : "off"}"><input type="number" id="lvaChatSecs" min="1" max="3600" value="${l.fade || 10}" ${l.fade ? "" : "disabled"}>s</span><label class="check"><input type="checkbox" id="lvaChatFadeOn" ${l.fade ? "checked" : ""}></label></div>
     <div class="lva-set"><span>Dark box behind each message</span><span class="sp"></span><label class="check"><input type="checkbox" id="lvaChatBox" ${l.box ? "checked" : ""}></label></div>
     <div class="lva-row-actions" style="margin-top:8px">
       <button type="button" class="${ch.watching ? "ghost-button" : "small-button"}" id="lvaChatAdd">${ch.watching ? "Add to this scene too" : "Add to OBS"}</button>
@@ -266,7 +266,7 @@ function lvaChatWire() {
       if (f && f.contentWindow) f.contentWindow.postMessage({ type: "vh-chat-look", look: res.chat.look }, "*");
     }).catch(() => {});
   };
-  for (const [id, key] of [["lvaChatSize", "size"], ["lvaChatFade", "fade"]]) {
+  for (const [id, key] of [["lvaChatSize", "size"]]) {
     $(id).onclick = (e) => {
       const b = e.target.closest("button[data-v]");
       if (!b) return;
@@ -275,6 +275,14 @@ function lvaChatWire() {
     };
   }
   $("lvaChatBox").onchange = (e) => look({ box: e.target.checked });
+  // (3.6.0) Any number of seconds, and the messages fade out smoothly
+  const secs = () => Math.max(1, Math.min(3600, Math.round(Number($("lvaChatSecs").value) || 10)));
+  $("lvaChatFadeOn").onchange = (e) => {
+    $("lvaChatSecs").disabled = !e.target.checked;
+    $("lvaChatSecs").parentElement.classList.toggle("off", !e.target.checked);
+    look({ fade: e.target.checked ? secs() : 0 });
+  };
+  $("lvaChatSecs").onchange = () => { $("lvaChatSecs").value = secs(); look({ fade: secs() }); };
   $("lvaChatCopy").onclick = () => { navigator.clipboard.writeText(LVAS.chat.url).catch(() => {}); $("lvaChatCopy").textContent = "Copied"; };
   $("lvaChatAdd").onclick = async () => {
     $("lvaChatAdd").disabled = true;

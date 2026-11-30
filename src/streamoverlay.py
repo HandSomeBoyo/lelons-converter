@@ -456,13 +456,22 @@ CHAT_DEFAULTS = {"size": "m", "fade": 0, "box": True}
 _chat_seen = 0
 
 
+def _secs(value, default):
+    """(3.6.0) How long messages stay before they fade out: any number of seconds (0 = they stay)."""
+    try:
+        n = int(float(value))
+    except (TypeError, ValueError):
+        return default
+    return max(0, min(3600, n))
+
+
 def chat_prefs():
     saved = settings.load().get("lv_chatov")
     saved = saved if isinstance(saved, dict) else {}
     out = {k: saved.get(k, v) for k, v in CHAT_DEFAULTS.items()}
     if out["size"] not in ("s", "m", "l"):
         out["size"] = "m"
-    out["fade"] = out["fade"] if out["fade"] in (0, 30, 60) else 0
+    out["fade"] = _secs(out["fade"], 0)
     out["box"] = bool(out["box"])
     return out
 
@@ -473,8 +482,7 @@ def set_chat_prefs(data):
         p["size"] = data["size"]
     if "fade" in data:
         try:
-            f = int(data["fade"])
-            p["fade"] = f if f in (0, 30, 60) else p["fade"]
+            p["fade"] = _secs(data["fade"], p["fade"])
         except (TypeError, ValueError):
             pass
     if "box" in data:
@@ -492,7 +500,7 @@ def game_prefs():
     saved = saved if isinstance(saved, dict) else {}
     out = {k: saved.get(k, v) for k, v in GAME_DEFAULTS.items()}
     out["size"] = out["size"] if out["size"] in ("s", "m", "l") else "m"
-    out["fade"] = out["fade"] if out["fade"] in (0, 15, 30, 60) else 30
+    out["fade"] = _secs(out["fade"], 30)
     out["bg"] = out["bg"] if out["bg"] in ("dark", "soft", "none") else "dark"
     out["box"] = out["bg"] != "none"
     out["alerts"] = bool(out["alerts"])
@@ -509,8 +517,7 @@ def set_game_prefs(data):
     if "alerts" in data:
         p["alerts"] = bool(data["alerts"])
     try:
-        f = int(data.get("fade", p["fade"]))
-        p["fade"] = f if f in (0, 15, 30, 60) else p["fade"]
+        p["fade"] = _secs(data.get("fade", p["fade"]), p["fade"])
     except (TypeError, ValueError):
         pass
     settings.save(lv_gamechat=p)
