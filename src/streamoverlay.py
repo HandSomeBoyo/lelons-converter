@@ -364,7 +364,8 @@ class _Handler(BaseHTTPRequestHandler):
                     return self._send(f.read(), "text/html; charset=utf-8")
             if path == "/chat/feed":
                 m = re.search(r"(?:^|&)since=(\d+)", query)
-                return self._send(json.dumps(chat_feed(int(m.group(1)) if m else 0, "game=1" in query)).encode(), "application/json")
+                a = re.search(r"(?:^|&)a=(\d+)", query)
+                return self._send(json.dumps(chat_feed(int(m.group(1)) if m else 0, "game=1" in query, int(a.group(1)) if a else -1)).encode(), "application/json")
             if path == "/alerts/feed":
                 m = re.search(r"(?:^|&)since=(\d+)", query)
                 return self._send(json.dumps(feed(int(m.group(1)) if m else 0)).encode(), "application/json")
@@ -482,7 +483,7 @@ def set_chat_prefs(data):
     return p
 
 
-GAME_DEFAULTS = {"size": "m", "fade": 30, "bg": "dark"}
+GAME_DEFAULTS = {"size": "m", "fade": 30, "bg": "dark", "alerts": True}
 
 
 def game_prefs():
@@ -494,6 +495,7 @@ def game_prefs():
     out["fade"] = out["fade"] if out["fade"] in (0, 15, 30, 60) else 30
     out["bg"] = out["bg"] if out["bg"] in ("dark", "soft", "none") else "dark"
     out["box"] = out["bg"] != "none"
+    out["alerts"] = bool(out["alerts"])
     return out
 
 
@@ -504,6 +506,8 @@ def set_game_prefs(data):
     if data.get("bg") in ("dark", "soft", "none"):
         p["bg"] = data["bg"]
     p.pop("box", None)
+    if "alerts" in data:
+        p["alerts"] = bool(data["alerts"])
     try:
         f = int(data.get("fade", p["fade"]))
         p["fade"] = f if f in (0, 15, 30, 60) else p["fade"]
@@ -513,11 +517,28 @@ def set_game_prefs(data):
     return p
 
 
-def chat_feed(since, game=False):
+def game_alerts(since):
+    """(3.6.0) New follows, subs, raids... as lines for the chat over your game (if that's on)."""
+    with _lock:
+        seq = _seq
+        fresh = [a for s, a in _queue if s > since and time.time() - a["at"] < 120 and not a.get("test")]
+    kinds = prefs()["kinds"]
+    out = []
+    for a in fresh if since >= 0 else []:
+        k = kinds.get(a["kind"]) or {}
+        out.append({"id": a["id"], "kind": a["kind"], "emoji": KINDS[a["kind"]]["emoji"], "name": a.get("name") or "",
+                    "text": k.get("text") or KINDS[a["kind"]]["text"], "amount": a.get("amount") or 0,
+                    "months": a.get("months") or 0, "to": a.get("to") or "", "money": a.get("money") or ""})
+    return seq, out
+
+
+def chat_feed(since, game=False, asince=-1):
     global _chat_seen
     import streamlive
     if game:  # the chat over your game doesn't count as OBS showing it
-        return {"ok": True, **streamlive.chat_since(since), "look": game_prefs()}
+        look = game_prefs()
+        aseq, alerts = game_alerts(asince) if look["alerts"] else (_seq, [])
+        return {"ok": True, **streamlive.chat_since(since), "look": look, "aseq": aseq, "alerts": alerts}
     _chat_seen = time.time()
     return {"ok": True, **streamlive.chat_since(since), "look": chat_prefs()}
 

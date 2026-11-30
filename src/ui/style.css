@@ -10154,3 +10154,7 @@ html.side-small .mv-side-btn .mv-side-state { display: none; }
 .lvgc-tip { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
 .lvgc-tip b { color: var(--text); font-weight: 600; }
 .lvgc-tip kbd { font: 600 11px var(--head); padding: 1px 6px; border-radius: 5px; background: var(--panel2); color: var(--text); }
+.lvgc-check { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; cursor: pointer; }
+.lvgc-switch.sm { width: 34px; height: 20px; border-radius: 10px; }
+.lvgc-switch.sm i { width: 14px; height: 14px; }
+.lvgc-switch.sm.on i { transform: translateX(14px); }

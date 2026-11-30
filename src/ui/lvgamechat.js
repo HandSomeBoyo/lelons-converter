@@ -24,6 +24,7 @@ function lvgcHtml() {
     </div>
     <div class="lvgc-row"><span>Size</span>${seg("size", [["s", "Small"], ["m", "Medium"], ["l", "Big"]])}</div>
     <div class="lvgc-row"><span>Background</span>${seg("bg", [["dark", "Dark box"], ["soft", "Light box"], ["none", "Just a shadow"]])}</div>
+    <label class="lvgc-check"><span>Show follows, subs and raids in it too</span><button type="button" class="lvgc-switch sm ${look.alerts !== false ? "on" : ""}" id="lvGcAlerts" role="switch" aria-checked="${look.alerts !== false}"><i></i></button></label>
     <div class="lvgc-row"><span>Messages go after</span>${seg("fade", [[15, "15s"], [30, "30s"], [60, "1 min"], [0, "Never"]])}</div>
     <button type="button" class="lvgc-move" id="lvGcMove" ${s.on ? "" : "disabled"}>${s.move ? "Done moving" : "Move and size it"}</button>
     <p class="lvgc-tip"><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>C</kbd> hides it and shows it again, even in a game.${s.keyTaken ? " <b>Another program uses that key right now.</b>" : ""}<br>Can't see it in a game? Set the game to <b>Borderless</b> or <b>Windowed</b> in its settings.</p>`;
@@ -72,7 +73,12 @@ async function lvgcClick(e) {
   if (!b) return;
   let res;
   if (b.id === "lvGcOn") res = await lvgcApi({ on: !LVGC.state.on });
-  else if (b.id === "lvGcMove") res = await lvgcApi({ move: !LVGC.state.move });
+  else if (b.id === "lvGcAlerts") {
+    const v = !((LVGC.state.look || {}).alerts !== false);
+    LVGC.state.look = { ...(LVGC.state.look || {}), alerts: v };
+    lvgcDraw();
+    res = await lvgcApi({ alerts: v });
+  } else if (b.id === "lvGcMove") res = await lvgcApi({ move: !LVGC.state.move });
   else if (b.parentElement.classList.contains("lvgc-seg")) {
     const k = b.parentElement.dataset.k, v = k === "fade" ? Number(b.dataset.v) : b.dataset.v;
     LVGC.state.look = { ...(LVGC.state.look || {}), [k]: v };
@@ -82,3 +88,9 @@ async function lvgcClick(e) {
   if (res && !res.ok && typeof lvToast === "function") lvToast({ title: "Can't show the chat over your game", text: res.error || "Try again.", quiet: true });
   lvgcDraw();
 }
+
+// (3.6.0) It was on when you closed VaultHub: put it back.
+(async () => {
+  const res = await lvgcApi();
+  if (res && res.wanted && !res.on) { await lvgcApi({ on: true }); lvgcDraw(); }
+})();
