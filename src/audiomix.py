@@ -248,10 +248,30 @@ class WindowsSound:
             shell = ctypes.windll.shell32
             large = wintypes.HICON()
             if shell.ExtractIconExW(path, 0, byref(large), None, 1) and large:
-                url = sharepick.icon_png(large.value)
-                ctypes.windll.user32.DestroyIcon(large)
+                try:
+                    url = sharepick.icon_png(large.value)
+                finally:
+                    ctypes.windll.user32.DestroyIcon(large)
         except Exception:  # noqa: BLE001 (no icon: the page shows the first letter)
             url = ""
+        if not url:  # some apps (Brave, Discord) give nothing above: ask Explorer for the icon it shows
+            try:
+                import sharepick
+
+                class SHFILEINFOW(ctypes.Structure):
+                    _fields_ = [("hIcon", wintypes.HICON), ("iIcon", ctypes.c_int), ("attrs", wintypes.DWORD),
+                                ("name", ctypes.c_wchar * 260), ("type", ctypes.c_wchar * 80)]
+                info = SHFILEINFOW()
+                get = ctypes.windll.shell32.SHGetFileInfoW
+                get.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, ctypes.c_void_p, wintypes.UINT, wintypes.UINT]
+                get.restype = ctypes.c_size_t
+                if get(path, 0, byref(info), ctypes.sizeof(info), 0x100) and info.hIcon:  # SHGFI_ICON (large)
+                    try:
+                        url = sharepick.icon_png(info.hIcon)
+                    finally:
+                        ctypes.windll.user32.DestroyIcon(info.hIcon)
+            except Exception:  # noqa: BLE001
+                url = ""
         self.icons[path] = url
         return url
 
