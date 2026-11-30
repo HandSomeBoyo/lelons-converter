@@ -23,6 +23,7 @@ function lvgcHtml() {
       <button type="button" class="lvgc-switch ${s.on ? "on" : ""}" id="lvGcOn" role="switch" aria-checked="${s.on}" title="${s.on ? "Turn off" : "Turn on"}"><i></i></button>
     </div>
     <div class="lvgc-row"><span>Size</span>${seg("size", [["s", "Small"], ["m", "Medium"], ["l", "Big"]])}</div>
+    <div class="lvgc-row"><span>Background</span>${seg("bg", [["dark", "Dark box"], ["soft", "Light box"], ["none", "Just a shadow"]])}</div>
     <div class="lvgc-row"><span>Messages go after</span>${seg("fade", [[15, "15s"], [30, "30s"], [60, "1 min"], [0, "Never"]])}</div>
     <button type="button" class="lvgc-move" id="lvGcMove" ${s.on ? "" : "disabled"}>${s.move ? "Done moving" : "Move and size it"}</button>
     <p class="lvgc-tip"><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>C</kbd> hides it and shows it again, even in a game.${s.keyTaken ? " <b>Another program uses that key right now.</b>" : ""}<br>Can't see it in a game? Set the game to <b>Borderless</b> or <b>Windowed</b> in its settings.</p>`;

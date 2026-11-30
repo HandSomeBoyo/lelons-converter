@@ -1063,7 +1063,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": True, "chat": streamoverlay.chat_status()})
             elif action == "gamechat":  # (3.6.0) your chat over the game you're playing (on your screen only)
                 import streamoverlay
-                if "size" in data or "fade" in data:
+                if "size" in data or "fade" in data or "bg" in data:
                     streamoverlay.set_game_prefs(data)
                 ok = True
                 if "on" in data or "move" in data:

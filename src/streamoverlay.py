@@ -482,7 +482,7 @@ def set_chat_prefs(data):
     return p
 
 
-GAME_DEFAULTS = {"size": "m", "fade": 30, "box": True}
+GAME_DEFAULTS = {"size": "m", "fade": 30, "bg": "dark"}
 
 
 def game_prefs():
@@ -492,7 +492,8 @@ def game_prefs():
     out = {k: saved.get(k, v) for k, v in GAME_DEFAULTS.items()}
     out["size"] = out["size"] if out["size"] in ("s", "m", "l") else "m"
     out["fade"] = out["fade"] if out["fade"] in (0, 15, 30, 60) else 30
-    out["box"] = True
+    out["bg"] = out["bg"] if out["bg"] in ("dark", "soft", "none") else "dark"
+    out["box"] = out["bg"] != "none"
     return out
 
 
@@ -500,6 +501,9 @@ def set_game_prefs(data):
     p = game_prefs()
     if data.get("size") in ("s", "m", "l"):
         p["size"] = data["size"]
+    if data.get("bg") in ("dark", "soft", "none"):
+        p["bg"] = data["bg"]
+    p.pop("box", None)
     try:
         f = int(data.get("fade", p["fade"]))
         p["fade"] = f if f in (0, 15, 30, 60) else p["fade"]
