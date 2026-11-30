@@ -2,6 +2,9 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.6.3", items: [
+    "Chat overlay: messages fade out more smoothly now, and the thin outline around the overlay is gone.",
+  ] },
   { version: "3.6.2", items: [
     "Live: the pre-stream check now catches a mic that's on the wrong audio track in OBS, so viewers can actually hear you. Press Fix it and your stream gets its own track with all your sound. Your recording tracks stay just how you set them.",
     "Tidied up a lot of old code behind the scenes. Everything looks and works the same.",
