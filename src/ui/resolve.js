@@ -5,7 +5,7 @@
 
 let rtTool = "";
 let rtView = "pick"; // pick | setup | subs | done
-let rtOptions = { fix: "", style: "normal", language: "", model: "best", level: "normal", pause: "0.5", cutAs: "timeline", device: "gpu", words: "", track: "auto", perScreen: "0", textStyle: "", fadeOut: "off", fadeLen: "0.3", fadeGap: "0.5", punct: "keep", case: "as", position: "bottom", reveal: "word", swears: "keep", loud: "pop", friendColor: "blue", loudColor: "yellow" };
+let rtOptions = { fix: "", style: "normal", language: "", model: "best", level: "normal", pause: "0.5", cutAs: "timeline", device: "gpu", words: "", track: "auto", perScreen: "0", textStyle: "", fadeOut: "off", fadeLen: "0.3", fadeGap: "0.5", punct: "keep", case: "as", position: "bottom", reveal: "word", swears: "keep", exact: "on", loud: "pop", friendColor: "blue", loudColor: "yellow" };
 let rtNvidia = false; // an NVIDIA graphics card to listen on
 let rtServer = []; // from the app's state
 let rtId = ""; // the video on the tab
@@ -653,12 +653,12 @@ let rtDrawnView = "";
 
 function drawSetup(item) {
   $("rtSetupTitle").textContent = RT_NAMES[rtTool] || "";
-  const rows = { rtFixRow: "fix", rtStyleRow: "subtitles", rtLangRow: "subtitles", rtModelRow: "subtitles", rtWordsRow: "subtitles", rtPerRow: "subtitles",
+  const rows = { rtFixRow: "fix", rtStyleRow: "subtitles", rtLangRow: "subtitles", rtModelRow: "subtitles", rtWordsRow: "subtitles", rtExactRow: "subtitles", rtPerRow: "subtitles",
                  rtDeviceRow: rtNvidia ? "subtitles" : "none", rtLevelRow: "silence", rtPauseRow: "silence", rtCutAsRow: "silence",
                  rtMore: "subtitles" };
   for (const [id, tool] of Object.entries(rows)) $(id).hidden = rtTool !== tool;
   if (rtTool !== "subtitles") $("rtMoreBox").hidden = true;
-  else if (!rtMoreTouched) rtMoreOpen(!!(rtOptions.words || "").trim() || (rtNvidia && rtOptions.device === "cpu"));
+  else if (!rtMoreTouched) rtMoreOpen(!!(rtOptions.words || "").trim() || (rtNvidia && rtOptions.device === "cpu") || rtOptions.exact === "off");
   else rtMoreOpen($("rtMore").getAttribute("aria-expanded") === "true");
   if ($("rtLang").value !== (rtOptions.language || "")) $("rtLang").value = rtOptions.language || "";
   // Which sound track to listen to, when there are several (OBS often puts your mic on its own).

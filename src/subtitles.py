@@ -381,6 +381,9 @@ def read_audio(path, start=0.0, length=None, stream=0, on_progress=None):
     return np.frombuffer(data[: len(data) // 4 * 4], dtype=np.float32)
 
 
+heard_language = ""  # what the last listen() heard (for exact word timing, English only)
+
+
 def listen(model, audio, language, on_progress, words="", on_partial=None):
     """Words with times: [(start, end, word)]. on_partial(words so far): called as it goes, so the
     page can show the lines while it still listens.
@@ -405,6 +408,8 @@ def listen(model, audio, language, on_progress, words="", on_partial=None):
                                                    hallucination_silence_threshold=2.0, **common)
             else:
                 segments, _info = BatchedInferencePipeline(model=model).transcribe(audio, batch_size=batch, **common)
+            global heard_language
+            heard_language = getattr(_info, "language", "") or language or ""
             on_progress(0)
             with _gentle():
                 for segment in segments:  # (it listens while this loop runs)
@@ -603,8 +608,21 @@ def write_srt(cues, target):
 
 # ---------------------------------------------------------------- the whole thing
 
+def _exact(words, audio, exact, report):
+    """(3.0) Exact word timing (align.py), for English: lines every word up with the voice."""
+    import align
+
+    if not exact or not words or not align.is_english(heard_language):
+        return words
+    try:
+        align.get_ready(report)
+        return align.align(words, audio, report)
+    except Exception:  # (no internet, or it didn't start: Whisper's times, as before)
+        return words
+
+
 def make_subtitles(parts, target, model="quick", language="", style="normal", on_progress=None, sound_copy=None, gpu=True,
-                   words="", find_voice=False, per_screen=0, on_words=None, on_partial=None, speakers=False):
+                   words="", find_voice=False, per_screen=0, on_words=None, on_partial=None, speakers=False, exact=True):
     """parts: [(path, from_seconds, length_or_None, at_seconds)]: the bits of sound to listen to and
     where they go in the result (a single file is one part at 0; a Resolve timeline is many).
     on_progress(text, percent). Returns the number of subtitles written."""
@@ -644,7 +662,7 @@ def make_subtitles(parts, target, model="quick", language="", style="normal", on
             got = listen(whisper, track, language,
                          lambda p, who=who, label=label: report(label + where, (who * 100 + p) / len(order)), words,
                          (lambda part, done=done, who=who: on_partial(sorted(done + [(*w, who) for w in part]))) if on_partial else None)
-            got = fit_to_speech([(*w, who) for w in got], track)
+            got = _exact(fit_to_speech([(*w, who) for w in got], track), track, exact, report)
             heard += mark_loud(got, track)
         heard.sort()
         if not heard:
@@ -671,7 +689,7 @@ def make_subtitles(parts, target, model="quick", language="", style="normal", on
     if not heard:
         raise ValueError("Couldn't hear any speech in this.")
     report("Matching the timing to your voice", 99)
-    heard = mark_loud(fit_to_speech(heard, mix), mix)
+    heard = mark_loud(_exact(fit_to_speech(heard, mix), mix, exact, report), mix)
     if on_words:
         on_words(heard)  # (kept, so "Words on screen" can change later without listening again)
     import fixes

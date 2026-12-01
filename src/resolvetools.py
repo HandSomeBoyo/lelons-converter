@@ -38,7 +38,7 @@ _thumb_slots = threading.BoundedSemaphore(3)  # pictures for the strip: a few at
 OPTIONS_FILE = os.path.join(settings.DATA_DIR, "resolve-options.json")
 DEFAULTS = {"fix": "", "style": "normal", "language": "", "model": "best", "level": "normal", "pause": "0.5", "cutAs": "timeline",
             "device": "gpu", "words": "", "perScreen": "0", "textStyle": "", "fadeOut": "off", "fadeLen": "0.3", "fadeGap": "0.5",
-            "punct": "keep", "case": "as", "position": "bottom", "reveal": "word", "swears": "keep",
+            "punct": "keep", "case": "as", "position": "bottom", "reveal": "word", "swears": "keep", "exact": "on",
             "loud": "pop", "friendColor": "blue", "loudColor": "yellow"}
 # (3.0) colors for the others talking and for loud words (red, green, blue: 0 to 1)
 COLORS = {"white": (1, 1, 1), "yellow": (1, 0.84, 0.1), "blue": (0.45, 0.8, 1), "green": (0.45, 0.95, 0.45), "pink": (1, 0.5, 0.82),
@@ -46,7 +46,7 @@ COLORS = {"white": (1, 1, 1), "yellow": (1, 0.84, 0.1), "blue": (0.45, 0.8, 1), 
 LOUD_SIZE = 1.45  # how much bigger a loud word is
 FADES = {"reveal": ("line", "word"), "fadeOut": ("off", "pause", "all"), "fadeLen": ("0.15", "0.3", "0.5", "1"), "fadeGap": ("0.3", "0.5", "1"),
          "punct": ("keep", "remove"), "case": ("as", "upper", "lower"), "position": ("bottom", "middle", "top", "style"),
-         "swears": ("keep", "bleep"), "loud": ("pop", "off"), "friendColor": tuple(COLORS),
+         "swears": ("keep", "bleep"), "exact": ("on", "off"), "loud": ("pop", "off"), "friendColor": tuple(COLORS),
          "loudColor": tuple(COLORS)}
 PER_SCREEN = ("0", "1", "3", "6")  # (3.0) most words on screen at once ("0": as many as fit)
 
@@ -474,6 +474,7 @@ class Tools(files.Files):
                                                 gpu=job.get("device") != "cpu", words=fixes.words_to_listen_for(job.get("words", "")),
                                                 find_voice=picked == "auto" and tracks > 1,
                                                 speakers=picked == "everyone" and tracks > 1,
+                                                exact=job.get("exact") != "off",
                                                 per_screen=int(job.get("perScreen") or 0),
                                                 on_words=lambda heard: item.update(heard=heard),
                                                 on_partial=lambda heard: item.update(sofar=heard))
