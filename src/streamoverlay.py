@@ -22,6 +22,7 @@ import settings
 PORTS = range(17771, 17781)
 MEDIA_DIR = os.path.join(settings.DATA_DIR, "alerts")
 PAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui", "overlay.html")
+INPUT_PAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui", "inputoverlay.html")
 FONTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui", "fonts")
 MAX_FILE = 25 * 1024 * 1024
 SOUNDS = ("fanfare", "levelup", "coins", "chime", "ding", "pop", "none")
@@ -352,10 +353,19 @@ class _Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path, _, query = self.path.partition("?")
+        if path == "/input" or path.startswith("/input/"):
+            return self._input(path, query)
         try:
             if path in ("/alerts", "/alerts/"):
                 with open(PAGE, "rb") as f:
                     return self._send(f.read(), "text/html; charset=utf-8")
+            if path in ("/chat", "/chat/"):
+                with open(CHAT_PAGE, "rb") as f:
+                    return self._send(f.read(), "text/html; charset=utf-8")
+            if path == "/chat/feed":
+                m = re.search(r"(?:^|&)since=(\d+)", query)
+                a = re.search(r"(?:^|&)a=(\d+)", query)
+                return self._send(json.dumps(chat_feed(int(m.group(1)) if m else 0, "game=1" in query, int(a.group(1)) if a else -1)).encode(), "application/json")
             if path == "/alerts/feed":
                 m = re.search(r"(?:^|&)since=(\d+)", query)
                 return self._send(json.dumps(feed(int(m.group(1)) if m else 0)).encode(), "application/json")
@@ -376,6 +386,39 @@ class _Handler(BaseHTTPRequestHandler):
                     return self._send(f.read(), "font/woff2", cache=True)
         except OSError:
             pass
+        self.send_error(404)
+
+
+    def _input(self, path, query):
+        """(3.2) The input overlay (inputoverlay.py). Unlike the alerts, no "any website may read this" header:
+        only the page itself (and VaultHub's preview of it) can see your keys."""
+        import inputoverlay
+        if not inputoverlay.local_host(self.headers.get("Host"), _port):
+            return self.send_error(403)
+        try:
+            if path in ("/input", "/input/"):
+                with open(INPUT_PAGE, "rb") as f:
+                    body = f.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                return self.wfile.write(body)
+            if path == "/input/stream":
+                return inputoverlay.stream(self, preview=bool(re.search(r"(?:^|&)preview=1", query)))
+            m = re.fullmatch(r"/input/fonts/([a-z0-9-]+\.woff2)", path)
+            if m and os.path.isfile(os.path.join(FONTS, m.group(1))):
+                with open(os.path.join(FONTS, m.group(1)), "rb") as f:
+                    body = f.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "font/woff2")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "max-age=3600")
+                self.end_headers()
+                return self.wfile.write(body)
+        except OSError:
+            return None
         self.send_error(404)
 
 
@@ -403,6 +446,136 @@ def start():
 def url():
     port = start()
     return f"http://127.0.0.1:{port}/alerts" if port else ""
+
+
+# ---------------------------------------------------------------- (3.4.0) your chat on stream
+
+CHAT_PAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui", "chatoverlay.html")
+CHAT_SOURCE = "VaultHub chat"
+CHAT_DEFAULTS = {"size": "m", "fade": 0, "box": True}
+_chat_seen = 0
+
+
+def _secs(value, default):
+    """(3.6.0) How long messages stay before they fade out: any number of seconds (0 = they stay)."""
+    try:
+        n = int(float(value))
+    except (TypeError, ValueError):
+        return default
+    return max(0, min(3600, n))
+
+
+def chat_prefs():
+    saved = settings.load().get("lv_chatov")
+    saved = saved if isinstance(saved, dict) else {}
+    out = {k: saved.get(k, v) for k, v in CHAT_DEFAULTS.items()}
+    if out["size"] not in ("s", "m", "l"):
+        out["size"] = "m"
+    out["fade"] = _secs(out["fade"], 0)
+    out["box"] = bool(out["box"])
+    return out
+
+
+def set_chat_prefs(data):
+    p = chat_prefs()
+    if data.get("size") in ("s", "m", "l"):
+        p["size"] = data["size"]
+    if "fade" in data:
+        try:
+            p["fade"] = _secs(data["fade"], p["fade"])
+        except (TypeError, ValueError):
+            pass
+    if "box" in data:
+        p["box"] = bool(data["box"])
+    settings.save(lv_chatov=p)
+    return p
+
+
+GAME_DEFAULTS = {"size": "m", "fade": 30, "bg": "dark", "alerts": True}
+
+
+def game_prefs():
+    """(3.6.0) The chat over your game (on your own screen): its own size, and messages go after a while."""
+    saved = settings.load().get("lv_gamechat")
+    saved = saved if isinstance(saved, dict) else {}
+    out = {k: saved.get(k, v) for k, v in GAME_DEFAULTS.items()}
+    out["size"] = out["size"] if out["size"] in ("s", "m", "l") else "m"
+    out["fade"] = _secs(out["fade"], 30)
+    out["bg"] = out["bg"] if out["bg"] in ("dark", "soft", "none") else "dark"
+    out["box"] = out["bg"] != "none"
+    out["alerts"] = bool(out["alerts"])
+    return out
+
+
+def set_game_prefs(data):
+    p = game_prefs()
+    if data.get("size") in ("s", "m", "l"):
+        p["size"] = data["size"]
+    if data.get("bg") in ("dark", "soft", "none"):
+        p["bg"] = data["bg"]
+    p.pop("box", None)
+    if "alerts" in data:
+        p["alerts"] = bool(data["alerts"])
+    try:
+        p["fade"] = _secs(data.get("fade", p["fade"]), p["fade"])
+    except (TypeError, ValueError):
+        pass
+    settings.save(lv_gamechat=p)
+    return p
+
+
+def game_alerts(since):
+    """(3.6.0) New follows, subs, raids... as lines for the chat over your game (if that's on)."""
+    with _lock:
+        seq = _seq
+        fresh = [a for s, a in _queue if s > since and time.time() - a["at"] < 120 and not a.get("test")]
+    kinds = prefs()["kinds"]
+    out = []
+    for a in fresh if since >= 0 else []:
+        k = kinds.get(a["kind"]) or {}
+        out.append({"id": a["id"], "kind": a["kind"], "emoji": KINDS[a["kind"]]["emoji"], "name": a.get("name") or "",
+                    "text": k.get("text") or KINDS[a["kind"]]["text"], "amount": a.get("amount") or 0,
+                    "months": a.get("months") or 0, "to": a.get("to") or "", "money": a.get("money") or ""})
+    return seq, out
+
+
+def chat_feed(since, game=False, asince=-1):
+    global _chat_seen
+    import streamlive
+    if game:  # the chat over your game doesn't count as OBS showing it
+        look = game_prefs()
+        aseq, alerts = game_alerts(asince) if look["alerts"] else (_seq, [])
+        return {"ok": True, **streamlive.chat_since(since), "look": look, "aseq": aseq, "alerts": alerts}
+    _chat_seen = time.time()
+    return {"ok": True, **streamlive.chat_since(since), "look": chat_prefs()}
+
+
+def chat_status():
+    port = start()
+    return {"url": f"http://127.0.0.1:{port}/chat" if port else "", "look": chat_prefs(), "watching": time.time() - _chat_seen < 10}
+
+
+def add_chat_to_obs():
+    """Puts your chat in the scene OBS shows now, at the left side (move it where you like in OBS)."""
+    import obsctl
+    port = start()
+    if not port:
+        raise obsctl.Error("VaultHub couldn't open the chat page. Close other programs using ports 17771-17780.")
+    look = {"url": f"http://127.0.0.1:{port}/chat", "width": 420, "height": 640, "shutdown": False, "restart_when_active": False,
+            "css": "body { background-color: rgba(0, 0, 0, 0); margin: 0; overflow: hidden; }"}
+    scene = (obsctl.ask_once("GetCurrentProgramScene") or {}).get("currentProgramSceneName") or ""
+    if not scene:
+        raise obsctl.Error("OBS has no scene yet. Make one in OBS first.")
+    inputs = [i.get("inputName") for i in (obsctl.ask_once("GetInputList").get("inputs") or [])]
+    if CHAT_SOURCE in inputs:
+        obsctl.ask_once("SetInputSettings", {"inputName": CHAT_SOURCE, "inputSettings": look, "overlay": True})
+        items = obsctl.ask_once("GetSceneItemList", {"sceneName": scene}).get("sceneItems") or []
+        if not any(i.get("sourceName") == CHAT_SOURCE for i in items):
+            obsctl.ask_once("CreateSceneItem", {"sceneName": scene, "sourceName": CHAT_SOURCE, "sceneItemEnabled": True})
+    else:
+        obsctl.ask_once("CreateInput", {"sceneName": scene, "inputName": CHAT_SOURCE, "inputKind": "browser_source",
+                                        "inputSettings": look, "sceneItemEnabled": True})
+    return {"scene": scene}
 
 
 def status():
@@ -434,6 +607,11 @@ def add_to_obs():
         first = scenes[0]
         obsctl.ask_once("CreateInput", {"sceneName": first, "inputName": SOURCE, "inputKind": "browser_source",
                                         "inputSettings": look, "sceneItemEnabled": True})
+    # "Control audio via OBS" sends the sounds to your stream only. Monitor them too, so you hear them yourself.
+    try:
+        obsctl.ask_once("SetInputAudioMonitorType", {"inputName": SOURCE, "monitorType": "OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT"})
+    except obsctl.Error:
+        pass
     added = 0
     for scene in scenes:
         if scene == first:

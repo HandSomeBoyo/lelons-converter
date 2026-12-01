@@ -35,7 +35,6 @@ import waveform
 
 TOOLS = ("fix", "subtitles", "silence")
 _thumb_slots = threading.BoundedSemaphore(3)  # pictures for the strip: a few at a time
-OUT_FOLDER = os.path.join(settings.DATA_DIR, "Resolve")
 OPTIONS_FILE = os.path.join(settings.DATA_DIR, "resolve-options.json")
 DEFAULTS = {"fix": "", "style": "normal", "language": "", "model": "best", "level": "normal", "pause": "0.5", "cutAs": "timeline",
             "device": "gpu", "words": "", "perScreen": "0", "textStyle": "", "fadeOut": "off", "fadeLen": "0.3", "fadeGap": "0.5",

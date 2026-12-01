@@ -98,6 +98,11 @@ def public_url(path):
     return f"{version.SFX_URL.rstrip('/')}/storage/v1/object/public/{BUCKET}/{urllib.parse.quote(path)}"
 
 
+def pictured(row):
+    """The row with "avatarUrl" added (empty when the person has no picture)."""
+    return {**row, "avatarUrl": public_url(row["avatar"]) if row.get("avatar") else ""}
+
+
 # ---------------------------------------------------------------- talking to Supabase
 
 FRIENDLY = {
@@ -192,10 +197,10 @@ def _chat_messages(rows):
             m["gifUrl"] = m.get("fileUrl", "") if gif == "@file" else gif if str(gif).startswith("https://") else ""
         if isinstance(m.get("reply"), dict):
             r = m["reply"]
-            m["reply"] = {**r, "avatarUrl": public_url(r["avatar"]) if r.get("avatar") else ""}
+            m["reply"] = pictured(r)
         if isinstance(m.get("thread"), dict):
             t = m["thread"]
-            m["thread"] = {**t, "faces": [{**f, "avatarUrl": public_url(f["avatar"]) if f.get("avatar") else ""}
+            m["thread"] = {**t, "faces": [pictured(f)
                                           for f in t.get("faces") or []]}
         out.append(m)
     return out
@@ -433,7 +438,7 @@ class Library:
 
     def feedback(self):
         rows = _rpc("lelons_feedback_list", token=self._token()) or []
-        return [{**row, "avatarUrl": public_url(row["avatar"]) if row.get("avatar") else ""} for row in rows]
+        return [pictured(row) for row in rows]
 
     def set_feedback(self, feedback_id, done=False, remove=False):
         _rpc("lelons_feedback_set", token=self._token(), feedback_id=str(feedback_id), is_done=bool(done),
@@ -458,9 +463,6 @@ class Library:
             pass
         result = _rpc("lelons_chat_list", token=self._token(), after=after,
                       with_user=str(with_user) if with_user else None, **extra) or {}
-
-        def pictured(row):
-            return {**row, "avatarUrl": public_url(row["avatar"]) if row.get("avatar") else ""}
 
         group = result.get("group")
         if group:
@@ -664,7 +666,7 @@ class Library:
         group = result.get("group")
         if group:
             result["group"] = {**group, "pictureUrl": public_url(group["picture"]) if group.get("picture") else "",
-                               "members": [{**m, "avatarUrl": public_url(m["avatar"]) if m.get("avatar") else ""}
+                               "members": [pictured(m)
                                            for m in group.get("members") or []]}
         return result
 
@@ -706,14 +708,14 @@ class Library:
     def _server_urls(server):
         server = {**server, "pictureUrl": public_url(server["picture"]) if server.get("picture") else ""}
         if isinstance(server.get("members"), list):
-            server["members"] = [{**m, "avatarUrl": public_url(m["avatar"]) if m.get("avatar") else ""}
+            server["members"] = [pictured(m)
                                  for m in server.get("members") or []]
         for ch in server.get("channels") or []:
             if isinstance(ch.get("people"), list):
-                ch["people"] = [{**p, "avatarUrl": public_url(p["avatar"]) if p.get("avatar") else ""}
+                ch["people"] = [pictured(p)
                                 for p in ch["people"]]
         if isinstance(server.get("bans"), list):
-            server["bans"] = [{**b, "avatarUrl": public_url(b["avatar"]) if b.get("avatar") else ""} for b in server["bans"]]
+            server["bans"] = [pictured(b) for b in server["bans"]]
         return server
 
     @classmethod
@@ -783,7 +785,7 @@ class Library:
         result = _rpc("lelons_chat_live", token=self._token(), with_user=str(with_user) if with_user else None,
                       seen_id=seen_id) or {}
         return {"typing": result.get("typing") or [],
-                "seen": [{**row, "avatarUrl": public_url(row["avatar"]) if row.get("avatar") else ""}
+                "seen": [pictured(row)
                          for row in result.get("seen") or []]}
 
     def chat_react(self, message_id, emoji, on):
@@ -817,9 +819,6 @@ class Library:
                          "full": "That call is full (9 people at most).",
                          }.get(result.get("error"), "The call didn't work. Try again."))
 
-        def pictured(row):
-            return {**row, "avatarUrl": public_url(row["avatar"]) if row.get("avatar") else ""}
-
         rooms = []
         for room in result.get("rooms") or []:
             group = room.get("group")
@@ -849,21 +848,21 @@ class Library:
         """The Friends page: what everyone made, shared and did in the last few days, and their YouTube channels."""
         result = _rpc("lelons_feed", token=self._token(), days=int(days or 7)) or {}
 
-        def pictured(picture):
+        def pic_url(picture):
             return public_url(picture) if picture else ""
 
         items = []
         for item in result.get("items") or []:
-            item = {**item, "avatarUrl": pictured(item.get("avatar"))}
+            item = {**item, "avatarUrl": pic_url(item.get("avatar"))}
             if item.get("kind") == "sound" and item.get("path"):
                 item.update(url=public_url(item["path"]), categoryName=CATEGORIES.get(item.get("category"), "SFX"))
             items.append(item)
         return {"me": result.get("me") or "", "items": items,
-                "channels": [{**c, "avatarUrl": pictured(c.get("avatar"))} for c in result.get("channels") or []]}
+                "channels": [{**c, "avatarUrl": pic_url(c.get("avatar"))} for c in result.get("channels") or []]}
 
     def live_channels(self):
         """Everyone else's YouTube and Twitch channels (for stream alerts)."""
-        return [{**c, "avatarUrl": public_url(c["avatar"]) if c.get("avatar") else ""}
+        return [pictured(c)
                 for c in _rpc("lelons_live_channels", token=self._token()) or []]
 
     def my_profile(self):
@@ -939,7 +938,7 @@ class Library:
         if token and not result.get("logged_in"):
             drop_token(token)
 
-        def pictured(picture):
+        def pic_url(picture):
             return public_url(picture) if picture else ""
 
         return {
@@ -947,10 +946,10 @@ class Library:
             "loggedIn": bool(result.get("logged_in")),
             "isOwner": bool(result.get("is_owner")),
             "sounds": [{**row, "url": public_url(row["path"]), "categoryName": CATEGORIES.get(row["category"], "SFX"),
-                        "uploaderAvatar": pictured(row.get("uploader_avatar"))}
+                        "uploaderAvatar": pic_url(row.get("uploader_avatar"))}
                        for row in result.get("sounds") or []],
-            "chat": [{**m, "avatarUrl": pictured(m.get("avatar"))} for m in result.get("chat") or []],
-            "activity": [{**item, "avatarUrl": pictured(item.get("avatar")),
+            "chat": [{**m, "avatarUrl": pic_url(m.get("avatar"))} for m in result.get("chat") or []],
+            "activity": [{**item, "avatarUrl": pic_url(item.get("avatar")),
                           **({"url": public_url(item["path"]), "categoryName": CATEGORIES.get(item.get("category"), "SFX")}
                              if item.get("kind") == "upload" and item.get("path") else {})}
                          for item in result.get("activity") or []],
@@ -986,7 +985,6 @@ class Library:
     # ---- playlists: your own lists of sounds, only for you and the people you invite
 
     def _playlists_result(self, result):
-        pictured = lambda row: {**row, "avatarUrl": public_url(row["avatar"]) if row.get("avatar") else ""}  # noqa: E731
         return {"playlists": [{**p, "ownerAvatar": public_url(p["owner_avatar"]) if p.get("owner_avatar") else "",
                                "members": [pictured(m) for m in p.get("members") or []]}
                               for p in result.get("playlists") or []],
@@ -1214,6 +1212,42 @@ class Library:
 
     def add_path(self, path):
         return self._register(os.path.basename(path), path, copied=False)
+
+    def check_name(self, name):
+        """(3.1.3) Before a link is converted straight into the Library: is the name free?"""
+        name = _clean_name(name)
+        if not name:
+            raise Error("Give the sound a name.")
+        clash = _rpc("lelons_sound_check", token=self._token(), sound_name=name, sound_hash=None)
+        if clash and clash.get("why") == "same_name":
+            raise Error(f"There's already a sound called \"{clash.get('name')}\". Pick another name.")
+        return name
+
+    def add_converted(self, path, name, category, genre, on_change):
+        """(3.1.3) A link converted on the Convert page, put straight into the Library. The file is
+        the app's own temporary copy (never in Downloads) and is deleted once it's uploaded or fails.
+        Waits until it's done; on_change(message, progress) follows along. Raises Error."""
+        try:
+            item = self._register(os.path.basename(path), path, copied=True)
+        except Exception:
+            if os.path.exists(path):
+                os.remove(path)
+            raise
+        try:
+            self.upload(item["id"], name, category, None, genre)
+        except Exception:
+            self.forget(item["id"])
+            raise
+        while True:
+            time.sleep(0.25)
+            with self.lock:
+                now = dict(self.uploads.get(item["id"]) or {"status": "done"})
+            if now["status"] == "error":
+                self.forget(item["id"])
+                raise Error(now["message"])
+            if now["status"] == "done":
+                return
+            on_change(now.get("message") or "Adding it to the Library...", now.get("progress") or 0)
 
     def _register(self, name, path, copied):
         found = media.probe(path)
@@ -1486,7 +1520,7 @@ class Presence:
 
     def remember(self, online):
         if isinstance(online, dict) and "online" in online:
-            people = [{**p, "avatarUrl": public_url(p["avatar"]) if p.get("avatar") else ""}
+            people = [pictured(p)
                       for p in online.get("people") or []]
             with self.lock:
                 self.online = {"online": int(online["online"]), "people": people}

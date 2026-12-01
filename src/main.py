@@ -46,12 +46,17 @@ import titles  # noqa: E402
 import copycheck as copyright_check  # noqa: E402
 import docs  # noqa: E402
 import trash  # noqa: E402
-import film  # noqa: E402
 import editprojects  # noqa: E402
 import projectsync  # noqa: E402
 import games  # noqa: E402
+import myvault  # noqa: E402
+import atexit  # noqa: E402
+atexit.register(lambda: myvault.at_exit())
 import povs  # noqa: E402
+import replays  # noqa: E402
 import remote  # noqa: E402
+remote.cursor_restore_on_start()  # (3.4.1) arrows back if the app closed during a session
+atexit.register(lambda: remote.cursor_hide(False))
 import project  # noqa: E402
 import resolvetools  # noqa: E402
 import textstyles  # noqa: E402
@@ -104,8 +109,6 @@ if sys.stderr is None:
 
 # ---------------------------------------------------------------- app state
 
-PAGE_PREFS = ("tab", "sfxSort", "fileOptions", "imageOptions", "chatSeen", "chatSound", "homeSeen", "volume", "tourSeen", "tourVoice", "sideSmall", "settingsPage", "sfxPlaylist", "callMic", "callSpeaker", "callQuality", "boardOpen", "callNoise", "callCam", "gamesSaleSeen", "chDays", "chChart", "chUpsellHidden", "notes", "notesOn", "povsSeen", "sideGroupsShut", "feedSeen", "feedNoted", "feedOpts", "callBitrate", "callMusic", "callPtt", "callVolumes", "callBoardVolume", "callShareSound", "chCmp", "pageBg", "lvRecapSeen", "lvCoView",
-              "lvFilter", "lvSendTo", "lvAlerts", "lvPads", "lvBoardPrefs", "lvPop", "lvPreview", "lvGames", "lvLayout", "lvClipKey", "lvSceneKeys", "lvObsView", "lvWelcomed", "dragTipSeen")  # what the page may remember
 page_pref_lock = threading.Lock()
 
 def live_or_recording():
@@ -205,7 +208,56 @@ class State:
             return True
 
 
-queue = jobs.Queue(on_done=history.add_job)
+def convert_to_library(job, path, update):
+    """(3.1.3) A link converted straight into the Library (see /api/convert with "library")."""
+    lib = job["library"]
+    try:
+        sfx.library.add_converted(path, lib["name"], lib["category"], lib.get("genre") or "", update)
+    except sfx.Error:
+        raise
+    except Exception:
+        raise sfx.Error("Couldn't add it to the Library. Try again.")
+
+
+def library_target(data, check=True):
+    """(3.1.3) Checks a "straight into the Library" ask from the Convert page: logged in, allowed
+    to upload, a free name and a real category. Raises sfx.Error."""
+    account = sfx.library.account() if sfx.configured() else None
+    user = (account or {}).get("user")
+    if not user:
+        raise sfx.LoggedOut("Log in to add sounds to the Library.")
+    if not user.get("canUpload"):
+        raise sfx.Error("Only the owner and admins can add sounds to the Library.")
+    category = str(data.get("category") or "")
+    if category not in sfx.CATEGORIES:
+        raise sfx.Error("Pick a category.")
+    name = sfx.library.check_name(str(data.get("name") or "")) if check else str(data.get("name") or "")
+    genre = str(data.get("genre") or "")[:40]
+    return {"name": name, "category": category, "categoryName": sfx.CATEGORIES[category], "genre": genre}
+
+
+def library_too_long(url, trim):
+    """Sounds in the Library are up to 10 MB, so about 27 minutes at the lowest quality."""
+    longest = sfx.MAX_BYTES * 0.95 * 8 / 48000
+    if trim:
+        seconds = trim[1] - trim[0]
+    else:
+        try:
+            seconds = queue.preview(url).get("seconds") or 0
+        except Exception:
+            seconds = 0
+    if seconds > longest:
+        return f"That's too long for the Library (up to about {int(longest // 60)} minutes). Trim it shorter."
+    return ""
+
+
+def library_folder():
+    """Where a link going straight into the Library is converted: the app's own temporary folder."""
+    os.makedirs(sfx.FOLDER, exist_ok=True)
+    return sfx.FOLDER
+
+
+queue = jobs.Queue(on_done=history.add_job, to_library=convert_to_library)
 page_loaded = threading.Event()  # the window has shown the page
 local_files = files.Files()
 watches = watchfolders.Watches(local_files)
@@ -342,6 +394,8 @@ def drag_path(data):
         return images.was_made(data.get("path")) and data["path"]
     if kind == "clip":
         return clip_maker.path(data.get("key"))
+    if kind == "replay":  # (3.4.0) a clip on the Clips page
+        return replays.path_of(str(data.get("id") or ""))
     if kind == "sound":
         return sfx.library.drag_copy(str(data.get("url") or ""), data.get("name"), dragged=True)
     return None
@@ -667,6 +721,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_google_done(*channelstats.finish(urllib.parse.parse_qs(url.query)))
         if not self.allowed():
             return self.refuse()
+        if url.path == "/api/mv-screen":  # (3.2.0) MyVault: a picture of your screens, to find a 2FA QR code on them
+            return self.send_mv_screen()
         if url.path == "/api/remote-sound":  # (3.0) this PC's sound, for Remote desktop (see loopback.py)
             return self.send_remote_sound()
         if self.path == "/api/state":
@@ -699,6 +755,15 @@ class Handler(BaseHTTPRequestHandler):
             kind = ("video/mp4" if ext in (".mp4", ".m4v", ".mov") else "video/webm" if ext in (".webm", ".mkv")
                     else "audio/mp4" if ext == ".m4a" else None)
             return self.send_media(path, kind)
+        if self.path.startswith("/clip-video/"):  # (3.4.0) a clip on the Clips page, played right from its folder
+            path = replays.path_of(self.path[len("/clip-video/"):].split("?")[0])
+            if not path:
+                return self.send_error(404)
+            ext = os.path.splitext(path)[1].lower()
+            return self.send_media(path, "video/mp4" if ext in (".mp4", ".m4v", ".mov") else "video/webm")
+        if self.path.startswith("/clip-thumb/"):
+            path = replays.thumb(self.path[len("/clip-thumb/"):].split("?")[0])
+            return self.send_file(path) if path and os.path.isfile(path) else self.send_error(404)
         if self.path.startswith("/board-bg/"):  # a board's own background picture
             path = boards.background_path(self.path[len("/board-bg/"):])
             return self.send_file(path) if path and os.path.isfile(path) else self.send_error(404)
@@ -800,36 +865,6 @@ class Handler(BaseHTTPRequestHandler):
                 webbrowser.open(channelstats.connect_url(self.server.server_port, bool(data.get("replies"))))
             elif action == "disconnect":
                 channelstats.disconnect(bool(data.get("forgetClient")))
-            elif action == "ms-config":  # (2.36.0) multistreaming
-                return self.send_json({"ok": True, "config": multistream.config()})
-            elif action == "ms-setup":
-                return self.send_json({"ok": True, "config": multistream.setup(data)})
-            elif action == "ms-switch":
-                return self.send_json({"ok": True, "ms": multistream.switch(bool(data.get("on")))})
-            elif action == "ms-site":
-                return self.send_json({"ok": True, "ms": multistream.site_switch(str(data.get("site") or ""), bool(data.get("on")))})
-            elif action == "ms-test":
-                return self.send_json({"ok": True, "test": multistream.speed_test()})
-            elif action == "ms-obs":
-                ok = multistream.point_obs(bool(multistream.config()["on"]))
-                return self.send_json({"ok": True, "done": ok, "ms": multistream.status()})
-            elif action == "ads-run":  # (2.36.0) the ad timer
-                return self.send_json({"ok": True, "ads": adtimer.run_now(data.get("length"))})
-            elif action == "ads-snooze":
-                return self.send_json({"ok": True, "ads": adtimer.snooze()})
-            elif action == "ads-end":
-                return self.send_json({"ok": True, "ads": adtimer.end_now()})
-            elif action == "ads-set":
-                return self.send_json({"ok": True, "prefs": adtimer.set_prefs(data.get("prefs") or {})})
-            elif action == "ads-scenes":
-                return self.send_json({"ok": True, "scenes": adtimer.scenes()})
-            elif action == "close-ask":  # (2.36.0) what the "You're live. Close anyway?" box lists
-                return self.send_json({"ok": True, "sites": multistream.live_sites()})
-            elif action == "hide":
-                return self.send_json({"ok": appwindow.hide()})
-            elif action == "close-now":
-                multistream.stop_all()
-                threading.Thread(target=appwindow.close, daemon=True).start()
             elif action == "open":
                 url = str(data.get("url") or "")
                 if re.match(r"^https://(www\.youtube\.com|studio\.youtube\.com|console\.cloud\.google\.com)/", url):
@@ -887,13 +922,42 @@ class Handler(BaseHTTPRequestHandler):
                     data.get("title"), data.get("gameId"), tags if isinstance(tags, list) else None)})
             elif action == "twitch-signout":
                 streamlive.twitch().sign_out()
+            elif action == "tw-stats":  # (3.6.0) Live > Twitch stats
+                channel = streamlive.config()["twitch"]
+                days = max(1, min(365, int(data.get("days") or 30)))
+                if not channel:
+                    return self.send_json({"ok": True, "channel": ""})
+                try:
+                    stats = streamlive.twitch().stats_page(channel, days)
+                except streamtwitch.SignedOut as e:
+                    stats = {"signedIn": False, "error": str(e)}
+                except streamtwitch.Error as e:
+                    return self.send_json({"ok": False, "error": str(e)})
+                since = time.time() - days * 86400
+                past = [p for p in streamlive.streams() if p["start"] >= since]
+                return self.send_json({"ok": True, "channel": channel, "days": days, "stats": stats, "streams": past,
+                                       "totals": {"streams": len(past), "minutes": sum(p["minutes"] for p in past),
+                                                  "average": round(sum(p["average"] for p in past) / len(past)) if past else None,
+                                                  "peak": max((p["peak"] for p in past), default=None),
+                                                  "hoursWatched": round(sum(p["hoursWatched"] for p in past), 1)}})
             elif action == "home":  # (3.0) the Your Twitch widget on Home: no channel set up, nothing is started
                 channel = streamlive.config()["twitch"]
                 if not channel:
                     return self.send_json({"ok": True, "channel": ""})
                 tw = dict(streamlive.twitch().status)
                 past = streamlive.streams()
-                return self.send_json({"ok": True, "channel": channel, "last": past[0] if past else None,
+                # (3.6.0) channel stats straight from Twitch, so they show without the Live console running
+                try:
+                    stats = streamlive.twitch().home_stats(channel)
+                except Exception:  # noqa: BLE001 (signed out or offline: the widget shows what it has)
+                    stats = {}
+                month = time.strftime("%Y-%m")
+                this_month = [p for p in past if time.strftime("%Y-%m", time.localtime(p["start"])) == month]
+                recent = past[:10]
+                return self.send_json({"ok": True, "channel": channel, "last": past[0] if past else None, "stats": stats,
+                                       "month": {"streams": len(this_month), "minutes": sum(p["minutes"] for p in this_month)},
+                                       "avg": round(sum(p["average"] for p in recent) / len(recent)) if recent else None,
+                                       "signedIn": bool(streamlive.twitch().config()["refresh"]),
                                        "twitch": {k: tw.get(k) for k in ("live", "viewers", "title", "game", "started", "followers", "signedIn")}})
             elif action == "streams":
                 return self.send_json({"ok": True, "streams": streamlive.streams()})
@@ -949,7 +1013,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": ok, "error": "" if ok else "The pop-out chat needs the app's own window."})
             elif action == "preview":
                 try:
-                    return self.send_json({"ok": True, "url": streampreview.source(str(data.get("p") or ""), str(data.get("name") or ""))})
+                    return self.send_json({"ok": True, "url": streampreview.source(str(data.get("p") or ""), str(data.get("name") or ""), fresh=bool(data.get("fresh")))})
                 except streampreview.Error as e:
                     return self.send_json({"ok": False, "error": str(e)})
             elif action == "ms-config":  # (2.36.0) multistreaming
@@ -994,10 +1058,55 @@ class Handler(BaseHTTPRequestHandler):
                     streamoverlay.test(str(data.get("kind") or ""))
                 except ValueError as e:
                     return self.send_json({"ok": False, "error": str(e)})
+            elif action == "chat-ov":  # (3.4.0) your chat as a source in OBS
+                import streamoverlay
+                return self.send_json({"ok": True, "chat": streamoverlay.chat_status()})
+            elif action == "chat-ov-set":
+                import streamoverlay
+                streamoverlay.set_chat_prefs(data)
+                return self.send_json({"ok": True, "chat": streamoverlay.chat_status()})
+            elif action == "gamechat":  # (3.6.0) your chat over the game you're playing (on your screen only)
+                import streamoverlay
+                if any(k in data for k in ("size", "fade", "bg", "alerts")):
+                    streamoverlay.set_game_prefs(data)
+                ok = True
+                if "on" in data or "move" in data:
+                    on = data.get("on")
+                    if on is not None:
+                        settings.save(lv_gamechat_on=bool(on))  # (3.6.0) it comes back on next time
+                    port = streamoverlay.start() if on else 0
+                    if on and not port:
+                        return self.send_json({"ok": False, "error": "VaultHub couldn't open the chat page. Close other programs using ports 17771-17780."})
+                    ok = appwindow.game_chat(f"http://127.0.0.1:{port}/chat?game=1", os.path.join(settings.DATA_DIR, "webview"), WINDOW_ICON,
+                                             on=None if on is None else bool(on), move=None if "move" not in data else bool(data.get("move")),
+                                             placement=settings.load().get("lv_gamechat_at"),
+                                             on_closed=lambda at: at and settings.save(lv_gamechat_at=at))
+                return self.send_json({"ok": ok, "error": "" if ok else "The chat overlay needs the app's own window.",
+                                       **appwindow.game_chat_state(), "look": streamoverlay.game_prefs(),
+                                       "wanted": bool(settings.load().get("lv_gamechat_on"))})
+            elif action == "chat-ov-obs":
+                import streamoverlay
+                try:
+                    return self.send_json({"ok": True, "obs": streamoverlay.add_chat_to_obs()})
+                except obsctl.Error as e:
+                    return self.send_json({"ok": False, "error": str(e)})
             elif action == "ov-obs":
                 import streamoverlay
                 try:
                     return self.send_json({"ok": True, "obs": streamoverlay.add_to_obs()})
+                except obsctl.Error as e:
+                    return self.send_json({"ok": False, "error": str(e)})
+            elif action == "in":  # (3.2) the input overlay: keys, mouse and controller on your stream
+                import inputoverlay
+                return self.send_json({"ok": True, "input": inputoverlay.status()})
+            elif action == "in-set":
+                import inputoverlay
+                inputoverlay.set_prefs(data)
+                return self.send_json({"ok": True, "input": inputoverlay.status()})
+            elif action == "in-obs":
+                import inputoverlay
+                try:
+                    return self.send_json({"ok": True, "obs": inputoverlay.add_to_obs()})
                 except obsctl.Error as e:
                     return self.send_json({"ok": False, "error": str(e)})
             elif action == "pre":  # (3.1) the pre-stream check
@@ -1475,67 +1584,6 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": False, "error": "Couldn't save the board. Try again."})
         self.send_json({"ok": True, **result})
 
-    def handle_film(self, action, data):
-        """The Film assets tab. Every answer is {"ok": true, ...} or {"ok": false, "error": "..."}."""
-        f = film.film
-        pack_id = str(data.get("pack") or "") or None
-        try:
-            if action == "list":
-                result = f.list()
-            elif action == "pack":
-                result = f.pack(pack_id)
-            elif action == "setup":
-                result = f.setup(data.get("keyId"), data.get("key"))
-            elif action == "new-pack":
-                result = {"pack": f.new_pack(data)}
-            elif action == "edit-pack":
-                result = {"pack": f.edit_pack(pack_id, data)}
-            elif action == "delete-pack":
-                f.delete_pack(pack_id)
-                result = {}
-            elif action == "delete-clip":
-                f.delete_clip(pack_id, data.get("clip"))
-                result = {}
-            elif action == "pick":  # choose clips to upload (Windows' Open window)
-                if os.name != "nt":
-                    return self.send_json({"ok": False, "fallback": True})
-                import folder_picker
-                try:
-                    paths = folder_picker.pick_files("Pick the clips for this pack", film.PICK_KINDS)
-                except OSError:
-                    return self.send_json({"ok": False, "fallback": True})
-                if paths:
-                    f.add_paths(pack_id, paths)
-                result = {"added": len(paths)}
-            elif action == "download":
-                f.download(pack_id, save_folder(data, "vfx"), str(data.get("clip") or "") or None)
-                result = {}
-            elif action == "jobs":
-                result = f.snapshot()
-            elif action == "cancel":
-                f.cancel(str(data.get("id") or ""))
-                result = f.snapshot()
-            elif action == "clear":
-                f.clear_done()
-                result = f.snapshot()
-            elif action == "show":
-                path = str(data.get("path") or "")
-                if path and path in [d["path"] for d in f.downloads] and os.path.exists(path):
-                    if os.path.isdir(path):
-                        open_folder(path)
-                    else:
-                        show_in_folder(path)
-                result = {}
-            else:
-                return self.send_error(404)
-        except sfx.LoggedOut as e:
-            return self.send_json({"ok": False, "error": str(e), "loggedOut": True})
-        except (film.Error, sfx.Error) as e:
-            return self.send_json({"ok": False, "error": str(e)})
-        except OSError:
-            return self.send_json({"ok": False, "error": "Couldn't open that file or folder."})
-        self.send_json({"ok": True, **result})
-
     def handle_projects(self, action, data):
         """(Beta) Projects: edit videos together. Every answer is {"ok": true, ...} or {"ok": false, "error": "..."}."""
         p = editprojects.projects
@@ -1568,9 +1616,9 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "delete":
                 p.delete(pid)
                 result = {}
-            elif action in ("note", "note_done", "note_delete", "ask_turn", "move_file", "shot_add", "shot_edit", "shot_done", "shot_delete"):
+            elif action in ("note", "note_done", "note_delete", "ask_turn", "shot_add", "shot_edit", "shot_done", "shot_delete"):
                 keep = {"note": ("cut", "at", "body"), "note_done": ("id", "done"), "note_delete": ("id",),
-                        "ask_turn": (), "move_file": ("id", "folder"), "shot_add": ("title", "about", "who"),
+                        "ask_turn": (), "shot_add": ("title", "about", "who"),
                         "shot_edit": ("id", "title", "about", "who"), "shot_done": ("id", "done"), "shot_delete": ("id",)}[action]
                 if action == "shot_edit":
                     keep = tuple(k for k in keep if k in data)
@@ -1640,9 +1688,6 @@ class Handler(BaseHTTPRequestHandler):
                 result = projectsync.sync.can_send(pid, str(data.get("id") or ""))
             elif action == "net-start":
                 result = projectsync.sync.start(str(data.get("id") or ""))
-            elif action == "net-forget":
-                projectsync.sync.forget(str(data.get("id") or ""))
-                result = {}
             elif action == "net-options":
                 result = {"options": projectsync.set_options(data.get("options") or {}) if data.get("options") else projectsync.options()}
             elif action == "show":  # a file or folder inside a project's folder on this PC
@@ -1660,7 +1705,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_error(404)
         except sfx.LoggedOut as e:
             return self.send_json({"ok": False, "error": str(e), "loggedOut": True})
-        except (film.Error, sfx.Error, projectsync.Error) as e:
+        except (editprojects.Error, sfx.Error, projectsync.Error) as e:
             return self.send_json({"ok": False, "error": str(e)})
         except OSError:
             return self.send_json({"ok": False, "error": "Couldn't open that file or folder."})
@@ -1711,6 +1756,143 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": False, "error": "Something about that wasn't right. Try again."})
         self.send_json({"ok": True, **result})
 
+    def handle_audio(self, action, data):
+        """(3.7.0) The Audio page (ui/audio.js) and the volume pop-up by the clock (ui/audio-popup.js), see audiomix.py."""
+        import audiomix
+        try:
+            if action == "page":
+                result = audiomix.page()
+            elif action == "levels":  # the meters (mics: the ones shown, kept open so Windows measures them)
+                lv = audiomix.backend.levels([str(m) for m in (data.get("mics") or [])][:8])
+                result = {k: {a: round(v, 3) for a, v in d.items()} for k, d in lv.items()}
+            elif action == "levels-stop":
+                audiomix.backend.capture_levels([])
+                result = {}
+            elif action == "app":
+                audiomix.backend.set_app(str(data.get("key") or ""), data.get("volume"), data.get("muted"))
+                result = {}
+            elif action == "dev":  # (3.8.0) a speaker's, headphone's or mic's own volume and mute
+                audiomix.backend.set_device(str(data.get("id") or ""), data.get("volume"), data.get("muted"))
+                result = {}
+            elif action == "route":  # (3.8.0) play an app on another output (A, B...)
+                audiomix.backend.set_app_device(str(data.get("key") or ""), str(data.get("id") or ""))
+                result = {}
+            elif action == "media":  # (3.8.0) the music strip's play/pause, next and previous
+                audiomix.media(str(data.get("key") or ""))
+                result = {}
+            elif action == "toggle":  # (3.8.0) a shortcut: mute / unmute one strip
+                name, muted = audiomix.toggle(str(data.get("target") or ""))
+                result = {"name": name, "muted": muted}
+            elif action == "master":
+                audiomix.backend.set_master(data.get("volume"), data.get("muted"))
+                result = {}
+            elif action == "devices":
+                result = {"devices": audiomix.backend.devices(), "prefs": audiomix.prefs()}
+            elif action == "use-device":
+                audiomix.backend.set_default(str(data.get("id") or ""))
+                if data.get("mic"):  # (the mic you picked is the one "Keep my mic picked" keeps)
+                    audiomix.set_prefs({"mic": str(data.get("id") or "")})
+                result = {"devices": audiomix.backend.devices()}
+            elif action == "swap":  # the swap key: the next of your two picked devices
+                result = {"device": audio_swap()}
+            elif action == "prefs":
+                p = audiomix.set_prefs(data)
+                appwindow.set_tray_keep(p["popup"])
+                result = {"prefs": p}
+            elif action == "preset-new":  # (3.8.0) your own presets
+                result = {"prefs": audiomix.new_preset(str(data.get("name") or ""), str(data.get("icon") or ""))}
+            elif action == "preset-edit":
+                result = {"prefs": audiomix.edit_preset(str(data.get("id") or ""), data.get("name"), data.get("icon"),
+                                                        bool(data.get("delete")), bool(data.get("save")))}
+            elif action == "preset-use":
+                result = {"prefs": audiomix.use_preset(str(data.get("id") or ""))}
+            elif action == "obs":  # Audio > OBS: only OBS's own sound sources
+                result = {"obs": obsctl.audio_state()}
+            elif action == "obs-set":
+                result = {"obs": obsctl.audio_set(data)}
+            elif action == "popup":  # the volume pop-up by the clock: just the volumes
+                m = audiomix.backend.mixer()
+                p = audiomix.prefs()
+                order = {k: i for i, k in enumerate(p["order"])}  # (3.8.0) the Mixer's own order and names
+                m["apps"] = sorted((a for a in m["apps"] if a["key"] not in p["hidden"]), key=lambda a: order.get(a["key"], 1e6))
+                m["names"] = p["names"]
+                result = m
+            elif action == "popup-size":
+                appwindow.volume_popup_height(int(data.get("height") or 300))
+                result = {}
+            elif action == "popup-hide":
+                appwindow.volume_popup(None, None, None, False)
+                result = {}
+            elif action == "open":  # the pop-up's "open the Audio page"
+                appwindow.volume_popup(None, None, None, False)
+                if appwindow._window and appwindow._window.alive:
+                    appwindow._window.show()
+                result = {}
+            else:
+                return self.send_json({"ok": False, "error": "Unknown action."})
+        except (audiomix.Error, obsctl.Error) as e:
+            return self.send_json({"ok": False, "error": str(e)})
+        except (TypeError, ValueError):
+            return self.send_json({"ok": False, "error": "Something about that wasn't right. Try again."})
+        self.send_json({"ok": True, **result})
+
+    def handle_clips(self, action, data):
+        """(3.4.0) The Clips page (ui/clips.js) and its "Clipped!" pop-up (ui/clip-popup.js), see replays.py."""
+        cid = str(data.get("id") or "")
+        try:
+            if action == "list":
+                result = {"clips": replays.clips(), "prefs": replays.prefs()}
+            elif action == "obs":
+                result = replays.obs_state()
+            elif action == "status":  # (3.5.0) VaultHub's own recorder, or OBS
+                result = replays.status()
+            elif action == "mics":
+                import cliprec
+                result = {"mics": cliprec.mics()}
+            elif action == "turn-on":
+                result = replays.turn_on()
+            elif action == "now":  # the key (or the button): saving takes a moment, the pop-up shows how it went
+                threading.Thread(target=replays.clip_now, daemon=True).start()
+                result = {}
+            elif action == "last":
+                accent = state.accent
+                result = {"last": {**replays.last(), "accent": accent if accent.startswith("#") else CLIP_ACCENTS.get(accent, "#ffcf3f")}}
+            elif action == "popup-hide":
+                appwindow.clip_popup(None, None, None, False)
+                result = {}
+            elif action == "prefs":
+                if "key" in data:  # (the key itself is one of the window's hotkeys, sent by the page)
+                    k = data.get("key") or {}
+                    settings.save(clips_key={"vk": int(k.get("vk") or 0), "mods": int(k.get("mods") or 0)})
+                result = {"prefs": replays.set_prefs(data)}
+            elif action == "pick-folder":
+                picked = pick_folder(replays.folder(), "Where should your clips go?")
+                result = {"prefs": replays.set_prefs({"folder": picked}) if picked else replays.prefs()}
+            elif action == "open-folder":
+                where = replays.folder()
+                os.makedirs(where, exist_ok=True)
+                open_folder(where)
+                result = {}
+            elif action == "show":
+                path = replays.path_of(cid)
+                if path:
+                    show_in_folder(path)
+                result = {}
+            elif action == "rename":
+                replays.rename(cid, data.get("name"))
+                result = {}
+            elif action == "fav":
+                replays.set_fav(cid, data.get("on"))
+                result = {}
+            elif action == "delete":
+                replays.delete(cid)
+                result = {}
+            else:
+                return self.send_error(404)
+        except (replays.Error, OSError, ValueError) as e:
+            return self.send_json({"ok": False, "error": str(e)})
+        self.send_json({"ok": True, **result})
+
     def handle_povs(self, action, data):
         """The POVs tab. Every answer is {"ok": true, ...} or {"ok": false, "error": "..."}."""
         p = povs.povs
@@ -1718,11 +1900,6 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if action == "list":
                 result = p.list()
-            elif action == "new-session":
-                result = p.new_session(data.get("title"), data.get("game"))
-            elif action == "edit-session":
-                p.edit_session(item, data.get("title"), data.get("game"))
-                result = {}
             elif action == "delete-session":
                 p.delete_session(item)
                 result = {}
@@ -1826,6 +2003,149 @@ class Handler(BaseHTTPRequestHandler):
             sound.close()
         self.close_connection = True
 
+    def send_mv_screen(self):
+        if os.name != "nt" or not myvault.is_open():
+            return self.send_error(404)
+        try:
+            import io
+            from PIL import ImageGrab
+            img = ImageGrab.grab(all_screens=True)
+            out = io.BytesIO()
+            img.save(out, "PNG", compress_level=1)
+        except Exception:  # noqa: BLE001
+            return self.send_error(404)
+        self.send_body(out.getvalue(), "image/png")
+
+    def handle_myvault(self, action, data):
+        """(3.2.0) MyVault: the page (ui/myvault.js) and the login pop-up (ui/myvault-bubble.js)."""
+        mv = myvault
+        try:
+            if action == "state":
+                mv.check_timeout()
+                mv.sync_if_old()
+                result = mv.state()
+            elif action == "setup":
+                result = mv.setup(data.get("pin"))
+            elif action == "unlock":
+                result = mv.unlock(data.get("pin"))
+            elif action == "lock":
+                mv.lock()
+                result = mv.state()
+            elif action == "touch":
+                mv.touch()
+                result = {}
+            elif action == "items":
+                result = {"items": mv.items(), "codes": mv.codes(), "folders": mv.folders(), "rev": mv._s["rev"]}
+            elif action == "codes":
+                result = {"codes": mv.codes()}
+            elif action == "get":
+                result = {"item": mv.get(str(data.get("id") or ""))}
+            elif action == "save":
+                result = {"item": mv.save(data.get("item"))}
+            elif action == "delete":
+                mv.delete(str(data.get("id") or ""))
+                result = {}
+            elif action == "reveal":
+                result = {"value": mv.reveal(str(data.get("id") or ""), str(data.get("field") or "password"))}
+            elif action == "copy":
+                result = mv.copy(str(data.get("id") or ""), str(data.get("field") or "password"))
+            elif action == "health":
+                result = mv.health()
+            elif action == "otp-parse":
+                result = {"otp": mv.parse_otp(data.get("text"))}
+            elif action == "import-read":
+                found = mv.parse_migration(data.get("link"))
+                found["codes"] = mv.match_codes(found["codes"])
+                result = found
+            elif action == "import-add":
+                result = {"added": mv.add_codes(data.get("codes"))}
+            elif action == "prefs":
+                result = {"prefs": mv.set_prefs(data.get("prefs"))}
+            elif action == "change-pin":
+                result = mv.change_pin(data.get("old"), data.get("new"))
+            elif action == "reset":
+                result = mv.reset()
+            elif action == "backup":
+                folder = pick_folder(os.path.expanduser("~"), "Where should the MyVault backup go?")
+                if not folder:
+                    return self.send_json({"ok": False, "cancelled": True})
+                result = {"path": mv.backup(folder, data.get("password"))}
+            elif action == "restore":
+                path = ""
+                if os.name == "nt":
+                    import folder_picker
+                    picked = folder_picker.pick_files("Pick your MyVault backup", [("MyVault backup", "*.vhvault"), ("All files", "*.*")])
+                    path = picked[0] if picked else ""
+                if not path:
+                    return self.send_json({"ok": False, "cancelled": True})
+                result = mv.restore(path, data.get("password"), data.get("pin"))
+            elif action == "offer":  # the login pop-up asks what to show
+                result = mv.offer()
+            elif action == "fill":
+                result = mv.fill(str(data.get("id") or ""), str(data.get("what") or "login"))
+            elif action == "dismiss":
+                mv.offer_dismiss(bool(data.get("never")))
+                result = {}
+            elif action == "bubble-size":
+                if mv._w.get("offer") and appwindow.is_bubble(appwindow._bubble.hwnd if appwindow._bubble else 0):
+                    appwindow.bubble(None, None, None, True, height=data.get("height"))
+                result = {}
+            elif action == "camera-app":  # (3.2.3) the Windows Camera app instead of the webcam view
+                result = mv.camera_open()
+            elif action == "camera-photo":
+                result = mv.camera_photo()
+            # (3.3.0) Bitwarden, folders, favorites, moving the old MyVault over
+            elif action == "bw-connect":
+                result = mv.connect(data.get("email"), data.get("password"), str(data.get("server") or "us"), data.get("custom"))
+            elif action == "bw-more":
+                result = mv.connect_more(str(data.get("what") or ""), data.get("code"), data.get("method"),
+                                         data.get("clientId"), data.get("clientSecret"))
+            elif action == "bw-job":
+                result = mv.job()
+            elif action == "bw-cancel":
+                result = mv.connect_cancel()
+            elif action == "bw-unlock":
+                result = mv.unlock_master(data.get("password"))
+            elif action == "bw-pin-unlock":
+                result = mv.unlock_pin(data.get("pin"))
+            elif action == "bw-pin":
+                result = mv.pin_off() if data.get("off") else mv.pin_set(data.get("pin"))
+            elif action == "bw-sync":
+                result = mv.sync()
+            elif action == "bw-signout":
+                result = mv.sign_out()
+            elif action == "move-preview":
+                result = mv.move_preview(data.get("pin"))
+            elif action == "old-delete":
+                result = mv.old_delete()
+            elif action == "move":
+                result = mv.move_to_bw(data.get("pin"))
+            elif action == "folder-save":
+                result = {"folder": mv.folder_save(str(data.get("id") or ""), data.get("name"))}
+            elif action == "folder-delete":
+                mv.folder_delete(str(data.get("id") or ""))
+                result = {}
+            elif action == "fav":
+                result = {"item": mv.set_fav(str(data.get("id") or ""), data.get("on"))}
+            elif action == "set-folder":
+                result = {"item": mv.set_folder(str(data.get("id") or ""), str(data.get("folder") or ""))}
+            elif action == "open-link":  # Bitwarden's sign-up and API key pages (only those)
+                url = str(data.get("url") or "")
+                if re.fullmatch(r"https://(vault\.bitwarden\.(com|eu)|bitwarden\.com)/[\w#/?=&.-]*", url) or (
+                        url.startswith(str(settings.load().get("bw_server") or "~") + "/#/")):
+                    webbrowser.open(url)
+                result = {}
+            elif action == "open-app":  # the pop-up's "Open MyVault"
+                show_window()
+                result = {}
+            else:
+                return self.send_error(404)
+        except (myvault.Error, myvault.bitwarden.Error) as e:
+            return self.send_json({"ok": False, "error": str(e)})
+        except OSError:
+            return self.send_json({"ok": False, "error": "Couldn't do that. Try again."})
+        self.send_json({"ok": True, **result})
+
     def handle_remote(self, action, data):
         """(2.37.0) The Remote desktop: the Remote page, and the hidden sender page (ui/remote-host.html)."""
         try:
@@ -1875,7 +2195,8 @@ class Handler(BaseHTTPRequestHandler):
                 remote.remember_host(data.get("device"), data.get("key"))
                 result = {}
             elif action == "pin":
-                result = remote.pin_check(data.get("pin"))
+                result = remote.pin_check(data.get("pin"), data.get("proof"), str(data.get("bound") or ""),
+                                          data.get("newcomer") if isinstance(data.get("newcomer"), dict) else None)
             elif action == "start":
                 remote.start(str(data.get("key") or ""), data.get("name"), data.get("screen"))
                 result = {}
@@ -1892,6 +2213,13 @@ class Handler(BaseHTTPRequestHandler):
                 result = {}
             elif action == "host-state":
                 result = remote.host_state()
+            elif action == "resolutions":  # (3.4.1) sizes the controlled screen can use
+                result = remote.resolutions()
+            elif action == "resolution":
+                result = remote.set_resolution(int(data.get("w") or 0), int(data.get("h") or 0))
+            elif action == "cursor":  # (3.4.1) instant mouse on/off (off in Game mode: games want their own)
+                remote.cursor_hide(bool(data.get("hide")) and bool(remote.info().get("session")))
+                result = {"cur": remote.cursor_shape()}
             elif action == "screen":  # show another screen: the sender starts again on it
                 remote.end("screen")
                 threading.Thread(target=start_remote_engine, args=(int(data.get("screen") or 0),), daemon=True).start()
@@ -2106,16 +2434,7 @@ class Handler(BaseHTTPRequestHandler):
                 editprojects.projects.add_stream(self.headers.get("X-Project") or "", urllib.parse.unquote(self.headers.get("X-Folder") or ""),
                                                  os.path.basename(name), self.rfile, length, self.headers.get("X-Shot") or None)
                 return self.send_json({"ok": True})
-            except film.Error as e:
-                return self.send_json({"ok": False, "error": str(e)})
-            except OSError:
-                return self.send_json({"ok": False, "error": "Couldn't open this file."})
-        if self.path == "/api/fx-add":  # the body is a clip for a Film assets pack
-            name = urllib.parse.unquote(self.headers.get("X-File-Name") or "clip")
-            try:
-                film.film.add_stream(self.headers.get("X-Pack") or "", os.path.basename(name), self.rfile, length)
-                return self.send_json({"ok": True})
-            except film.Error as e:
+            except editprojects.Error as e:
                 return self.send_json({"ok": False, "error": str(e)})
             except OSError:
                 return self.send_json({"ok": False, "error": "Couldn't open this file."})
@@ -2279,8 +2598,20 @@ class Handler(BaseHTTPRequestHandler):
                     except Exception:
                         length = 0
                     trim = [0, min(media.GIF_DEFAULT_SECONDS, length or media.GIF_DEFAULT_SECONDS)]
+            library = None
+            if isinstance(data.get("library"), dict):  # (3.1.3) straight into the Library, not saved on the PC
+                try:
+                    library = library_target(data["library"])
+                except sfx.Error as e:
+                    return self.send_json({"ok": False, "error": str(e), "loggedOut": isinstance(e, sfx.LoggedOut)})
+                fmt, trim = "wav", trim if fmt != "gif" else None  # lossless: the Library makes its own MP3
+                problem = library_too_long(url, trim)
+                if problem:
+                    return self.send_json({"ok": False, "error": problem})
             quality = state.quality[fmt]
-            queue.add(url, fmt, quality, quality_label(fmt, quality), save_folder(data, project.kind_for(fmt)), trim, state.normalize)
+            queue.add(url, fmt, quality, "Library" if library else quality_label(fmt, quality),
+                      library_folder() if library else save_folder(data, project.kind_for(fmt)), trim, state.normalize,
+                      library=library)
             state.set(notice=None)
             self.send_json({"ok": True})
         elif self.path == "/api/thumbnail":  # (3.0) the Thumbnail button next to a looked-up video
@@ -2292,12 +2623,21 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/convert-many":
             # Videos picked from a playlist.
             fmt = data.get("format") if data.get("format") in settings.QUALITIES else "mp3"
-            quality = state.quality[fmt]
             items = [i for i in (data.get("items") or []) if isinstance(i, dict) and str(i.get("url", "")).startswith("http")]
+            library = None
+            if isinstance(data.get("library"), dict):  # (3.1.3) each video goes into the Library under its own title
+                try:
+                    library = library_target({**data["library"], "name": "-"}, check=False)
+                except sfx.Error as e:
+                    return self.send_json({"ok": False, "error": str(e), "loggedOut": isinstance(e, sfx.LoggedOut)})
+                fmt = "wav"
+            quality = state.quality[fmt]
             for item in items:
                 trim = [0, min(media.GIF_DEFAULT_SECONDS, int(item.get("seconds") or 0) or media.GIF_DEFAULT_SECONDS)] if fmt == "gif" else None
-                queue.add(str(item["url"]), fmt, quality, quality_label(fmt, quality), save_folder(data, project.kind_for(fmt)), trim,
-                          state.normalize, preview=item)
+                each = {**library, "name": sfx._clean_name(str(item.get("title") or "")) or "Sound"} if library else None
+                queue.add(str(item["url"]), fmt, quality, "Library" if library else quality_label(fmt, quality),
+                          library_folder() if library else save_folder(data, project.kind_for(fmt)), trim,
+                          state.normalize, preview=item, library=each)
             state.set(notice=None)
             self.send_json({"ok": True, "added": len(items)})
         elif self.path == "/api/normalize":
@@ -2404,8 +2744,6 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_trash(self.path[len("/api/trash-"):], data)
         elif self.path.startswith("/api/pj-"):
             self.handle_projects(self.path[len("/api/pj-"):], data)
-        elif self.path.startswith("/api/fx-"):
-            self.handle_film(self.path[len("/api/fx-"):], data)
         elif self.path.startswith("/api/ch-"):
             self.handle_channel(self.path[len("/api/ch-"):], data)
         elif self.path.startswith("/api/cm-"):
@@ -2421,8 +2759,14 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_games(self.path[len("/api/games-"):], data)
         elif self.path.startswith("/api/remote-"):
             self.handle_remote(self.path[len("/api/remote-"):], data)
+        elif self.path.startswith("/api/mv-"):
+            self.handle_myvault(self.path[len("/api/mv-"):], data)
         elif self.path.startswith("/api/pov-"):
             self.handle_povs(self.path[len("/api/pov-"):], data)
+        elif self.path.startswith("/api/clips-"):
+            self.handle_clips(self.path[len("/api/clips-"):], data)
+        elif self.path.startswith("/api/audio-"):
+            self.handle_audio(self.path[len("/api/audio-"):], data)
         elif self.path == "/api/cancel":
             queue.cancel(data.get("id"))
             self.send_json({"ok": True})
@@ -2603,9 +2947,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"ok": True, "clicked": appwindow.take_clicked()})
         elif self.path == "/api/page-pref":  # something the page remembers (see ui/theme.js)
             key, value = data.get("key"), data.get("value")
-            # (3.0) Any plain name is kept now. Only the names on the PAGE_PREFS list were kept before, so
-            # things added later without being put on it (the Home layout, chat GIFs, Remote's settings...)
-            # were forgotten whenever the app closed.
+            # (3.0) Any plain name is kept.
             if isinstance(key, str) and re.fullmatch(r"[A-Za-z][\w:.-]{0,60}", key) and len(json.dumps(value)) < 40000:
                 with page_pref_lock:
                     saved = settings.load().get("page") or {}
@@ -2720,6 +3062,17 @@ def start_remote_engine(screen=None):
         pass
 
 
+def phone_link(url, fmt):
+    """(phone 1.6) A link your phone sent: download it like the Convert page would."""
+    url = str(url or "").strip()
+    if not url.lower().startswith(("http://", "https://")):
+        raise ValueError("That isn't a link.")
+    fmt = fmt if fmt in ("mp4", "mp3") else "mp4"
+    quality = state.quality[fmt]
+    queue.add(url[:2000], fmt, quality, quality_label(fmt, quality), save_folder({}, project.kind_for(fmt)), None, state.normalize)
+    return "Downloading on your PC"
+
+
 def remote_engine_watch():
     """(2.37.1) Starts the hidden sender a little after the window (so it doesn't slow the start), then
     checks every half minute that it's still there while the switch is on, and starts it again if not."""
@@ -2740,6 +3093,74 @@ def show_window():
             appwindow._window.show()
     except Exception:  # noqa: BLE001
         pass
+
+
+CLIP_ACCENTS = {"yellow": "#ffcf3f", "orange": "#ff9a4d", "red": "#ff6b5e", "pink": "#ff7ab8", "purple": "#b495ff",
+                "blue": "#62adff", "teal": "#45dccb", "green": "#8fdc6a"}  # (the same as ui/theme.js)
+
+
+def start_clip_popup(port):
+    """(3.4.0) The Clips page: its "Clipped!" pop-up window, and keeping OBS's replay buffer on."""
+    url = f"http://127.0.0.1:{port}/clip-popup.html"
+    folder = os.path.join(settings.DATA_DIR, "webview")
+    replays.popup = lambda show: appwindow.clip_popup(url, folder, WINDOW_ICON, show)
+    replays.watch_start()
+    import cliprec  # (3.5.0) VaultHub's own clip recorder: starts when it's on and you have a clip key
+    atexit.register(cliprec.stop_all)
+    threading.Thread(target=cliprec.sync, daemon=True).start()
+
+
+def audio_swap():
+    """(3.7.0) The Audio page's swap key: switch between your two picked speakers/headphones."""
+    import audiomix
+    p = audiomix.prefs()
+    outs = audiomix.backend.devices()["out"]
+    ids = [d["id"] for d in outs]
+    pair = [i for i in (p["swapA"], p["swapB"]) if i in ids] or ids[:2]
+    if len(pair) < 2:
+        raise audiomix.Error("Pick two devices to swap between.")
+    now = next((d["id"] for d in outs if d["default"]), "")
+    nxt = pair[1] if now == pair[0] else pair[0]
+    audiomix.backend.set_default(nxt)
+    return next((d for d in outs if d["id"] == nxt), {})
+
+
+_obs_live = [0.0, False]
+
+
+def obs_live():
+    """(3.7.0) Are you streaming? (OBS, asked at most every 10 s, for "warn me if my mic goes quiet".)"""
+    if time.time() - _obs_live[0] > 10:
+        _obs_live[0] = time.time()
+        try:
+            _obs_live[1] = bool((obsctl.ask_once("GetStreamStatus") or {}).get("outputActive"))
+        except Exception:  # noqa: BLE001 (OBS closed, or off in Set up)
+            _obs_live[1] = False
+    return _obs_live[1]
+
+
+def start_audio(port):
+    """(3.7.0) The Audio page: its volume pop-up by the clock, and the Devices tab's two switches."""
+    import audiomix
+    url = f"http://127.0.0.1:{port}/audio-popup.html"
+    folder = os.path.join(settings.DATA_DIR, "webview")
+    appwindow.tray_click = lambda: bool(audiomix.prefs()["popup"] and appwindow.volume_popup(url, folder, WINDOW_ICON))
+    appwindow.tray_quit = lambda: state.set(quit=True)
+    rules = audiomix.rules
+    rules.toast = lambda title, text: appwindow.toast(title, text, key="audio")
+    rules.live_now = obs_live
+    rules.wake()
+
+
+def start_myvault_watch(port):
+    """(3.2.0) MyVault's login pop-up: watches for login windows (see myvault.watch_*)."""
+    url = f"http://127.0.0.1:{port}/myvault-bubble.html"
+    folder = os.path.join(settings.DATA_DIR, "webview")
+
+    def bubble(show, near):
+        appwindow.bubble(url, folder, WINDOW_ICON, show, near)
+    myvault._w["bubble"] = bubble
+    myvault.watch_start(appwindow.own_windows)
 
 
 def open_window(url):
@@ -2876,6 +3297,8 @@ def main():
     media.use_gpu(state.hardware)
     import srvwatch
     srvwatch.start()  # auto-posts about your own videos and streams in your servers
+    import phonelink
+    phonelink.start(phone_link)  # (phone 1.6) links, games and OBS from your phone
     # A hidden or minimized window still checks for calls every few seconds (Edge would slow it to once a minute).
     browser_args = ["--disable-background-timer-throttling", "--disable-features=IntensiveWakeUpThrottling"]
     browser_args += sharepick.browser_args()  # (calls: our own screen share picker picks for the engine)
@@ -2886,7 +3309,15 @@ def main():
     appwindow.set_dark(state.theme != "light")
     # (2.36.0) While VaultHub passes your stream on to other sites, closing the window asks first.
     appwindow.set_close_guard(lambda: "multistream" if multistream.live() else "")
+    try:  # (3.7.0) the volume pop-up by the clock: VaultHub can start with Windows, hidden by the clock
+        import audiomix
+        appwindow.set_tray_keep(audiomix.prefs()["popup"], hidden="--tray" in sys.argv)
+    except Exception:  # noqa: BLE001
+        pass
     open_window(f"http://127.0.0.1:{server.server_port}/?t={TOKEN}")
+    start_myvault_watch(server.server_port)
+    start_clip_popup(server.server_port)
+    start_audio(server.server_port)
     sfx.presence.start()
     home.on_update = sfx.library.log_channel
     state.set(last_ping=time.time())  # the window has 3 minutes to start checking in

@@ -19,8 +19,9 @@ function saveImageOptions() {
 
 // The side bar has 8 places. Some hold a few pages, picked with the bar at the top of the page.
 const TAB_SECTIONS = { convert: ["video", "files", "images", "history"], 
-  recording: ["games", "povs"], youtube: ["channel", "comments", "titles", "copyright"],
-  live: ["live", "lvboard", "lvalerts", "lvstats"] };
+  recording: ["games", "povs", "clips"], youtube: ["channel", "comments", "titles", "copyright"],
+  live: ["live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch"],
+  audio: ["audio", "auobs", "audev"] };
 const sectionOf = (tab) => Object.keys(TAB_SECTIONS).find((k) => TAB_SECTIONS[k].includes(tab) && document.querySelector(`.sub-tabs button[data-tab="${tab}"]`)) || "";
 // A page that belongs in a place but still sits in the side bar (like Comments) moves into that place's bar.
 for (const [section, tabs] of Object.entries(TAB_SECTIONS)) {
@@ -46,7 +47,7 @@ function showTab(tab) {
     b.classList.toggle("active", b.dataset.tab === (tab === "stats" ? "home" : tab));
     if (b.closest(".sub-tabs")) b.setAttribute("aria-selected", String(b.dataset.tab === tab));
   });
-  for (const name of ["home", "feed", "stats", "video", "files", "images", "resolve", "remote", "sfx", "projects", "docs", "boards", "fx", "games", "povs", "channel", "comments", "titles", "copyright", "history", "account", "live", "lvboard", "lvalerts", "lvstats"]) $(name + "Tab").hidden = tab !== name;
+  for (const name of ["home", "feed", "stats", "video", "files", "images", "resolve", "remote", "myvault", "sfx", "projects", "docs", "boards", "games", "povs", "clips", "channel", "comments", "titles", "copyright", "history", "account", "live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch", "audio", "auobs", "audev"]) $(name + "Tab").hidden = tab !== name;
   if (tab === "home" && typeof openHome === "function") openHome();
   if (tab === "stats" && typeof openStats === "function") openStats();
   if (tab === "history" && typeof loadHistory === "function") loadHistory();
@@ -57,10 +58,12 @@ function showTab(tab) {
   if (typeof boardsTabChanged === "function") boardsTabChanged(tab);
   if (typeof resolveTabChanged === "function") resolveTabChanged(tab);
   if (typeof remoteTabChanged === "function") remoteTabChanged(tab);
-  if (typeof fxTabChanged === "function") fxTabChanged(tab);
+  if (typeof myvaultTabChanged === "function") myvaultTabChanged(tab);
   if (typeof pjTabChanged === "function") pjTabChanged(tab);
   if (typeof gamesTabChanged === "function") gamesTabChanged(tab);
   if (typeof povsTabChanged === "function") povsTabChanged(tab);
+  if (typeof clipsTabChanged === "function") clipsTabChanged(tab);
+  if (typeof audioTabChanged === "function") audioTabChanged(tab);
   if (typeof feedTabChanged === "function") feedTabChanged(tab);
   if (typeof channelTabChanged === "function") channelTabChanged(tab);
   if (typeof commentsTabChanged === "function") commentsTabChanged(tab);
@@ -75,7 +78,7 @@ document.querySelectorAll("#tabs button, .sub-tabs button").forEach((b) => b.add
   showTab(b.dataset.tab);
 }));
 // The app opens on the tab used last; after the update that added Home, on Home once.
-if (["video", "files", "images", "resolve", "remote", "sfx", "projects", "docs", "boards", "games", "povs", "channel", "comments", "titles", "copyright", "history", "live", "lvboard", "lvalerts", "lvstats"].includes(loadPref("tab")) && loadPref("homeSeen")) showTab(loadPref("tab"));
+if (["video", "files", "images", "resolve", "remote", "myvault", "sfx", "projects", "docs", "boards", "games", "povs", "clips", "channel", "comments", "titles", "copyright", "history", "live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch"].includes(loadPref("tab")) && loadPref("homeSeen")) showTab(loadPref("tab"));
 if (!loadPref("homeSeen")) savePref("homeSeen", 1);
 
 // A page inside a place has news (like a game on sale): a dot on the place's side bar button too.
@@ -145,7 +148,6 @@ window.addEventListener("drop", (e) => {
   // The SFX upload window takes the first file itself.
   if (typeof sfxTakesDrop === "function" && sfxTakesDrop(files)) return;
   if (typeof copyTakesDrop === "function" && copyTakesDrop(files)) return;
-  if (typeof fxTakesDrop === "function" && fxTakesDrop(files)) return;
   if (typeof pjTakesDrop === "function" && pjTakesDrop(files)) return;
   if (typeof rtTakesDrop === "function" && rtTakesDrop(files)) return;
   const isPicture = (f) => f.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|bmp|tiff?|ico)$/i.test(f.name);

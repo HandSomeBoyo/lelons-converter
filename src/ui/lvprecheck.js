@@ -15,7 +15,7 @@ const PRE_ICONS = {
   skip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M8 12h8"/></svg>',
 };
 const PRE_FIX = {
-  setup: "Set up", unmute: "Unmute", title: "Change", alerts: "Add to OBS", show: "Show it",
+  setup: "Set up", signin: "Sign in", unmute: "Unmute", track: "Fix it", title: "Change", alerts: "Add to OBS", show: "Show it",
   reload: "Reload", test: "Send a test", net: "Test again", listen: "Listen again",
 };
 
@@ -163,7 +163,7 @@ function preDrawHead() {
 
 async function preFix(what, el) {
   const row = PRE.rows[el.closest("[data-key]").dataset.key] || {};
-  if (what === "setup") { preClose(); return lvOpenSetup(); }
+  if (what === "setup" || what === "signin") { preClose(); return lvOpenSetup(); }
   if (what === "net") return preNet(PRE.run);
   if (what === "listen") return preListen(PRE.run);
   if (what === "title") {
@@ -179,7 +179,7 @@ async function preFix(what, el) {
   if (PRE.busy) return;
   PRE.busy = true;
   el.disabled = true;
-  const data = { what, input: row.input, scene: what === "scene" ? el.value : row.scene, item: row.item };
+  const data = { what, input: row.input, inputs: row.inputs, track: row.track, scene: what === "scene" ? el.value : row.scene, item: row.item };
   const res = await api("/api/live-pre-fix", data).catch(() => null);
   PRE.busy = false;
   el.disabled = false;

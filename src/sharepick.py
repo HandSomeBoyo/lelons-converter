@@ -66,6 +66,16 @@ if os.name == "nt":
     user32.DrawIconEx.argtypes = [wintypes.HDC, ctypes.c_int, ctypes.c_int, wintypes.HICON, ctypes.c_int, ctypes.c_int,
                                   wintypes.UINT, wintypes.HBRUSH, wintypes.UINT]
 
+    # (3.8.0) Our own copies of these four, with 64-bit handles: without types ctypes squeezes a handle into
+    # 32 bits and some icons failed with "int too long to convert" (that's why some app logos were missing).
+    # Own copies, so the other modules that call these Windows functions aren't changed.
+    _proto = ctypes.WINFUNCTYPE
+    _create_dc = _proto(wintypes.HDC, wintypes.HDC)(("CreateCompatibleDC", gdi32))
+    _create_dib = _proto(wintypes.HBITMAP, wintypes.HDC, ctypes.c_void_p, wintypes.UINT, ctypes.POINTER(ctypes.c_void_p),
+                         wintypes.HANDLE, wintypes.DWORD)(("CreateDIBSection", gdi32))
+    _solid_brush = _proto(wintypes.HBRUSH, wintypes.DWORD)(("CreateSolidBrush", gdi32))
+    _fill_rect = _proto(ctypes.c_int, wintypes.HDC, ctypes.POINTER(wintypes.RECT), wintypes.HBRUSH)(("FillRect", user32))
+
     class BITMAPINFOHEADER(ctypes.Structure):
         _fields_ = [("biSize", wintypes.DWORD), ("biWidth", wintypes.LONG), ("biHeight", wintypes.LONG),
                     ("biPlanes", wintypes.WORD), ("biBitCount", wintypes.WORD), ("biCompression", wintypes.DWORD),
@@ -152,11 +162,11 @@ def _bgra_image(width, height, draw):
     """Draw into a 32-bit picture with draw(dc) and give back a Pillow image (or None)."""
     from PIL import Image
     screen = user32.GetDC(None)
-    dc = gdi32.CreateCompatibleDC(screen)
+    dc = _create_dc(screen)
     info = BITMAPINFOHEADER(biSize=ctypes.sizeof(BITMAPINFOHEADER), biWidth=width, biHeight=-height, biPlanes=1,
                             biBitCount=32, biCompression=0)
     bits = ctypes.c_void_p()
-    bmp = gdi32.CreateDIBSection(dc, ctypes.byref(info), 0, ctypes.byref(bits), None, 0)
+    bmp = _create_dib(dc, ctypes.addressof(info), 0, ctypes.byref(bits), None, 0)
     try:
         if not bmp:
             return None
@@ -211,17 +221,21 @@ def _icon(hwnd):
         handle.value = user32.GetClassLongPtrW(hwnd, -14) or user32.GetClassLongPtrW(hwnd, -34)  # GCLP_HICON(SM)
     if not handle.value:
         return ""
-    size = 32
+    return icon_png(handle.value)
+
+
+def icon_png(hicon, size=32):
+    """(3.7.0) An icon (HICON) as a PNG data URL, see-through where it should be. Also the Audio page's app icons."""
     # Drawn on black and on white: the difference tells how see-through each pixel is (old icons have no alpha).
     from PIL import Image, ImageChops
 
     def on(color):
         def draw(dc):
-            brush = gdi32.CreateSolidBrush(color)
+            brush = _solid_brush(color)
             rect = wintypes.RECT(0, 0, size, size)
-            user32.FillRect(dc, ctypes.byref(rect), brush)
+            _fill_rect(dc, ctypes.byref(rect), brush)
             gdi32.DeleteObject(brush)
-            return user32.DrawIconEx(dc, 0, 0, handle.value, size, size, 0, None, 3)  # DI_NORMAL
+            return user32.DrawIconEx(dc, 0, 0, hicon, size, size, 0, None, 3)  # DI_NORMAL
         return _bgra_image(size, size, draw)
 
     black, white = on(0x000000), on(0xFFFFFF)

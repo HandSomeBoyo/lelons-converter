@@ -2,6 +2,114 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.8.0", items: [
+    "The Audio mixer is now one board: your mics, your apps and your speakers or headphones side by side, each with a volume, a mute and a level meter.",
+    "Pick where each app plays with the A and B buttons, like the game on your headphones and music on your speakers.",
+    "Hide anything you don't need with the little x, and bring it back with the + at the end of its row.",
+    "Make your own presets: + New preset saves how everything sounds right now. Rename, update or delete them with Edit.",
+    "Shortcuts: give any mic, app, speaker or preset a key, like Ctrl+Shift+M to mute your mic. They work in games too.",
+    "Play/pause and skip buttons on Spotify (and other music apps), right on its strip.",
+    "Rename any strip with a double-click, and drag strips by their icon into your own order.",
+    "Mic test: record yourself for 10 seconds and hear how you sound.",
+    "The Volume pop-up has a fresh look: a big main volume on top, and each app with its logo, name and slider.",
+    "The Mic and Smart rules tabs are gone to keep Audio simple. Audio > OBS stays, just for OBS's own sound sources.",
+  ] },
+  { version: "3.7.0", items: [
+    "New Audio page in the side bar. The Mixer has a volume and a mute for every app, with level meters, and presets like Gaming and Just chatting that set everything in one click.",
+    "Volume pop-up by the clock: turn it on in Audio and click VaultHub's icon by the clock for a slider for each app, like EarTrumpet. VaultHub can start with Windows for it.",
+    "Audio > OBS: the volume, mute and tracks of every OBS sound source, and \"hear it\" for each one. Audio > Mic: noise suppression, gate, compressor, an EQ and Hear myself for your mic in OBS.",
+    "Audio > Smart rules: lower the music when you talk, quiet the game when friends talk in Discord, mute Discord on stream when you go live, and more. All off until you turn them on.",
+    "Audio > Devices: switch between headphones and speakers (with a swap key), and keep your mic from being switched.",
+  ] },
+  { version: "3.6.3", items: [
+    "Chat overlay: messages fade out more smoothly now, and the thin outline around the overlay is gone.",
+  ] },
+  { version: "3.6.2", items: [
+    "Live: the pre-stream check now catches a mic that's on the wrong audio track in OBS, so viewers can actually hear you. Press Fix it and your stream gets its own track with all your sound. Your recording tracks stay just how you set them.",
+    "Tidied up a lot of old code behind the scenes. Everything looks and works the same.",
+  ] },
+  { version: "3.6.1", items: [
+    "Playing a song in the Library uses a lot less CPU now. The player bar no longer redraws 60 times a second.",
+    "On PCs without a real graphics card (like a virtual PC), VaultHub turns off the see-through blur so it stays light. Everything else looks the same.",
+    "Home, MyVault and Clips stop checking for updates while you're on another page or the app is minimized.",
+  ] },
+  { version: "3.6.0", items: [
+    "Live: new Chat overlay. Your Twitch chat shows right on top of your game, see-through, and your clicks go straight to the game. Turn it on at the top of the Live page, and press Ctrl+Shift+C to hide or show it.",
+    "Chat overlay and the chat on your stream in OBS: type how many seconds messages stay, and they fade out smoothly after that.",
+    "Live: new Twitch stats page. Followers over time, subscribers, average viewers, your past streams and top clips, for 7, 30 or 90 days.",
+    "Home: Your Twitch shows your followers, subscribers, average viewers and latest streams. Click it to open Twitch stats.",
+  ] },
+  { version: "3.5.1", items: [
+    "Clips: fixed clips coming out empty (0:00, no picture). If a game stops the recording, VaultHub now starts it again by itself, and it never saves an empty clip.",
+    "Clips and Live: the right game is named now. The game you're playing wins over other programs, like Wallpaper Engine.",
+    "Live: signing in with Twitch is all you need now. Before, if you didn't also type your channel name, chat stayed empty and the pre-stream check said Twitch wasn't set up.",
+    "Live: the stream preview loads more reliably, starts as soon as OBS is streaming, and tries again by itself instead of getting stuck on \"Loading\".",
+    "Live: simpler Set up, with two steps (Twitch, then OBS) that show when each one is done.",
+    "Live: chat keeps showing messages even if Twitch turns down your sign-in, and the Twitch/YouTube buttons only show if you use both.",
+  ] },
+  { version: "3.5.0", items: [
+    "Clips work without OBS now. VaultHub records the last moments by itself, so you only pick a key and press it. Your graphics card does the work, so games stay smooth.",
+    "Clips: choose how long a clip is (15 seconds to 2 minutes) and add your mic if you want your voice in it. Prefer OBS? You can still pick it.",
+    "Live: narrow cards on the Console look right again. Text and buttons stack neatly instead of getting squeezed.",
+  ] },
+  { version: "3.4.1", items: [
+    "Remote: new Instant mouse. You see your own arrow, so it moves the moment you move instead of trailing behind. It switches off in Game mode.",
+    "Remote: new screen size button at the top. Pick a smaller size for a big screen so everything is easier to see, and the picture gets smoother too. The normal size comes back when you disconnect.",
+    "Remote: mouse moves are sent right away now, for a snappier feel.",
+  ] },
+  { version: "3.4.0", items: [
+    "New Clips page (Recording > Clips): pick a key, and pressing it saves the last 30 seconds or so as a clip, even in a game. A small \"Clipped!\" pop-up shows at the top of your screen.",
+    "All your clips live in one place on your PC, named after the game. Watch them, star the best ones, sort by game, or drag one straight into Resolve or Discord.",
+    "Live: put your chat on stream. Alerts page > Chat on your stream > Add to OBS.",
+    "Live: smoother while you stream (lighter on OBS, fewer pop-ups when chat says your name), and a Test in OBS button on every alert.",
+    "Live: Stream health is one calm line when all is good, and the Console is simpler when you're offline.",
+  ] },
+  { version: "3.3.3", items: [
+    "Live: fixed your Twitch title being stuck on \"Loading your title...\" on the Console.",
+    "Live: the ad timer settings save properly again, and the Answer, Timeout and Ban buttons in chat look right again.",
+    "Fixed the recent list on Home and the dates in your conversion history.",
+  ] },
+  { version: "3.3.2", items: [
+    "MyVault: fixed \"Couldn't find Bitwarden's tool\" when connecting. VaultHub now finds Bitwarden's newest tool a more reliable way.",
+    "MyVault is Bitwarden only now: it opens on Connect your Bitwarden, and an old MyVault on the PC gets moved over (or deleted if you forgot its PIN).",
+  ] },
+  { version: "3.3.1", items: [
+    "Search (Ctrl+K) got a cleaner look. It starts with the pages you used last, and the highlight slides smoothly between rows.",
+    "Live: alert sounds now play for you too, not just on stream. Add to OBS turns this on, and there's a \"Can't hear the sounds? Fix it\" link if you added alerts before.",
+  ] },
+  { version: "3.3.0", items: [
+    "MyVault now works with Bitwarden. Connect your account and your passwords sync to your phone and browsers too. Already using MyVault? It moves everything over for you.",
+    "MyVault: folders and favorites. Star the ones you use most, and sort the rest into folders like Gaming or Streaming.",
+    "MyVault: checks if any of your passwords showed up in a data leak, without sending your passwords anywhere.",
+    "MyVault locks itself when you go live, and a quick PIN can open it again while VaultHub stays open.",
+  ] },
+  { version: "3.2.6", items: [
+    "Bug sweep: we clicked through every page and button. The old gray Windows pop-up boxes are gone. Errors now show as a small message at the bottom instead.",
+    "Chat: leaving a group asks with a second click on the button, like deleting does elsewhere.",
+  ] },
+  { version: "3.2.5", items: [
+    "MyVault: Fill now types your login into websites. Before, Chrome and Edge sent it to their menu button instead.",
+    "Remote: you can now set a password on a PC (letters are fine too). Type it to connect from anywhere, no one has to be home to press Allow.",
+  ] },
+  { version: "3.2.4", items: [
+    "MyVault: fixed the Google Authenticator import. The webcam now starts right inside VaultHub, so you just hold the QR code up to it.",
+    "MyVault: the page no longer refreshes every few seconds, so buttons don't miss your clicks.",
+  ] },
+  { version: "3.2.3", items: [
+    "MyVault: new Camera app button in the Google Authenticator import. Take the photo in the Windows Camera app and it comes over by itself, then the photo is deleted. The import also stops waiting forever when the webcam won't start.",
+  ] },
+  { version: "3.2.2", items: [
+    "MyVault: you can now pick which webcam to use when bringing codes over from Google Authenticator. The app remembers your pick, and it never gets stuck on \"Starting the webcam\" anymore.",
+  ] },
+  { version: "3.2.1", items: [
+    "MyVault: the Google Authenticator import no longer gets stuck on \"Starting the webcam\". It skips OBS's virtual camera, lets you switch cameras, and tells you what's wrong if the webcam is busy or blocked.",
+  ] },
+  { version: "3.2.0", items: [
+    "New: MyVault, at the top of the side bar. Your passwords, 2FA codes and notes behind a 6-number PIN, kept only on this PC. It can bring codes over from Google Authenticator, tells you about weak passwords, and offers to fill in logins for Steam, Epic and websites.",
+    "Live: new Input overlay. Your keys, mouse or controller light up on stream as you press. Pick Keycaps, Glass, Outline, Controller or Key pops, then press Add to OBS.",
+    "Convert: new Save to Library option. Paste a link and it goes right into the Library, without saving anything on your PC.",
+    "The phone app can now send links to your PC, add Steam games, control OBS and type on Remote.",
+  ] },
   { version: "3.1.2", items: [
     "Remote: new Game mode. Your mouse stays locked in the game and every key goes to the other PC. Hold Esc to get your mouse back.",
     "Remote: smoother on laptops. Windows no longer slows it down on battery, and Auto switches to a steady 30 fps when the other PC struggles.",

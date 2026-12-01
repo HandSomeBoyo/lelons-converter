@@ -1072,7 +1072,7 @@ function callFaceOf(username) {
 function callSay(text) {
   const note = $("chatNote");
   if (note && chatIsOpen()) note.textContent = text;
-  else alert(text);
+  else callToast(text);
 }
 
 function callOthersIn() {
@@ -1135,17 +1135,6 @@ function drawCallPeople() {
     else if (r.sharing) el.append(Object.assign(document.createElement("i"), { className: "call-person-icon live", innerHTML: CALL_ICONS.screen }));
     return el;
   }));
-}
-
-// The page moves down by the call card's height, so the card never covers what's under it.
-let callCardSeen = null;
-function callWatchCardHeight() {
-  const card = document.querySelector("#callBox .call-card");
-  if (!card || callCardSeen === card || typeof ResizeObserver === "undefined") return;
-  callCardSeen = card;
-  new ResizeObserver(() => {
-    if (card.offsetHeight) document.documentElement.style.setProperty("--call-h", card.offsetHeight + "px");
-  }).observe(card);
 }
 
 let callDrawn = "";

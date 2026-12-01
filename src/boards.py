@@ -221,7 +221,7 @@ TEAM_ACTIONS = ("list", "people", "create", "open", "check", "save", "star", "in
 
 
 def _people(people):
-    return [{**p, "avatarUrl": sfx.public_url(p["avatar"]) if p.get("avatar") else ""} for p in people or []]
+    return [sfx.pictured(p) for p in people or []]
 
 
 def team(what, data):
@@ -255,7 +255,7 @@ def team(what, data):
         return {"people": _people(result)}
     if what == "list":
         return {"boards": [{**b, "people": _people(b.get("people"))} for b in result.get("boards") or []],
-                "invites": [{**i, "avatarUrl": sfx.public_url(i["avatar"]) if i.get("avatar") else ""} for i in result.get("invites") or []]}
+                "invites": [sfx.pictured(i) for i in result.get("invites") or []]}
     if isinstance(result, dict) and "people" in result:
         result["people"] = _people(result["people"])
     return result if isinstance(result, dict) else {}

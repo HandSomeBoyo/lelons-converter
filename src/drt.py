@@ -376,11 +376,6 @@ def _read_bytes(name):
 TIMELINE_FPS = 24  # the template timeline's frame rate
 
 
-def _rate(fps):
-    """The timeline's frame rate: whole numbers (Resolve keeps the real timing of other rates)."""
-    return max(1, int(round(fps or 30)))
-
-
 def make(cues, target, name, clip=None, offset=0.0, style=None, timeline_fps=None, own=None, fade=None, position=""):
     """Writes the .drt. cues [(start, end, text)] in seconds from the start of the video (or of the
     timeline with no video); offset: where they start inside the video. Returns how many went in.

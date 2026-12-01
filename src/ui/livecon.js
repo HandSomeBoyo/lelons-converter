@@ -27,7 +27,7 @@ function lvEsc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 function lvNum(n) { return n == null ? "–" : Number(n).toLocaleString("en-US"); }
-function lvOnPage() { const t = loadPref("tab"); return ["live", "lvboard", "lvalerts", "lvstats"].includes(t) && !$(t + "Tab").hidden; }
+function lvOnPage() { const t = loadPref("tab"); return ["live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch"].includes(t) && !$(t + "Tab").hidden; }
 function lvAlerts() {
   const saved = loadPref("lvAlerts") || {};
   const out = {};
@@ -81,6 +81,10 @@ function lvTake(res) {
   if (typeof lvRecapCheck === "function") lvRecapCheck(res);
   const live = !!res.session;
   $("lvOnAir").hidden = !live;
+  if (!$("lvSetupModal").hidden && $("lvObsStat")) {
+    const h = lvObsSetupHtml();
+    if ($("lvObsStat").dataset.html !== h) { $("lvObsStat").innerHTML = h; $("lvObsStat").dataset.html = h; }
+  }
   if (!$("liveTab").hidden) lvDrawConsole(fresh);
 }
 
@@ -97,6 +101,7 @@ function lvDrawConsole(fresh) {
   lvDrawHealth();
   lvDrawGoals();
   lvDrawEvents();
+  if ($("lvFilter")) $("lvFilter").hidden = !(c.twitch && c.youtube);
   lvAppendChat(fresh || []);
   lvDrawSendState();
   if (typeof lvDrawPreview === "function") lvDrawPreview();
@@ -112,22 +117,20 @@ function lvDrawConsole(fresh) {
 }
 
 function lvDrawWelcome() {
+  // (3.5.1) Short and plain: what it is, and the two steps to get going.
   $("lvTop").innerHTML = "";
   $("lvTop").dataset.html = "";
   $("lvBody").innerHTML = `
-    <h1 class="headline">Live console.<br><em>Everything about your stream in one place.</em></h1>
+    <h1 class="headline">Live.<br><em>Your stream, chat and OBS in one place.</em></h1>
     <div class="lv-welcome">
       <div class="lv-card">
-        <h3>While you stream, see</h3>
-        <ul class="lv-list">
-          <li>Twitch and YouTube chat together, and a small chat window that stays on top of your game</li>
-          <li>How many people watch, on a graph, with raids marked</li>
-          <li>How OBS is doing: upload speed, dropped frames, CPU and graphics card, with a warning when something goes wrong</li>
-          <li>Followers, subs, raids, Super Chats and members as they happen, and goals for the stream</li>
-          <li>If OBS is recording, and how much disk space is left</li>
-        </ul>
+        <h3>Get going in two steps</h3>
+        <ol class="lv-wsteps">
+          <li><span class="lv-step-n">1</span><div><b>Sign in with Twitch</b><span>Your chat, viewers, title and game show up here.</span></div></li>
+          <li><span class="lv-step-n">2</span><div><b>Connect OBS</b><span>See if your stream is healthy, switch scenes and add alerts.</span></div></li>
+        </ol>
         <button type="button" class="small-button" id="lvStartSetup">Set it up</button>
-        <p class="lv-muted" style="margin-top:12px">It's free. Type your Twitch name and YouTube channel, and turn on OBS's WebSocket server. That's it.</p>
+        <p class="lv-muted" style="margin-top:12px">Free, and takes about a minute. Streaming on YouTube too? You can add it in the same place.</p>
       </div>
     </div>`;
   $("lvStartSetup").addEventListener("click", lvOpenSetup);
@@ -216,6 +219,7 @@ function lvDrawTopBar() {
     <span class="sp"></span>
     <button type="button" class="lv-ghost" id="lvPreOpen" title="Check OBS, your mic, title, alerts and internet before you go live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4.5h6M9 4.5a1.5 1.5 0 0 0 0 3h6a1.5 1.5 0 0 0 0-3M9 4.5H7A1.5 1.5 0 0 0 5.5 6v13A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V6A1.5 1.5 0 0 0 17 4.5h-2"/><path d="m9 13.5 2 2 4-4.5"/></svg>Pre-stream check</button>
     <button type="button" class="lv-ghost" id="lvCustomize" title="Move, size and pick the cards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="4" rx="1.5"/><rect x="13.5" y="10.5" width="7" height="10" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/></svg>Customize</button>
+    ${typeof lvgcButton === "function" ? lvgcButton() : ""}
     <button type="button" class="lv-ghost" id="lvPop" title="Pop out chat (a small chat window that stays on top of your game)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4.5h5.5V10M19.5 4.5 12 12"/><path d="M18 14v4.5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1H10"/></svg>Pop out</button>
     <button type="button" class="icon-button" id="lvSetupOpen" title="Set up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>`;
   // (3.0) Only redrawn when something in it changed: redrawing it every 2 seconds could swallow a click on its buttons.
@@ -223,6 +227,7 @@ function lvDrawTopBar() {
     $("lvTop").innerHTML = html;
     $("lvTop").dataset.html = html;
     $("lvPop").addEventListener("click", lvPopOut);
+    if ($("lvGcOpen")) $("lvGcOpen").addEventListener("click", lvgcOpen);
     $("lvCustomize").addEventListener("click", () => lvLayoutEdit(true));
     if ($("lvPreOpen")) $("lvPreOpen").addEventListener("click", () => typeof preOpen === "function" && preOpen());
     $("lvSetupOpen").addEventListener("click", lvOpenSetup);
@@ -235,7 +240,22 @@ function lvDrawNumbers() {
   const t = (s.session && s.session.totals) || {};
   const now = (tw.viewers || 0) + (yt.viewers || 0);
   const box = (label, value, sub) => `<div class="lv-num"><small>${label}</small><b>${value}</b>${sub ? `<i>${sub}</i>` : ""}</div>`;
-  $("lvNums").innerHTML = [
+  // (3.4.0) Offline: one calm strip instead of five boxes of dashes.
+  const live = !!(s.session || tw.live || yt.live || (s.obs && s.obs.streaming));
+  $("lvNums").classList.toggle("offline", !live);
+  if (!live) {
+    const html = `<div class="lv-offline"><i class="lv-off-dot"></i><div><b>You're offline</b>
+      <small>Viewers, chat speed, followers and subs show up here when you go live.${tw.followers != null ? ` ${lvNum(tw.followers)} followers so far.` : ""}</small></div>
+      <span class="sp"></span><button type="button" class="small-button" data-pre>Pre-stream check</button></div>`;
+    if ($("lvNums").dataset.html !== html) {
+      $("lvNums").dataset.html = html;
+      $("lvNums").innerHTML = html;
+      $("lvNums").querySelector("[data-pre]").onclick = () => (typeof preOpen === "function" ? preOpen() : $("lvPreOpen")?.click());
+    }
+  } else {
+    $("lvNums").dataset.html = "";
+  }
+  if (live) $("lvNums").innerHTML = [
     box("Watching now", s.session || tw.live || yt.live ? lvNum(now) : "–", tw.live && yt.live ? `${lvNum(tw.viewers)} Twitch · ${lvNum(yt.viewers)} YouTube` : ""),
     box("Most this stream", s.session ? lvNum(t.peak) : "–", ""),
     box("Chat per minute", lvNum(s.speed || 0), s.session ? `${lvNum(t.chatters)} people chatted` : ""),
@@ -327,6 +347,16 @@ function lvDrawHealth() {
   const spark = b.length > 1 ? `<svg viewBox="0 0 120 30" class="lv-spark"><path d="${b.map((v, i) => `${i ? "L" : "M"}${(i / (b.length - 1) * 120).toFixed(1)},${(28 - v / top * 26).toFixed(1)}`).join("")}"/></svg>` : "";
   const level = (v, w, d) => (v == null ? "" : v >= d ? "bad" : v >= w ? "warn" : "");
   const cell = (label, value, cls, sub) => `<div class="lv-h ${cls || ""}"><small>${label}</small><b>${value}</b>${sub ? `<i>${sub}</i>` : ""}</div>`;
+  // (3.4.0) All good (or not live yet): one calm line. The boxes open by themselves when something needs you.
+  const hot = bad || warn || level(obs.droppedPct, 1, 5) || level(obs.cpu, 70, 90) || level(obs.gpu, 90, 97) || obs.reconnecting || (obs.congestion || 0) > 0.15;
+  if (!hot && !LV.healthOpen) {
+    const html = obs.streaming
+      ? `<div class="lv-hline"><span><b>${lvNum(obs.bitrate)}</b> kbps</span><span><b>${(obs.droppedPct || 0).toFixed(1)}%</b> dropped</span><span><b>${lvNum(obs.fps)}</b> FPS</span>${spark}<span class="sp"></span><button type="button" class="link" data-more>Details</button></div>`
+      : `<div class="lv-hline"><span class="lv-muted">OBS is ready. Upload speed and dropped frames show here when you go live.</span><span class="sp"></span><button type="button" class="link" data-more>Details</button></div>`;
+    $("lvHealth").innerHTML = html;
+    $("lvHealth").querySelector("[data-more]").onclick = () => { LV.healthOpen = true; lvDrawHealth(); };
+    return;
+  }
   $("lvHealth").innerHTML = `
     <div class="lv-hgrid">
       ${cell("Upload speed", obs.streaming ? `${lvNum(obs.bitrate)}<em> kbps</em>` : "–", "", spark)}
@@ -336,7 +366,10 @@ function lvDrawHealth() {
       ${cell("Graphics card", obs.gpu == null ? "–" : obs.gpu + "%", level(obs.gpu, 90, 97), obs.gpuTemp ? obs.gpuTemp + "°C" : obs.gpu == null ? "NVIDIA only" : "")}
       ${cell("Network", !obs.streaming ? "–" : obs.reconnecting ? "Lost" : (obs.congestion || 0) > 0.5 ? "Busy" : (obs.congestion || 0) > 0.15 ? "A bit busy" : "Steady", obs.reconnecting || (obs.congestion || 0) > 0.5 ? "bad" : (obs.congestion || 0) > 0.15 ? "warn" : "", "")}
     </div>
-    ${(obs.warnings || []).filter((w) => w.key !== "norec").map((w) => `<div class="lv-warn ${w.level}">${lvEsc(w.text)}</div>`).join("")}`;
+    ${(obs.warnings || []).filter((w) => w.key !== "norec").map((w) => `<div class="lv-warn ${w.level}">${lvEsc(w.text)}</div>`).join("")}
+    ${LV.healthOpen && !hot ? `<div class="lv-row"><span class="sp"></span><button type="button" class="link" data-less>Less</button></div>` : ""}`;
+  const less = $("lvHealth").querySelector("[data-less]");
+  if (less) less.onclick = () => { LV.healthOpen = false; lvDrawHealth(); };
 }
 
 function lvRecordingHtml(obs) {
@@ -452,7 +485,9 @@ function confirmBan(item) {
 
 function lvShown(item) {
   if (item.guest && typeof lvCoSide === "function" && lvCoSide()) return false;  // (in its own column)
-  return LV.filter === "both" || item.p === LV.filter;
+  const c = LV.cfg || {};
+  // (3.5.1) Only one site set up: show everything (a "YouTube" filter left on hid all of Twitch chat).
+  return LV.filter === "both" || !(c.twitch && c.youtube) || item.p === LV.filter;
 }
 
 function lvRedrawChat() {
@@ -469,9 +504,10 @@ function lvRedrawChat() {
 }
 function lvChatEmptyText() {
   const s = LV.state || {}, c = LV.cfg || {};
-  if (c.twitch && s.twitch && s.twitch.chat === "on") return "Connected to your Twitch chat. Messages show up here.";
+  if (c.twitch && s.twitch && s.twitch.chat === "on") return `Connected to twitch.tv/${lvEsc(c.twitch)}. Messages show up here.`;
+  if (c.twitch && s.twitch && s.twitch.chat === "reconnecting") return "Connecting to Twitch chat...";
   if (c.twitch || c.youtube) return "Chat shows up here when you're live.";
-  return "Add your Twitch name or YouTube channel in Set up.";
+  return "Sign in to Twitch in Set up, and your chat shows up here.";
 }
 
 function lvAppendChat(fresh) {
@@ -508,6 +544,10 @@ function lvSendOptions() {
       + co.map((n) => `<option value="co:${lvEsc(n)}">${lvEsc(n)}'s chat</option>`).join("");
   }
   if (!want.includes(LV.sendTo)) LV.sendTo = "both";
+  // (3.5.1) Only one site and no friends' chats: nothing to pick, so no picker (and never "YouTube" with only Twitch).
+  const c = LV.cfg || {}, one = !(c.twitch && c.youtube) && !co.length;
+  if (one && !LV.sendTo.startsWith("co:")) LV.sendTo = "both";
+  sel.hidden = one;
   sel.value = LV.sendTo;
 }
 
@@ -520,6 +560,8 @@ function lvDrawSendState() {
   let text = "";
   if (to.startsWith("co:") && !c.twitchSignedIn) text = "Sign in to Twitch in Set up to write in your friend's chat.";
   else if ((to === "tw" || to === "both") && c.twitch && !c.twitchSignedIn) text = "Sign in to Twitch in Set up to write in Twitch chat.";
+  else if ((to === "tw" || to === "both") && s.twitch && s.twitch.chatNote) text = s.twitch.chatNote;
+  else if ((to === "tw" || to === "both") && c.twitch && s.twitch && s.twitch.chat === "reconnecting") text = "Connecting to Twitch chat again...";
   else if ((to === "yt" || to === "both") && c.youtube && s.youtube && !s.youtube.canWrite) text = "To write in YouTube chat, sign in with Google on the Comments tab.";
   note.textContent = text;
 }
@@ -549,37 +591,57 @@ async function lvPopOut() {
 function lvOpenSetup() {
   const c = LV.cfg || {}, s = LV.state || {};
   $("lvSetupError").textContent = "";
+  // (3.5.1) Two clear steps: sign in to Twitch (that's your channel too, nothing to type), and connect OBS.
+  // The rest (another channel, YouTube, port and password) is tucked away until you need it.
+  const other = c.twitch && c.twitch !== c.twitchLogin;
   $("lvSetupBody").innerHTML = `
     <section class="lv-set">
-      <h4><span class="lv-logo tw">${LV_ICONS.tw}</span>Twitch</h4>
-      <label class="fx-field"><span>Your Twitch name</span><span class="input"><input id="lvSetTwitch" placeholder="twitch.tv/yourname" value="${lvEsc(c.twitch)}" spellcheck="false"></span></label>
+      <h4><span class="lv-step-n">1</span><span class="lv-logo tw">${LV_ICONS.tw}</span>Twitch</h4>
       <div class="lv-set-sign" id="lvTwSign">${lvTwitchSignHtml()}</div>
+      <details class="lv-more-box" ${other || (!c.twitchSignedIn && c.twitch) ? "open" : ""}><summary>${c.twitchSignedIn ? "Show a different channel" : "Or just type your channel name (chat only)"}</summary>
+        <label class="fx-field"><span>Twitch channel</span><span class="input"><input id="lvSetTwitch" placeholder="${lvEsc(c.twitchLogin || "yourname")}" value="${other || !c.twitchSignedIn ? lvEsc(c.twitch) : ""}" spellcheck="false"></span></label>
+        ${c.twitchSignedIn ? `<p class="lv-muted">Leave it empty to show your own channel, ${lvEsc(c.twitchLogin)}.</p>` : ""}
+      </details>
     </section>
     <section class="lv-set">
-      <h4><span class="lv-logo yt">${LV_ICONS.yt}</span>YouTube</h4>
-      <label class="fx-field"><span>Your channel</span><span class="input"><input id="lvSetYoutube" placeholder="youtube.com/@yourname" value="${lvEsc(c.youtube)}" spellcheck="false"></span></label>
-      <p class="lv-muted">${s.youtube && s.youtube.canWrite ? "Signed in with Google: you can write in chat and time people out from here." : c.google ? "Reading chat works. To write in chat, sign in again on the Comments tab (it asks to manage your channel)." : "Reading chat works with no sign-in. To write in chat too, sign in with Google on the Comments tab."}</p>
-    </section>
-    <section class="lv-set">
-      <h4><span class="lv-logo obs">OBS</span>OBS<span class="sp"></span><label class="check"><input type="checkbox" id="lvSetObs" ${c.obsOn ? "checked" : ""}></label></h4>
-      <ol class="lv-steps"><li>In OBS, open <b>Tools &gt; WebSocket Server Settings</b>.</li><li>Tick <b>Enable WebSocket server</b> and press OK.</li><li>If <b>Enable Authentication</b> is ticked, press <b>Show Connect Info</b> and copy the password here.</li></ol>
+      <h4><span class="lv-step-n">2</span><span class="lv-logo obs">OBS</span>OBS<span class="sp"></span><label class="check" title="Use OBS with VaultHub"><input type="checkbox" id="lvSetObs" ${c.obsOn ? "checked" : ""}></label></h4>
+      <div id="lvObsStat">${lvObsSetupHtml()}</div>
+      <details class="lv-more-box"><summary>Port and password</summary>
       <div class="lv-row">
         <label class="fx-field" style="width:120px"><span>Port</span><span class="input"><input id="lvSetPort" value="${+c.obsPort || 4455}" inputmode="numeric"></span></label>
         <label class="fx-field" style="flex:1"><span>Password</span><span class="input"><input id="lvSetPass" type="password" placeholder="${c.obsPassword ? "Saved (type to change)" : "Only if OBS asks for one"}" autocomplete="off"></span></label>
-      </div>
+      </div></details>
+    </section>
+    <section class="lv-set">
+      <details class="lv-more-box" ${c.youtube ? "open" : ""}><summary>Also streaming on YouTube?</summary>
+      <label class="fx-field"><span>Your channel</span><span class="input"><input id="lvSetYoutube" placeholder="youtube.com/@yourname" value="${lvEsc(c.youtube)}" spellcheck="false"></span></label>
+      <p class="lv-muted">${s.youtube && s.youtube.canWrite ? "Signed in with Google: you can write in chat and time people out from here." : c.google ? "Reading chat works. To write in chat, sign in again on the Comments tab (it asks to manage your channel)." : "Reading chat works with no sign-in. To write in chat too, sign in with Google on the Comments tab."}</p>
+      </details>
     </section>`;
   lvWireTwitchSign();
+  $("lvSetObs").addEventListener("change", () => { $("lvObsStat").innerHTML = lvObsSetupHtml(); });
   $("lvSetupModal").hidden = false;
+}
+
+// OBS in Set up: connected, or the three steps to turn its connection on (updates by itself).
+function lvObsSetupHtml() {
+  const obs = (LV.state && LV.state.obs) || {}, c = LV.cfg || {};
+  const on = $("lvSetObs") ? $("lvSetObs").checked : c.obsOn;
+  if (!on) return `<p class="lv-muted">Off. Tick the box to see OBS's health, scenes and alerts here.</p>`;
+  if (obs.connected) return `<p class="lv-ok-line"><i class="lv-obs-dot ok"></i>Connected to OBS. You're all set.</p>`;
+  const why = obs.error && !/isn't open|can't reach/i.test(obs.error) ? `<p class="lv-muted">${lvEsc(obs.error)}</p>` : "";
+  return `<ol class="lv-steps"><li>Open OBS and go to <b>Tools &gt; WebSocket Server Settings</b>.</li><li>Tick <b>Enable WebSocket server</b> and press <b>OK</b>.</li><li>If <b>Enable Authentication</b> is ticked, press <b>Show Connect Info</b> and copy the password under <i>Port and password</i> below.</li></ol>${why}
+    <p class="lv-muted lv-wait-line"><i class="lv-obs-dot"></i>Waiting for OBS...</p>`;
 }
 
 function lvTwitchSignHtml() {
   const c = LV.cfg || {};
   if (c.twitchSignedIn) {
-    return `<p class="lv-muted">Signed in as <b style="color:var(--text)">${lvEsc(c.twitchLogin)}</b>. You get followers, exact viewers, writing in chat, time-outs and changing your title and game. <button type="button" class="link" id="lvTwOut">Sign out</button></p>`;
+    return `<p class="lv-ok-line"><i class="lv-obs-dot ok"></i><span>Signed in as <b>${lvEsc(c.twitchLogin)}</b>. Chat, viewers, title and game all work.</span><span class="sp"></span><button type="button" class="link" id="lvTwOut">Sign out</button></p>`;
   }
   return `<div class="lv-tw-easy">
       <button type="button" class="small-button lv-tw-btn" id="lvTwEasy">${LV_ICONS.tw}Sign in with Twitch</button>
-      <p class="lv-muted">Optional and free. Gives you followers, writing in chat, time-outs, clips and changing your title and game.</p>
+      <p class="lv-muted">Free. Your chat, viewers, title and game show up here, and you can write in chat.</p>
     </div>
     <div id="lvTwCode"></div>
     <details class="lv-more-box lv-tw-own"><summary>Use your own Twitch app instead</summary>
@@ -595,7 +657,7 @@ function lvTwitchSignHtml() {
 function lvWireTwitchSign() {
   const box = $("lvTwSign");
   box.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", () => api("/api/live-open", { url: b.dataset.open })));
-  $("lvTwOut")?.addEventListener("click", async () => { await api("/api/live-twitch-signout", {}); await lvLoadConfig(); box.innerHTML = lvTwitchSignHtml(); lvWireTwitchSign(); });
+  $("lvTwOut")?.addEventListener("click", async () => { await api("/api/live-twitch-signout", {}); await lvLoadConfig(); lvOpenSetup(); });
   const start = async (clientId) => {
     $("lvSetupError").textContent = "";
     const name = $("lvSetTwitch").value.trim();
@@ -615,7 +677,7 @@ function lvWireTwitchSign() {
       if (r && r.ok && r.done) {
         clearInterval(LV.signTimer);
         await lvLoadConfig();
-        if (!$("lvSetupModal").hidden && $("lvTwSign") === box) { box.innerHTML = lvTwitchSignHtml(); lvWireTwitchSign(); }
+        if (!$("lvSetupModal").hidden && $("lvTwSign") === box) lvOpenSetup();
         lvToast({ emoji: "✅", title: "Signed in to Twitch", text: "Everything Twitch in the console works now." });
       } else if (r && !r.ok) {
         clearInterval(LV.signTimer);
@@ -749,11 +811,23 @@ function lvAlertFor(items) {
       text = i.text;
     }
     if (!rule) continue;
+    // (3.4.0) Chat says your name a lot on a busy stream. One ding every 8 seconds at most, and no card
+    // when you can already see the chat on the Console (the line is highlighted there).
+    if (i.type === "msg") {
+      if (Date.now() - (LV.chatDingAt || 0) < 8000) continue;
+      LV.chatDingAt = Date.now();
+      if (lvChatOnScreen()) { n++; lvSound(rule.sound, a.volume); continue; }
+    }
     n++;
     // (3.0) An alert on your stream plays its own sound there (through OBS): VaultHub only shows its card then.
     if (!(i.type === "event" && typeof lvaOnStream === "function" && lvaOnStream(i.kind))) lvSound(rule.sound, a.volume);
     lvToast({ title, text, p: i.p, emoji: i.type === "event" ? LV_EVENT_EMOJI[i.kind] : i.first ? "👋" : "🔔" });
   }
+}
+
+function lvChatOnScreen() {
+  const chat = document.querySelector('#lvGrid > [data-c="chat"]');
+  return !document.hidden && !!(chat && !chat.hidden && $("liveTab") && !$("liveTab").hidden && chat.getClientRects().length);
 }
 
 function lvToast(t) {
@@ -801,6 +875,11 @@ function lvSendHotkeys() {
   const clip = loadPref("lvClipKey");
   if (clip && clip.vk) keys.push({ id: 100, mods: clip.mods || 0, vk: clip.vk });  // (the Clip key, lvtwitch.js)
   if (typeof lvoKeyList === "function") lvoKeyList().forEach(([, k], n) => keys.push({ id: 200 + n, mods: k.mods || 0, vk: k.vk }));  // (OBS scenes, lvobs.js)
+  const saveClip = typeof CL !== "undefined" && CL.prefs.key;
+  if (saveClip && saveClip.vk) keys.push({ id: 300, mods: saveClip.mods || 0, vk: saveClip.vk });  // (3.4.0) the Clips page's key, clips.js
+  const swap = loadPref("auSwapKey");
+  if (swap && swap.vk) keys.push({ id: 400, mods: swap.mods || 0, vk: swap.vk });  // (3.7.0) the Audio page's swap key, audio.js
+  if (typeof auKeyList === "function") auKeyList().forEach(([, k], n) => keys.push({ id: 401 + n, mods: k.mods || 0, vk: k.vk }));  // (3.8.0) the mixer's shortcuts
   api("/api/live-hotkeys", { keys }).then((res) => { LV.taken = new Set((res && res.taken) || []); if (!$("lvboardTab").hidden) lvDrawBoard(); }).catch(() => {});
 }
 function lvPlayPad(i) {
@@ -967,7 +1046,10 @@ function lvVk(e) {
 if (window.chrome && window.chrome.webview) {
   window.chrome.webview.addEventListener("message", (e) => {
     const m = /^hotkey:(\d+)$/.exec(String(e.data || ""));
-    if (m && +m[1] >= 200) lvoSceneKey(+m[1]);
+    if (m && +m[1] === 300) { if (typeof clHotkey === "function") clHotkey(); }
+    else if (m && +m[1] === 400) { if (typeof auSwapKey === "function") auSwapKey(); }
+    else if (m && +m[1] > 400 && +m[1] < 450) { if (typeof auHotkey === "function") auHotkey(+m[1]); }
+    else if (m && +m[1] >= 200) lvoSceneKey(+m[1]);
     else if (m && +m[1] === 100) lvClipNow();
     else if (m) lvPlayPad(+m[1] - 1);
   });
@@ -978,8 +1060,12 @@ if (window.chrome && window.chrome.webview) {
     const vk = lvVk(e), mods = (e.altKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.shiftKey ? 4 : 0);
     const clip = loadPref("lvClipKey");
     if (clip && clip.vk === vk && (clip.mods || 0) === mods) { e.preventDefault(); return lvClipNow(); }
+    const saveClip = typeof CL !== "undefined" && !CL.catching && CL.prefs.key;
+    if (saveClip && saveClip.vk && saveClip.vk === vk && (saveClip.mods || 0) === mods) { e.preventDefault(); return clHotkey(); }
     const scene = lvoKeyList().findIndex(([, k]) => k.vk === vk && (k.mods || 0) === mods);
     if (scene >= 0) { e.preventDefault(); return lvoSceneKey(200 + scene); }
+    const au = typeof auKeyList === "function" && !AU.catching ? auKeyList().findIndex(([, k]) => k.vk === vk && (k.mods || 0) === mods) : -1;
+    if (au >= 0) { e.preventDefault(); return auHotkey(401 + au); }
     const i = lvPads().findIndex((p) => p.vk && p.vk === vk && (p.mods || 0) === mods);
     if (i >= 0) { e.preventDefault(); lvPlayPad(i); }
   });
@@ -1080,12 +1166,14 @@ function liveTabChanged(tab) {
     lvDrawAlerts();
     if (typeof sfxSounds !== "undefined" && !sfxSounds.length && typeof loadSfx === "function") loadSfx({ quiet: true }).then(() => { if (!$("lvalertsTab").hidden) lvDrawAlerts(); }).catch(() => {});
   }
+  if (tab === "lvinput") lvDrawInput();
   if (tab === "lvstats") lvDrawStats();
+  if (tab === "lvtwitch" && typeof ltsDraw === "function") ltsDraw();
 }
 
 lvLoadConfig().then((c) => {
   if (c && c.set) lvPoll();
   if (lvPads().length || (loadPref("lvClipKey") || {}).vk || lvoKeyList().length) lvSendHotkeys();
   const t = loadPref("tab");
-  if (["live", "lvboard", "lvalerts", "lvstats"].includes(t) && !$(t + "Tab").hidden) liveTabChanged(t);
+  if (["live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch"].includes(t) && !$(t + "Tab").hidden) liveTabChanged(t);
 });

@@ -141,12 +141,12 @@ def config():
         google, google_name = bool(ch["refresh"]), ch["google_name"] if ch["refresh"] else ""
     except Exception:
         google, google_name = False, ""
-    return {"twitch": streamtwitch.name_of(s.get("lv_twitch")), "youtube": s.get("lv_youtube") or "",
+    return {"twitch": streamtwitch.channel_of(s), "youtube": s.get("lv_youtube") or "",
             "twitchClient": s.get("lv_tw_client") or "", "twitchLogin": s.get("lv_tw_login") or "",
             "twitchSignedIn": bool(s.get("lv_tw_refresh")), "google": google, "googleName": google_name,
             "obsOn": s.get("lv_obs_on", True), "obsPort": s.get("lv_obs_port") or 4455, "obsPassword": bool(s.get("lv_obs_password")),
             "goals": s.get("lv_goals") if isinstance(s.get("lv_goals"), list) else [],
-            "set": bool(s.get("lv_twitch") or s.get("lv_youtube") or s.get("lv_obs_set"))}
+            "set": bool(streamtwitch.channel_of(s) or s.get("lv_youtube") or s.get("lv_obs_set"))}
 
 
 def setup(data):
@@ -499,6 +499,17 @@ def forget(sid):
 
 
 # ---------------------------------------------------------------- what the page asks for
+
+def chat_since(since=0, limit=40):
+    """(3.4.0) Your chat for the chat overlay in OBS: messages after since (no friends' chats), and removals."""
+    _start()  # (the chat connects even when the Live page wasn't opened)
+    with _lock:
+        fresh = [dict(i) for s, i in _items if s > since and i.get("type") == "msg" and not i.get("guest") and not i.get("old")][-limit:]
+        removed = [{"by": k, "value": v} for k, v in _removed[-50:]]
+        seq = _seq
+    keep = ("id", "p", "user", "login", "color", "badges", "parts", "text", "me", "announce", "seq", "at")
+    return {"seq": seq, "msgs": [{k: m.get(k) for k in keep} for m in fresh], "removed": removed}
+
 
 def state(since=0):
     _start()

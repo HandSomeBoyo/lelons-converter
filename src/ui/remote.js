@@ -19,6 +19,7 @@ const RD_ICONS = {
   full: rdIc('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
   x: rdIc('<path d="M6 6l12 12M18 6 6 18"/>'),
   back: rdIc('<path d="M15 5l-7 7 7 7"/>'),
+  size: rdIc('<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20"/>'),
   mons: rdIc('<rect x="2.5" y="5" width="11" height="8" rx="1.5"/><rect x="10.5" y="9" width="11" height="8" rx="1.5"/>'),
   remote: rdIc('<rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M8.5 20h7M12 16v4"/><path d="m10 8.5 4 1.5-1.7.7-.7 1.7z" fill="currentColor"/>'),
 };
@@ -92,7 +93,7 @@ function rdDraw() {
   // (3.0) Only PCs you can control are shown. A PC with "let my other PCs control this one" off (like a
   // laptop you only use to control) is just named in a quiet line under them.
   const others = rd.devices.filter((d) => !d.me && d.host);
-  const quiet = rd.devices.filter((d) => !d.me && !d.host);
+  const quiet = rd.devices.filter((d) => !d.me && !d.host && d.kind !== "phone"); // (phones only control)
   const card = (d) => {
     const ready = d.online && d.host;
     const status = ready ? (d.busy ? "In use right now" : "Ready") : d.online ? "Controlling is off on it" : `Last seen ${rdAgo(d.seen)}`;
@@ -119,6 +120,7 @@ function rdDraw() {
       : me.host ? `On. Keep VaultHub open here (minimized is fine)${me.keepAwake ? " and it won't go to sleep" : ""}. Don't let Windows lock itself, the lock screen can't be used from far away.`
       : `Let my other PCs control this one${me.windows ? "" : " (Windows only)"}`}</div>
       ${using ? '<button type="button" class="ghost-button rd-small rd-red" id="rdStopHere">Stop</button>' : ""}
+      ${me.host && !using ? `<button type="button" class="ghost-button rd-small rd-pw${me.pin ? " on" : ""}" id="rdPwBtn" title="${me.pin ? "Asked every time someone connects" : "Connect from anywhere by typing a password"}">${RD_ICONS.lock}${me.pin ? "Password on" : "Set a password"}</button>` : ""}
       <button type="button" class="ghost-button rd-small" id="rdManage">Safety settings</button>
       <button type="button" class="rd-sw${me.host ? " on" : ""}" id="rdHostSwitch" role="switch" aria-checked="${me.host}" title="Let my other PCs control this one"></button></div>
     </div>`;
@@ -135,10 +137,11 @@ function rdDraw() {
     if (res.ok) { rd.info = res; rdDraw(); }
   });
   $("rdManage").addEventListener("click", rdManage);
+  if ($("rdPwBtn")) $("rdPwBtn").addEventListener("click", () => { rdManage(); $("rdPin").focus(); });
   if ($("rdAdd")) $("rdAdd").addEventListener("click", () => rdInfoBox(RD_ICONS.plus, "Add a PC", `<p>${RD_ADD_TEXT}</p>`));
   $("rdSafeInfo").addEventListener("click", () => rdInfoBox(RD_ICONS.shield, "How it stays safe", `<div class="rd-safe">
       <div><b>${RD_ICONS.lock}Only your PCs</b>Only PCs logged in to your own account. Nobody else can reach them, not even other admins.</div>
-      <div><b>${RD_ICONS.shield}Allowed once</b>The first time, you allow it on that PC after checking a 6-digit code.</div>
+      <div><b>${RD_ICONS.shield}Allowed once</b>The first time, you allow it on that PC after checking a 6-digit code. Or set a password there and type it from anywhere.</div>
       <div><b>${RD_ICONS.eye}Straight PC to PC</b>Picture, sound and keys are locked (encrypted) from PC to PC. Nothing goes through our server.</div>
       <div><b>${RD_ICONS.key}Stop any time</b>A yellow bar shows on the PC being used. Ctrl+Alt+End cuts it off.</div></div>`));
 }
@@ -197,7 +200,7 @@ function rdManage() {
       ${row("host", "Let my other PCs control this one", "", me.host)}
       ${row("keepAwake", "Keep this PC awake while it's on", "So you can reach it when you're away", me.keepAwake)}
       ${row("lockOnEnd", "Lock this PC when they disconnect", "Careful: you can't unlock Windows from far away", me.lockOnEnd)}
-      <div class="rd-row"><span>PIN<small>${me.pin ? "Asked every time someone connects" : "An extra lock, asked every time"}</small></span><input id="rdPin" class="rd-pin-in" type="password" autocomplete="off" inputmode="numeric" maxlength="12" placeholder="${me.pin ? "••••" : "Set a PIN"}"><button type="button" class="ghost-button rd-small" id="rdPinSave">${me.pin ? "Change" : "Save"}</button>${me.pin ? '<button type="button" class="ghost-button rd-small" id="rdPinOff">Remove</button>' : ""}</div>
+      <div class="rd-row"><span>Password<small>${me.pin ? "Asked every time. A new PC can type it instead of someone pressing Allow" : "Connect from anywhere by typing it, no one needs to press Allow"}</small></span><input id="rdPin" class="rd-pin-in" type="password" autocomplete="new-password" maxlength="64" spellcheck="false" placeholder="${me.pin ? "••••••" : "Set a password"}"><button type="button" class="ghost-button rd-small" id="rdPinSave">${me.pin ? "Change" : "Save"}</button>${me.pin ? '<button type="button" class="ghost-button rd-small" id="rdPinOff">Remove</button>' : ""}</div>
       <div class="rd-row"><span>Stop key<small>Press it on this PC to cut someone off right away</small></span><span class="rd-keyname"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>End</kbd></span></div>
       <div class="rd-row"><span>Name of this PC</span><input id="rdName" class="rd-pin-in" maxlength="40" value="${rdEsc(me.name)}"><button type="button" class="ghost-button rd-small" id="rdNameSave">Save</button></div>
     </div>
@@ -212,8 +215,8 @@ function rdManage() {
   m.querySelectorAll("[data-remove]").forEach((b) => b.addEventListener("click", () => save({ forget: b.dataset.remove })));
   // (3.0) An empty box used to save "no PIN", so pressing Change without typing took the PIN off.
   $("rdPinSave").addEventListener("click", () => {
-    const pin = $("rdPin").value.trim();
-    if (!pin) { $("rdManageErr").textContent = "Type the new PIN first (4 to 12 numbers)."; $("rdPin").focus(); return; }
+    const pin = $("rdPin").value;
+    if (!pin.trim()) { $("rdManageErr").textContent = "Type the new password first (at least 4 characters)."; $("rdPin").focus(); return; }
     save({ pin });
   });
   $("rdPin").addEventListener("keydown", (e) => { if (e.key === "Enter") $("rdPinSave").click(); });
@@ -240,7 +243,6 @@ function rdAsking(asking) {
     const answer = async (yes) => { await rdPost("/api/remote-answer", { id: asking.id, yes }); rdModalClose(); };
     m.querySelector("#rdNo").addEventListener("click", () => answer(false));
     m.querySelector("#rdYes").addEventListener("click", () => answer(true));
-    if (typeof appwindowFlash === "function") appwindowFlash();
   } else if (!asking && was && $("rdModal") && $("rdModal").querySelector("#rdYes")) {
     rdModalClose(); // it gave up waiting
   }
@@ -316,6 +318,8 @@ async function rdConnSignal(s) {
   c.phase = "joining";
   clearInterval(c.wait); clearTimeout(c.giveUp);
   c.hostKey = body.key;
+  c.pwSalt = typeof body.pin === "string" ? body.pin : ""; // (3.3) newer PCs: the password never leaves this PC
+  c.bound = `pw|${rdFingerprint(c.offerSdp)}|${fp}|${c.nonce}`;
   await c.pc.setRemoteDescription({ type: "answer", sdp: body.sdp });
   if (!body.pair && !pinned) rdPost("/api/remote-remember-host", { device: c.id, key: body.key });
   if (body.pair) {
@@ -331,6 +335,17 @@ async function rdConnSignal(s) {
   c.giveUp = setTimeout(() => { if (rd.conn === c && c.phase !== "on") rdEnd(c.pairing ? "Nobody pressed Allow in time." : "Couldn't connect. One of the networks may be too strict (a phone hotspot or work Wi-Fi)."); }, c.pairing ? 125000 : 25000);
 }
 
+// (3.3) A stamp made from the password and this exact connection. The other PC checks it against what it
+// keeps (the same slow hash, see remote.pin_check), so the password itself is never sent.
+async function rdPwProof(pw, salt, bound) {
+  const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+  const raw = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]);
+  const salty = new Uint8Array(salt.match(/../g).map((h) => parseInt(h, 16)));
+  const hash = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: salty, iterations: 200000 }, raw, 256);
+  const key = await crypto.subtle.importKey("raw", hash, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return hex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(bound)));
+}
+
 function rdSend(c, msg) { if (c.ctl.readyState === "open") c.ctl.send(JSON.stringify(msg)); }
 
 function rdCtl(c, data) {
@@ -341,12 +356,22 @@ function rdCtl(c, data) {
   if (msg.enc && typeof msg.enc === "object") { c.enc = msg.enc; return; }
   if (msg.waiting) return;
   if (msg.needPin || msg.pinBad) {
-    if (c.pairing) { c.pairing = false; rdPost("/api/remote-remember-host", { device: c.id, key: c.hostKey }); }
-    const why = msg.wait ? `Too many wrong tries. Wait ${Math.ceil(msg.wait / 60)} min.` : msg.pinBad ? `Wrong PIN.${msg.left ? ` ${msg.left} tries left.` : ""}` : "";
-    rdPhase("", `<div class="rd-big-ic">${RD_ICONS.lock}</div><h2>PIN for ${rdEsc(c.dev.name)}</h2><p>${rdEsc(c.dev.name)} asks for its PIN.</p>
-      <input id="rdPinIn" class="rd-pin-big" type="password" inputmode="numeric" maxlength="12" autocomplete="off">
+    // (3.3) A first-time PC can type the password instead of someone pressing Allow, so its key is only
+    // remembered once it's really in (see "ready").
+    if (c.pairing && !msg.first) { c.pairing = false; rdPost("/api/remote-remember-host", { device: c.id, key: c.hostKey }); }
+    clearTimeout(c.giveUp); // no rush while you type
+    const why = msg.wait ? `Too many wrong tries. Wait ${Math.ceil(msg.wait / 60)} min.` : msg.pinBad ? `Wrong password.${msg.left ? ` ${msg.left} tries left.` : ""}` : "";
+    const name = rdEsc(c.dev.name);
+    rdPhase("", `<div class="rd-big-ic">${RD_ICONS.lock}</div><h2>Password for ${name}</h2>
+      <p>${msg.first ? `Type ${name}'s password to connect. Someone at ${name} can also press Allow.` : `${name} asks for its password.`}</p>
+      <input id="rdPinIn" class="rd-pin-big" type="password" maxlength="64" autocomplete="off" spellcheck="false">
       <p class="rd-error">${rdEsc(why)}</p>`, '<button type="button" class="convert" id="rdPinGo">Connect</button>');
-    const go = () => rdSend(c, { pin: $("rdPinIn").value });
+    const go = async () => {
+      const pw = $("rdPinIn").value;
+      if (!pw) { $("rdPinIn").focus(); return; }
+      $("rdPinGo").disabled = true;
+      rdSend(c, c.pwSalt ? { proof: await rdPwProof(pw, c.pwSalt, c.bound) } : { pin: pw });
+    };
     $("rdPinGo").addEventListener("click", go);
     $("rdPinIn").addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
     $("rdPinIn").focus();
@@ -361,8 +386,19 @@ function rdCtl(c, data) {
     rdToolbar();
     rdHint(true);
     rdSendView();
+    rdCursorMode();
+    rdSend(c, { res: "list" });
     return;
   }
+  if (typeof msg.cur === "string") { c.cur = msg.cur; rdCursorShow(); return; }
+  if (msg.resList) {
+    const open = $("rdResPop") && !$("rdResPop").hidden;
+    c.res = msg.resList; c.resBusy = false;
+    rdToolbar();
+    if (open && $("rdResPop")) { $("rdResPop").hidden = false; rdResPop(); }
+    return;
+  }
+  if (msg.resErr) { c.resBusy = false; rdResPop(); rdGameHint(`Couldn't change the size: ${msg.resErr}`); return; }
   if (msg.error === "screen") return rdEnd(`${c.dev.name} couldn't share its screen.`);
   if (Number.isInteger(msg.switching)) {
     const id = c.id, screen = msg.switching, mode = c.mode;
@@ -464,6 +500,8 @@ function rdToolbar() {
     <span class="sp"></span>
     <div class="rd-vol-wrap"><button type="button" class="rd-tb${c.muted ? "" : " on"}" id="rdMute" title="Sound">${c.muted || !c.volume ? RD_ICONS.mute : RD_ICONS.sound}</button>
       <div class="rd-vol-pop" id="rdVolPop" hidden><input type="range" id="rdVol" min="0" max="100" value="${c.volume}" title="Volume"><button type="button" class="rd-link" id="rdMuteBtn">${c.muted ? "Turn sound on" : "Mute"}</button></div></div>
+    ${c.res && c.res.list && c.res.list.length > 1 ? `<div class="rd-vol-wrap rd-res-wrap"><button type="button" class="rd-tb" id="rdResBtn" title="Screen size on ${rdEsc(c.dev.name)}">${RD_ICONS.size}${c.res.now[0]}×${c.res.now[1]}</button>
+      <div class="rd-vol-pop rd-res-pop" id="rdResPop" hidden></div></div>` : ""}
     ${c.screens > 1 ? `<button type="button" class="rd-tb" id="rdScreens">${RD_ICONS.mons}Screen ${c.screen + 1}</button>` : ""}
     <button type="button" class="rd-tb" id="rdMenuBtn">${RD_ICONS.gear}Picture &amp; keys</button>
     <button type="button" class="rd-tb${c.game ? " on" : ""}" id="rdGame" title="Game mode: full screen, your mouse stays in the game">${RD_ICONS.game}Game mode</button>
@@ -474,6 +512,7 @@ function rdToolbar() {
   $("rdGame").onclick = () => rdGame(!c.game);
   $("rdMenuBtn").onclick = () => rdMenu();
   if ($("rdScreens")) $("rdScreens").onclick = () => rdMenu();
+  if ($("rdResBtn")) $("rdResBtn").onclick = (e) => { e.stopPropagation(); const p = $("rdResPop"); p.hidden = !p.hidden; if (!p.hidden) rdResPop(); };
   $("rdMute").onclick = (e) => { e.stopPropagation(); $("rdVolPop").hidden = !$("rdVolPop").hidden; };
   $("rdMuteBtn").onclick = () => { c.muted = !c.muted; rdApplyVolume(); rdToolbar(); $("rdVolPop").hidden = false; };
   $("rdVol").oninput = (e) => {
@@ -481,6 +520,36 @@ function rdToolbar() {
     $("rdMute").innerHTML = c.volume ? RD_ICONS.sound : RD_ICONS.mute; $("rdMuteBtn").textContent = "Mute";
   };
   rdApplyVolume();
+}
+
+// (3.4.1) Screen size: a big screen (4K, ultrawide) looks tiny here. Pick a smaller size for it while
+// you're connected: everything there gets bigger, and the picture smoother (fewer pixels). Windows puts
+// its own size back when you disconnect.
+function rdResChoices(res) {
+  const [nw, nh] = res.native || res.now, ratio = nw / nh;
+  const same = res.list.filter(([w, h]) => Math.abs(w / h - ratio) < 0.03);
+  const pool = same.length >= 3 ? same : res.list;
+  const dpr = window.devicePixelRatio || 1, tw = screen.width * dpr, th = screen.height * dpr;
+  const fit = pool.find(([w, h]) => w <= tw && h <= th) || pool[pool.length - 1];
+  const list = pool.slice(0, 8);
+  if (fit && !list.some(([w, h]) => w === fit[0] && h === fit[1])) list.push(fit);
+  return { list, fit, native: [nw, nh] };
+}
+function rdResPop() {
+  const c = rd.conn, p = $("rdResPop");
+  if (!c || !p || !c.res) return;
+  const { list, fit, native } = rdResChoices(c.res);
+  const is = (a, b) => a && b && a[0] === b[0] && a[1] === b[1];
+  p.innerHTML = `<div class="rd-res-head">Screen size on ${rdEsc(c.dev.name)}<small>Smaller = bigger text and smoother</small></div>
+    ${list.map((r) => `<button type="button" class="rd-res-opt${is(r, c.res.now) ? " on" : ""}" data-res="${r[0]}x${r[1]}"><b>${r[0]} × ${r[1]}</b>${
+      is(r, native) ? "<small>Normal</small>" : is(r, fit) ? "<small>Fits this screen</small>" : ""}</button>`).join("")}
+    ${c.resBusy ? '<p class="rd-used">Changing…</p>' : ""}`;
+  p.querySelectorAll("[data-res]").forEach((b) => b.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const [w, h] = b.dataset.res.split("x").map(Number);
+    if (is([w, h], c.res.now)) return;
+    c.resBusy = true; rdSend(c, { setRes: [w, h] }); rdResPop();
+  }));
 }
 
 // (3.0) Tell the other PC how big the picture is here, so it never sends more pixels than you can see.
@@ -517,6 +586,23 @@ async function rdGame(on) {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
   rdToolbar();
+  rdCursorMode();
+}
+
+// (3.4.1) Instant mouse: the arrow in the picture always trails a little (it's filmed, sent and shown),
+// so the other PC hides its arrow and this one shows its own, the same kind (text, hand...), with no
+// delay at all. Not in Game mode (games show their own, and the mouse is locked there).
+const rdInstant = () => loadPref("rdInstantMouse") !== false;
+function rdCursorMode() {
+  const c = rd.conn;
+  if (!c || c.phase !== "on") return;
+  rdSend(c, { cursor: rdInstant() && !c.game ? "local" : "picture" });
+  rdCursorShow();
+}
+function rdCursorShow() {
+  const c = rd.conn, area = $("rdInput");
+  if (!c || !area) return;
+  area.style.cursor = rdInstant() && !c.game ? (c.cur || "default") : "";
 }
 function rdGameLock() {
   const area = $("rdInput");
@@ -566,7 +652,8 @@ function rdMenu() {
    c.enc.eased ? "<br>Auto: steady 30 fps for now, so it doesn't stutter" : ""}${c.enc.battery ? `<br>${rdEsc(c.dev.name)} is on battery. Plug it in for a smoother picture.` : ""}` : ""}</p>
       <p class="rd-used">${c.sound === "none" ? `No sound from ${rdEsc(c.dev.name)}${c.soundWhy ? ` (${rdEsc(c.soundWhy)})` : ""}` : `Sound: on (${c.sound === "screen" ? "from the screen" : "from its speakers"})`}</p></div>
     ${c.screens > 1 ? `<div><h4>Screen</h4><div class="rd-mons">${Array.from({ length: c.screens }, (_, i) => `<button type="button" class="${i === c.screen ? "on" : ""}" data-screen="${i}">${i + 1}${i === 0 ? " · Main" : ""}</button>`).join("")}</div></div>` : ""}
-    <div><h4>Keyboard</h4>
+    <div><h4>Mouse and keys</h4>
+      <div class="rd-row"><span>Instant mouse<small>Your own arrow, with no delay. Off: the arrow from the picture</small></span><button type="button" class="rd-sw${rdInstant() ? " on" : ""}" id="rdInstantSw"></button></div>
       <div class="rd-row"><span>Send Alt+Tab and the Windows key<small>In full screen. Off: they stay on this PC</small></span><button type="button" class="rd-sw${loadPref("rdSystemKeys") ? " on" : ""}" id="rdSysKeys"></button></div>
       <div class="rd-keys"><button type="button" data-keys="win">Windows key</button><button type="button" data-keys="alttab">Alt Tab</button><button type="button" data-keys="altf4">Alt F4</button><button type="button" data-keys="taskmgr">Task Manager</button><button type="button" data-keys="lock">Lock that PC</button></div></div>`;
   $("rdSession").appendChild(p);
@@ -578,6 +665,7 @@ function rdMenu() {
   }));
   p.querySelectorAll("[data-screen]").forEach((b) => b.addEventListener("click", () => { p.remove(); rdSend(c, { screen: Number(b.dataset.screen) }); }));
   p.querySelectorAll("[data-keys]").forEach((b) => b.addEventListener("click", () => rdSend(c, { keys: b.dataset.keys })));
+  $("rdInstantSw").addEventListener("click", () => { savePref("rdInstantMouse", !rdInstant()); rdCursorMode(); p.remove(); rdMenu(); });
   $("rdSysKeys").addEventListener("click", () => { savePref("rdSystemKeys", !loadPref("rdSystemKeys")); p.remove(); rdMenu(); });
 }
 
@@ -615,7 +703,11 @@ function rdInputs() {
       return;
     }
     pending = at(e);
-    if (!rdInputs.frame) rdInputs.frame = requestAnimationFrame(flushMove);
+    // (3.4.1) Sent right away (it used to wait for the next screen refresh, up to 16 ms), at most
+    // every 4 ms so a fast gaming mouse doesn't flood the line.
+    const now = performance.now();
+    if (now - (rdInputs.sent || 0) >= 4) { rdInputs.sent = now; if (rdInputs.frame) { cancelAnimationFrame(rdInputs.frame); rdInputs.frame = 0; } flushMove(); }
+    else if (!rdInputs.frame) rdInputs.frame = requestAnimationFrame(flushMove);
   });
   const btn = (e) => (e.button === 2 ? 2 : e.button === 1 ? 1 : 0);
   area.addEventListener("pointerdown", (e) => {
@@ -711,11 +803,11 @@ function rdEnd(why, quiet) {
 }
 
 document.addEventListener("click", (e) => { // a click anywhere else closes the volume pop-up
-  const pop = $("rdVolPop");
-  if (pop && !pop.hidden && !e.target.closest(".rd-vol-wrap")) pop.hidden = true;
+  for (const pop of [$("rdVolPop"), $("rdResPop")]) if (pop && !pop.hidden && !e.target.closest(".rd-vol-wrap")) pop.hidden = true;
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && $("rdVolPop") && !$("rdVolPop").hidden) $("rdVolPop").hidden = true;
+  if (e.key === "Escape" && $("rdResPop") && !$("rdResPop").hidden) $("rdResPop").hidden = true;
+  else if (e.key === "Escape" && $("rdVolPop") && !$("rdVolPop").hidden) $("rdVolPop").hidden = true;
   else if (e.key === "Escape" && $("rdPop")) $("rdPop").remove();
   else if (e.key === "Escape" && $("rdModal") && !$("rdModal").querySelector("#rdYes")) rdModalClose();
 });

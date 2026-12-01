@@ -123,7 +123,6 @@ function setSfxAccount(account) {
   drawSfxAccount();
   if (typeof chatAccountChanged === "function") chatAccountChanged();
   if (typeof homeAccountChanged === "function") homeAccountChanged(!sfxUser() || sfxUser().id !== was);
-  if (typeof fxAccountChanged === "function") fxAccountChanged();
   if (typeof pjAccountChanged === "function") pjAccountChanged();
   if (typeof gamesAccountChanged === "function") gamesAccountChanged();
   if (typeof povsAccountChanged === "function") povsAccountChanged();
@@ -144,6 +143,7 @@ function drawSfxAccount() {
   const user = a.user;
   if (typeof drawAccountPage === "function") drawAccountPage();
   if (typeof docsAccountChanged === "function") docsAccountChanged();
+  if (typeof toLibAccountChanged === "function") toLibAccountChanged();
   $("sfxNotSetUp").hidden = a.configured;
   $("libMe").hidden = !a.configured;
   $("libMeButton").classList.remove("saving");

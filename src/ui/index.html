@@ -106,6 +106,8 @@
       <span>Search</span><kbd>Ctrl K</kbd>
     </button>
     <nav class="tabs" id="tabs">
+      <button data-tab="myvault" id="mvSideBtn" class="mv-side-btn" title="MyVault: your passwords, locked"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg><span>MyVault</span><i class="mv-side-state" id="mvSideState"></i></button>
+      <i class="mv-side-line" aria-hidden="true"></i>
       <button class="active" data-tab="home" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/></svg><span>Home</span></button>
       <button data-section="convert" data-tab="video" title="Convert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5h13l-3.5-3.5"/><path d="M20 15.5H7l3.5 3.5"/></svg><span>Convert</span><b class="tab-dot" hidden></b></button>
       <button data-section="library" data-tab="sfx" title="Library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg><span>Library</span><b class="tab-dot" hidden></b></button>
@@ -115,6 +117,7 @@
       <button data-section="recording" data-tab="games" title="Recording"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/></svg><span>Recording</span><b class="tab-dot" hidden></b></button>
       <button data-section="youtube" data-tab="channel" title="YouTube"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10.5 9.5v5l4-2.5z"/></svg><span>YouTube</span><b class="tab-dot" hidden></b></button>
       <button data-section="live" data-tab="live" title="Live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.3 5.3a9.5 9.5 0 0 0 0 13.4M18.7 5.3a9.5 9.5 0 0 1 0 13.4"/></svg><span>Live</span><i class="lv-onair" id="lvOnAir" hidden>LIVE</i><b class="tab-dot" hidden></b></button>
+      <button data-section="audio" data-tab="audio" title="Audio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9.5v5M9.5 6v12M14 9v6M18.5 7.5v9"/></svg><span>Audio</span></button>
       <button data-tab="resolve" title="Resolve"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 6.8 6.5v6L12 15.5l5.2-3v-6z"/><path d="M6.8 12.5 3.5 14.4v3.8L6.8 20l3.3-1.9"/><path d="M17.2 12.5l3.3 1.9v3.8L17.2 20l-3.3-1.9"/></svg><span>Resolve</span><i class="beta-tag" title="Still being worked on">Beta</i><b class="tab-badge" id="resolveTabBadge" hidden></b></button>
       <button data-tab="remote" id="remoteSideBtn" title="Remote" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M8.5 20h7M12 16v4"/><path d="m10 8.5 4 1.5-1.7.7-.7 1.7z" fill="currentColor"/></svg><span>Remote</span></button>
     </nav>
@@ -128,6 +131,7 @@
 <div class="sub-tabs" data-section="recording" role="tablist">
       <button type="button" role="tab" data-tab="games" title="Games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 7h9a4.5 4.5 0 0 1 4.4 5.4l-.9 4.4a2.4 2.4 0 0 1-4.1 1.1L13.6 15.5h-3.2l-2.3 2.4a2.4 2.4 0 0 1-4.1-1.1l-.9-4.4A4.5 4.5 0 0 1 7.5 7z"/><path d="M8 10v3M6.5 11.5h3"/><circle cx="15.5" cy="10.6" r=".6" fill="currentColor"/><circle cx="17" cy="12.6" r=".6" fill="currentColor"/></svg><span>Games</span><b class="tab-badge" id="gamesTabBadge" hidden></b></button>
       <button type="button" role="tab" data-tab="povs" title="POVs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg><span>POVs</span><b class="tab-badge" id="povsTabBadge" hidden></b><i class="tab-bar" id="povsTabBar" hidden><span></span></i></button>
+      <button type="button" role="tab" data-tab="clips" title="Clips"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></svg><span>Clips</span></button>
 </div>
 <div class="sub-tabs" data-section="youtube" role="tablist">
       <button type="button" role="tab" data-tab="channel" title="Channel stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5h16"/><path d="M7 16v-4M11.5 16V8.5M16 16v-6"/><path d="M5.5 8.5 10 5l3 2.5 5.5-4"/></svg><span>Channel stats</span></button>
@@ -139,7 +143,14 @@
       <button type="button" role="tab" data-tab="live" title="Console"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.3 5.3a9.5 9.5 0 0 0 0 13.4M18.7 5.3a9.5 9.5 0 0 1 0 13.4"/></svg><span>Console</span></button>
       <button type="button" role="tab" data-tab="lvboard" title="Soundboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg><span>Soundboard</span></button>
       <button type="button" role="tab" data-tab="lvalerts" title="Alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg><span>Alerts</span></button>
+      <button type="button" role="tab" data-tab="lvinput" title="Input overlay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="3"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/></svg><span>Input overlay</span></button>
       <button type="button" role="tab" data-tab="lvstats" title="Stream stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5h16"/><path d="M7 16v-4M11.5 16V8.5M16 16v-6"/></svg><span>Stream stats</span></button>
+      <button type="button" role="tab" data-tab="lvtwitch" title="Twitch stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5h15v10l-4 4h-4l-3 3v-3H5z"/><path d="M11 8v4M15.5 8v4"/></svg><span>Twitch stats</span></button>
+</div>
+<div class="sub-tabs" data-section="audio" role="tablist">
+      <button type="button" role="tab" data-tab="audio" title="Mixer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4v16M12 4v16M18 4v16"/><circle cx="6" cy="14" r="2" fill="currentColor"/><circle cx="12" cy="8" r="2" fill="currentColor"/><circle cx="18" cy="12" r="2" fill="currentColor"/></svg><span>Mixer</span></button>
+      <button type="button" role="tab" data-tab="auobs" title="OBS"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="8" r="2"/><circle cx="8.6" cy="14" r="2"/><circle cx="15.4" cy="14" r="2"/></svg><span>OBS</span></button>
+      <button type="button" role="tab" data-tab="audev" title="Devices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3.5" y="13.5" width="4" height="6" rx="1.5"/><rect x="16.5" y="13.5" width="4" height="6" rx="1.5"/></svg><span>Devices</span></button>
 </div>
     </div>
     <!-- (3.1) The call you're in sits here, at the bottom of the side bar (it used to float at the top) -->
@@ -310,7 +321,7 @@
       </div>
 
       <div class="hw home-card" data-w="twitch">
-        <div class="home-card-head"><h3><span class="hw-tw-logo" aria-hidden="true"></span>Your Twitch</h3><button type="button" class="link" id="hwTwOpen">Live</button></div>
+        <div class="home-card-head"><h3><span class="hw-tw-logo" aria-hidden="true"></span>Your Twitch</h3><button type="button" class="link" id="hwTwOpen">Twitch stats</button></div>
         <div id="hwTwitch"></div>
       </div>
 
@@ -453,8 +464,17 @@
     <div id="lvAlerts"></div>
   </section>
 
+  <section class="tab-page lv-page" id="lvinputTab" hidden>
+    <div class="lv-head"><h1 class="headline">Input overlay.<br><em>Show your keys, mouse or controller on stream.</em></h1></div>
+    <div id="lvInput"></div>
+  </section>
+
   <section class="tab-page lv-page" id="lvstatsTab" hidden>
     <div id="lvStats"></div>
+  </section>
+
+  <section class="tab-page lv-page" id="lvtwitchTab" hidden>
+    <div id="lvTwitch"></div>
   </section>
 
   <section class="tab-page" id="channelTab" hidden>
@@ -704,7 +724,16 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
       </button>
       <div class="fmt-pop" id="fmtPop" hidden>
-        <div class="fmt-section">
+        <!-- (3.1.3) Save on the PC, or put it straight into the Library (only for people who can upload there) -->
+        <div class="fmt-section" id="saveToBox" hidden>
+          <span class="fmt-label">Save to</span>
+          <div class="toggle" id="saveTo">
+            <button type="button" class="active" data-to="pc">This PC</button>
+            <button type="button" data-to="library">Library</button>
+          </div>
+          <span class="fmt-note" id="saveToNote">Goes right into the Library. Nothing is saved on your PC.</span>
+        </div>
+        <div class="fmt-section fmt-kind">
           <span class="fmt-label">Sound</span>
           <div class="toggle" id="toggle">
             <button type="button" class="active" data-format="mp3">MP3</button>
@@ -713,14 +742,14 @@
             <button type="button" data-format="flac">FLAC</button>
           </div>
         </div>
-        <div class="fmt-section">
+        <div class="fmt-section fmt-kind">
           <span class="fmt-label">Video</span>
           <div class="toggle" id="toggleVideo">
             <button type="button" data-format="mp4">MP4</button>
             <button type="button" data-format="gif">GIF</button>
           </div>
         </div>
-        <div class="fmt-section">
+        <div class="fmt-section fmt-kind">
           <span class="fmt-label">Quality</span>
           <label class="quality">
             <select id="quality" aria-label="Quality"></select>
@@ -797,6 +826,8 @@
 
   <!-- (2.37.0) Remote desktop: your own PCs (only the owner). Drawn by remote.js. -->
   <section class="tab-page" id="remoteTab" hidden></section>
+
+  <section class="tab-page mv-page" id="myvaultTab" hidden></section>
 
   <section class="tab-page" id="resolveTab" hidden>
     <h1 class="headline">Resolve<br><em>Subtitles, silence cuts and smooth videos for DaVinci Resolve.</em></h1>
@@ -1616,9 +1647,9 @@
       </div>
       <div class="fx-setup" id="pjSetup" hidden>
         <h2>Set up the storage (once)</h2>
-        <p>Footage is big, so it goes in your own free Backblaze storage: 10 GB free, no card needed. Projects get a folder of their own there, apart from Film assets.</p>
+        <p>Footage is big, so it goes in your own free Backblaze storage: 10 GB free, no card needed. Projects get a folder of their own there.</p>
         <ol>
-          <li>Make a free account on <button type="button" class="link" id="pjB2Site">backblaze.com</button> (pick <b>B2 Cloud Storage</b>), or use the one you made for Film assets.</li>
+          <li>Make a free account on <button type="button" class="link" id="pjB2Site">backblaze.com</button> (pick <b>B2 Cloud Storage</b>).</li>
           <li>On the left click <b>Application Keys</b>, then <b>Generate New Master Application Key</b>.</li>
           <li>Copy the <b>keyID</b> and the <b>applicationKey</b> into the boxes here and click Set up.</li>
         </ol>
@@ -1639,64 +1670,6 @@
     </div>
     <div class="pj-page" id="pjPage" hidden></div>
     <div class="fx-jobs pj-jobs" id="pjJobs" hidden></div>
-  </section>
-
-  <section class="tab-page" id="fxTab" hidden>
-    <div class="fx-page" id="fxPage">
-      <div class="fx-hero" id="fxHero">
-        <canvas class="fx-hero-art" id="fxHeroArt"></canvas>
-        <video class="fx-hero-video" id="fxHeroVideo" muted loop playsinline hidden></video>
-        <div class="fx-hero-text">
-          <span class="fx-kicker" id="fxHeroKicker">Film assets</span>
-          <h1 class="headline" id="fxHeroTitle">Film assets.<br><em>Make it go boom.</em></h1>
-          <p id="fxHeroAbout">Explosions, fire, smoke, sparks and more. Drop them right into Resolve or Premiere.</p>
-          <div class="fx-hero-buttons" id="fxHeroButtons" hidden>
-            <button type="button" class="convert small-button" id="fxHeroOpen">See the pack</button>
-            <span class="fx-hero-meta" id="fxHeroMeta"></span>
-          </div>
-        </div>
-      </div>
-      <p class="fx-status" id="fxStatus" hidden></p>
-      <div class="fx-out" id="fxOut" hidden>
-        <p>Log in to see the packs your friends shared.</p>
-        <button type="button" class="small-button" id="fxLogin">Log in</button>
-      </div>
-      <div class="fx-setup" id="fxSetup" hidden>
-        <h2>Set up the storage (once)</h2>
-        <p>Film clips are big, so they go in your own free Backblaze storage: 10 GB free, no card needed.</p>
-        <ol>
-          <li>Make a free account on <button type="button" class="link" id="fxB2Site">backblaze.com</button> (pick <b>B2 Cloud Storage</b>) and confirm your email.</li>
-          <li>On the left click <b>Application Keys</b>, then <b>Generate New Master Application Key</b>.</li>
-          <li>Copy the <b>keyID</b> and the <b>applicationKey</b> into the boxes here and click Set up.</li>
-        </ol>
-        <div class="fx-setup-keys">
-          <label class="input"><input id="fxKeyId" placeholder="keyID" autocomplete="off" spellcheck="false"></label>
-          <label class="input"><input id="fxKey" type="password" placeholder="applicationKey" autocomplete="off" spellcheck="false"></label>
-          <button type="button" class="convert small-button" id="fxSetupGo">Set up</button>
-        </div>
-        <p class="fx-setup-note" id="fxSetupNote">The app makes a private folder there and two keys only for it. Your master key isn't saved anywhere.</p>
-      </div>
-      <p class="fx-wait" id="fxWait" hidden>The owner is setting up the storage for film assets. Check back soon!</p>
-      <div class="fx-browse" id="fxBrowse" hidden>
-        <div class="fx-tools">
-          <label class="input history-search fx-search">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-            <input id="fxSearch" placeholder="Search explosions, fire, smoke..." autocomplete="off" spellcheck="false">
-          </label>
-          <label class="quality fx-sort">
-            <select id="fxSort"><option value="new">Newest</option><option value="popular">Most downloaded</option><option value="name">A to Z</option></select>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
-          </label>
-          <button type="button" class="convert small-button fx-new" id="fxNew" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>New pack</button>
-        </div>
-        <div class="fx-cats" id="fxCats"></div>
-        <div class="fx-grid-head"><h2 id="fxGridTitle">All packs</h2><span id="fxGridCount"></span><span class="fx-used" id="fxUsed"></span></div>
-        <div class="fx-grid" id="fxGrid"></div>
-        <p class="fx-empty" id="fxEmpty" hidden></p>
-      </div>
-    </div>
-    <div class="fx-pack" id="fxPack" hidden></div>
-    <div class="fx-jobs" id="fxJobs" hidden></div>
   </section>
 
   <section class="tab-page" id="gamesTab" hidden>
@@ -1742,6 +1715,11 @@
       <p class="fx-empty gm-empty" id="gmEmpty" hidden></p>
     </div>
   </section>
+
+  <section class="tab-page cl-page" id="clipsTab" hidden></section>
+  <section class="tab-page au-page" id="audioTab" hidden></section>
+  <section class="tab-page au-page" id="auobsTab" hidden></section>
+  <section class="tab-page au-page" id="audevTab" hidden></section>
 
   <section class="tab-page" id="povsTab" hidden>
     <h1 class="headline">Everyone's POV.<br><em>Straight from their PC.</em></h1>
@@ -1975,6 +1953,34 @@
 </div>
 <audio id="sfxAudio" preload="none"></audio>
 
+<!-- (3.1.3) Convert: a link going straight into the Library -->
+<div class="modal" id="toLibModal" hidden>
+  <div class="dialog sfx-dialog" role="dialog" aria-labelledby="toLibHeading">
+    <h2 id="toLibHeading">Add to the Library</h2>
+    <p class="sub" id="toLibSub">It's converted and uploaded for you. Nothing is saved on your PC.</p>
+    <div class="sfx-form">
+      <div class="opt-row" id="toLibNameRow">
+        <span class="opt-label">Name</span>
+        <label class="input sfx-field"><input id="toLibName" maxlength="80" autocomplete="off" spellcheck="false" placeholder="What is it?"></label>
+      </div>
+      <div class="opt-row">
+        <span class="opt-label">Category</span>
+        <div class="chips" id="toLibCategory"></div>
+      </div>
+      <div class="opt-row genre-row">
+        <span class="opt-label">Genre</span>
+        <div class="chips" id="toLibGenres"></div>
+      </div>
+    </div>
+    <p class="sfx-error" id="toLibError"></p>
+    <div class="dialog-actions">
+      <span class="spacer"></span>
+      <button type="button" class="ghost-button" id="toLibCancel">Cancel</button>
+      <button type="button" class="small-button" id="toLibSend">Add to Library</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal" id="trimModal" hidden>
   <div class="dialog trim-dialog" role="dialog" aria-labelledby="trimHeading">
     <h2 id="trimHeading">Trim</h2>
@@ -2061,25 +2067,6 @@
   </div>
 </div>
 
-<div class="modal" id="fxPackModal" hidden>
-  <div class="dialog fx-pack-dialog" role="dialog" aria-labelledby="fxPackHeading">
-    <h2 id="fxPackHeading">New pack</h2>
-    <p class="sub">A pack is a group of clips, like "Big explosions". You add the clips next.</p>
-    <form id="fxPackForm">
-      <label class="fx-field"><span>Name</span><span class="input"><input id="fxPackName" maxlength="80" placeholder="Big explosions" autocomplete="off"></span></label>
-      <label class="fx-field"><span>Kind</span><span class="quality"><select id="fxPackCat"></select>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></label>
-      <label class="fx-field"><span>About it (optional)</span><textarea id="fxPackAbout" maxlength="600" placeholder="What's in it, how it was shot..."></textarea></label>
-      <p class="acct-note" id="fxPackNote"></p>
-      <div class="dialog-actions">
-        <span class="spacer"></span>
-        <button type="button" class="ghost-button" id="fxPackCancel">Cancel</button>
-        <button type="submit" class="small-button" id="fxPackSave">Make the pack</button>
-      </div>
-    </form>
-  </div>
-</div>
-
 <div class="modal" id="pjModal" hidden>
   <div class="dialog pj-dialog" role="dialog" aria-labelledby="pjModalHeading">
     <h2 id="pjModalHeading"></h2>
@@ -2113,8 +2100,8 @@
 
 <div class="modal" id="lvSetupModal" hidden>
   <div class="dialog lv-setup" role="dialog" aria-labelledby="lvSetupHeading">
-    <h2 id="lvSetupHeading">Set up the Live console</h2>
-    <p class="sub">Fill in what you stream on. Everything here is free, and you can change it any time.</p>
+    <h2 id="lvSetupHeading">Set up Live</h2>
+    <p class="sub">Two quick steps. It's free, and you can change it any time.</p>
     <div id="lvSetupBody"></div>
     <p class="sfx-error" id="lvSetupError"></p>
     <div class="dialog-actions">
@@ -2885,7 +2872,7 @@
   <div class="quick-box" role="dialog" aria-label="Search">
     <label class="quick-field">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
-      <input id="quickInput" placeholder="Search pages, documents, boards, games... or paste a link" autocomplete="off" spellcheck="false">
+      <input id="quickInput" placeholder="Search VaultHub, or paste a link" autocomplete="off" spellcheck="false">
       <kbd>Esc</kbd>
     </label>
     <div class="quick-list" id="quickList"></div>
@@ -2913,6 +2900,7 @@
 <script src="files.js"></script>
 <script src="history.js"></script>
 <script src="sfx.js"></script>
+<script src="tolibrary.js"></script>
 <script src="playlists.js"></script>
 <script src="account.js"></script>
 <script src="whatsnew.js"></script>
@@ -2965,9 +2953,15 @@
 <script src="lvmulti.js"></script>
 <script src="lvads.js"></script>
 <script src="lvrecap.js"></script>
+<script src="twstats.js"></script>
 <script src="lvalerts.js"></script>
+<script src="lvinput.js"></script>
+<script src="lvgamechat.js"></script>
 <script src="lvcostream.js"></script>
 <script src="lvextra.js"></script>
 <script src="lvprecheck.js"></script>
+<script src="myvault.js"></script>
+<script src="clips.js"></script>
+<script src="audio.js"></script>
 </body>
 </html>

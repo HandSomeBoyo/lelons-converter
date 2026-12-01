@@ -24,7 +24,7 @@ _lock = threading.Lock()
 _conn = None
 _thread = None
 _asked = 0
-_state = {"connected": False, "error": "", "scene": "", "scenes": [], "inputs": [], "record": False, "recordPaused": False,
+_state = {"connected": False, "error": "", "scene": "", "scenes": [], "inputs": [], "record": False, "recordPaused": False, "stream": False,
           "replay": None, "vcam": None, "vcamOurs": False, "saved": 0}
 _levels = {}  # input name -> (level 0..1, at)
 _order = []  # audio inputs in the order OBS lists them
@@ -138,6 +138,8 @@ def _event(kind, d):
         elif kind == "RecordStateChanged":
             _state["record"] = bool(d.get("outputActive"))
             _state["recordPaused"] = d.get("outputState") == "OBS_WEBSOCKET_OUTPUT_PAUSED"
+        elif kind == "StreamStateChanged":
+            _state["stream"] = bool(d.get("outputActive"))
         elif kind == "ReplayBufferStateChanged":
             _state["replay"] = bool(d.get("outputActive"))
         elif kind == "ReplayBufferSaved":
@@ -161,6 +163,7 @@ def _load(conn):
     """Everything we show, asked once after connecting (then events keep it fresh)."""
     scenes = _try(conn, "GetSceneList") or {}
     rec = _try(conn, "GetRecordStatus") or {}
+    live = _try(conn, "GetStreamStatus") or {}
     replay = _try(conn, "GetReplayBufferStatus")
     vcam = _try(conn, "GetVirtualCamStatus")
     inputs = []
@@ -177,7 +180,7 @@ def _load(conn):
     with _lock:
         _state.update(connected=True, error="", scene=scenes.get("currentProgramSceneName") or "",
                       scenes=[s.get("sceneName") for s in reversed(scenes.get("scenes") or []) if s.get("sceneName")],
-                      record=bool(rec.get("outputActive")), recordPaused=bool(rec.get("outputPaused")),
+                      record=bool(rec.get("outputActive")), stream=bool(live.get("outputActive")), recordPaused=bool(rec.get("outputPaused")),
                       replay=None if replay is None else bool(replay.get("outputActive")),
                       vcam=None if vcam is None else bool(vcam.get("outputActive")), inputs=inputs)
 
@@ -256,6 +259,10 @@ def do(action, data):
         conn.ask("SetInputMute", {"inputName": str(data.get("input") or ""), "inputMuted": bool(data.get("muted"))})
     elif action == "record":
         conn.ask("StopRecord" if _state["record"] else "StartRecord")
+    elif action == "stream":  # (phone 1.6: go live or stop from the phone; on = what the button meant)
+        want = bool(data.get("on"))
+        if want != bool(_state.get("stream")):
+            conn.ask("StartStream" if want else "StopStream")
     elif action == "pause":
         conn.ask("ResumeRecord" if _state["recordPaused"] else "PauseRecord")
     elif action == "replay-start":
@@ -292,9 +299,20 @@ def picture(width=640):
 def ask_once(kind, data=None):
     """One request to OBS, also when the console's connection isn't open (multistreaming, the ad timer).
     Uses the open connection when there is one, or opens one just for this."""
+    conn, own = connect_once()
+    try:
+        return conn.ask(kind, data)
+    finally:
+        if own:
+            conn.close()
+
+
+def connect_once():
+    """(3.4.0) (connection, opened just now): the console's open connection, or a new one that the caller
+    closes when it's done (a few requests in a row, like saving a clip)."""
     conn = _conn
     if conn and conn.alive:
-        return conn.ask(kind, data)
+        return conn, False
     s = settings.load()
     if not s.get("lv_obs_on", True):
         raise Error("OBS is turned off in the Live console's Set up.")
@@ -304,10 +322,7 @@ def ask_once(kind, data=None):
         raise Error("OBS isn't open, or its WebSocket server is off.")
     reader = threading.Thread(target=conn.read_forever, daemon=True)
     reader.start()
-    try:
-        return conn.ask(kind, data)
-    finally:
-        conn.close()
+    return conn, True
 
 
 # ---------------------------------------------------------------- one-click mic sound (2.43.0)
@@ -392,3 +407,53 @@ def mic_set(data):
             conn.ask("SetSourceFilterEnabled", {"sourceName": p["mic"], "filterName": name, "filterEnabled": True})
     settings.save(lv_mic=p)
     return mic_state()
+
+
+# ---------------------------------------------------------------- (3.7.0) Audio > OBS
+# Every sound source in OBS with its volume, mute, tracks and "hear it" (monitoring). Only OBS's own sound.
+
+_vols = {}  # input name -> (at, {"db", "mul", "tracks", "monitor"})
+
+
+def _details(conn, name):
+    got = _vols.get(name)
+    if got and time.time() - got[0] < 3:
+        return got[1]
+    vol = _try(conn, "GetInputVolume", {"inputName": name}) or {}
+    tracks = (_try(conn, "GetInputAudioTracks", {"inputName": name}) or {}).get("inputAudioTracks") or {}
+    mon = (_try(conn, "GetInputAudioMonitorType", {"inputName": name}) or {}).get("monitorType") or ""
+    d = {"db": vol.get("inputVolumeDb"), "mul": vol.get("inputVolumeMul"),
+         "tracks": [int(k) for k, on in sorted(tracks.items(), key=lambda kv: int(kv[0])) if on],
+         "monitor": mon != "OBS_MONITORING_TYPE_NONE" and bool(mon)}
+    _vols[name] = (time.time(), d)
+    return d
+
+
+def audio_state():
+    out = state()
+    conn = _conn
+    if conn and conn.alive:
+        for i in out["inputs"]:
+            i.update(_details(conn, i["name"]))
+    return out
+
+
+def audio_set(data):
+    conn = _need()
+    name = str(data.get("input") or "")
+    if not name:
+        raise Error("Which source?")
+    if "db" in data:
+        db = max(-100.0, min(26.0, float(data["db"])))
+        conn.ask("SetInputVolume", {"inputName": name, "inputVolumeDb": db})
+    if "muted" in data:
+        conn.ask("SetInputMute", {"inputName": name, "inputMuted": bool(data["muted"])})
+    if "track" in data:
+        t = int(data["track"])
+        if 1 <= t <= 6:
+            conn.ask("SetInputAudioTracks", {"inputName": name, "inputAudioTracks": {str(t): bool(data.get("on"))}})
+    if "monitor" in data:
+        conn.ask("SetInputAudioMonitorType", {"inputName": name, "monitorType":
+                 "OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT" if data["monitor"] else "OBS_MONITORING_TYPE_NONE"})
+    _vols.pop(name, None)
+    return audio_state()
