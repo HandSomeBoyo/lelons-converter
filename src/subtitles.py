@@ -641,12 +641,13 @@ def make_cues(words, style="normal", per_screen=0):
             if cut >= 0:
                 tail = current[cut + 1:]
                 del current[cut + 1:]
-        if current:
-            text = _wrap("".join(w[2] for w in current).strip(), width, lines)
-            if loud(current[0]):
+        groups = _split_phrase(current, per_screen) if per_screen and len(current) > per_screen else [current]
+        for group in groups if current else []:
+            text = _wrap("".join(w[2] for w in group).strip(), width, lines)
+            if loud(group[0]):
                 text = "*" + text.replace("*", "") + "*"  # (in stars: it pops bigger)
-            cues.append([current[0][0], current[-1][1], text, who(current[0])])
-            current.clear()
+            cues.append([group[0][0], group[-1][1], text, who(group[0])])
+        current.clear()
         current.extend(tail)
 
     def who(w):
@@ -656,8 +657,6 @@ def make_cues(words, style="normal", per_screen=0):
         return len(w) > 4 and w[4]
 
     for word in words:
-        if per_screen and len(current) >= per_screen:
-            flush()
         # (3.0) a new person talking starts a new line, and a loud word gets a line of its own
         if current and (who(word) != who(current[0]) or loud(word) or loud(current[-1])):
             flush()
@@ -679,9 +678,52 @@ def make_cues(words, style="normal", per_screen=0):
         nxt = cues[i + 1][0] if i + 1 < len(cues) else cue[1] + 2
         shortest = 0.6 if cue[2].startswith("*") else 0.3 if per_screen == 1 else 0.6 if style == "short" or per_screen else 1.0
         cue[1] = min(max(cue[1] + 0.1, cue[0] + shortest), nxt - 0.02)  # (+0.1: not gone the moment the word ends)
+        if 0 < nxt - cue[1] < 0.45:
+            cue[1] = nxt - 0.02  # (a tiny gap: stays up until the next one, instead of blinking off)
         if cue[1] <= cue[0]:
             cue[1] = cue[0] + 0.3
     return [tuple(c) for c in cues]
+
+
+# Words that lean on the word after them: a short subtitle shouldn't end on one ("just in I | mean").
+LEANS = set("a an the i i'm i'll i've i'd we he she they and but or so my your his her our their no not very "
+            "really if gonna wanna gotta".split())
+LEANS_A_BIT = set("to of in on at for with from this that these those is are was were am be as by can could will "
+                  "would should do does did don't can't won't".split())
+
+
+def _split_phrase(words, most):
+    """(3.0) "Words on screen": splits one spoken phrase into bits of at most `most` words, where it
+    reads well: at commas and little pauses, not after words like "I" or "the", and in bits about as
+    long as each other (not 3 + 1)."""
+    n = len(words)
+
+    def cut_cost(i):  # cutting after words[i]
+        word = words[i][2].strip()
+        bare = re.sub(r"[^\w']", "", word.lower())
+        ends = re.search(r"[.!?,;:]$", word)
+        cost = 0.0 if ends else 3.0 if bare in LEANS else 1.5 if bare in LEANS_A_BIT else 0.0
+        if ends:
+            cost -= 1.2
+        cost -= min(2.0, max(0.0, words[i + 1][0] - words[i][1]) * 6)
+        return cost
+
+    best = [0.0] + [None] * n
+    back = [0] * (n + 1)
+    for j in range(1, n + 1):
+        for k in range(max(0, j - most), j):
+            if best[k] is None:
+                continue
+            size = j - k
+            cost = best[k] + 2.0 + 0.4 * (most - size) ** 2 / most + (2.0 if size == 1 else 0.0) + \
+                (cut_cost(j - 1) if j < n else 0.0)
+            if best[j] is None or cost < best[j]:
+                best[j], back[j] = cost, k
+    groups, j = [], n
+    while j:
+        groups.append(words[back[j]:j])
+        j = back[j]
+    return groups[::-1]
 
 
 def _wrap(text, width, lines):
