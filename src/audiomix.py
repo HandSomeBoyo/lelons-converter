@@ -121,6 +121,7 @@ class WindowsSound:
         self.lock = threading.RLock()
         self.names = {}  # exe path -> its friendly name ("Discord")
         self.icons = {}  # exe path -> PNG data URL
+        self.icon_errors = {}  # exe path -> why its icon failed (for fixing it)
         self.cache = None  # (made at, [(key, meter)], [(device id, meter)]) for the meters in between full looks
         self.capture_meter = None  # (device id, meter, audio client kept open so the meter moves)
         self.captures = {}  # (3.8.0) mic id -> (meter, audio client): the board's mic meters
@@ -262,6 +263,8 @@ class WindowsSound:
                 finally:
                     ctypes.windll.user32.DestroyIcon(large)
         except Exception:  # noqa: BLE001 (no icon: the page shows the first letter)
+            import traceback
+            self.icon_errors[path] = traceback.format_exc(limit=6)
             url = ""
         if not url:  # some apps (Brave, Discord) give nothing above: ask Explorer for the icon it shows
             try:
@@ -280,6 +283,8 @@ class WindowsSound:
                     finally:
                         ctypes.windll.user32.DestroyIcon(wintypes.HICON(info.hIcon))
             except Exception:  # noqa: BLE001
+                import traceback
+                self.icon_errors[path] = self.icon_errors.get(path, "") + traceback.format_exc(limit=6)
                 url = ""
         self.icons[path] = url
         return url
