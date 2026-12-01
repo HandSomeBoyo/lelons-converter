@@ -11,6 +11,7 @@ const CHANGES = [
     "Play/pause and skip buttons on Spotify (and other music apps), right on its strip.",
     "Rename any strip with a double-click, and drag strips by their icon into your own order.",
     "Mic test: record yourself for 10 seconds and hear how you sound.",
+    "The Volume pop-up has a fresh look: a big main volume on top, and each app with its logo, name and slider.",
     "The Mic and Smart rules tabs are gone to keep Audio simple. Audio > OBS stays, just for OBS's own sound sources.",
   ] },
   { version: "3.7.0", items: [

@@ -1765,8 +1765,10 @@ class Handler(BaseHTTPRequestHandler):
                 result = {"obs": obsctl.audio_set(data)}
             elif action == "popup":  # the volume pop-up by the clock: just the volumes
                 m = audiomix.backend.mixer()
-                hidden = set(audiomix.prefs()["hidden"])
-                m["apps"] = [a for a in m["apps"] if a["key"] not in hidden]
+                p = audiomix.prefs()
+                order = {k: i for i, k in enumerate(p["order"])}  # (3.8.0) the Mixer's own order and names
+                m["apps"] = sorted((a for a in m["apps"] if a["key"] not in p["hidden"]), key=lambda a: order.get(a["key"], 1e6))
+                m["names"] = p["names"]
                 result = m
             elif action == "popup-size":
                 appwindow.volume_popup_height(int(data.get("height") or 300))
