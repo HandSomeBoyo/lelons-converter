@@ -879,6 +879,7 @@ function lvSendHotkeys() {
   if (saveClip && saveClip.vk) keys.push({ id: 300, mods: saveClip.mods || 0, vk: saveClip.vk });  // (3.4.0) the Clips page's key, clips.js
   const swap = loadPref("auSwapKey");
   if (swap && swap.vk) keys.push({ id: 400, mods: swap.mods || 0, vk: swap.vk });  // (3.7.0) the Audio page's swap key, audio.js
+  if (typeof auKeyList === "function") auKeyList().forEach(([, k], n) => keys.push({ id: 401 + n, mods: k.mods || 0, vk: k.vk }));  // (3.8.0) the mixer's shortcuts
   api("/api/live-hotkeys", { keys }).then((res) => { LV.taken = new Set((res && res.taken) || []); if (!$("lvboardTab").hidden) lvDrawBoard(); }).catch(() => {});
 }
 function lvPlayPad(i) {
@@ -1047,6 +1048,7 @@ if (window.chrome && window.chrome.webview) {
     const m = /^hotkey:(\d+)$/.exec(String(e.data || ""));
     if (m && +m[1] === 300) { if (typeof clHotkey === "function") clHotkey(); }
     else if (m && +m[1] === 400) { if (typeof auSwapKey === "function") auSwapKey(); }
+    else if (m && +m[1] > 400 && +m[1] < 450) { if (typeof auHotkey === "function") auHotkey(+m[1]); }
     else if (m && +m[1] >= 200) lvoSceneKey(+m[1]);
     else if (m && +m[1] === 100) lvClipNow();
     else if (m) lvPlayPad(+m[1] - 1);
@@ -1062,6 +1064,8 @@ if (window.chrome && window.chrome.webview) {
     if (saveClip && saveClip.vk && saveClip.vk === vk && (saveClip.mods || 0) === mods) { e.preventDefault(); return clHotkey(); }
     const scene = lvoKeyList().findIndex(([, k]) => k.vk === vk && (k.mods || 0) === mods);
     if (scene >= 0) { e.preventDefault(); return lvoSceneKey(200 + scene); }
+    const au = typeof auKeyList === "function" && !AU.catching ? auKeyList().findIndex(([, k]) => k.vk === vk && (k.mods || 0) === mods) : -1;
+    if (au >= 0) { e.preventDefault(); return auHotkey(401 + au); }
     const i = lvPads().findIndex((p) => p.vk && p.vk === vk && (p.mods || 0) === mods);
     if (i >= 0) { e.preventDefault(); lvPlayPad(i); }
   });

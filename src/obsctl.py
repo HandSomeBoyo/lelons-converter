@@ -409,13 +409,10 @@ def mic_set(data):
     return mic_state()
 
 
-# ---------------------------------------------------------------- (3.7.0) the Audio page's OBS and Mic tabs
-# Every sound source in OBS with its volume, mute, tracks and "hear it" (monitoring), and your mic's sound:
-# the one-click filters above, each one on or off, plus a 3-band EQ (OBS 30 or newer has one built in).
+# ---------------------------------------------------------------- (3.7.0) Audio > OBS
+# Every sound source in OBS with its volume, mute, tracks and "hear it" (monitoring). Only OBS's own sound.
 
 _vols = {}  # input name -> (at, {"db", "mul", "tracks", "monitor"})
-EQ_NAME = "VaultHub EQ"
-EQ_PRESETS = {"natural": (0.0, 0.0, 0.0), "warm": (3.0, -1.0, 2.0), "bright": (-2.0, 0.0, 4.0), "deep": (4.0, 0.0, -1.0)}
 
 
 def _details(conn, name):
@@ -460,84 +457,3 @@ def audio_set(data):
                  "OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT" if data["monitor"] else "OBS_MONITORING_TYPE_NONE"})
     _vols.pop(name, None)
     return audio_state()
-
-
-def mute_apps(names, muted=True):
-    """(3.7.0, smart rules) Mute the OBS sources that are these apps (by name: "Discord", "Chrome"...),
-    or that capture them (an Application Audio Capture of discord.exe). True when it muted something."""
-    conn, own = connect_once()
-    hit = False
-    try:
-        wanted = [n.lower() for n in names if n]
-        for i in (conn.ask("GetInputList") or {}).get("inputs") or []:
-            name = i.get("inputName") or ""
-            text = name.lower()
-            if i.get("inputKind") == "wasapi_process_output_capture":
-                s = (_try(conn, "GetInputSettings", {"inputName": name}) or {}).get("inputSettings") or {}
-                text += " " + str(s.get("window") or "").lower()
-            if any(w and w in text for w in wanted):
-                if _try(conn, "SetInputMute", {"inputName": name, "inputMuted": bool(muted)}) is not None:
-                    hit = True
-    finally:
-        if own:
-            conn.close()
-    return hit
-
-
-def micpage_state():
-    out = mic_state()
-    out["filters"], out["eq"], out["monitor"], out["level"] = {}, None, False, 0
-    conn = _conn
-    if conn and conn.alive and out.get("mic"):
-        for f in (_try(conn, "GetSourceFilterList", {"sourceName": out["mic"]}) or {}).get("filters") or []:
-            name = f.get("filterName") or ""
-            if name == EQ_NAME:
-                s = f.get("filterSettings") or {}
-                out["eq"] = {"on": bool(f.get("filterEnabled")), "low": float(s.get("low") or 0), "mid": float(s.get("mid") or 0),
-                             "high": float(s.get("high") or 0)}
-            elif name.startswith("VaultHub "):
-                out["filters"][name] = bool(f.get("filterEnabled"))
-        out["monitor"] = _details(conn, out["mic"])["monitor"]
-        lv = _levels.get(out["mic"])
-        out["level"] = round(lv[0], 4) if lv and time.time() - lv[1] < 1 else 0
-    return out
-
-
-def micpage_set(data):
-    conn = _need()
-    st = micpage_state()
-    mic = st.get("mic")
-    if not mic:
-        raise Error("Pick your mic first.")
-    if "filter" in data:  # one of the clean-up filters on or off
-        name = str(data["filter"])
-        if not name.startswith("VaultHub ") or name == EQ_NAME:
-            raise Error("Unknown filter.")
-        if name not in st["filters"]:
-            if not data.get("on"):
-                return micpage_state()
-            mic_set({"on": True})  # (adds them all; only the one you turned on stays on)
-            for other, _kind, _v in _mic_filters("some", "normal"):
-                if other != name:
-                    _try(conn, "SetSourceFilterEnabled", {"sourceName": mic, "filterName": other, "filterEnabled": False})
-        conn.ask("SetSourceFilterEnabled", {"sourceName": mic, "filterName": name, "filterEnabled": bool(data.get("on"))})
-    if "eq" in data:
-        eq = data["eq"] or {}
-        if eq.get("preset") in EQ_PRESETS:
-            low, mid, high = EQ_PRESETS[eq["preset"]]
-        else:
-            cur = st["eq"] or {"low": 0, "mid": 0, "high": 0}
-            low, mid, high = (max(-20.0, min(20.0, float(eq.get(k, cur[k])))) for k in ("low", "mid", "high"))
-        values = {"low": low, "mid": mid, "high": high}
-        if st["eq"] is None:
-            try:
-                conn.ask("CreateSourceFilter", {"sourceName": mic, "filterName": EQ_NAME, "filterKind": "basic_eq_filter", "filterSettings": values})
-            except Error:
-                raise Error("The EQ needs OBS 30 or newer.")
-        else:
-            conn.ask("SetSourceFilterSettings", {"sourceName": mic, "filterName": EQ_NAME, "filterSettings": values, "overlay": True})
-        if "on" in eq or st["eq"] is None:
-            conn.ask("SetSourceFilterEnabled", {"sourceName": mic, "filterName": EQ_NAME, "filterEnabled": bool(eq.get("on", True))})
-    if "monitor" in data:
-        audio_set({"input": mic, "monitor": bool(data["monitor"])})
-    return micpage_state()
