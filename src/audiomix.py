@@ -726,7 +726,7 @@ def _clean_preset(x):
 def prefs():
     saved = settings.load().get("audio")
     out = {"rules": {}, "presets": [], "preset": "", "popup": False, "startup": True,
-           "mic": "", "swapA": "", "swapB": "", "hidden": []}
+           "mic": "", "swapA": "", "swapB": "", "hidden": [], "names": {}, "order": []}
     if isinstance(saved, dict):
         for k in out:
             if k in saved and type(saved[k]) is type(out[k]):
@@ -746,8 +746,15 @@ def set_prefs(changes):
             p[k] = bool(v)
         elif k in ("mic", "swapA", "swapB", "preset"):
             p[k] = str(v or "")[:400]
-        elif k == "hidden" and isinstance(v, list):
-            p[k] = [str(x)[:400] for x in v][:60]
+        elif k in ("hidden", "order") and isinstance(v, list):
+            p[k] = [str(x)[:400] for x in v][:80]
+        elif k == "names" and isinstance(v, dict):  # (3.8.0) your own names for strips ("" puts the real one back)
+            for key, name in v.items():
+                name = str(name or "").strip()[:30]
+                if name:
+                    p["names"][str(key)[:400]] = name
+                else:
+                    p["names"].pop(str(key), None)
     settings.save(audio=p)
     if "startup" in (changes or {}):
         set_startup(p["startup"])
@@ -825,6 +832,21 @@ def use_preset(pid):
     p["preset"] = pid
     settings.save(audio=p)
     return p
+
+
+MEDIA_KEYS = {"prev": 0xB1, "play": 0xB3, "next": 0xB0}  # VK_MEDIA_PREV_TRACK, VK_MEDIA_PLAY_PAUSE, VK_MEDIA_NEXT_TRACK
+
+
+def media(key):
+    """(3.8.0) Play/pause, next or previous on the music that's playing (Spotify...): the keyboard's media keys."""
+    vk = MEDIA_KEYS.get(key)
+    if not vk:
+        raise Error("Which button?")
+    if os.name != "nt":
+        raise Error("Only on Windows.")
+    press = ctypes.windll.user32.keybd_event
+    press(vk, 0, 1, 0)  # KEYEVENTF_EXTENDEDKEY
+    press(vk, 0, 3, 0)  # ... | KEYEVENTF_KEYUP
 
 
 def toggle(target):

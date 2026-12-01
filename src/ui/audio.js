@@ -19,6 +19,9 @@ const AU_I = {
   moon: auIcon('<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>'),
   star: auIcon('<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>'),
   speaker: auIcon('<rect x="6" y="3.5" width="12" height="17" rx="2.5"/><circle cx="12" cy="14" r="3"/><circle cx="12" cy="7.5" r=".8" fill="currentColor"/>'),
+  prev: auIcon('<path d="M18 6v12l-8.5-6zM6.5 6v12" fill="currentColor"/>', 1.6),
+  play: auIcon('<path d="M7 5.5v13l10.5-6.5z" fill="currentColor"/>', 1.6),
+  next: auIcon('<path d="M6 6v12l8.5-6zM17.5 6v12" fill="currentColor"/>', 1.6),
   key: auIcon('<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h1M10.5 10h1M14.5 10h1M8 14h8"/>', 2.2),
   check: auIcon('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 2.4),
 };
@@ -156,11 +159,19 @@ function auStrips() {
   };
   const all = {
     in: r.inputs.map((d) => dev(d, "in")),
-    app: r.apps.map((a) => ({ id: a.key, kind: "app", key: a.key, name: a.name, icon: a.icon, sub: a.own ? "VaultHub" : AU_KIND[a.kind] || "App", volume: a.volume, muted: a.muted, on: a.dev })),
+    app: r.apps.map((a) => ({ id: a.key, kind: "app", key: a.key, name: a.name, icon: a.icon, music: a.kind === "music", sub: a.own ? "VaultHub" : AU_KIND[a.kind] || "App", volume: a.volume, muted: a.muted, on: a.dev })),
     out: r.outputs.map((d) => dev(d, "out")),
   };
+  // (your own names, and your own order: drag a strip by its icon)
+  const names = r.prefs.names || {}, order = r.prefs.order || [];
+  const rank = (x) => { const i = order.indexOf(x.id); return i < 0 ? 1e6 : i; };
   const shown = {}, gone = {};
-  for (const k of ["in", "app", "out"]) { shown[k] = all[k].filter((x) => !hidden.has(x.id)); gone[k] = all[k].filter((x) => hidden.has(x.id)); }
+  for (const k of ["in", "app", "out"]) {
+    all[k].forEach((x, i) => { x.real = x.name; x.name = names[x.id] || x.name; x.n = i; });
+    all[k].sort((a, b) => rank(a) - rank(b) || a.n - b.n);
+    shown[k] = all[k].filter((x) => !hidden.has(x.id));
+    gone[k] = all[k].filter((x) => hidden.has(x.id));
+  }
   return { shown, gone };
 }
 
@@ -173,8 +184,8 @@ function auStrip(x, letters) {
   return `<div class="au-strip${x.kind === "in" ? " mic" : ""}${x.muted ? " muted" : ""}" data-id="${auEsc(x.id)}">
     <button type="button" class="au-kb${key ? "" : " none"}" data-keyfor="${auEsc(x.id)}" title="${key ? "Shortcut: " + auEsc(lvKeyLabel(key)) : "Add a shortcut to mute it"}">${AU_I.key}</button>
     <button type="button" class="au-x" data-hide="${auEsc(x.id)}" title="Hide ${auEsc(x.name)}">×</button>
-    ${auFace(x)}
-    <b class="au-name" title="${auEsc(x.name)}">${auEsc(x.name)}</b>
+    <span class="au-grip" draggable="true" title="Drag to move">${auFace(x)}</span>
+    <b class="au-name" title="${auEsc(x.name)}${x.name !== x.real ? " (" + auEsc(x.real) + ")" : ""}. Double-click to rename">${auEsc(x.name)}</b>
     <small class="au-sub" title="${auEsc(x.sub || "")}">${letter ? `<span class="au-dot">${letter}</span>` : ""}${auEsc(x.sub || (x.isDefault ? "In use" : ""))}</small>
     <div class="au-fader">
       <i class="au-lv"><i></i></i>
@@ -182,6 +193,8 @@ function auStrip(x, letters) {
       <i class="au-lv"><i></i></i>
     </div>
     <span class="au-val">${x.muted ? "Muted" : v + "%"}</span>
+    ${x.music ? `<div class="au-media">${["prev", "play", "next"].map((k) => `<button type="button" data-media="${k}" title="${{ prev: "Previous", play: "Play / pause", next: "Next" }[k]}">${AU_I[k]}</button>`).join("")}</div>` : ""}
+    ${x.kind === "in" ? `<button type="button" class="au-test" data-test="${auEsc(x.dev)}" title="Record 10 seconds and hear how you sound">Mic test</button>` : ""}
     ${ab}
     <button type="button" class="au-mute${x.muted ? " on" : ""}" title="${x.muted ? "Unmute" : "Mute"}">${muteIcon}</button>
   </div>`;
@@ -207,7 +220,7 @@ function auDrawMixer() {
   const letters = {};
   shown.out.slice(0, 6).forEach((x, i) => { letters[x.dev] = "ABCDEF"[i]; });
   const sig = JSON.stringify([shown, gone, letters, p.popup, p.startup, auKeys()]);
-  if (AU.sig.mixer === sig || AU.drag) return;
+  if (AU.sig.mixer === sig || AU.drag || AU.testing || AU.moving) return;
   AU.sig.mixer = sig;
   const add = (k, what) => (gone[k].length ? `<button type="button" class="au-add" data-add="${k}" title="Add ${what} back">+</button>` : "");
   const grp = (k, title, note, empty) => `<div class="au-grp"><h4>${title}${note ? `<small>${note}</small>` : ""}</h4><div class="au-strips">${shown[k].length ? shown[k].map((x) => auStrip(x, letters)).join("") : empty}${add(k, title.toLowerCase())}</div></div>`;
@@ -304,6 +317,114 @@ function auPresetForm(btn, x) {
   }
 }
 
+
+// ---- rename (double-click a name), reorder (drag a strip by its icon), music buttons, mic test
+
+document.addEventListener("dblclick", (e) => {
+  const name = e.target.closest && e.target.closest("#audioBody .au-strip .au-name");
+  if (!name) return;
+  const id = name.closest(".au-strip").dataset.id, x = Object.values(auStrips().shown).flat().find((s) => s.id === id);
+  if (!x) return;
+  const input = document.createElement("input");
+  input.className = "au-rename";
+  input.value = x.name;
+  input.maxLength = 30;
+  name.replaceWith(input);
+  input.focus();
+  input.select();
+  AU.drag = "rename";
+  let done = false;
+  const save = (keep) => {
+    if (done) return;
+    done = true;
+    AU.drag = "";
+    const v = input.value.trim();
+    if (keep && v !== x.name) auSavePrefs({ names: { [id]: v === x.real ? "" : v } });
+    else { AU.sig.mixer = ""; auDrawMixer(); }
+  };
+  input.onkeydown = (ev) => { if (ev.key === "Enter") save(true); if (ev.key === "Escape") save(false); };
+  input.onblur = () => save(true);
+});
+
+document.addEventListener("dragstart", (e) => {
+  const grip = e.target.closest && e.target.closest("#audioBody .au-grip");
+  if (!grip) return;
+  const strip = grip.closest(".au-strip");
+  AU.moving = strip.dataset.id;
+  e.dataTransfer.effectAllowed = "move";
+  e.dataTransfer.setData("text/plain", AU.moving);
+  e.dataTransfer.setDragImage(strip, 40, 30);
+  setTimeout(() => strip.classList.add("moving"), 0);
+});
+document.addEventListener("dragover", (e) => {
+  const over = AU.moving && e.target.closest && e.target.closest("#audioBody .au-strip");
+  document.querySelectorAll("#audioBody .au-strip.drop-before, #audioBody .au-strip.drop-after").forEach((el) => el.classList.remove("drop-before", "drop-after"));
+  if (!over || over.dataset.id === AU.moving) return;
+  const from = document.querySelector(`#audioBody .au-strip[data-id="${CSS.escape(AU.moving)}"]`);
+  if (!from || from.parentElement !== over.parentElement) return;  // (only inside its own row)
+  e.preventDefault();
+  const r = over.getBoundingClientRect();
+  over.classList.add(e.clientX < r.left + r.width / 2 ? "drop-before" : "drop-after");
+});
+document.addEventListener("drop", (e) => {
+  const over = AU.moving && e.target.closest && e.target.closest("#audioBody .au-strip");
+  if (!over || !(over.classList.contains("drop-before") || over.classList.contains("drop-after"))) return;
+  e.preventDefault();
+  const ids = Object.values(auStrips().shown).flat().map((x) => x.id).filter((id) => id !== AU.moving);
+  const at = ids.indexOf(over.dataset.id) + (over.classList.contains("drop-after") ? 1 : 0);
+  ids.splice(at, 0, AU.moving);
+  auSavePrefs({ order: ids });
+});
+document.addEventListener("dragend", () => {
+  AU.moving = "";
+  document.querySelectorAll("#audioBody .au-strip.moving, #audioBody .au-strip.drop-before, #audioBody .au-strip.drop-after").forEach((el) => el.classList.remove("moving", "drop-before", "drop-after"));
+});
+
+// Mic test: 10 seconds from that mic (found by its Windows name), then it plays back.
+async function auMicTest(btn) {
+  if (AU.testing) return;
+  const d = AU.page.inputs.find((x) => x.id === btn.dataset.test);
+  if (!d) return;
+  AU.testing = true;
+  let stream = null;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter((m) => m.kind === "audioinput");
+    const hit = devs.find((m) => m.label && (m.label.includes(d.full) || (d.detail && m.label.includes(d.detail))));
+    if (hit && stream.getAudioTracks()[0].getSettings().deviceId !== hit.deviceId) {
+      stream.getTracks().forEach((t) => t.stop());
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: hit.deviceId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    }
+    const rec = new MediaRecorder(stream), parts = [];
+    rec.ondataavailable = (ev) => parts.push(ev.data);
+    const stopped = new Promise((ok) => { rec.onstop = ok; });
+    rec.start();
+    for (let left = 10; left > 0; left--) {
+      const b = document.querySelector(`#audioBody [data-test="${CSS.escape(d.id)}"]`);
+      if (b) { b.textContent = `Talking... ${left}`; b.classList.add("on"); }
+      await new Promise((ok) => setTimeout(ok, 1000));
+    }
+    rec.stop();
+    await stopped;
+    stream.getTracks().forEach((t) => t.stop());
+    stream = null;
+    const url = URL.createObjectURL(new Blob(parts, { type: rec.mimeType }));
+    const b = document.querySelector(`#audioBody [data-test="${CSS.escape(d.id)}"]`);
+    if (b) b.textContent = "Playing...";
+    const audio = new Audio(url);
+    await audio.play();
+    await new Promise((ok) => { audio.onended = ok; audio.onerror = ok; });
+    URL.revokeObjectURL(url);
+  } catch (err) {
+    if (typeof callToast === "function") callToast("VaultHub couldn't use that mic. Is another app using it?");
+  } finally {
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    AU.testing = false;
+    const b = document.querySelector(`#audioBody [data-test="${CSS.escape(d.id)}"]`);
+    if (b) { b.textContent = "Mic test"; b.classList.remove("on"); }
+  }
+}
+
 document.addEventListener("input", (e) => {
   const range = e.target.closest && e.target.closest("#audioBody .au-strip input[type=range]");
   if (!range) return;
@@ -353,6 +474,8 @@ document.addEventListener("click", async (e) => {
       AU.sig.mixer = "";
       return setTimeout(auLoadMixer, 350);  // (Windows takes a moment to move it)
     }
+    if (t.dataset.media) return api("/api/audio-media", { key: t.dataset.media }).then((res) => { if (res && !res.ok && typeof callToast === "function") callToast(res.error); }).catch(() => {});
+    if (t.dataset.test) return auMicTest(t);
     if (t.dataset.hide) {
       if (typeof callToast === "function") callToast("Hidden. Add it back with the + at the end of its row");
       return auSavePrefs({ hidden: [...AU.page.prefs.hidden, t.dataset.hide] });

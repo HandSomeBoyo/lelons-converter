@@ -8,6 +8,9 @@ const CHANGES = [
     "Hide anything you don't need with the little x, and bring it back with the + at the end of its row.",
     "Make your own presets: + New preset saves how everything sounds right now. Rename, update or delete them with Edit.",
     "Shortcuts: give any mic, app, speaker or preset a key, like Ctrl+Shift+M to mute your mic. They work in games too.",
+    "Play/pause and skip buttons on Spotify (and other music apps), right on its strip.",
+    "Rename any strip with a double-click, and drag strips by their icon into your own order.",
+    "Mic test: record yourself for 10 seconds and hear how you sound.",
     "The Mic and Smart rules tabs are gone to keep Audio simple. Audio > OBS stays, just for OBS's own sound sources.",
   ] },
   { version: "3.7.0", items: [

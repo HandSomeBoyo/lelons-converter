@@ -1730,6 +1730,9 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "route":  # (3.8.0) play an app on another output (A, B...)
                 audiomix.backend.set_app_device(str(data.get("key") or ""), str(data.get("id") or ""))
                 result = {}
+            elif action == "media":  # (3.8.0) the music strip's play/pause, next and previous
+                audiomix.media(str(data.get("key") or ""))
+                result = {}
             elif action == "toggle":  # (3.8.0) a shortcut: mute / unmute one strip
                 name, muted = audiomix.toggle(str(data.get("target") or ""))
                 result = {"name": name, "muted": muted}
