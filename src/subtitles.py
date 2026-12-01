@@ -48,7 +48,8 @@ GPU_PACKAGES = (("nvidia-cuda-runtime-cu12", "12.9.79"), ("nvidia-cublas-cu12", 
 MODELS = {
     "quick": "Systran/faster-whisper-small",
     "best": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
-    # "best" on a graphics card: the full big model, the most accurate (about 3 GB).
+    # "best" on a graphics card for other languages than English: the full big model (about 3 GB).
+    # (For English the one above hears about as well, and is 3 to 5 times faster.)
     "large": "Systran/faster-whisper-large-v3",
 }
 SAMPLE_RATE = 16000
@@ -289,14 +290,14 @@ def _load_engine():
     return WhisperModel
 
 
-def get_ready(model, progress, gpu=True):
+def get_ready(model, progress, gpu=True, language=""):
     """Download what's missing and load the model. progress(text, percent). gpu: use an NVIDIA
     graphics card when there is one (much faster); otherwise, or if it doesn't work, the processor."""
     if model not in MODELS:
         model = "quick"
     global _gpu_failed
     gpu = gpu and not _gpu_failed and has_nvidia()
-    if model == "best" and gpu:
+    if model == "best" and gpu and language and not language.startswith("en"):
         model = "large"
     with _ready_lock:
         cached = _model_cache.get(model)
@@ -384,48 +385,146 @@ def read_audio(path, start=0.0, length=None, stream=0, on_progress=None):
 heard_language = ""  # what the last listen() heard (for exact word timing, English only)
 
 
+# Things Whisper "hears" in game sound, music or quiet that nobody said (when that's all a piece says).
+MADE_UP = re.compile(r"^\W*(thanks?( you)?( so much)?( for watching)?|thank you\W*|please subscribe\W*|"
+                     r"(like and )?subscribe\W*|you|bye(\W*bye)?|\.+|music|applause|silence|"
+                     r"subtitles? by .*|transcri\w+ by .*)\W*$", re.I)
+
+
+def _voice_spans(audio):
+    """Where a voice is heard (seconds), from the voice finder (it hears voices, not game sound)."""
+    try:
+        from faster_whisper.vad import VadOptions, get_speech_timestamps
+
+        found = get_speech_timestamps(audio, VadOptions(threshold=0.4, min_silence_duration_ms=250, speech_pad_ms=60))
+    except Exception:
+        return None
+    return [(s["start"] / SAMPLE_RATE, s["end"] / SAMPLE_RATE) for s in found]
+
+
+def _near_voice(spans, start, end, room=0.3):
+    import bisect
+
+    k = bisect.bisect_right([a for a, _b in spans], end + room)
+    return any(a < end + room and b > start - room for a, b in spans[max(0, k - 4):k])
+
+
+def _take(segments, heard, dropped, keep=None, on_each=None):
+    """Words from Whisper's pieces, leaving out the made-up ones: pieces that repeat themselves over
+    and over (it got stuck) or that are only "Thank you." in the noise, and words it barely heard."""
+    for segment in segments:
+        text = (segment.text or "").strip()
+        stuck = getattr(segment, "compression_ratio", 0) > 2.4
+        noise = MADE_UP.match(text) and (getattr(segment, "no_speech_prob", 0) > 0.2 or getattr(segment, "avg_logprob", 0) < -0.7)
+        if stuck or noise:
+            dropped.append((segment.start, segment.end))
+        else:
+            for w in segment.words or []:
+                if w.word.strip() and (keep or (lambda w: True))(w):
+                    heard.append((w.start, w.end, w.word, getattr(w, "probability", 1.0)))
+        if on_each:
+            on_each(segment)
+
+
+def _gaps(heard, spans, dropped):
+    """Bits where a voice talks for a while but no word was written (or the words were thrown out):
+    worth listening to again, on their own."""
+    covered = sorted([(w[0] - 0.25, w[1] + 0.25) for w in heard])
+    out = []
+    for a, b in sorted(spans + dropped):
+        t = a
+        for c, d in covered:
+            if d <= t or c >= b:
+                continue
+            if c - t >= 1.0:
+                out.append((t, c))
+            t = max(t, d)
+        if b - t >= 1.0:
+            out.append((t, b))
+    # a bit of sound around each, at least 2 s long, and the ones close together joined up
+    clips = []
+    for a, b in sorted(out):
+        a, b = max(0.0, a - 0.3), b + 0.3
+        if b - a < 2.0:
+            a, b = max(0.0, (a + b) / 2 - 1.0), (a + b) / 2 + 1.0
+        if clips and a <= clips[-1][1] + 0.3:
+            clips[-1] = (clips[-1][0], max(clips[-1][1], b))
+        else:
+            clips.append((a, b))
+    return out, clips
+
+
 def listen(model, audio, language, on_progress, words="", on_partial=None):
     """Words with times: [(start, end, word)]. on_partial(words so far): called as it goes, so the
     page can show the lines while it still listens.
 
     (3.0) It listens to several pieces at once, on the graphics card too (3 to 5 times faster than one
-    after another, same words). If the card runs out of memory, it tries again with fewer at once."""
+    after another, same words). If the card runs out of memory, it tries again with fewer at once.
+    Then it checks its work: words where nobody talks are left out, and bits where someone talks but
+    nothing got written are listened to again, carefully, one at a time."""
     seconds = len(audio) / SAMPLE_RATE
-    common = dict(language=language or None, word_timestamps=True, vad_filter=True,
-                  vad_parameters={"min_silence_duration_ms": 500}, beam_size=5,
-                  language_detection_segments=4,  # find the language from more than the first 30 s
+    common = dict(language=language or None, word_timestamps=True, beam_size=5,
                   no_speech_threshold=0.6, log_prob_threshold=-1.0, compression_ratio_threshold=2.4,
                   hotwords=words.strip() or None)  # names and words it should know (spelled the way you want)
     from faster_whisper import BatchedInferencePipeline
 
+    global heard_language
     on_gpu = getattr(model, "on_gpu", False)
     sizes = (16, 8, 4, 1) if on_gpu else (8,)
     for n, batch in enumerate(sizes):
-        heard = []
+        heard, dropped = [], []
         try:
             if batch == 1:  # (one piece at a time, the old way: needs the least memory)
-                segments, _info = model.transcribe(audio, condition_on_previous_text=True,
+                segments, _info = model.transcribe(audio, condition_on_previous_text=True, vad_filter=True,
+                                                   vad_parameters={"min_silence_duration_ms": 500},
                                                    hallucination_silence_threshold=2.0, **common)
             else:
-                segments, _info = BatchedInferencePipeline(model=model).transcribe(audio, batch_size=batch, **common)
-            global heard_language
+                # (with times inside each piece: it skips less when lots is said, and the first
+                # word of a sentence starts where it's said, not where the piece starts)
+                segments, _info = BatchedInferencePipeline(model=model).transcribe(
+                    audio, batch_size=batch, vad_filter=True, vad_parameters={"min_silence_duration_ms": 500},
+                    without_timestamps=False, language_detection_segments=4, **common)
             heard_language = getattr(_info, "language", "") or language or ""
             on_progress(0)
+
+            def each(segment):
+                if on_partial:
+                    on_partial(sorted(w[:3] for w in heard))
+                if seconds:
+                    on_progress(min(95.0, segment.end * 95 / seconds))
+
             with _gentle():
-                for segment in segments:  # (it listens while this loop runs)
-                    for w in segment.words or []:
-                        if w.word.strip() and getattr(w, "probability", 1) >= 0.05:
-                            heard.append((w.start, w.end, w.word))
-                    if on_partial:
-                        on_partial(sorted(heard))
-                    if seconds:
-                        on_progress(min(99.0, segment.end * 100 / seconds))
+                _take(segments, heard, dropped, on_each=each)
             break
         except RuntimeError as e:
             if "out of memory" not in str(e).lower() or n == len(sizes) - 1:
                 raise
+    spans = _voice_spans(audio)
+    if spans is not None:
+        # Barely heard, or nowhere near a voice: most likely made up.
+        heard = [w for w in heard if w[3] >= 0.15 and (w[3] >= 0.6 or _near_voice(spans, w[0], w[1]))]
+        gaps, clips = _gaps(heard, spans, dropped)
+        if clips:
+            heard += _second_look(model, audio, clips, gaps, heard_language or language, words)
     heard.sort()
-    return heard
+    return [w[:3] for w in heard]
+
+
+def _second_look(model, audio, clips, gaps, language, words):
+    """Listens again to the bits nothing was written for, each on its own, the careful way (it tries
+    a few times if it isn't sure). Keeps only words it's fairly sure of, inside those bits."""
+    flat = [round(t, 3) for clip in clips for t in clip]
+    try:
+        with _gentle():
+            segments, _info = model.transcribe(
+                audio, language=language or None, word_timestamps=True, beam_size=5, vad_filter=False,
+                clip_timestamps=flat, condition_on_previous_text=False, no_speech_threshold=0.6,
+                log_prob_threshold=-1.0, compression_ratio_threshold=2.4, hotwords=words.strip() or None)
+            found, dropped = [], []
+            _take(segments, found, dropped, keep=lambda w: getattr(w, "probability", 1.0) >= 0.3)
+    except Exception:
+        return []
+    return [w for w in found if any(a - 0.2 <= (w[0] + w[1]) / 2 <= b + 0.2 for a, b in gaps)]
 
 
 class _gentle:
@@ -627,7 +726,7 @@ def make_subtitles(parts, target, model="quick", language="", style="normal", on
     where they go in the result (a single file is one part at 0; a Resolve timeline is many).
     on_progress(text, percent). Returns the number of subtitles written."""
     report = on_progress or (lambda text, percent: None)
-    whisper = get_ready(model, report, gpu)
+    whisper = get_ready(model, report, gpu, language)
     import numpy as np
 
     pieces, total = [], 0.0

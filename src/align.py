@@ -26,8 +26,9 @@ VOCAB = {"<pad>": 0, "<s>": 1, "</s>": 2, "<unk>": 3, "|": 4, "E": 5, "T": 6, "A
 BLANK = 0
 CHUNK_GAP = 1.2  # seconds of quiet that start a new piece to line up
 CHUNK_LONGEST = 15.0
-PAD = 0.35  # sound taken around each piece
-MOST_OFF = 1.0  # a word lined up further than this from Whisper's time is left where Whisper put it
+PAD = 0.5  # sound taken around each piece
+MOST_OFF = 0.6  # a word lined up further than this from Whisper's time is left where Whisper put it
+SURE_WORD = -2.5  # how clearly each letter of a word must be heard (log p) to move it
 
 _lock = threading.Lock()
 _session = None
@@ -186,18 +187,21 @@ def align(words, audio, progress=None):
             continue
         if not spans or sure < -2.5:  # (it couldn't really hear these words: keep Whisper's times)
             continue
-        found = {}
-        for (first, last), i in zip(spans, owner):
+        found, heard = {}, {}
+        for (first, last), i, token in zip(spans, owner, tokens):
             if i is None:
                 continue
             a, b = begin + first * step, begin + (last + 1) * step
+            heard.setdefault(i, []).append(float(logp[first:last + 1, token].max()))
             if i in found:
                 found[i][1] = b
             else:
                 found[i] = [a, b]
         for i, (a, b) in found.items():
             w = words[i]
-            if abs(a - w[0]) > MOST_OFF:
+            # (only words it clearly heard move: one it can't make out, like in crosstalk, keeps
+            # Whisper's time instead of being squeezed in somewhere wrong)
+            if abs(a - w[0]) > MOST_OFF or sum(heard[i]) / len(heard[i]) < SURE_WORD:
                 continue
             out[i] = (round(a, 3), round(max(b, a + 0.06), 3), *w[2:])
     # in order, never on top of each other

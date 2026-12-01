@@ -43,7 +43,7 @@ const RT_NOTES = {
     ? "Makes an editing file (DNxHR) that plays smoothly even on a slow PC. Files get about 10 times bigger."
     : "A steady frame rate, sound Resolve always reads, and every sound track (game, mic, Discord) kept separate.",
   subtitles: (o) => "Listens on your PC, nothing is uploaded. "
-    + `The first time it downloads the speech model (${o.model !== "best" ? "about 480 MB" : rtUsesGpu() ? "about 3 GB" : "about 1.6 GB"}`
+    + `The first time it downloads the speech model (${o.model !== "best" ? "about 480 MB" : rtUsesGpu() && o.language && !o.language.startsWith("en") ? "about 3 GB" : "about 1.6 GB"}`
     + (rtUsesGpu() ? ", plus NVIDIA's tools for your graphics card, about 1.3 GB)." : ")."),
   silence: (o) => o.cutAs === "video"
     ? "Makes a new video without the quiet parts."
