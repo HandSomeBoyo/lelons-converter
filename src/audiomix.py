@@ -278,7 +278,7 @@ class WindowsSound:
                     try:
                         url = sharepick.icon_png(info.hIcon)
                     finally:
-                        ctypes.windll.user32.DestroyIcon(info.hIcon)
+                        ctypes.windll.user32.DestroyIcon(wintypes.HICON(info.hIcon))
             except Exception:  # noqa: BLE001
                 url = ""
         self.icons[path] = url
