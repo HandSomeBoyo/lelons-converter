@@ -407,3 +407,53 @@ def mic_set(data):
             conn.ask("SetSourceFilterEnabled", {"sourceName": p["mic"], "filterName": name, "filterEnabled": True})
     settings.save(lv_mic=p)
     return mic_state()
+
+
+# ---------------------------------------------------------------- (3.7.0) Audio > OBS
+# Every sound source in OBS with its volume, mute, tracks and "hear it" (monitoring). Only OBS's own sound.
+
+_vols = {}  # input name -> (at, {"db", "mul", "tracks", "monitor"})
+
+
+def _details(conn, name):
+    got = _vols.get(name)
+    if got and time.time() - got[0] < 3:
+        return got[1]
+    vol = _try(conn, "GetInputVolume", {"inputName": name}) or {}
+    tracks = (_try(conn, "GetInputAudioTracks", {"inputName": name}) or {}).get("inputAudioTracks") or {}
+    mon = (_try(conn, "GetInputAudioMonitorType", {"inputName": name}) or {}).get("monitorType") or ""
+    d = {"db": vol.get("inputVolumeDb"), "mul": vol.get("inputVolumeMul"),
+         "tracks": [int(k) for k, on in sorted(tracks.items(), key=lambda kv: int(kv[0])) if on],
+         "monitor": mon != "OBS_MONITORING_TYPE_NONE" and bool(mon)}
+    _vols[name] = (time.time(), d)
+    return d
+
+
+def audio_state():
+    out = state()
+    conn = _conn
+    if conn and conn.alive:
+        for i in out["inputs"]:
+            i.update(_details(conn, i["name"]))
+    return out
+
+
+def audio_set(data):
+    conn = _need()
+    name = str(data.get("input") or "")
+    if not name:
+        raise Error("Which source?")
+    if "db" in data:
+        db = max(-100.0, min(26.0, float(data["db"])))
+        conn.ask("SetInputVolume", {"inputName": name, "inputVolumeDb": db})
+    if "muted" in data:
+        conn.ask("SetInputMute", {"inputName": name, "inputMuted": bool(data["muted"])})
+    if "track" in data:
+        t = int(data["track"])
+        if 1 <= t <= 6:
+            conn.ask("SetInputAudioTracks", {"inputName": name, "inputAudioTracks": {str(t): bool(data.get("on"))}})
+    if "monitor" in data:
+        conn.ask("SetInputAudioMonitorType", {"inputName": name, "monitorType":
+                 "OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT" if data["monitor"] else "OBS_MONITORING_TYPE_NONE"})
+    _vols.pop(name, None)
+    return audio_state()

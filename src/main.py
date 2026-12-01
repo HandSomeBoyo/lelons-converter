@@ -1756,6 +1756,10 @@ class Handler(BaseHTTPRequestHandler):
                                                         bool(data.get("delete")), bool(data.get("save")))}
             elif action == "preset-use":
                 result = {"prefs": audiomix.use_preset(str(data.get("id") or ""))}
+            elif action == "obs":  # Audio > OBS: only OBS's own sound sources
+                result = {"obs": obsctl.audio_state()}
+            elif action == "obs-set":
+                result = {"obs": obsctl.audio_set(data)}
             elif action == "popup":  # the volume pop-up by the clock: just the volumes
                 m = audiomix.backend.mixer()
                 hidden = set(audiomix.prefs()["hidden"])
@@ -1774,7 +1778,7 @@ class Handler(BaseHTTPRequestHandler):
                 result = {}
             else:
                 return self.send_json({"ok": False, "error": "Unknown action."})
-        except audiomix.Error as e:
+        except (audiomix.Error, obsctl.Error) as e:
             return self.send_json({"ok": False, "error": str(e)})
         except (TypeError, ValueError):
             return self.send_json({"ok": False, "error": "Something about that wasn't right. Try again."})

@@ -9971,6 +9971,28 @@ html.no-gpu .live-dot, html.no-gpu .watch-icon.live, html.no-gpu .rec-dot { anim
 .au-check i svg { width: 11px; height: 11px; opacity: 0; }
 .au-check input:checked + i { background: var(--accent); border-color: var(--accent); color: #1a1a1a; }
 .au-check input:checked + i svg { opacity: 1; }
+/* Audio > OBS */
+.au-row { display: grid; grid-template-columns: 170px 1fr 70px auto 34px 34px; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+.au-row:first-child { border-top: 0; }
+.au-row .au-mute { margin: 0; }
+.au-row-name b { font-weight: 600; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.au-row.muted .au-row-name b { color: var(--muted); }
+.au-row-fader { display: flex; flex-direction: column; gap: 6px; }
+.au-row-fader input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 16px; margin: 0; background: none; cursor: pointer; }
+.au-row-fader input[type=range]::-webkit-slider-runnable-track { height: 7px;
+  background: linear-gradient(to right, var(--accent) var(--v), var(--panel2) var(--v)); }
+.au-row.muted input[type=range]::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--line2, var(--line)) var(--v), var(--panel2) var(--v)); }
+.au-row-fader input[type=range]::-webkit-slider-thumb { width: 16px; height: 16px; border-radius: 50%; margin-top: -4.5px; }
+.au-hlv { display: block; height: 4px; border-radius: 4px; background: var(--panel2); overflow: hidden; }
+.au-hlv > i { display: block; height: 100%; width: 0; border-radius: 4px; background: linear-gradient(to right, var(--green) 0 70%, var(--accent) 86%, var(--red));
+  background-size: 400px 100%; transition: width .1s linear; }
+.au-hlv.big { height: 8px; flex: 1; }
+.au-tracks { display: flex; gap: 3px; }
+.au-tracks button { width: 24px; height: 24px; border-radius: 7px; border: 0; background: var(--panel2); color: var(--muted); font: 600 11.5px var(--head); cursor: pointer; }
+.au-tracks button.on { background: rgba(var(--accent-rgb), .18); color: var(--accent); }
+.au-note { color: var(--accent); font-size: 13px; margin-top: 10px; min-height: 18px; }
+.au-mute.ear.on { background: rgba(var(--accent-rgb), .16); color: var(--accent); }
+@container page (max-width: 760px) { .au-row { grid-template-columns: 1fr 60px 34px 34px; } .au-row-fader { grid-column: 1 / -1; grid-row: 2; } .au-tracks { display: none; } }
 /* (3.8.0) one board, like Voicemeeter: inputs | apps | outputs */
 .au-board { display: flex; gap: 6px; align-items: stretch; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
 .au-grp { display: flex; flex-direction: column; gap: 10px; min-width: 0; flex: none; }

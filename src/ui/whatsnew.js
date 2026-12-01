@@ -8,7 +8,7 @@ const CHANGES = [
     "Hide anything you don't need with the little x, and bring it back with the + at the end of its row.",
     "Make your own presets: + New preset saves how everything sounds right now. Rename, update or delete them with Edit.",
     "Shortcuts: give any mic, app, speaker or preset a key, like Ctrl+Shift+M to mute your mic. They work in games too.",
-    "The OBS, Mic and Smart rules tabs are gone to keep Audio simple.",
+    "The Mic and Smart rules tabs are gone to keep Audio simple. Audio > OBS stays, just for OBS's own sound sources.",
   ] },
   { version: "3.7.0", items: [
     "New Audio page in the side bar. The Mixer has a volume and a mute for every app, with level meters, and presets like Gaming and Just chatting that set everything in one click.",

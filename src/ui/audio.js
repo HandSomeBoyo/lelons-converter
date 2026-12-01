@@ -1,10 +1,10 @@
 // (3.7.0) The Audio page (side bar > Audio). (3.8.0) Mixer: one board like Voicemeeter, with your mics
 // (inputs), your apps, and your speakers/headphones (outputs), each with a volume, mute and a shortcut; hide any
-// of them and add them back; move an app to another output (A, B...); your own presets. Devices: pick what you
-// hear on and talk with. The volume pop-up by the clock is audio-popup.js. See audiomix.py.
+// of them and add them back; move an app to another output (A, B...); your own presets. OBS: only OBS's sound
+// sources (see obsctl.py). Devices: pick what you hear on and talk with. The volume pop-up by the clock is audio-popup.js. See audiomix.py.
 // Uses $, api() from app.js, callToast() from callplus.js, lvVk(), lvKeyLabel(), lvSendHotkeys() from livecon.js.
 
-const AU = { page: null, dev: null, tab: "", timer: 0, meter: 0, drag: "", catching: false, sig: {} };
+const AU = { page: null, obs: null, dev: null, tab: "", timer: 0, meter: 0, drag: "", catching: false, sig: {} };
 const auIcon = (p, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const AU_I = {
   on: auIcon('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" stroke="none"/><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18.5 7a7 7 0 0 1 0 10"/>'),
@@ -30,6 +30,7 @@ const auPct = (v) => Math.round((v || 0) * 100);
 const auMeter = (lv) => (lv > 0 ? Math.max(0, Math.min(100, (1 + Math.log10(lv) / 3) * 100)) : 0);
 const AU_TITLES = {
   audio: ["Audio.", "Your mics, your apps and your speakers, all in one place."],
+  auobs: ["Audio.", "What your viewers hear, straight from OBS."],
   audev: ["Audio.", "Pick what you hear on and talk with, and swap with one key."],
 };
 const AU_KIND = { music: "Music", browser: "Browser", call: "Calls", game: "Game", system: "Windows" };
@@ -54,12 +55,12 @@ function audioTabChanged(tab) {
   clearInterval(AU.timer);
   clearInterval(AU.meter);
   const was = AU.tab;
-  AU.tab = ["audio", "audev"].includes(tab) ? tab : "";
+  AU.tab = ["audio", "auobs", "audev"].includes(tab) ? tab : "";
   auClosePop();
   if (was === "audio" && AU.tab !== "audio") api("/api/audio-levels-stop", {}).catch(() => {});  // (lets the mics go)
   if (!AU.tab) return;
   auShell(tab);
-  const load = { audio: auLoadMixer, audev: auLoadDevices }[tab];
+  const load = { audio: auLoadMixer, auobs: auLoadObs, audev: auLoadDevices }[tab];
   load();
   AU.timer = setInterval(() => { if (!document.hidden && !AU.drag && !$("auPop")) load(); }, tab === "audev" ? 4000 : 2000);
   if (tab === "audio") AU.meter = setInterval(auMeters, 120);
@@ -375,6 +376,79 @@ document.addEventListener("click", async (e) => {
   }
 });
 
+// ---------------------------------------------------------------- OBS
+
+async function auLoadObs() {
+  const res = await api("/api/audio-obs", {}).catch(() => null);
+  if (!res || !res.ok) return;
+  AU.obs = res.obs;
+  auDrawObs();
+}
+
+const auDb = (db) => (db == null ? "" : db <= -99 ? "-inf" : (db > 0 ? "+" : "") + db.toFixed(1) + " dB");
+// The slider goes from -60 dB to +10 dB (like OBS's own, but with room to make a quiet source louder).
+const auDbToSlider = (db) => Math.round(((Math.max(-60, Math.min(10, db == null ? 0 : db)) + 60) / 70) * 1000);
+const auSliderToDb = (v) => (v <= 0 ? -100 : (v / 1000) * 70 - 60);
+
+function auNotConnected(o) {
+  return `<div class="au-empty"><b>VaultHub isn't talking to OBS.</b><br>${auEsc((o && o.error) || "Open OBS. VaultHub connects by itself.")}<br><small>OBS: Tools > WebSocket Server Settings > Enable. The port and password are in Live > Console > Set up.</small></div>`;
+}
+
+function auDrawObs() {
+  const body = $("auobsBody"), o = AU.obs;
+  if (!body) return;
+  if (!o || !o.connected) {
+    const html = auNotConnected(o);
+    if (AU.sig.obs !== html) { AU.sig.obs = html; body.innerHTML = html; }
+    return;
+  }
+  const clip = o.inputs.some((i) => i.level >= 0.99);
+  const sig = JSON.stringify(o.inputs.map((i) => [i.name, i.muted, i.tracks, i.monitor, AU.drag === "obs:" + i.name ? 0 : i.db]));
+  if (AU.sig.obs !== sig) {
+    AU.sig.obs = sig;
+    body.innerHTML = `<div class="au-card au-obs">${o.inputs.length ? o.inputs.map((i) => `<div class="au-row${i.muted ? " muted" : ""}" data-input="${auEsc(i.name)}">
+        <div class="au-row-name"><b>${auEsc(i.name)}</b><small>${i.tracks && i.tracks.length ? "Tracks " + i.tracks.join(" ") : "No tracks"}</small></div>
+        <div class="au-row-fader"><input type="range" min="0" max="1000" value="${auDbToSlider(i.db)}" style="--v:${auDbToSlider(i.db) / 10}%" aria-label="${auEsc(i.name)} volume"><i class="au-hlv"><i></i></i></div>
+        <span class="au-val">${i.muted ? "Muted" : auDb(i.db)}</span>
+        <div class="au-tracks" title="Which tracks it's on (your stream usually uses track 1)">${[1, 2, 3, 4, 5, 6].map((n) => `<button type="button" class="${(i.tracks || []).includes(n) ? "on" : ""}" data-track="${n}">${n}</button>`).join("")}</div>
+        <button type="button" class="au-mute ear${i.monitor ? " on" : ""}" data-monitor="1" title="${i.monitor ? "You hear it too (monitoring is on)" : "Hear it in your headphones too"}">${AU_I.ear}</button>
+        <button type="button" class="au-mute${i.muted ? " on" : ""}" data-obsmute="1" title="${i.muted ? "Unmute in OBS" : "Mute in OBS"}">${i.muted ? AU_I.off : AU_I.on}</button>
+      </div>`).join("") : `<div class="au-empty small">OBS has no sound sources yet.</div>`}</div>
+      <div class="au-note" id="auObsNote"></div>`;
+  }
+  o.inputs.forEach((i) => {
+    const row = body.querySelector(`.au-row[data-input="${CSS.escape(i.name)}"] .au-hlv > i`);
+    if (row) row.style.width = (i.muted ? 0 : auMeter(i.level)) + "%";
+  });
+  const note = $("auObsNote");
+  if (note) note.textContent = clip ? "Something is clipping (too loud): turn it down a little." : "";
+}
+
+document.addEventListener("input", (e) => {
+  const range = e.target.closest && e.target.closest("#auobsBody .au-row input[type=range]");
+  if (!range) return;
+  const row = range.closest(".au-row"), name = row.dataset.input, db = auSliderToDb(+range.value);
+  AU.drag = "obs:" + name;
+  range.style.setProperty("--v", +range.value / 10 + "%");
+  row.querySelector(".au-val").textContent = row.classList.contains("muted") ? "Muted" : auDb(db);
+  clearTimeout(auSendTimer);
+  auSendTimer = setTimeout(() => api("/api/audio-obs-set", { input: name, db }).catch(() => {}), 50);
+});
+document.addEventListener("change", (e) => {
+  if (e.target.closest && e.target.closest("#auobsBody .au-row input[type=range]")) setTimeout(() => { AU.drag = ""; }, 800);
+});
+document.addEventListener("click", async (e) => {
+  const t = e.target.closest && e.target.closest("#auobsBody .au-row button");
+  if (!t) return;
+  const row = t.closest(".au-row"), name = row.dataset.input, i = AU.obs.inputs.find((x) => x.name === name);
+  if (!i) return;
+  const body = t.dataset.track ? { input: name, track: +t.dataset.track, on: !t.classList.contains("on") }
+    : t.dataset.monitor ? { input: name, monitor: !i.monitor } : { input: name, muted: !i.muted };
+  const res = await api("/api/audio-obs-set", body).catch(() => null);
+  if (res && !res.ok && typeof callToast === "function") callToast(res.error);
+  if (res && res.ok) { AU.obs = res.obs; AU.sig.obs = ""; auDrawObs(); }
+});
+
 // ---------------------------------------------------------------- Devices
 
 async function auLoadDevices() {
@@ -468,5 +542,5 @@ document.addEventListener("change", async (e) => {
 if ((loadPref("auSwapKey") || {}).vk || auKeyList().length) setTimeout(() => { if (typeof lvSendHotkeys === "function") lvSendHotkeys(); }, 1500);
 {
   const t = loadPref("tab");
-  if (["audio", "audev"].includes(t) && $(t + "Tab") && !$(t + "Tab").hidden) audioTabChanged(t);
+  if (["audio", "auobs", "audev"].includes(t) && $(t + "Tab") && !$(t + "Tab").hidden) audioTabChanged(t);
 }
