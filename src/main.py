@@ -1715,13 +1715,24 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if action == "page":
                 result = audiomix.page()
-            elif action == "levels":
-                levels, master = audiomix.backend.levels()
-                result = {"levels": {k: round(v, 3) for k, v in levels.items()}, "master": round(master, 3)}
+            elif action == "levels":  # the meters (mics: the ones shown, kept open so Windows measures them)
+                lv = audiomix.backend.levels([str(m) for m in (data.get("mics") or [])][:8])
+                result = {k: {a: round(v, 3) for a, v in d.items()} for k, d in lv.items()}
+            elif action == "levels-stop":
+                audiomix.backend.capture_levels([])
+                result = {}
             elif action == "app":
                 audiomix.backend.set_app(str(data.get("key") or ""), data.get("volume"), data.get("muted"))
-                audiomix.rules.forget_app(str(data.get("key") or ""))
                 result = {}
+            elif action == "dev":  # (3.8.0) a speaker's, headphone's or mic's own volume and mute
+                audiomix.backend.set_device(str(data.get("id") or ""), data.get("volume"), data.get("muted"))
+                result = {}
+            elif action == "route":  # (3.8.0) play an app on another output (A, B...)
+                audiomix.backend.set_app_device(str(data.get("key") or ""), str(data.get("id") or ""))
+                result = {}
+            elif action == "toggle":  # (3.8.0) a shortcut: mute / unmute one strip
+                name, muted = audiomix.toggle(str(data.get("target") or ""))
+                result = {"name": name, "muted": muted}
             elif action == "master":
                 audiomix.backend.set_master(data.get("volume"), data.get("muted"))
                 result = {}
@@ -1738,22 +1749,14 @@ class Handler(BaseHTTPRequestHandler):
                 p = audiomix.set_prefs(data)
                 appwindow.set_tray_keep(p["popup"])
                 result = {"prefs": p}
-            elif action == "preset-save":
-                result = {"prefs": audiomix.save_preset(str(data.get("id") or ""))}
+            elif action == "preset-new":  # (3.8.0) your own presets
+                result = {"prefs": audiomix.new_preset(str(data.get("name") or ""), str(data.get("icon") or ""))}
+            elif action == "preset-edit":
+                result = {"prefs": audiomix.edit_preset(str(data.get("id") or ""), data.get("name"), data.get("icon"),
+                                                        bool(data.get("delete")), bool(data.get("save")))}
             elif action == "preset-use":
                 result = {"prefs": audiomix.use_preset(str(data.get("id") or ""))}
-            elif action == "obs":
-                result = {"obs": obsctl.audio_state()}
-            elif action == "obs-set":
-                result = {"obs": obsctl.audio_set(data)}
-            elif action == "mic":
-                obsctl.state()  # (connects if it isn't yet)
-                result = {"mic": obsctl.micpage_state()}
-            elif action == "mic-set":
-                if "filter" not in data and any(k in data for k in ("on", "mic", "room", "voice")):
-                    obsctl.mic_set(data)
-                result = {"mic": obsctl.micpage_set(data) if any(k in data for k in ("filter", "eq", "monitor")) else obsctl.micpage_state()}
-            elif action == "popup":  # the pop-up by the clock: just the volumes
+            elif action == "popup":  # the volume pop-up by the clock: just the volumes
                 m = audiomix.backend.mixer()
                 hidden = set(audiomix.prefs()["hidden"])
                 m["apps"] = [a for a in m["apps"] if a["key"] not in hidden]
@@ -1771,7 +1774,7 @@ class Handler(BaseHTTPRequestHandler):
                 result = {}
             else:
                 return self.send_json({"ok": False, "error": "Unknown action."})
-        except (audiomix.Error, obsctl.Error) as e:
+        except audiomix.Error as e:
             return self.send_json({"ok": False, "error": str(e)})
         except (TypeError, ValueError):
             return self.send_json({"ok": False, "error": "Something about that wasn't right. Try again."})
@@ -3062,7 +3065,7 @@ _obs_live = [0.0, False]
 
 
 def obs_live():
-    """(3.7.0, smart rules) Are you streaming? (OBS, asked at most every 10 s.)"""
+    """(3.7.0) Are you streaming? (OBS, asked at most every 10 s, for "warn me if my mic goes quiet".)"""
     if time.time() - _obs_live[0] > 10:
         _obs_live[0] = time.time()
         try:
@@ -3073,7 +3076,7 @@ def obs_live():
 
 
 def start_audio(port):
-    """(3.7.0) The Audio page: its volume pop-up by the clock, and the smart rules."""
+    """(3.7.0) The Audio page: its volume pop-up by the clock, and the Devices tab's two switches."""
     import audiomix
     url = f"http://127.0.0.1:{port}/audio-popup.html"
     folder = os.path.join(settings.DATA_DIR, "webview")
@@ -3082,13 +3085,6 @@ def start_audio(port):
     rules = audiomix.rules
     rules.toast = lambda title, text: appwindow.toast(title, text, key="audio")
     rules.live_now = obs_live
-
-    def obs_mute(keys, muted):
-        names = []
-        for k in keys:
-            names += [os.path.splitext(os.path.basename(k))[0], audiomix.nice_name(k)]
-        return obsctl.mute_apps(names, muted)
-    rules.obs_mute = obs_mute
     rules.wake()
 
 

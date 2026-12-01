@@ -2,6 +2,14 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.8.0", items: [
+    "The Audio mixer is now one board: your mics, your apps and your speakers or headphones side by side, each with a volume, a mute and a level meter.",
+    "Pick where each app plays with the A and B buttons, like the game on your headphones and music on your speakers.",
+    "Hide anything you don't need with the little x, and bring it back with the + at the end of its row.",
+    "Make your own presets: + New preset saves how everything sounds right now. Rename, update or delete them with Edit.",
+    "Shortcuts: give any mic, app, speaker or preset a key, like Ctrl+Shift+M to mute your mic. They work in games too.",
+    "The OBS, Mic and Smart rules tabs are gone to keep Audio simple.",
+  ] },
   { version: "3.7.0", items: [
     "New Audio page in the side bar. The Mixer has a volume and a mute for every app, with level meters, and presets like Gaming and Just chatting that set everything in one click.",
     "Volume pop-up by the clock: turn it on in Audio and click VaultHub's icon by the clock for a slider for each app, like EarTrumpet. VaultHub can start with Windows for it.",

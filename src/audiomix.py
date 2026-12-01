@@ -1,5 +1,6 @@
 """(3.7.0) The Audio page: a volume for every app (like Windows' own volume mixer, or EarTrumpet), your
-sound devices, presets, and smart rules that change your sound for you (lower the music when you talk...).
+sound devices and your presets. (3.8.0) One board, like Voicemeeter: your mics (inputs), your apps, and your
+speakers/headphones (outputs), each with a volume and mute; an app can be moved to another output (A/B).
 
 Talks to Windows' sound system (Core Audio: the device enumerator, audio sessions, endpoint volume) directly
 through ctypes, like loopback.py: nothing extra to install. Everything here is Windows only; elsewhere the
@@ -48,6 +49,12 @@ SE_COUNT, SE_GET = 3, 4  # IAudioSessionEnumerator
 SC_STATE, SC_PID, SC_SYSTEM = 3, 14, 15  # IAudioSessionControl(2)
 SV_SET, SV_GET, SV_SET_MUTE, SV_GET_MUTE = 3, 4, 5, 6  # ISimpleAudioVolume
 PC_SET_DEFAULT = 13  # IPolicyConfig.SetDefaultEndpoint
+# (3.8.0) Which output one app plays on: Windows' own "App volume and device preferences" (Settings > Sound >
+# Volume mixer) uses this. Not documented either; EarTrumpet uses it the same way. Its id changed in Windows 10 21H2.
+POLICY_FACTORY = "Windows.Media.Internal.AudioPolicyConfig"
+IID_POLICY_FACTORY = ("{AB3D4648-E242-459F-B02F-541C70306324}", "{2A59116D-6C4F-45E0-A74F-707E3FEF9258}")
+PF_SET_APP_DEVICE = 25  # IAudioPolicyConfigFactory.SetPersistedDefaultAudioEndpoint (6 IInspectable + 19 before it)
+RENDER_INTERFACE = "{e6327cad-dcec-4949-ae8a-991e976a79d2}"  # DEVINTERFACE_AUDIO_RENDER
 
 PKEY_FRIENDLY = ("{A45C254E-DF1C-4EFD-8020-67D146A850E0}", 14)  # "Headphones (BEACN Mic)"
 PKEY_DESC = ("{A45C254E-DF1C-4EFD-8020-67D146A850E0}", 2)  # "Headphones"
@@ -114,8 +121,10 @@ class WindowsSound:
         self.lock = threading.RLock()
         self.names = {}  # exe path -> its friendly name ("Discord")
         self.icons = {}  # exe path -> PNG data URL
-        self.cache = None  # (made at, default device id, {key: app}) for the meters in between full looks
+        self.cache = None  # (made at, [(key, meter)], [(device id, meter)]) for the meters in between full looks
         self.capture_meter = None  # (device id, meter, audio client kept open so the meter moves)
+        self.captures = {}  # (3.8.0) mic id -> (meter, audio client): the board's mic meters
+        self.policy = None  # (3.8.0) the app-device factory (False: this Windows has none)
 
     # -- helpers
 
@@ -324,78 +333,225 @@ class WindowsSound:
             return 0.0
         return float(v.value)
 
-    # -- what the page and the rules use
+    def _list(self, enum, flow):
+        """Every device that's on (plugged in and turned on) for this flow."""
+        coll = _Com()
+        out = []
+        if call(enum.p, ENUM_ENDPOINTS, flow, ACTIVE, byref(coll.p), argtypes=(ctypes.c_int, wintypes.DWORD, POINTER(c_void_p))) >= 0:
+            n = wintypes.UINT()
+            call(coll.p, COUNT, byref(n), argtypes=(POINTER(wintypes.UINT),))
+            for i in range(n.value):
+                dev = _Com()
+                if call(coll.p, ITEM, i, byref(dev.p), argtypes=(wintypes.UINT, POINTER(c_void_p))) >= 0:
+                    out.append(dev)
+        return out
 
-    def mixer(self):
-        """{"device": {...}, "master": {volume, muted, level}, "apps": [{key, name, icon, volume, muted, level}]}"""
+    def _get(self, enum, device_id):
+        dev = _Com()
+        if call(enum.p, GET_DEVICE, device_id, byref(dev.p), argtypes=(ctypes.c_wchar_p, POINTER(c_void_p))) < 0:
+            raise Error("That sound device isn't plugged in.")
+        return dev
+
+    # -- what the page uses
+
+    def board(self):
+        """(3.8.0) {"outputs": [...], "inputs": [...], "apps": [...]}: every device with its volume, mute and
+        level, and every app on any output: {key, name, icon, volume, muted, level, own, dev (the output it's on)}."""
         with self.lock:
             self._start()
             enum = self._enum()
-            dev = self._default(enum, RENDER)
-            if not dev:
-                return {"device": None, "master": None, "apps": []}
-            info = self._device_info(dev)
-            ep = self._activate(dev, IID_ENDPOINT_VOLUME)
-            mv, mm = c_float(), wintypes.BOOL()
-            call(ep.p, EP_GET_SCALAR, byref(mv), argtypes=(POINTER(c_float),))
-            call(ep.p, EP_GET_MUTE, byref(mm), argtypes=(POINTER(wintypes.BOOL),))
-            meter = self._activate(dev, IID_METER)
-            apps = {}
-            sessions = self._sessions(dev)
-            for key, path, pid, ctl2, vol, mtr in sessions:
-                v, m = c_float(), wintypes.BOOL()
-                call(vol.p, SV_GET, byref(v), argtypes=(POINTER(c_float),))
-                call(vol.p, SV_GET_MUTE, byref(m), argtypes=(POINTER(wintypes.BOOL),))
-                a = apps.get(key)
-                if not a:
-                    a = apps[key] = {"key": key, "name": "System sounds" if key == "system" else self._friendly(path),
-                                     "icon": "" if key == "system" else self._icon(path), "volume": float(v.value),
-                                     "muted": bool(m.value), "level": 0.0, "own": pid == os.getpid() or _is_ours(path)}
-                a["level"] = max(a["level"], self._peak(mtr))
-            self.cache = (time.time(), info["id"], sessions, meter)
-            return {"device": info, "master": {"volume": float(mv.value), "muted": bool(mm.value), "level": self._peak(meter)},
+            outs, ins, apps, app_meters, dev_meters = [], [], {}, [], []
+            for flow, items in ((RENDER, outs), (CAPTURE, ins)):
+                default = self._default(enum, flow)
+                default_id = self._id(default) if default else ""
+                for dev in self._list(enum, flow):
+                    info = self._device_info(dev)
+                    info["default"] = info["id"] == default_id
+                    v, m = c_float(), wintypes.BOOL()
+                    try:
+                        ep = self._activate(dev, IID_ENDPOINT_VOLUME)
+                        call(ep.p, EP_GET_SCALAR, byref(v), argtypes=(POINTER(c_float),))
+                        call(ep.p, EP_GET_MUTE, byref(m), argtypes=(POINTER(wintypes.BOOL),))
+                        meter = self._activate(dev, IID_METER)
+                    except Error:
+                        continue
+                    info.update(volume=float(v.value), muted=bool(m.value), level=self._peak(meter))
+                    items.append(info)
+                    dev_meters.append((info["id"], meter))
+                    if flow != RENDER:
+                        continue
+                    try:
+                        sessions = self._sessions(dev)
+                    except Error:
+                        sessions = []
+                    for key, path, pid, ctl2, vol, mtr in sessions:
+                        sv, sm = c_float(), wintypes.BOOL()
+                        call(vol.p, SV_GET, byref(sv), argtypes=(POINTER(c_float),))
+                        call(vol.p, SV_GET_MUTE, byref(sm), argtypes=(POINTER(wintypes.BOOL),))
+                        st = ctypes.c_int()
+                        call(ctl2.p, SC_STATE, byref(st), argtypes=(POINTER(ctypes.c_int),))
+                        active = st.value == 1
+                        a = apps.get(key)
+                        if not a:
+                            a = apps[key] = {"key": key, "name": "System sounds" if key == "system" else self._friendly(path),
+                                             "icon": "" if key == "system" else self._icon(path), "volume": float(sv.value),
+                                             "muted": bool(sm.value), "level": 0.0, "own": pid == os.getpid() or _is_ours(path),
+                                             "dev": info["id"], "pids": [], "_rank": -1}
+                        rank = (2 if active else 0) + (1 if info["default"] else 0)
+                        if rank > a["_rank"]:  # (the output it's playing on now: an active session wins)
+                            a.update(_rank=rank, dev=info["id"], volume=float(sv.value), muted=bool(sm.value))
+                        if pid and pid not in a["pids"]:
+                            a["pids"].append(pid)
+                        a["level"] = max(a["level"], self._peak(mtr))
+                        app_meters.append((key, mtr))
+            for a in apps.values():
+                a.pop("_rank", None)
+            self.cache = (time.time(), app_meters, dev_meters)
+            return {"outputs": outs, "inputs": ins,
                     "apps": sorted(apps.values(), key=lambda a: (a["key"] == "system", a["name"].lower()))}
 
-    def levels(self):
-        """{key: level} and the main level, fast (the apps found in the last full look, at most 2 s ago)."""
+    def mixer(self):
+        """The volume pop-up's view: the output in use, its volume, and every app."""
+        b = self.board()
+        dev = next((d for d in b["outputs"] if d["default"]), None)
+        if not dev:
+            return {"device": None, "master": None, "apps": b["apps"]}
+        return {"device": {k: dev[k] for k in ("id", "name", "detail", "full")},
+                "master": {"volume": dev["volume"], "muted": dev["muted"], "level": dev["level"]}, "apps": b["apps"]}
+
+    def levels(self, mics=()):
+        """{"apps": {key: level}, "devs": {device id: level}}, fast (what the last full look found, at most 2 s
+        ago). mics: the mic ids shown, which are kept open so Windows measures them."""
         with self.lock:
             if not self.cache or time.time() - self.cache[0] > 2:
-                m = self.mixer()
-                return {a["key"]: a["level"] for a in m["apps"]}, (m["master"] or {}).get("level", 0.0)
+                self.board()
             self._start()
+            apps, devs = {}, {}
+            for key, mtr in self.cache[1]:
+                apps[key] = max(apps.get(key, 0.0), self._peak(mtr))
+            for dev_id, mtr in self.cache[2]:
+                devs[dev_id] = self._peak(mtr)
+            devs.update(self.capture_levels(mics))
+            return {"apps": apps, "devs": devs}
+
+    def capture_levels(self, ids):
+        """How loud each of these mics is, 0..1. Opens them (and closes the ones not asked for any more)."""
+        with self.lock:
+            ids = [i for i in ids if i]
+            for gone in [i for i in self.captures if i not in ids]:
+                self.captures.pop(gone, None)
+            if not ids:
+                return {}
+            self._start()
+            enum = self._enum()
             out = {}
-            for key, _p, _pid, _c, _v, mtr in self.cache[2]:
-                out[key] = max(out.get(key, 0.0), self._peak(mtr))
-            return out, self._peak(self.cache[3])
+            for dev_id in ids:
+                if dev_id not in self.captures:
+                    try:
+                        dev = self._get(enum, dev_id)
+                        self.captures[dev_id] = self._open_capture(dev)
+                    except Error:
+                        continue
+                out[dev_id] = self._peak(self.captures[dev_id][0])
+            return out
+
+    def _open_capture(self, dev):
+        """A mic's meter, with the mic opened, because Windows only measures a mic something listens to."""
+        meter = self._activate(dev, IID_METER)
+        client = None
+        try:
+            import loopback
+            client = self._activate(dev, IID_AUDIO_CLIENT)
+            fmt = ctypes.POINTER(loopback.WAVEFORMATEX)()
+            if call(client.p, loopback.GET_MIX_FORMAT, byref(fmt), argtypes=(POINTER(POINTER(loopback.WAVEFORMATEX)),)) >= 0:
+                call(client.p, loopback.INITIALIZE, 0, 0, ctypes.c_uint64(2_000_000), ctypes.c_uint64(0), fmt, None,
+                     argtypes=(ctypes.c_int, ctypes.c_uint32, ctypes.c_uint64, ctypes.c_uint64, POINTER(loopback.WAVEFORMATEX), c_void_p))
+                call(client.p, loopback.START)
+                ctypes.windll.ole32.CoTaskMemFree(fmt)
+        except Exception:  # noqa: BLE001 (the meter can still work when another app has the mic open)
+            client = None
+        return (meter, client)
 
     def set_app(self, key, volume=None, muted=None):
+        """An app's volume and mute, on every output it has sound on."""
         with self.lock:
             self._start()
-            dev = self._default(self._enum(), RENDER)
-            if not dev:
-                raise Error("No speakers or headphones are on.")
+            enum = self._enum()
             hit = False
-            for k, _p, _pid, _c, vol, _m in self._sessions(dev):
-                if k != key:
+            for dev in self._list(enum, RENDER):
+                try:
+                    sessions = self._sessions(dev)
+                except Error:
                     continue
-                hit = True
-                if volume is not None:
-                    call(vol.p, SV_SET, c_float(max(0.0, min(1.0, float(volume)))), None, argtypes=(c_float, c_void_p))
-                if muted is not None:
-                    call(vol.p, SV_SET_MUTE, bool(muted), None, argtypes=(wintypes.BOOL, c_void_p))
+                for k, _p, _pid, _c, vol, _m in sessions:
+                    if k != key:
+                        continue
+                    hit = True
+                    if volume is not None:
+                        call(vol.p, SV_SET, c_float(max(0.0, min(1.0, float(volume)))), None, argtypes=(c_float, c_void_p))
+                    if muted is not None:
+                        call(vol.p, SV_SET_MUTE, bool(muted), None, argtypes=(wintypes.BOOL, c_void_p))
             return hit
 
-    def set_master(self, volume=None, muted=None):
+    def set_device(self, device_id, volume=None, muted=None):
+        """(3.8.0) A speaker's, headphone's or mic's own volume and mute (what Windows' sound settings show)."""
         with self.lock:
             self._start()
-            dev = self._default(self._enum(), RENDER)
-            if not dev:
-                raise Error("No speakers or headphones are on.")
-            ep = self._activate(dev, IID_ENDPOINT_VOLUME)
+            ep = self._activate(self._get(self._enum(), device_id), IID_ENDPOINT_VOLUME)
             if volume is not None:
                 call(ep.p, EP_SET_SCALAR, c_float(max(0.0, min(1.0, float(volume)))), None, argtypes=(c_float, c_void_p))
             if muted is not None:
                 call(ep.p, EP_SET_MUTE, bool(muted), None, argtypes=(wintypes.BOOL, c_void_p))
+
+    def set_master(self, volume=None, muted=None):
+        """The output in use (the pop-up's main volume)."""
+        dev_id = self.default_id(RENDER)
+        if not dev_id:
+            raise Error("No speakers or headphones are on.")
+        self.set_device(dev_id, volume, muted)
+
+    def _factory(self):
+        if self.policy is None:
+            self.policy = False
+            combase = ctypes.windll.combase
+            combase.WindowsCreateString.argtypes = (ctypes.c_wchar_p, ctypes.c_uint32, POINTER(c_void_p))
+            combase.WindowsDeleteString.argtypes = (c_void_p,)
+            combase.RoGetActivationFactory.argtypes = (c_void_p, POINTER(GUID), POINTER(c_void_p))
+            name = c_void_p()
+            if combase.WindowsCreateString(POLICY_FACTORY, len(POLICY_FACTORY), byref(name)) >= 0:
+                for iid in IID_POLICY_FACTORY:
+                    f = _Com()
+                    if combase.RoGetActivationFactory(name, byref(GUID(iid)), byref(f.p)) >= 0 and f.p:
+                        self.policy = f
+                        break
+                combase.WindowsDeleteString(name)
+        return self.policy or None
+
+    def set_app_device(self, key, device_id):
+        """(3.8.0) Play an app on this output ("" or the output in use: follow Windows again). Windows
+        remembers it for that app, like its own "App volume and device preferences"."""
+        with self.lock:
+            self._start()
+            f = self._factory()
+            if not f:
+                raise Error("This Windows can't move one app to another device (Windows 10 from 2018 or newer can).")
+            pids = next((a["pids"] for a in self.board()["apps"] if a["key"] == key), [])
+            if not pids:
+                raise Error("That app isn't playing anything right now.")
+            combase = ctypes.windll.combase
+            text = c_void_p()
+            if device_id and device_id != self.default_id(RENDER):
+                full = "\\\\?\\SWD#MMDEVAPI#" + device_id + "#" + RENDER_INTERFACE
+                _hr(combase.WindowsCreateString(full, len(full), byref(text)), "Couldn't move the app")
+            try:
+                for pid in pids:
+                    for role in (CONSOLE, MULTIMEDIA):
+                        _hr(call(f.p, PF_SET_APP_DEVICE, pid, RENDER, role, text,
+                                 argtypes=(ctypes.c_uint32, ctypes.c_int, ctypes.c_int, c_void_p)), "Windows wouldn't move the app")
+            finally:
+                if text:
+                    combase.WindowsDeleteString(text)
+            self.cache = None
 
     def devices(self):
         """{"out": [...], "in": [...]}, each {id, name, detail, default}."""
@@ -406,17 +562,11 @@ class WindowsSound:
             for flow, name in ((RENDER, "out"), (CAPTURE, "in")):
                 default = self._default(enum, flow)
                 default_id = self._id(default) if default else ""
-                coll = _Com()
                 items = []
-                if call(enum.p, ENUM_ENDPOINTS, flow, ACTIVE, byref(coll.p), argtypes=(ctypes.c_int, wintypes.DWORD, POINTER(c_void_p))) >= 0:
-                    n = wintypes.UINT()
-                    call(coll.p, COUNT, byref(n), argtypes=(POINTER(wintypes.UINT),))
-                    for i in range(n.value):
-                        dev = _Com()
-                        if call(coll.p, ITEM, i, byref(dev.p), argtypes=(wintypes.UINT, POINTER(c_void_p))) >= 0:
-                            info = self._device_info(dev)
-                            info["default"] = info["id"] == default_id
-                            items.append(info)
+                for dev in self._list(enum, flow):
+                    info = self._device_info(dev)
+                    info["default"] = info["id"] == default_id
+                    items.append(info)
                 out[name] = items
             return out
 
@@ -437,31 +587,16 @@ class WindowsSound:
             self.cache = None
 
     def mic_level(self):
-        """How loud your mic (Windows' default one) is right now, 0..1. Keeps the mic open while it's asked,
-        because Windows only measures a mic something is listening to."""
+        """How loud your mic (Windows' default one) is right now, 0..1 (the "mic went quiet" warning)."""
         with self.lock:
             self._start()
-            enum = self._enum()
-            dev = self._default(enum, CAPTURE)
+            dev = self._default(self._enum(), CAPTURE)
             if not dev:
                 self.capture_meter = None
                 return 0.0
             dev_id = self._id(dev)
             if not self.capture_meter or self.capture_meter[0] != dev_id:
-                meter = self._activate(dev, IID_METER)
-                client = None
-                try:
-                    import loopback
-                    client = self._activate(dev, IID_AUDIO_CLIENT)
-                    fmt = ctypes.POINTER(loopback.WAVEFORMATEX)()
-                    if call(client.p, loopback.GET_MIX_FORMAT, byref(fmt), argtypes=(POINTER(POINTER(loopback.WAVEFORMATEX)),)) >= 0:
-                        call(client.p, loopback.INITIALIZE, 0, 0, ctypes.c_uint64(2_000_000), ctypes.c_uint64(0), fmt, None,
-                             argtypes=(ctypes.c_int, ctypes.c_uint32, ctypes.c_uint64, ctypes.c_uint64, POINTER(loopback.WAVEFORMATEX), c_void_p))
-                        call(client.p, loopback.START)
-                        ctypes.windll.ole32.CoTaskMemFree(fmt)
-                except Exception:  # noqa: BLE001 (the meter can still work when another app has the mic open)
-                    client = None
-                self.capture_meter = (dev_id, meter, client)
+                self.capture_meter = (dev_id, *self._open_capture(dev))
             return self._peak(self.capture_meter[1])
 
     def mic_close(self):
@@ -500,17 +635,29 @@ def nice_name(path, description=""):
 class NoSound:
     """Not Windows: nothing to show."""
 
+    def board(self):
+        return {"outputs": [], "inputs": [], "apps": []}
+
     def mixer(self):
         return {"device": None, "master": None, "apps": []}
 
-    def levels(self):
-        return {}, 0.0
+    def levels(self, mics=()):
+        return {"apps": {}, "devs": {}}
+
+    def capture_levels(self, ids):
+        return {}
 
     def set_app(self, key, volume=None, muted=None):
         return False
 
+    def set_device(self, device_id, volume=None, muted=None):
+        raise Error("Only on Windows.")
+
     def set_master(self, volume=None, muted=None):
         pass
+
+    def set_app_device(self, key, device_id):
+        raise Error("Only on Windows.")
 
     def devices(self):
         return {"out": [], "in": []}
@@ -531,22 +678,13 @@ class NoSound:
 backend = WindowsSound() if os.name == "nt" else NoSound()
 
 
-# ---------------------------------------------------------------- prefs: presets, rules, the pop-up
+# ---------------------------------------------------------------- prefs: presets, hidden strips, the pop-up
 
-RULES = {  # id: (what it does, on by default)
-    "duck": False,  # when I talk: lower music (and the browser) to 15%
-    "call": False,  # when someone talks in Discord: lower the game
-    "safety": False,  # something too loud: turn it down for a moment
-    "unplug": False,  # headphones unplugged: mute instead of blasting the speakers
-    "night": False,  # after 23:00: main volume at most 50%
-    "game": False,  # a game opens: switch to the Gaming preset
+RULES = {  # id: on by default (the Devices tab's two switches)
     "keepmic": False,  # keep my mic picked (Windows and games can't switch it)
     "quietmic": False,  # warn me if the mic goes quiet while I'm live
-    "live": False,  # when I go live: mute Discord and the browser in OBS
 }
-DEFAULT_PRESETS = [{"id": "gaming", "name": "Gaming", "icon": "game", "volumes": {}},
-                   {"id": "chatting", "name": "Just chatting", "icon": "chat", "volumes": {}},
-                   {"id": "editing", "name": "Editing", "icon": "film", "volumes": {}}]
+ICONS = ("game", "chat", "film", "mic", "ear", "music", "moon", "star")
 MUSIC = ("spotify", "music", "itunes", "tidal", "deezer", "foobar", "winamp", "vlc", "aimp")
 BROWSERS = ("chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "arc")
 CALLS = ("discord", "teams", "zoom", "skype", "slack", "guilded", "teamspeak", "ts3client", "mumble")
@@ -571,16 +709,26 @@ def kind_of(key):
     return "app"
 
 
+def _clean_preset(x):
+    num = lambda v: max(0.0, min(1.0, float(v)))  # noqa: E731
+    return {"id": str(x.get("id") or "")[:40], "name": str(x.get("name") or "")[:30].strip() or "Preset",
+            "icon": str(x.get("icon") or "") if x.get("icon") in ICONS else "star",
+            "volumes": {str(a)[:400]: num(b) for a, b in (x.get("volumes") or {}).items()},
+            "muted": {str(a)[:400]: bool(b) for a, b in (x.get("muted") or {}).items()},
+            "routes": {str(a)[:400]: str(b)[:400] for a, b in (x.get("routes") or {}).items()}}
+
+
 def prefs():
     saved = settings.load().get("audio")
-    out = {"rules": {}, "duckTo": 15, "callBy": 40, "nightMax": 50, "nightFrom": 23, "safetyMax": 90,
-           "presets": [dict(p) for p in DEFAULT_PRESETS], "preset": "", "popup": False, "startup": True,
-           "mic": "", "swapA": "", "swapB": "", "duckApps": [], "callApps": [], "live": [], "hidden": []}
+    out = {"rules": {}, "presets": [], "preset": "", "popup": False, "startup": True,
+           "mic": "", "swapA": "", "swapB": "", "hidden": []}
     if isinstance(saved, dict):
         for k in out:
             if k in saved and type(saved[k]) is type(out[k]):
                 out[k] = saved[k]
     out["rules"] = {r: bool(out["rules"].get(r, d)) for r, d in RULES.items()}
+    # (3.7.0 came with three empty presets to fill; 3.8.0 starts with none: you make your own)
+    out["presets"] = [_clean_preset(x) for x in out["presets"] if isinstance(x, dict) and x.get("volumes")][:12]
     return out
 
 
@@ -589,20 +737,12 @@ def set_prefs(changes):
     for k, v in (changes or {}).items():
         if k == "rules" and isinstance(v, dict):
             p["rules"].update({r: bool(on) for r, on in v.items() if r in RULES})
-        elif k in ("duckTo", "callBy", "nightMax", "safetyMax"):
-            p[k] = max(0, min(100, int(v)))
-        elif k == "nightFrom":
-            p[k] = max(0, min(23, int(v)))
         elif k in ("popup", "startup"):
             p[k] = bool(v)
         elif k in ("mic", "swapA", "swapB", "preset"):
             p[k] = str(v or "")[:400]
-        elif k in ("duckApps", "callApps", "live", "hidden") and isinstance(v, list):
-            p[k] = [str(x)[:400] for x in v][:40]
-        elif k == "presets" and isinstance(v, list):
-            p[k] = [{"id": str(x.get("id") or "")[:40], "name": str(x.get("name") or "")[:40], "icon": str(x.get("icon") or "")[:20],
-                     "volumes": {str(a)[:400]: max(0.0, min(1.0, float(b))) for a, b in (x.get("volumes") or {}).items()}}
-                    for x in v if isinstance(x, dict)][:8]
+        elif k == "hidden" and isinstance(v, list):
+            p[k] = [str(x)[:400] for x in v][:60]
     settings.save(audio=p)
     if "startup" in (changes or {}):
         set_startup(p["startup"])
@@ -610,36 +750,92 @@ def set_prefs(changes):
     return p
 
 
-def save_preset(pid):
+def _snapshot():
+    """Everything a preset keeps: each app's and device's volume and mute, and the output each app is on."""
+    b = backend.board()
+    vols, muted, routes = {}, {}, {}
+    default_out = next((d["id"] for d in b["outputs"] if d["default"]), "")
+    for a in b["apps"]:
+        vols[a["key"]], muted[a["key"]] = round(a["volume"], 3), a["muted"]
+        if a["key"] != "system":
+            routes[a["key"]] = "" if a["dev"] == default_out else a["dev"]
+    for d in b["outputs"] + b["inputs"]:
+        vols["dev:" + d["id"]], muted["dev:" + d["id"]] = round(d["volume"], 3), d["muted"]
+    return {"volumes": vols, "muted": muted, "routes": routes}
+
+
+def new_preset(name, icon):
     p = prefs()
-    m = backend.mixer()
-    vols = {a["key"]: round(a["volume"], 3) for a in m["apps"]}
-    if m["master"]:
-        vols["@master"] = round(m["master"]["volume"], 3)
-    for x in p["presets"]:
-        if x["id"] == pid:
-            x["volumes"] = vols
+    if len(p["presets"]) >= 12:
+        raise Error("You have 12 presets. Delete one to make a new one.")
+    pid = "p" + str(int(time.time() * 1000))[-9:]
+    p["presets"].append(_clean_preset({"id": pid, "name": name, "icon": icon, **_snapshot()}))
     p["preset"] = pid
     settings.save(audio=p)
     return p
 
 
-def use_preset(pid, why=""):
+def edit_preset(pid, name=None, icon=None, delete=False, save=False):
+    """Rename it, change its icon, save what you have now into it, or delete it."""
     p = prefs()
     x = next((x for x in p["presets"] if x["id"] == pid), None)
     if not x:
         raise Error("That preset is gone.")
+    if delete:
+        p["presets"].remove(x)
+        if p["preset"] == pid:
+            p["preset"] = ""
+    else:
+        x.update(_clean_preset({**x, **({"name": name} if name is not None else {}), **({"icon": icon} if icon is not None else {}),
+                                **(_snapshot() if save else {})}))
+        if save:
+            p["preset"] = pid
+    settings.save(audio=p)
+    return p
+
+
+def use_preset(pid):
+    p = prefs()
+    x = next((x for x in p["presets"] if x["id"] == pid), None)
+    if not x:
+        raise Error("That preset is gone.")
+    b = backend.board()
+    apps = {a["key"]: a for a in b["apps"]}
+    devs = {d["id"] for d in b["outputs"] + b["inputs"]}
     for key, v in x["volumes"].items():
-        if key == "@master":
-            backend.set_master(volume=v)
-        else:
-            backend.set_app(key, volume=v)
+        m = x["muted"].get(key)
+        if key.startswith("dev:"):
+            if key[4:] in devs:
+                backend.set_device(key[4:], volume=v, muted=m)
+        elif key in apps:
+            backend.set_app(key, volume=v, muted=m)
+    default_out = next((d["id"] for d in b["outputs"] if d["default"]), "")
+    for key, dev in x["routes"].items():
+        a = apps.get(key)
+        if a and (dev or default_out) != a["dev"] and (not dev or dev in devs):
+            try:
+                backend.set_app_device(key, dev)
+            except Error:
+                pass
     p["preset"] = pid
     settings.save(audio=p)
-    rules.forget()  # (what the rules turned down now has new volumes to go back to)
-    if why:
-        rules.log(f"{x['name']} preset turned on ({why})")
     return p
+
+
+def toggle(target):
+    """A shortcut's "mute / unmute": an app key, or "dev:" + a device id. Returns (name, muted now)."""
+    b = backend.board()
+    if target.startswith("dev:"):
+        d = next((d for d in b["outputs"] + b["inputs"] if d["id"] == target[4:]), None)
+        if not d:
+            raise Error("That device isn't plugged in.")
+        backend.set_device(d["id"], muted=not d["muted"])
+        return d["name"] or d["full"], not d["muted"]
+    a = next((a for a in b["apps"] if a["key"] == target), None)
+    if not a:
+        raise Error("That app isn't playing anything right now.")
+    backend.set_app(a["key"], muted=not a["muted"])
+    return a["name"], not a["muted"]
 
 
 def set_startup(on):
@@ -665,229 +861,68 @@ def set_startup(on):
                 pass
 
 
-# ---------------------------------------------------------------- smart rules
+# ---------------------------------------------------------------- the Devices tab's two switches
 
 class Rules:
-    """Watches your sound about 10 times a second while a rule is on, and changes volumes for you.
-    Anything a rule turns down is put back the way it was when the rule lets go."""
+    """Keeps your mic picked, and warns you when it goes quiet while you're live. Runs only while one is on."""
 
     def __init__(self):
-        self.lock = threading.Lock()
         self.thread = None
-        self.down = {}  # (rule, key) -> the volume it had before the rule turned it down
-        self.history = []  # [(at, text)] what the rules did today
-        self.counts = {}
-        self.talk_until = 0.0
-        self.call_until = 0.0
-        self.loud = {}  # key -> until when it's turned down for being too loud
-        self.last_out = None  # the speakers/headphones last time we looked
-        self.last_in = None
-        self.games_seen = set()
-        self.was_live = None
         self.quiet_since = 0.0
         self.warned_quiet = 0.0
         self.toast = None  # set by main.py: toast(title, text)
         self.live_now = lambda: False  # set by main.py: are you streaming (OBS)?
-        self.obs_mute = None  # set by main.py: obs_mute(app keys, muted)
-
-    def log(self, text, count=None):
-        now = time.time()
-        with self.lock:
-            if count:
-                self.counts[count] = self.counts.get(count, 0) + 1
-            self.history.append((now, text))
-            day = time.localtime(now)[:3]
-            self.history = [h for h in self.history if time.localtime(h[0])[:3] == day][-40:]
-
-    def today(self):
-        with self.lock:
-            out = [{"at": at, "text": t} for at, t in self.history[-12:]][::-1]
-            counts = dict(self.counts)
-        return {"log": out, "ducked": counts.get("duck", 0)}
 
     def wake(self):
-        p = prefs()
-        if not any(p["rules"].values()):
+        if not any(prefs()["rules"].values()):
             return
         if not (self.thread and self.thread.is_alive()):
             self.thread = threading.Thread(target=self._run, daemon=True)
             self.thread.start()
 
-    def forget(self):
-        with self.lock:
-            self.down.clear()
-
-    def forget_app(self, key):
-        """You moved this app's slider yourself: no rule puts its old volume back over yours."""
-        with self.lock:
-            for k in [k for k in self.down if k[1] == key]:
-                self.down.pop(k, None)
-
-    def _lower(self, rule, key, to, current):
-        """Turn an app down to `to` (0..1) for a rule, remembering what it was."""
-        if (rule, key) not in self.down:
-            if current <= to:
-                return
-            self.down[(rule, key)] = current
-        backend.set_app(key, volume=to)
-
-    def _restore(self, rule, keys=None):
-        for (r, key), was in list(self.down.items()):
-            if r == rule and (keys is None or key in keys):
-                backend.set_app(key, volume=was)
-                self.down.pop((r, key), None)
-
     def _run(self):
         slow = 0.0
-        apps = []
         while True:
             p = prefs()
             on = p["rules"]
             if not any(on.values()):
-                for rule in list({r for r, _k in self.down}):
-                    self._restore(rule)
                 backend.mic_close()
                 return
             now = time.time()
             try:
-                if now - slow > 2:  # the slow look: which apps, which devices (every 2 s)
+                if now - slow > 2:
                     slow = now
-                    apps = backend.mixer()["apps"]
-                    self._slow(p, apps, now)
-                levels, _master = backend.levels()
-                vols = {a["key"]: a["volume"] for a in apps}
-                self._fast(p, apps, levels, vols, now)
-            except Error:
+                    self._keep_mic(p)
+                self._quiet_mic(on, now)
+            except Exception:  # noqa: BLE001 (keep going)
                 time.sleep(2)
-            except Exception:  # noqa: BLE001 (a rule must never stop the others)
-                time.sleep(1)
-            time.sleep(0.1)
+            time.sleep(0.25)
 
-    def _fast(self, p, apps, levels, vols, now):
-        on = p["rules"]
-        # When I talk: lower the music (and the browser) while you speak, back up 1.2 s after.
-        if on["duck"] or on["quietmic"]:
-            mic = backend.mic_level()
-        else:
-            mic = 0.0
-            backend.mic_close()
-        if on["duck"]:
-            targets = set(p["duckApps"]) or {a["key"] for a in apps if kind_of(a["key"]) in ("music", "browser")}
-            if mic > 0.08:
-                if self.talk_until < now:
-                    with self.lock:
-                        self.counts["duck"] = self.counts.get("duck", 0) + 1
-                self.talk_until = now + 1.2
-            if self.talk_until > now:
-                for key in targets:
-                    if key in vols:
-                        self._lower("duck", key, p["duckTo"] / 100, self.down.get(("duck", key), vols[key]))
-            else:
-                self._restore("duck")
-        else:
-            self._restore("duck")
-        # When someone talks in Discord: lower the game.
-        if on["call"]:
-            calls = set(p["callApps"]) or {a["key"] for a in apps if kind_of(a["key"]) == "call"}
-            if any(levels.get(k, 0) > 0.05 for k in calls):
-                if self.call_until < now:
-                    self.log("Game lowered while someone talked")
-                self.call_until = now + 1.5
-            if self.call_until > now:
-                for a in apps:
-                    if kind_of(a["key"]) == "game":
-                        was = self.down.get(("call", a["key"]), vols.get(a["key"], 1))
-                        self._lower("call", a["key"], was * (1 - p["callBy"] / 100), was)
-            else:
-                self._restore("call")
-        else:
-            self._restore("call")
-        # Too loud (a screamer, a jumpscare): that app goes to half for 2 seconds.
-        if on["safety"]:
-            limit = p["safetyMax"] / 100
-            for key, level in levels.items():
-                if key in vols and level >= limit and kind_of(key) != "system" and key not in self.loud:
-                    was = self.down.get(("safety", key), vols[key])
-                    self._lower("safety", key, was * 0.5, was)
-                    self.loud[key] = now + 2
-                    self.log(f"Loud sound caught in {next((a['name'] for a in apps if a['key'] == key), 'an app')}")
-            for key, until in list(self.loud.items()):
-                if until < now:
-                    self._restore("safety", {key})
-                    self.loud.pop(key, None)
-        else:
-            self._restore("safety")
-            self.loud.clear()
-        # The mic went quiet while you're live.
-        if on["quietmic"] and self.live_now():
-            if mic > 0.01:
-                self.quiet_since = now
-            elif self.quiet_since and now - self.quiet_since > 30 and now - self.warned_quiet > 300:
-                self.warned_quiet = now
-                self.log("Mic was quiet for 30 seconds while live")
-                if self.toast:
-                    self.toast("Is your mic on?", "VaultHub hasn't heard your mic for 30 seconds, and you're live.")
-        else:
-            self.quiet_since = now
-
-    def _slow(self, p, apps, now):
-        on = p["rules"]
-        out_id, in_id = backend.default_id(RENDER), backend.default_id(CAPTURE)
-        # Headphones unplugged: Windows moves the sound to the speakers. Mute those instead of blasting.
-        if on["unplug"] and self.last_out and out_id != self.last_out:
-            devs = {d["id"]: d for d in backend.devices()["out"]}
-            if self.last_out not in devs:  # (gone: unplugged. Picking another device yourself doesn't count)
-                backend.set_master(muted=True)
-                self.log("Headphones unplugged: muted the speakers")
-                if self.toast:
-                    self.toast("Headphones unplugged", "VaultHub muted your speakers. Unmute in the volume pop-up.")
-        self.last_out = out_id
-        # Keep my mic picked.
-        if on["keepmic"] and p["mic"] and in_id and in_id != p["mic"]:
-            if any(d["id"] == p["mic"] for d in backend.devices()["in"]):
+    def _keep_mic(self, p):
+        if p["rules"]["keepmic"] and p["mic"]:
+            in_id = backend.default_id(CAPTURE)
+            if in_id and in_id != p["mic"] and any(d["id"] == p["mic"] for d in backend.devices()["in"]):
                 backend.set_default(p["mic"])
-                self.log("Switched your mic back")
-        self.last_in = in_id
-        # Late at night: the main volume at most nightMax.
-        if on["night"]:
-            hour = time.localtime(now).tm_hour
-            if hour >= p["nightFrom"] or hour < 6:
-                m = backend.mixer()["master"]
-                if m and m["volume"] > p["nightMax"] / 100 + 0.005:
-                    backend.set_master(volume=p["nightMax"] / 100)
-                    self.log(f"Night volume: main volume at {p['nightMax']}%")
-        # A game opens: the Gaming preset.
-        games = {a["key"] for a in apps if kind_of(a["key"]) == "game"}
-        if on["game"] and games - self.games_seen:
-            gaming = next((x for x in p["presets"] if x["id"] == "gaming" and x["volumes"]), None)
-            if gaming and p["preset"] != "gaming":
-                name = next((a["name"] for a in apps if a["key"] in games - self.games_seen), "a game")
-                try:
-                    use_preset("gaming", f"{name} opened")
-                except Error:
-                    pass
-        self.games_seen = games
-        # When I go live: mute Discord and the browser in OBS (so viewers never hear them).
-        if on["live"] and self.obs_mute:
-            live = bool(self.live_now())
-            if live and self.was_live is False:
-                keys = p["live"] or [a["key"] for a in apps if kind_of(a["key"]) in ("call", "browser")]
-                try:
-                    if self.obs_mute(keys, True):
-                        self.log("You went live: muted Discord and the browser on stream")
-                except Exception:  # noqa: BLE001
-                    pass
-            self.was_live = live
+
+    def _quiet_mic(self, on, now):
+        if not (on["quietmic"] and self.live_now()):
+            backend.mic_close()
+            self.quiet_since = now
+            return
+        if backend.mic_level() > 0.01:
+            self.quiet_since = now
+        elif now - self.quiet_since > 30 and now - self.warned_quiet > 300:
+            self.warned_quiet = now
+            if self.toast:
+                self.toast("Is your mic on?", "VaultHub hasn't heard your mic for 30 seconds, and you're live.")
 
 
 rules = Rules()
 
 
 def page():
-    """Everything the Audio page's Mixer shows."""
-    m = backend.mixer()
-    p = prefs()
-    for a in m["apps"]:
+    """Everything the Audio page's Mixer shows (hidden strips too: the + menu lists them)."""
+    b = backend.board()
+    for a in b["apps"]:
         a["kind"] = kind_of(a["key"])
-    m["apps"] = [a for a in m["apps"] if a["key"] not in p["hidden"]]
-    return {**m, "prefs": p, "today": rules.today(), "windows": type(backend) is not NoSound}
+    return {**b, "prefs": prefs(), "windows": type(backend) is not NoSound}
