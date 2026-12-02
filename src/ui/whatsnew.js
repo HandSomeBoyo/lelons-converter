@@ -2,7 +2,8 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
-  { version: "3.8.1", items: [
+  { version: "3.9.0", items: [
+    "Live works with Streamlabs Desktop too. In Live > Set up, pick Streamlabs Desktop and paste its API token (Streamlabs: Settings > Remote Control). Scenes, sound, recording, stream health and Add to Streamlabs for alerts and overlays all work.",
     "Chat overlay: no more outline left behind after messages fade away.",
     "Live preview: your stream shows up again (Twitch moved its video to new addresses).",
     "Live: Esc or a click outside closes the Set up box, and Twitch stats still show when Twitch is slow with your past streams.",

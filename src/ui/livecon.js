@@ -83,7 +83,7 @@ function lvTake(res) {
   $("lvOnAir").hidden = !live;
   if (!$("lvSetupModal").hidden && $("lvObsStat")) {
     const h = lvObsSetupHtml();
-    if ($("lvObsStat").dataset.html !== h) { $("lvObsStat").innerHTML = h; $("lvObsStat").dataset.html = h; }
+    if ($("lvObsStat").dataset.html !== h && document.activeElement !== $("lvSetSlToken")) { $("lvObsStat").innerHTML = h; $("lvObsStat").dataset.html = h; lvWireSlToken(); }
   }
   if (!$("liveTab").hidden) lvDrawConsole(fresh);
 }
@@ -604,9 +604,13 @@ function lvOpenSetup() {
       </details>
     </section>
     <section class="lv-set">
-      <h4><span class="lv-step-n">2</span><span class="lv-logo obs">OBS</span>OBS<span class="sp"></span><label class="check" title="Use OBS with VaultHub"><input type="checkbox" id="lvSetObs" ${c.obsOn ? "checked" : ""}></label></h4>
+      <h4><span class="lv-step-n">2</span>Your streaming app<span class="sp"></span><label class="check" title="Use your streaming app with VaultHub"><input type="checkbox" id="lvSetObs" ${c.obsOn ? "checked" : ""}></label></h4>
+      <div class="lv-seg lv-app-pick" id="lvSetApp" role="radiogroup" aria-label="Streaming app">
+        <button type="button" role="radio" data-app="obs" class="${c.app !== "streamlabs" ? "on" : ""}" aria-checked="${c.app !== "streamlabs"}">OBS Studio</button>
+        <button type="button" role="radio" data-app="streamlabs" class="${c.app === "streamlabs" ? "on" : ""}" aria-checked="${c.app === "streamlabs"}">Streamlabs Desktop</button>
+      </div>
       <div id="lvObsStat">${lvObsSetupHtml()}</div>
-      <details class="lv-more-box"><summary>Port and password</summary>
+      <details class="lv-more-box lv-obs-only" ${c.app === "streamlabs" ? "hidden" : ""}><summary>Port and password</summary>
       <div class="lv-row">
         <label class="fx-field" style="width:120px"><span>Port</span><span class="input"><input id="lvSetPort" value="${+c.obsPort || 4455}" inputmode="numeric"></span></label>
         <label class="fx-field" style="flex:1"><span>Password</span><span class="input"><input id="lvSetPass" type="password" placeholder="${c.obsPassword ? "Saved (type to change)" : "Only if OBS asks for one"}" autocomplete="off"></span></label>
@@ -619,7 +623,20 @@ function lvOpenSetup() {
       </details>
     </section>`;
   lvWireTwitchSign();
-  $("lvSetObs").addEventListener("change", () => { $("lvObsStat").innerHTML = lvObsSetupHtml(); });
+  $("lvSetObs").addEventListener("change", () => { $("lvObsStat").innerHTML = lvObsSetupHtml(); lvWireSlToken(); });
+  // (3.9.0) OBS or Streamlabs Desktop: saved right away, so VaultHub starts looking for it
+  $("lvSetApp").onclick = async (e) => {
+    const b = e.target.closest("button[data-app]");
+    if (!b || b.classList.contains("on")) return;
+    $("lvSetApp").querySelectorAll("button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", x === b); });
+    document.querySelector(".lv-obs-only").hidden = b.dataset.app === "streamlabs";
+    const res = await api("/api/live-setup", { app: b.dataset.app }).catch(() => null);
+    if (res && res.ok) LV.cfg = res.config;
+    if (LV.state && LV.state.obs) LV.state.obs = { ...LV.state.obs, connected: false, error: "", app: b.dataset.app };
+    $("lvObsStat").innerHTML = lvObsSetupHtml();
+    lvWireSlToken();
+  };
+  lvWireSlToken();
   $("lvSetupModal").hidden = false;
 }
 
@@ -628,10 +645,27 @@ function lvObsSetupHtml() {
   const obs = (LV.state && LV.state.obs) || {}, c = LV.cfg || {};
   const on = $("lvSetObs") ? $("lvSetObs").checked : c.obsOn;
   if (!on) return `<p class="lv-muted">Off. Tick the box to see OBS's health, scenes and alerts here.</p>`;
+  if (c.app === "streamlabs") {  // (3.9.0)
+    if (obs.connected && obs.app === "streamlabs") return `<p class="lv-ok-line"><i class="lv-obs-dot ok"></i>Connected to Streamlabs. You're all set.</p>`;
+    const why = obs.error && !/isn't open/i.test(obs.error) ? `<p class="lv-muted">${lvEsc(obs.error)}</p>` : "";
+    return `<ol class="lv-steps"><li>Open Streamlabs Desktop and go to <b>Settings &gt; Remote Control</b>.</li><li>Click the QR code, then <b>show details</b>.</li><li>Copy the <b>API Token</b> and paste it here.</li></ol>
+      <label class="fx-field"><span>API Token</span><span class="input"><input id="lvSetSlToken" type="password" placeholder="${c.slToken ? "Saved (paste to change)" : "Paste the token"}" autocomplete="off" spellcheck="false"></span></label>${why}
+      <p class="lv-muted lv-wait-line"><i class="lv-obs-dot"></i>Waiting for Streamlabs...</p>`;
+  }
   if (obs.connected) return `<p class="lv-ok-line"><i class="lv-obs-dot ok"></i>Connected to OBS. You're all set.</p>`;
   const why = obs.error && !/isn't open|can't reach/i.test(obs.error) ? `<p class="lv-muted">${lvEsc(obs.error)}</p>` : "";
   return `<ol class="lv-steps"><li>Open OBS and go to <b>Tools &gt; WebSocket Server Settings</b>.</li><li>Tick <b>Enable WebSocket server</b> and press <b>OK</b>.</li><li>If <b>Enable Authentication</b> is ticked, press <b>Show Connect Info</b> and copy the password under <i>Port and password</i> below.</li></ol>${why}
     <p class="lv-muted lv-wait-line"><i class="lv-obs-dot"></i>Waiting for OBS...</p>`;
+}
+
+// (3.9.0) The Streamlabs token is saved as soon as it's pasted, so the line above turns green by itself.
+function lvWireSlToken() {
+  const t = $("lvSetSlToken");
+  if (!t) return;
+  t.onchange = async () => {
+    const res = await api("/api/live-setup", { slToken: t.value }).catch(() => null);
+    if (res && res.ok) LV.cfg = res.config;
+  };
 }
 
 function lvTwitchSignHtml() {
@@ -1184,3 +1218,28 @@ lvLoadConfig().then((c) => {
   const t = loadPref("tab");
   if (["live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch"].includes(t) && !$(t + "Tab").hidden) liveTabChanged(t);
 });
+
+// ---------------------------------------------------------------- (3.9.0) Streamlabs Desktop instead of OBS
+// The Live pages say "OBS" in many places (Add to OBS, the OBS card, OBS streaming...). With Streamlabs
+// picked in Set up, those words read "Streamlabs" instead, wherever they show up.
+function lvAppIsSl() { return (LV.cfg || {}).app === "streamlabs"; }
+function lvSlWords(root) {
+  if (!lvAppIsSl() || !root) return;
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const hits = [];
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (/\bOBS\b/.test(n.nodeValue) && !n.parentElement.closest("#lvSetApp, script, style, textarea")) hits.push(n);
+  }
+  for (const n of hits) n.nodeValue = n.nodeValue.replace(/^OBS streaming$/, "Streaming").replace(/\bOBS Studio\b/g, "Streamlabs").replace(/\bOBS\b/g, "Streamlabs");
+  root.querySelectorAll?.("[title*='OBS']").forEach((el) => { if (!el.closest("#lvSetApp")) el.title = el.title.replace(/\bOBS\b/g, "Streamlabs"); });
+}
+(() => {
+  const roots = () => [...document.querySelectorAll(".lv-page, #lvSetupModal, #preModal, .lv-pop, .lvgc-pop, #lvPopMenu")];
+  let busy = false;
+  const obs = new MutationObserver(() => {
+    if (busy || !lvAppIsSl()) return;
+    busy = true;
+    try { roots().forEach(lvSlWords); } finally { obs.takeRecords(); busy = false; }
+  });
+  obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+})();

@@ -110,6 +110,30 @@ class _Conn:
             pass
 
 
+def app():
+    """(3.9.0) "obs" or "streamlabs": which streaming app the Live page talks to (Set up)."""
+    return "streamlabs" if settings.load().get("lv_app") == "streamlabs" else "obs"
+
+
+def app_name():
+    return "Streamlabs" if app() == "streamlabs" else "OBS"
+
+
+def _open(s):
+    """A connection to OBS or Streamlabs Desktop, already reading (raises Error, OSError...)."""
+    if s.get("lv_app") == "streamlabs":
+        import slobs
+        try:
+            conn = slobs.Conn(s.get("lv_sl_token") or "", on_event=_event)
+        except slobs.Error as e:
+            raise Error(str(e))
+        conn.start()
+        return conn
+    conn = _Conn(s.get("lv_obs_port") or 4455, s.get("lv_obs_password") or "")
+    threading.Thread(target=conn.read_forever, daemon=True).start()
+    return conn
+
+
 def _event(kind, d):
     now = time.time()
     with _lock:
@@ -194,7 +218,7 @@ def _run():
                 _state.update(connected=False, error="OBS is turned off in Set up.")
             return
         try:
-            conn = _Conn(s.get("lv_obs_port") or 4455, s.get("lv_obs_password") or "")
+            conn = _open(s)
         except Error as e:
             with _lock:
                 _state.update(connected=False, error=str(e))
@@ -202,11 +226,10 @@ def _run():
             continue
         except (OSError, wsclient.Closed, ValueError):
             with _lock:
-                _state.update(connected=False, error="OBS isn't open, or its WebSocket server is off.")
+                _state.update(connected=False, error=("Streamlabs isn't open, or its Remote Control is off." if s.get("lv_app") == "streamlabs"
+                                                      else "OBS isn't open, or its WebSocket server is off."))
             time.sleep(8)
             continue
-        reader = threading.Thread(target=conn.read_forever, daemon=True)
-        reader.start()
         _conn = conn
         try:
             _load(conn)
@@ -237,10 +260,18 @@ def state():
         out["inputs"] = [dict(i, level=round(_levels.get(i["name"], (0, 0))[0], 4) if now - _levels.get(i["name"], (0, 0))[1] < 1 else 0)
                          for i in _state["inputs"]]
         out["scenes"] = list(_state["scenes"])
+    out["app"] = app()
     # (audio sources in the order OBS's mixer shows them)
     order = {n: k for k, n in enumerate(_order)}
     out["inputs"].sort(key=lambda i: order.get(i["name"], 999))
     return out
+
+
+def reset():
+    """(3.9.0) Set up changed the app or its password: connect again with the new ones."""
+    conn = _conn
+    if conn:
+        conn.close()
 
 
 def _need():
@@ -317,11 +348,10 @@ def connect_once():
     if not s.get("lv_obs_on", True):
         raise Error("OBS is turned off in the Live console's Set up.")
     try:
-        conn = _Conn(s.get("lv_obs_port") or 4455, s.get("lv_obs_password") or "")
+        conn = _open(s)
     except (OSError, wsclient.Closed, ValueError):
-        raise Error("OBS isn't open, or its WebSocket server is off.")
-    reader = threading.Thread(target=conn.read_forever, daemon=True)
-    reader.start()
+        raise Error("Streamlabs isn't open, or its Remote Control is off." if s.get("lv_app") == "streamlabs"
+                    else "OBS isn't open, or its WebSocket server is off.")
     return conn, True
 
 

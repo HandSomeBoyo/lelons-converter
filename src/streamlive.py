@@ -115,7 +115,8 @@ def _start():
     gamedetect.start(_twitch)
     multistream.start_at_launch()
     s = settings.load()
-    obsstats.configure(s.get("lv_obs_port") or 4455, s.get("lv_obs_password") or "", s.get("lv_obs_on", True))
+    obsstats.configure(s.get("lv_obs_port") or 4455, s.get("lv_obs_password") or "", s.get("lv_obs_on", True),
+                       s.get("lv_app") or "obs", s.get("lv_sl_token") or "")
     if not (_ticker and _ticker.is_alive()):
         _ticker = threading.Thread(target=_tick_loop, daemon=True)
         _ticker.start()
@@ -145,6 +146,7 @@ def config():
             "twitchClient": s.get("lv_tw_client") or "", "twitchLogin": s.get("lv_tw_login") or "",
             "twitchSignedIn": bool(s.get("lv_tw_refresh")), "google": google, "googleName": google_name,
             "obsOn": s.get("lv_obs_on", True), "obsPort": s.get("lv_obs_port") or 4455, "obsPassword": bool(s.get("lv_obs_password")),
+            "app": "streamlabs" if s.get("lv_app") == "streamlabs" else "obs", "slToken": bool(s.get("lv_sl_token")),
             "goals": s.get("lv_goals") if isinstance(s.get("lv_goals"), list) else [],
             "set": bool(streamtwitch.channel_of(s) or s.get("lv_youtube") or s.get("lv_obs_set"))}
 
@@ -174,6 +176,10 @@ def setup(data):
         if not 1 <= port <= 65535:
             raise streamtwitch.Error("The port is a number like 4455.")
         changes["lv_obs_port"] = port
+    if "app" in data:  # (3.9.0) OBS or Streamlabs Desktop
+        changes["lv_app"] = "streamlabs" if data.get("app") == "streamlabs" else "obs"
+    if "slToken" in data:
+        changes["lv_sl_token"] = str(data.get("slToken") or "").strip()[:200]
     if "obsPassword" in data:
         changes["lv_obs_password"] = str(data.get("obsPassword") or "")[:200]
     if "goals" in data:
@@ -187,6 +193,9 @@ def setup(data):
                 goals.append({"kind": kind, "target": target})
         changes["lv_goals"] = goals[:6]
     settings.save(**changes)
+    if {"lv_app", "lv_sl_token", "lv_obs_port", "lv_obs_password", "lv_obs_on"} & set(changes):
+        import obsctl
+        obsctl.reset()
     if _twitch:
         _twitch.start()
         _youtube.start()
