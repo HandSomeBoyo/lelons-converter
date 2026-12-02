@@ -13,11 +13,12 @@ import urllib.request
 
 import live
 
-HOSTS = (".ttvnw.net", ".twitch.tv", ".googlevideo.com", ".youtube.com")
+HOSTS = (".ttvnw.net", ".twitch.tv", ".live-video.net", ".googlevideo.com", ".youtube.com")
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 
 _lock = threading.Lock()
 _found = {}  # page url -> (time, playlist url)
+_seen = set()  # (3.8.1) hosts named by a playlist we got from Twitch / YouTube themselves
 
 
 class Error(Exception):
@@ -30,7 +31,10 @@ def allowed(url):
     except ValueError:
         return False
     host = (u.hostname or "").lower()
-    return u.scheme == "https" and any(host.endswith(h) or host == h[1:] for h in HOSTS)
+    # (3.8.1) Twitch moved the video pieces to new addresses (like *.playlist.live-video.net), which
+    # weren't on the list, so the preview stayed on "Loading". Now any address that Twitch's own
+    # playlist points to is fine too.
+    return u.scheme == "https" and (any(host.endswith(h) or host == h[1:] for h in HOSTS) or host in _seen)
 
 
 def source(p, name, fresh=False):
@@ -69,6 +73,12 @@ def source(p, name, fresh=False):
 
 
 def local(url):
+    try:
+        u = urllib.parse.urlsplit(url)
+        if u.scheme == "https" and u.hostname and len(_seen) < 200:
+            _seen.add(u.hostname.lower())
+    except ValueError:
+        pass
     return "/live-hls?u=" + urllib.parse.quote(url, safe="")
 
 

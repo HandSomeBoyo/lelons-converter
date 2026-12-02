@@ -2,6 +2,14 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.9.0", items: [
+    "Live works with Streamlabs Desktop too. In Live > Set up, pick Streamlabs Desktop and paste its API token (Streamlabs: Settings > Remote Control). Scenes, sound, recording, stream health and Add to Streamlabs for alerts and overlays all work.",
+    "A tidier Live console: one status strip on top, Pre-stream check and Chat overlay up front, and the rest in the ··· menu.",
+    "Customize is now a simple panel on the side: switch cards on or off, pick a size, drag to reorder, or start from Simple, Gaming or Everything.",
+    "Chat overlay: no more outline left behind after messages fade away.",
+    "Live preview: your stream shows up again (Twitch moved its video to new addresses).",
+    "Live: Esc or a click outside closes the Set up box, and Twitch stats still show when Twitch is slow with your past streams.",
+  ] },
   { version: "3.8.0", items: [
     "The Audio mixer is now one board: your mics, your apps and your speakers or headphones side by side, each with a volume, a mute and a level meter.",
     "Pick where each app plays with the A and B buttons, like the game on your headphones and music on your speakers.",

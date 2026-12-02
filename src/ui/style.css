@@ -10065,3 +10065,63 @@ html.no-gpu .live-dot, html.no-gpu .watch-icon.live, html.no-gpu .rec-dot { anim
 .au-test.on { border-color: var(--accent); color: var(--accent); }
 .au-keyrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px; font-size: 13px; }
 :root[data-theme="light"] .au-page input[type=range]::-webkit-slider-thumb { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.lv-app-pick { margin: 2px 0 10px; }
+
+/* (3.9.0) Live > Customize: one calm panel on the right instead of bars on every card */
+/* the console stays as it is behind the panel, so you see each change happen */
+.lv-editing > [data-c] { outline: none; padding-top: 0 !important; }
+.lv-editing > [data-c] > * { pointer-events: none; }
+.lvx { position: fixed; z-index: 40; top: 12px; right: 12px; bottom: 12px; width: 392px; display: flex; flex-direction: column; padding: 20px 18px 14px;
+  border-radius: 20px; background: var(--panel); box-shadow: 0 0 0 1px var(--line), 0 24px 60px rgba(0, 0, 0, .45); animation: lvx-in .32s var(--ease-out) both; }
+@keyframes lvx-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+.lvx-head { display: flex; align-items: center; }
+.lvx-head h2 { margin: 0; flex: 1; font: 600 22px var(--head); }
+.lvx-head .icon-button svg { width: 16px; height: 16px; }
+.lvx-sub { margin: 4px 0 14px; color: var(--muted); font-size: 13.5px; }
+.lvx-presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 4px; }
+.lvx-presets button { all: unset; cursor: pointer; padding: 10px 6px; border-radius: 12px; background: var(--panel2); text-align: center; box-shadow: inset 0 0 0 1.5px transparent; transition: box-shadow .2s, background .2s; }
+.lvx-presets button:hover { background: color-mix(in srgb, var(--panel2) 80%, var(--text) 6%); }
+.lvx-presets button.on { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.lvx-presets b { display: block; font: 600 13.5px var(--head); }
+.lvx-presets small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 2px; }
+.lvx-scroll { flex: 1; overflow-y: auto; margin: 0 -6px; padding: 0 6px; }
+.lvx h4 { margin: 16px 0 8px; font: 600 12.5px var(--head); color: var(--muted); }
+.lvx-list { display: flex; flex-direction: column; gap: 6px; }
+.lvx-item { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 6px 10px 6px 8px; border-radius: 12px; background: var(--panel2); }
+.lvx-item.off { padding-left: 14px; }
+.lvx-item.drag { opacity: .55; box-shadow: 0 0 0 1.5px var(--accent); }
+.lvx-grip { cursor: grab; color: var(--muted); display: grid; place-items: center; width: 20px; height: 28px; touch-action: none; }
+.lvx-grip svg { width: 15px; height: 15px; }
+.lvx-name { flex: 1; min-width: 0; }
+.lvx-name b { display: block; font: 600 13.5px var(--head); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lvx-name small { display: block; color: var(--muted); font-size: 12px; line-height: 1.35; margin-top: 2px; }
+.lvx-seg { display: inline-flex; padding: 2px; border-radius: 8px; background: color-mix(in srgb, var(--bg) 55%, transparent); flex: none; }
+.lvx-seg button { all: unset; cursor: pointer; padding: 3px 7px; border-radius: 6px; font: 600 11.5px var(--head); color: var(--muted); }
+.lvx-seg button.on { background: var(--panel); color: var(--text); }
+.lvx-more { all: unset; cursor: pointer; display: block; width: 100%; box-sizing: border-box; text-align: center; margin-top: 6px; padding: 10px; border-radius: 12px; color: var(--muted); font: 500 13px var(--head); }
+.lvx-more:hover { background: var(--panel2); color: var(--text); }
+.lvx-foot { display: flex; align-items: center; gap: 10px; padding-top: 12px; margin-top: 8px; border-top: 1px solid var(--line); }
+.lvx-foot .sp { flex: 1; }
+.lvx-foot .small-button { height: 36px; padding: 0 22px; }
+
+/* (3.9.0) Live top: one status strip, two buttons and a ··· menu */
+.lv-status { display: inline-flex; align-items: center; height: 36px; padding: 0 4px; border-radius: 12px; background: var(--panel); font-size: 13px; white-space: nowrap; }
+.lvs-seg { display: inline-flex; align-items: center; gap: 7px; padding: 0 11px; height: 22px; }
+.lvs-seg + .lvs-seg { border-left: 1px solid var(--line); }
+.lvs-seg.dim { color: var(--muted); }
+.lvs-seg b { font-variant-numeric: tabular-nums; }
+.lvs-live { color: #ff8a80; font: 700 12.5px var(--head); gap: 6px; }
+.lvs-dot { width: 8px; height: 8px; border-radius: 50%; background: #e3342f; animation: lv-blink 1.6s ease-in-out infinite; }
+.lv-top .lv-ghost { height: 36px; border-radius: 11px; padding: 0 14px; }
+.lv-ghost.lv-primary { background: var(--accent); color: #141414; }
+.lv-ghost.lv-primary:hover { background: color-mix(in srgb, var(--accent) 88%, #fff); }
+.lv-ghost.lv-dots { width: 36px; padding: 0; justify-content: center; }
+.lv-ghost.lv-dots svg { width: 18px; height: 18px; }
+.lv-ghost.lv-dots.on { background: var(--panel2); }
+.lv-menu-wrap { position: relative; }
+.lv-menu { position: absolute; z-index: 30; right: 0; top: calc(100% + 8px); min-width: 230px; padding: 6px; border-radius: 14px; background: var(--panel); box-shadow: 0 0 0 1px var(--line), 0 18px 40px rgba(0, 0, 0, .45); animation: rise-in .2s var(--ease-out) both; }
+.lv-menu[hidden] { display: none; }
+.lv-menu button { all: unset; cursor: pointer; display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; padding: 9px 10px; border-radius: 9px; font: 500 13.5px var(--head); }
+.lv-menu button:hover { background: var(--panel2); }
+.lv-menu button svg { width: 16px; height: 16px; color: var(--muted); }
+.lv-menu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 6px; }

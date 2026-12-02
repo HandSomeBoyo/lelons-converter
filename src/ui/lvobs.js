@@ -14,7 +14,7 @@ const LVO_ICONS = {
   replay: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/><path d="M12 8v4l3 2"/></svg>',
 };
 
-function lvoView() { return { picture: true, ...(loadPref("lvObsView") || {}) }; }
+function lvoView() { return { picture: false, ...(loadPref("lvObsView") || {}) }; }
 function lvoKeys() { const k = loadPref("lvSceneKeys"); return k && typeof k === "object" ? k : {}; }
 // Hotkey ids for scenes: 200, 201... in the order of the saved keys (lvSendHotkeys and the key handler share this).
 function lvoKeyList() { return Object.entries(lvoKeys()).filter(([, k]) => k && k.vk).slice(0, 20); }
@@ -77,7 +77,7 @@ function lvoDraw() {
     if (LVO.lastSaved) { lvToast({ emoji: "💾", title: "Replay saved", text: "OBS saved the last moments to your recordings folder." }); lvTone("pop", 0.4); }
     LVO.lastSaved = s.saved;
   }
-  if (view.picture && !LVO.mode) lvoStartPicture();
+  if (view.picture && !LVO.mode && s.app !== "streamlabs") lvoStartPicture();
 }
 
 function lvoMeter(level) {
@@ -92,11 +92,14 @@ function lvoClock(ms) {
 }
 
 function lvoBuild(box, s, view, keys) {
+  // (3.9.0) Streamlabs Desktop can't send its picture or pause a recording: those parts just aren't there
+  const sl = s.app === "streamlabs";
+  if (sl) view = { ...view, picture: false };
   const hadPicture = $("lvoPic");
   const keep = hadPicture && view.picture ? hadPicture : null;
   box.innerHTML = `
     <h3>OBS<span class="lvo-scene-now">${lvEsc(s.scene)}</span><span class="sp"></span>
-      <button type="button" class="link" id="lvoPicToggle">${view.picture ? "Hide picture" : "Show picture"}</button></h3>
+      ${sl ? "" : `<button type="button" class="link" id="lvoPicToggle">${view.picture ? "Hide picture" : "Show picture"}</button>`}</h3>
     <div id="lvoPicSlot"></div>
     <div class="lvo-sub"><b>Scenes</b><span class="sp"></span><button type="button" class="link" id="lvoKeys">${LVO.setKeys ? "Done with keys" : "Hotkeys"}</button></div>
     <div class="lvo-scenes">${s.scenes.map((n) => {
@@ -109,11 +112,11 @@ function lvoBuild(box, s, view, keys) {
       <div class="lvo-input ${i.muted ? "muted" : ""}">
         <button type="button" class="lvo-mute" data-input="${lvEsc(i.name)}" data-muted="${i.muted ? 1 : 0}" title="${i.muted ? "Unmute" : "Mute"}">${i.muted ? LVO_ICONS.micOff : LVO_ICONS.mic}</button>
         <span class="lvo-name">${lvEsc(i.name)}</span>
-        <span class="lvo-meter" data-n="${lvEsc(i.name)}"><i></i></span>
+        ${sl ? "" : `<span class="lvo-meter" data-n="${lvEsc(i.name)}"><i></i></span>`}
       </div>`).join("") || `<p class="lv-muted">No sound sources in OBS.</p>`}</div>
     <div class="lvo-actions">
       <button type="button" class="lvo-btn ${s.record ? "rec" : ""}" id="lvoRec">${s.record ? LVO_ICONS.stop : LVO_ICONS.rec}${s.record ? "Stop recording" : "Start recording"} <span id="lvoRecTime"></span></button>
-      ${s.record ? `<button type="button" class="lvo-btn" id="lvoPause">${LVO_ICONS.pause}${s.recordPaused ? "Resume" : "Pause"}</button>` : ""}
+      ${s.record && !sl ? `<button type="button" class="lvo-btn" id="lvoPause">${LVO_ICONS.pause}${s.recordPaused ? "Resume" : "Pause"}</button>` : ""}
       ${s.replay === null ? "" : s.replay
         ? `<button type="button" class="lvo-btn" id="lvoSave">${LVO_ICONS.replay}Save replay</button>`
         : `<button type="button" class="lvo-btn dim" id="lvoReplayOn" title="Keeps the last moments in memory, so you can save them after they happen">${LVO_ICONS.replay}Turn on replay buffer</button>`}
@@ -123,7 +126,7 @@ function lvoBuild(box, s, view, keys) {
   } else {
     lvoStopPicture();
   }
-  $("lvoPicToggle").onclick = () => { savePref("lvObsView", { ...view, picture: !view.picture }); if (view.picture) lvoStopPicture(); LVO.shape = ""; lvoDraw(); };
+  if ($("lvoPicToggle")) $("lvoPicToggle").onclick = () => { savePref("lvObsView", { ...view, picture: !view.picture }); if (view.picture) lvoStopPicture(); LVO.shape = ""; lvoDraw(); };
   $("lvoKeys").onclick = () => { LVO.setKeys = !LVO.setKeys; LVO.shape = ""; lvoDraw(); };
   box.querySelectorAll("[data-scene]").forEach((b) => {
     b.onclick = () => (LVO.setKeys ? lvoCatchKey(b.dataset.scene) : lvoDo("scene", { scene: b.dataset.scene }));

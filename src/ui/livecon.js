@@ -83,7 +83,7 @@ function lvTake(res) {
   $("lvOnAir").hidden = !live;
   if (!$("lvSetupModal").hidden && $("lvObsStat")) {
     const h = lvObsSetupHtml();
-    if ($("lvObsStat").dataset.html !== h) { $("lvObsStat").innerHTML = h; $("lvObsStat").dataset.html = h; }
+    if ($("lvObsStat").dataset.html !== h && document.activeElement !== $("lvSetSlToken")) { $("lvObsStat").innerHTML = h; $("lvObsStat").dataset.html = h; lvWireSlToken(); }
   }
   if (!$("liveTab").hidden) lvDrawConsole(fresh);
 }
@@ -210,22 +210,36 @@ function lvDrawTopBar() {
   const live = s.session;
   const since = live ? Date.now() / 1000 - live.start : 0;
   const chip = (p, on, n, off) => `<span class="lv-pill ${on ? "" : "dim"}"><span class="lv-tiny ${p}">${LV_ICONS[p]}</span>${on ? `<b>${lvNum(n)}</b> watching` : off}</span>`;
+  // (3.9.0) One status strip on the left, two buttons on the right, the rest in the ··· menu.
+  const seg = (inner, dim) => `<span class="lvs-seg ${dim ? "dim" : ""}">${inner}</span>`;
   const html = `
-    ${live ? `<span class="lv-live-pill">LIVE <b id="lvClock"></b></span>` : `<span class="lv-pill dim"><i class="lv-off-dot"></i>Not live</span>`}
-    ${c.twitch ? chip("tw", tw.live, tw.viewers, tw.chat === "on" ? "Offline · chat on" : "Offline") : ""}
-    ${c.youtube ? chip("yt", yt.live, yt.viewers, "Offline") : ""}
+    <div class="lv-status">
+      ${live ? `<span class="lvs-seg lvs-live"><i class="lvs-dot"></i>LIVE <b id="lvClock"></b></span>` : seg(`<i class="lv-off-dot"></i>Not live`, true)}
+      ${c.twitch ? seg(`<span class="lv-tiny tw">${LV_ICONS.tw}</span>${tw.live ? `<b>${lvNum(tw.viewers)}</b>&nbsp;watching` : tw.chat === "on" ? "Offline · chat on" : "Offline"}`, !tw.live) : ""}
+      ${c.youtube ? seg(`<span class="lv-tiny yt">${LV_ICONS.yt}</span>${yt.live ? `<b>${lvNum(yt.viewers)}</b>&nbsp;watching` : "Offline"}`, !yt.live) : ""}
+      ${c.obsOn ? `<span class="lvs-seg ${obs.connected ? "" : "dim"}" title="${lvEsc(obs.error || (obs.connected ? (obs.streaming ? "Streaming" : "Connected") : ""))}"><i class="lv-obs-dot ${obs.connected ? (obs.streaming ? "on" : "ok") : ""}"></i>OBS${obs.connected ? "" : " not connected"}</span>` : ""}
+    </div>
     ${typeof lvMsPills === "function" ? lvMsPills() : ""}
-    ${c.obsOn ? `<span class="lv-pill ${obs.connected ? "" : "dim"}" title="${lvEsc(obs.error || "")}"><i class="lv-obs-dot ${obs.connected ? (obs.streaming ? "on" : "ok") : ""}"></i>OBS ${obs.connected ? (obs.streaming ? "streaming" : "connected") : "not connected"}</span>` : ""}
     <span class="sp"></span>
-    <button type="button" class="lv-ghost" id="lvPreOpen" title="Check OBS, your mic, title, alerts and internet before you go live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4.5h6M9 4.5a1.5 1.5 0 0 0 0 3h6a1.5 1.5 0 0 0 0-3M9 4.5H7A1.5 1.5 0 0 0 5.5 6v13A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V6A1.5 1.5 0 0 0 17 4.5h-2"/><path d="m9 13.5 2 2 4-4.5"/></svg>Pre-stream check</button>
-    <button type="button" class="lv-ghost" id="lvCustomize" title="Move, size and pick the cards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="4" rx="1.5"/><rect x="13.5" y="10.5" width="7" height="10" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/></svg>Customize</button>
     ${typeof lvgcButton === "function" ? lvgcButton() : ""}
-    <button type="button" class="lv-ghost" id="lvPop" title="Pop out chat (a small chat window that stays on top of your game)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4.5h5.5V10M19.5 4.5 12 12"/><path d="M18 14v4.5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1H10"/></svg>Pop out</button>
-    <button type="button" class="icon-button" id="lvSetupOpen" title="Set up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>`;
+    <button type="button" class="lv-ghost lv-primary" id="lvPreOpen" title="Check OBS, your mic, title, alerts and internet before you go live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4.5h6M9 4.5a1.5 1.5 0 0 0 0 3h6a1.5 1.5 0 0 0 0-3M9 4.5H7A1.5 1.5 0 0 0 5.5 6v13A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V6A1.5 1.5 0 0 0 17 4.5h-2"/><path d="m9 13.5 2 2 4-4.5"/></svg>Pre-stream check</button>
+    <span class="lv-menu-wrap"><button type="button" class="lv-ghost lv-dots" id="lvMenuBtn" title="More" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18.5" cy="12" r="1.8"/></svg></button>
+      <div class="lv-menu" id="lvMenu" role="menu" hidden>
+        <button type="button" role="menuitem" id="lvCustomize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="4" rx="1.5"/><rect x="13.5" y="10.5" width="7" height="10" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/></svg>Customize console</button>
+        <button type="button" role="menuitem" id="lvPop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4.5h5.5V10M19.5 4.5 12 12"/><path d="M18 14v4.5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1H10"/></svg>Pop out chat</button>
+        <hr>
+        <button type="button" role="menuitem" id="lvSetupOpen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Set up Twitch and OBS</button>
+      </div></span>`;
   // (3.0) Only redrawn when something in it changed: redrawing it every 2 seconds could swallow a click on its buttons.
   if ($("lvTop").dataset.html !== html) {
+    const open = $("lvMenu") && !$("lvMenu").hidden;
     $("lvTop").innerHTML = html;
     $("lvTop").dataset.html = html;
+    const menu = $("lvMenu"), btn = $("lvMenuBtn");
+    const show = (on) => { menu.hidden = !on; btn.setAttribute("aria-expanded", on); btn.classList.toggle("on", on); };
+    if (open) show(true);
+    btn.addEventListener("click", (e) => { e.stopPropagation(); show(menu.hidden); });
+    menu.addEventListener("click", () => show(false));
     $("lvPop").addEventListener("click", lvPopOut);
     if ($("lvGcOpen")) $("lvGcOpen").addEventListener("click", lvgcOpen);
     $("lvCustomize").addEventListener("click", () => lvLayoutEdit(true));
@@ -604,9 +618,13 @@ function lvOpenSetup() {
       </details>
     </section>
     <section class="lv-set">
-      <h4><span class="lv-step-n">2</span><span class="lv-logo obs">OBS</span>OBS<span class="sp"></span><label class="check" title="Use OBS with VaultHub"><input type="checkbox" id="lvSetObs" ${c.obsOn ? "checked" : ""}></label></h4>
+      <h4><span class="lv-step-n">2</span>Your streaming app<span class="sp"></span><label class="check" title="Use your streaming app with VaultHub"><input type="checkbox" id="lvSetObs" ${c.obsOn ? "checked" : ""}></label></h4>
+      <div class="lv-seg lv-app-pick" id="lvSetApp" role="radiogroup" aria-label="Streaming app">
+        <button type="button" role="radio" data-app="obs" class="${c.app !== "streamlabs" ? "on" : ""}" aria-checked="${c.app !== "streamlabs"}">OBS Studio</button>
+        <button type="button" role="radio" data-app="streamlabs" class="${c.app === "streamlabs" ? "on" : ""}" aria-checked="${c.app === "streamlabs"}">Streamlabs Desktop</button>
+      </div>
       <div id="lvObsStat">${lvObsSetupHtml()}</div>
-      <details class="lv-more-box"><summary>Port and password</summary>
+      <details class="lv-more-box lv-obs-only" ${c.app === "streamlabs" ? "hidden" : ""}><summary>Port and password</summary>
       <div class="lv-row">
         <label class="fx-field" style="width:120px"><span>Port</span><span class="input"><input id="lvSetPort" value="${+c.obsPort || 4455}" inputmode="numeric"></span></label>
         <label class="fx-field" style="flex:1"><span>Password</span><span class="input"><input id="lvSetPass" type="password" placeholder="${c.obsPassword ? "Saved (type to change)" : "Only if OBS asks for one"}" autocomplete="off"></span></label>
@@ -619,7 +637,20 @@ function lvOpenSetup() {
       </details>
     </section>`;
   lvWireTwitchSign();
-  $("lvSetObs").addEventListener("change", () => { $("lvObsStat").innerHTML = lvObsSetupHtml(); });
+  $("lvSetObs").addEventListener("change", () => { $("lvObsStat").innerHTML = lvObsSetupHtml(); lvWireSlToken(); });
+  // (3.9.0) OBS or Streamlabs Desktop: saved right away, so VaultHub starts looking for it
+  $("lvSetApp").onclick = async (e) => {
+    const b = e.target.closest("button[data-app]");
+    if (!b || b.classList.contains("on")) return;
+    $("lvSetApp").querySelectorAll("button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", x === b); });
+    document.querySelector(".lv-obs-only").hidden = b.dataset.app === "streamlabs";
+    const res = await api("/api/live-setup", { app: b.dataset.app }).catch(() => null);
+    if (res && res.ok) LV.cfg = res.config;
+    if (LV.state && LV.state.obs) LV.state.obs = { ...LV.state.obs, connected: false, error: "", app: b.dataset.app };
+    $("lvObsStat").innerHTML = lvObsSetupHtml();
+    lvWireSlToken();
+  };
+  lvWireSlToken();
   $("lvSetupModal").hidden = false;
 }
 
@@ -628,10 +659,27 @@ function lvObsSetupHtml() {
   const obs = (LV.state && LV.state.obs) || {}, c = LV.cfg || {};
   const on = $("lvSetObs") ? $("lvSetObs").checked : c.obsOn;
   if (!on) return `<p class="lv-muted">Off. Tick the box to see OBS's health, scenes and alerts here.</p>`;
+  if (c.app === "streamlabs") {  // (3.9.0)
+    if (obs.connected && obs.app === "streamlabs") return `<p class="lv-ok-line"><i class="lv-obs-dot ok"></i>Connected to Streamlabs. You're all set.</p>`;
+    const why = obs.error && !/isn't open/i.test(obs.error) ? `<p class="lv-muted">${lvEsc(obs.error)}</p>` : "";
+    return `<ol class="lv-steps"><li>Open Streamlabs Desktop and go to <b>Settings &gt; Remote Control</b>.</li><li>Click the QR code, then <b>show details</b>.</li><li>Copy the <b>API Token</b> and paste it here.</li></ol>
+      <label class="fx-field"><span>API Token</span><span class="input"><input id="lvSetSlToken" type="password" placeholder="${c.slToken ? "Saved (paste to change)" : "Paste the token"}" autocomplete="off" spellcheck="false"></span></label>${why}
+      <p class="lv-muted lv-wait-line"><i class="lv-obs-dot"></i>Waiting for Streamlabs...</p>`;
+  }
   if (obs.connected) return `<p class="lv-ok-line"><i class="lv-obs-dot ok"></i>Connected to OBS. You're all set.</p>`;
   const why = obs.error && !/isn't open|can't reach/i.test(obs.error) ? `<p class="lv-muted">${lvEsc(obs.error)}</p>` : "";
   return `<ol class="lv-steps"><li>Open OBS and go to <b>Tools &gt; WebSocket Server Settings</b>.</li><li>Tick <b>Enable WebSocket server</b> and press <b>OK</b>.</li><li>If <b>Enable Authentication</b> is ticked, press <b>Show Connect Info</b> and copy the password under <i>Port and password</i> below.</li></ol>${why}
     <p class="lv-muted lv-wait-line"><i class="lv-obs-dot"></i>Waiting for OBS...</p>`;
+}
+
+// (3.9.0) The Streamlabs token is saved as soon as it's pasted, so the line above turns green by itself.
+function lvWireSlToken() {
+  const t = $("lvSetSlToken");
+  if (!t) return;
+  t.onchange = async () => {
+    const res = await api("/api/live-setup", { slToken: t.value }).catch(() => null);
+    if (res && res.ok) LV.cfg = res.config;
+  };
 }
 
 function lvTwitchSignHtml() {
@@ -702,6 +750,13 @@ async function lvSaveSetup() {
 }
 $("lvSetupSave").addEventListener("click", lvSaveSetup);
 $("lvSetupCancel").addEventListener("click", () => { $("lvSetupModal").hidden = true; clearInterval(LV.signTimer); });
+// (3.8.1) Esc or a click outside closes the Live set up boxes, like the other boxes in the app
+$("lvSetupModal").addEventListener("mousedown", (e) => { if (e.target === $("lvSetupModal")) $("lvSetupCancel").click(); });
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (!$("lvSetupModal").hidden) $("lvSetupCancel").click();
+  else if ($("msSetupModal") && !$("msSetupModal").hidden) $("msSetupCancel").click();
+});
 
 // ---------------------------------------------------------------- sounds (soundboard and alerts)
 
@@ -1177,3 +1232,32 @@ lvLoadConfig().then((c) => {
   const t = loadPref("tab");
   if (["live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch"].includes(t) && !$(t + "Tab").hidden) liveTabChanged(t);
 });
+
+// ---------------------------------------------------------------- (3.9.0) Streamlabs Desktop instead of OBS
+// The Live pages say "OBS" in many places (Add to OBS, the OBS card, OBS streaming...). With Streamlabs
+// picked in Set up, those words read "Streamlabs" instead, wherever they show up.
+function lvAppIsSl() { return (LV.cfg || {}).app === "streamlabs"; }
+function lvSlWords(root) {
+  if (!lvAppIsSl() || !root) return;
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const hits = [];
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (/\bOBS\b/.test(n.nodeValue) && !n.parentElement.closest("#lvSetApp, script, style, textarea")) hits.push(n);
+  }
+  for (const n of hits) n.nodeValue = n.nodeValue.replace(/^OBS streaming$/, "Streaming").replace(/\bOBS Studio\b/g, "Streamlabs").replace(/\bOBS\b/g, "Streamlabs");
+  root.querySelectorAll?.("[title*='OBS']").forEach((el) => { if (!el.closest("#lvSetApp")) el.title = el.title.replace(/\bOBS\b/g, "Streamlabs"); });
+}
+(() => {
+  const roots = () => [...document.querySelectorAll(".lv-page, #lvSetupModal, #preModal, .lv-pop, .lvgc-pop, #lvPopMenu")];
+  let busy = false;
+  const obs = new MutationObserver(() => {
+    if (busy || !lvAppIsSl()) return;
+    busy = true;
+    try { roots().forEach(lvSlWords); } finally { obs.takeRecords(); busy = false; }
+  });
+  obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+})();
+
+// (3.9.0) The ··· menu closes on a click anywhere else or Esc
+document.addEventListener("click", (e) => { const m = $("lvMenu"); if (m && !m.hidden && !e.target.closest(".lv-menu-wrap")) { m.hidden = true; $("lvMenuBtn")?.classList.remove("on"); } });
+document.addEventListener("keydown", (e) => { const m = $("lvMenu"); if (e.key === "Escape" && m && !m.hidden) { m.hidden = true; $("lvMenuBtn")?.classList.remove("on"); } });

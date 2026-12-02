@@ -22,15 +22,16 @@ EVERY = 2  # seconds between looks
 GPU_EVERY = 5
 
 _lock = threading.Lock()
-_cfg = {"port": 4455, "password": "", "on": False}
+_cfg = {"port": 4455, "password": "", "on": False, "app": "obs", "token": ""}
 _state = {}
 _thread = None
 _wake = threading.Event()
 _asked = 0  # last time the page wanted the numbers (stops looking when nobody does)
 
 
-def configure(port=4455, password="", on=True):
-    new = {"port": int(port or 4455), "password": str(password or ""), "on": bool(on)}
+def configure(port=4455, password="", on=True, app="obs", token=""):
+    new = {"port": int(port or 4455), "password": str(password or ""), "on": bool(on),
+           "app": "streamlabs" if app == "streamlabs" else "obs", "token": str(token or "")}
     with _lock:
         changed = new != _cfg
         _cfg.update(new)
@@ -62,6 +63,7 @@ def state():
         out["recording"] = dict(_state["recording"])
         out["warnings"] = list(_state["warnings"])
         out["on"] = _cfg["on"]
+        out["app"] = _cfg["app"]
     return out
 
 
@@ -166,7 +168,14 @@ def _run():
                 _state.update(_fresh())
             return
         try:
-            obs = _Obs(cfg["port"], cfg["password"])
+            if cfg["app"] == "streamlabs":  # (3.9.0) Streamlabs Desktop instead of OBS
+                import slobs
+                try:
+                    obs = slobs.Conn(cfg["token"])
+                except slobs.Error as e:
+                    raise PermissionError(str(e))
+            else:
+                obs = _Obs(cfg["port"], cfg["password"])
         except PermissionError as e:
             with _lock:
                 _state.update(_fresh(), error=str(e))
@@ -175,14 +184,15 @@ def _run():
             continue
         except (OSError, wsclient.Closed, ValueError):
             with _lock:
-                _state.update(_fresh(), error="OBS isn't open, or its WebSocket server is off. In OBS: Tools > WebSocket Server Settings > Enable WebSocket server.")
+                _state.update(_fresh(), error=("Streamlabs isn't open, or its Remote Control is off. In Streamlabs: Settings > Remote Control." if cfg["app"] == "streamlabs"
+                                               else "OBS isn't open, or its WebSocket server is off. In OBS: Tools > WebSocket Server Settings > Enable WebSocket server."))
             _wake.wait(10)
             _wake.clear()
             continue
         try:
             while True:
                 with _lock:
-                    if (_cfg["port"], _cfg["password"], _cfg["on"]) != (cfg["port"], cfg["password"], cfg["on"]) or time.time() - _asked > 60:
+                    if _cfg != cfg or time.time() - _asked > 60:
                         break
                 now = time.time()
                 stats = obs.ask("GetStats")
@@ -203,7 +213,10 @@ def _run():
                 s["memory"] = round(float(stats["memoryUsage"])) if stats.get("memoryUsage") is not None else None
                 sent = int(stream.get("outputBytes") or 0)
                 # Too short a gap between two looks gives silly numbers: wait at least a second.
-                if s["streaming"] and last_bytes and now - last_bytes[0] < 1:
+                if "kbps" in stream:  # (Streamlabs says the upload speed itself)
+                    s["bitrate"] = int(stream["kbps"]) if s["streaming"] else 0
+                    history.append(s["bitrate"])
+                elif s["streaming"] and last_bytes and now - last_bytes[0] < 1:
                     s["bitrate"] = history[-1] if history else 0
                 else:
                     if s["streaming"] and last_bytes and sent >= last_bytes[1]:
@@ -237,6 +250,8 @@ def _run():
                 _wake.clear()
         except (OSError, wsclient.Closed, ValueError, socket.timeout):
             pass
+        except Exception:  # noqa: BLE001 (Streamlabs said no to something: look again in a bit)
+            _wake.wait(EVERY)
         finally:
             obs.close()
         last_bytes = last_rec = None

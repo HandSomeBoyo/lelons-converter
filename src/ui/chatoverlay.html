@@ -16,6 +16,7 @@
   body.box .m { background: rgba(14, 14, 18, .72); text-shadow: none; }
   /* (3.6.3) a calm fade: only the see-through changes (no blur, no jump), slow at the end */
   .m.out { animation: none; opacity: 0; transform: translateY(-3px); transition: opacity 1.6s cubic-bezier(.4, 0, .2, 1), transform 1.6s cubic-bezier(.4, 0, .2, 1); will-change: opacity; }
+  .game .m.out { will-change: auto; }
   .m b { font-weight: 800; }
   .m .tag { display: inline-block; font-size: .62em; font-weight: 800; letter-spacing: .04em; padding: 2px 5px; border-radius: 5px; margin-right: 5px;
     vertical-align: .15em; background: rgba(255, 255, 255, .16); text-shadow: none; }
@@ -94,13 +95,22 @@ function lvFade(el) {
   void el.offsetWidth;
   el.style.opacity = "";
   el.classList.add("out");
-  setTimeout(() => el.remove(), 1700);
+  setTimeout(() => { el.remove(); repaintAll(); }, 1700);
+}
+
+// (3.8.1) Over a game, Windows sometimes kept a faint outline of a message after it faded away.
+// Touching the whole page (an invisible change) makes it draw everything again, so nothing is left.
+function repaintAll() {
+  if (!game) return;
+  const root = document.documentElement;
+  root.style.background = "rgba(0, 0, 0, .004)";
+  requestAnimationFrame(() => requestAnimationFrame(() => { root.style.background = ""; }));
 }
 
 function removeGone(removed) {
   for (const r of removed || []) {
     const sel = r.by === "id" ? `[data-id="${CSS.escape(r.value)}"]` : r.by === "login" ? `[data-login="${CSS.escape(String(r.value).toLowerCase())}"]` : "";
-    if (sel) list.querySelectorAll(sel).forEach((x) => x.remove());
+    if (sel) list.querySelectorAll(sel).forEach((x) => { x.remove(); repaintAll(); });
   }
 }
 

@@ -475,7 +475,10 @@ class Twitch:
         out = {"signedIn": True, "name": u.get("display_name") or channel, "login": u.get("login") or channel,
                "avatar": u.get("profile_image_url") or "", "partner": u.get("broadcaster_type") or "",
                "created": _when(u.get("created_at"))}
-        live = (self._helix("streams", user_id=uid).get("data") or [None])[0]
+        try:
+            live = (self._helix("streams", user_id=uid).get("data") or [None])[0]
+        except Error:
+            live = None
         out.update(live=bool(live), viewers=(live or {}).get("viewer_count"), title=(live or {}).get("title") or "",
                    game=(live or {}).get("game_name") or "")
         try:
@@ -504,7 +507,10 @@ class Twitch:
             out["subs"] = self._helix("subscriptions", broadcaster_id=uid, first=1).get("total")
         except Error:
             out["subs"] = None
-        vids = self._helix("videos", user_id=uid, type="archive", first=20).get("data") or []
+        try:  # (3.8.1) past streams are extra: a hiccup there no longer hides the whole page
+            vids = self._helix("videos", user_id=uid, type="archive", first=20).get("data") or []
+        except Error:
+            vids = []
         out["videos"] = [{"title": v.get("title") or "Stream", "url": v.get("url") or "",
                           "thumbnail": (v.get("thumbnail_url") or "").replace("%{width}", "320").replace("%{height}", "180"),
                           "views": v.get("view_count"), "length": v.get("duration") or "", "when": _when(v.get("created_at"))}

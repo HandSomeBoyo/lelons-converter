@@ -74,6 +74,11 @@ def _check_obs(st):
                if "isn't open" in why or "can't reach" in why else why)
         return _row("obs", "bad", "OBS isn't connected", tip, "setup")
     live = (_ask("GetStreamStatus") or {}).get("outputActive")
+    import obsctl
+    if obsctl.app() == "streamlabs":  # (3.9.0) Streamlabs doesn't say where it streams to
+        if live:
+            return _row("obs", "good", "OBS is streaming", "You're already live.", live=True)
+        return _row("obs", "good", "OBS is ready", "Open and connected. Your stream key is set in Streamlabs' own Settings > Stream.")
     service = _ask("GetStreamServiceSettings") or {}
     kind, s = service.get("streamServiceType") or "", service.get("streamServiceSettings") or {}
     server, name = str(s.get("server") or ""), str(s.get("service") or "")

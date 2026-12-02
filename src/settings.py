@@ -44,7 +44,7 @@ def is_valid_quality(fmt, quality):
 
 # (2.33.0) Sign-ins are saved locked with Windows' own lock (DPAPI): only your Windows account on this PC
 # can open them, so a copied settings.json (a backup, a virus sending files away) has no use.
-SECRET_KEYS = ("library_token", "ch_refresh", "ch_client_secret", "lv_tw_refresh", "lv_obs_password",
+SECRET_KEYS = ("library_token", "ch_refresh", "ch_client_secret", "lv_tw_refresh", "lv_obs_password", "lv_sl_token",
                "lv_ms_key_tw", "lv_ms_key_yt", "lv_ms_key_kick", "lv_ms_key_tt", "lv_ms_obs_saved")
 LOCKED = "dpapi:"
 _ENTROPY = b"VaultHub sign-in"
