@@ -14,7 +14,7 @@ const LVO_ICONS = {
   replay: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/><path d="M12 8v4l3 2"/></svg>',
 };
 
-function lvoView() { return { picture: true, ...(loadPref("lvObsView") || {}) }; }
+function lvoView() { return { picture: false, ...(loadPref("lvObsView") || {}) }; }
 function lvoKeys() { const k = loadPref("lvSceneKeys"); return k && typeof k === "object" ? k : {}; }
 // Hotkey ids for scenes: 200, 201... in the order of the saved keys (lvSendHotkeys and the key handler share this).
 function lvoKeyList() { return Object.entries(lvoKeys()).filter(([, k]) => k && k.vk).slice(0, 20); }

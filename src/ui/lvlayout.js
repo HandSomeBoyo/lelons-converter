@@ -74,11 +74,11 @@ function lvLayoutInit() {
     LVL.toolsSoon = requestAnimationFrame(() => {
       LVL.toolsSoon = 0;
       const grid = $("lvGrid");
-      if (LVL.editing && grid && [...grid.children].some((el) => LV_CARD[el.dataset.c] && !el.querySelector(":scope > .lv-tools"))) lvDrawLayoutTools(lvLayout());
+      if (LVL.editing && grid) lvDrawCustom(lvLayout());
     });
   });
   for (const el of $("lvGrid").children) LVL.redraws.observe(el, { childList: true });
-  $("lvcReset").onclick = () => { savePref("lvLayout", {}); lvLayoutApply(true); };
+  if ($("lvcReset")) $("lvcReset").onclick = () => { savePref("lvLayout", {}); lvLayoutApply(true); };
   lvLayoutApply();
   if (LVL.editing) lvLayoutEdit(true);
 }
@@ -113,21 +113,117 @@ function lvLayoutApply(animate) {
 
 // ---------------------------------------------------------------- Customize mode
 
+// (3.9.0) Customize is a calm panel on the right: switch cards on or off, pick a size, drag to reorder.
+// The console stays visible next to it and changes as you go. (The old bars on every card are gone.)
 function lvLayoutEdit(on) {
   LVL.editing = on;
   const grid = $("lvGrid");
   if (!grid) return;
   grid.classList.toggle("lv-editing", on);
-  $("lvCbar").hidden = !on;
+  $("liveTab").classList.toggle("lv-customizing", on);
+  if ($("lvCbar")) $("lvCbar").hidden = true;
+  let panel = $("lvCustom");
   if (!on) {
     if (LVL.drag) lvDragEnd();
     grid.querySelectorAll(".lv-tools").forEach((t) => t.remove());
-    const tray = $("lvTray");
-    if (tray) tray.remove();
+    if (panel) panel.remove();
+  } else if (!panel) {
+    panel = document.createElement("aside");
+    panel.id = "lvCustom";
+    panel.className = "lvx";
+    panel.setAttribute("aria-label", "Customize the console");
+    document.body.append(panel);
   }
   try { if (typeof lvDrawConsole === "function") lvDrawConsole([]); } catch (e) { console.error(e); }  // (3.0) signed-out cards show or step aside
   try { lvLayoutApply(); } catch (e) { console.error(e); }  // (a card that fails to fit must not keep you stuck in Customize)
-  if (on) $("lvCbar").scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
+const LV_PRESETS = [
+  { id: "simple", name: "Simple", sub: "The basics", cards: LV_START },
+  { id: "gaming", name: "Gaming", sub: "+ clips, ads, events", cards: ["info", "nums", "health", "chat", "obs", "clips", "ads", "events"] },
+  { id: "all", name: "Everything", sub: "All cards", cards: ["info", "nums", "health", "chat", ...LV_CARDS.map((c) => c.id).filter((id) => !["info", "nums", "health", "chat"].includes(id))] },
+];
+const LV_SIZES = [[4, "Narrow"], [8, "Wide"], [12, "Full"]];
+
+function lvSizeOf(l, id) {
+  const w = lvWidth(l, id);
+  return w >= 10 ? 12 : w >= 6 ? 8 : 4;
+}
+
+function lvDrawCustom(l) {
+  const panel = $("lvCustom");
+  if (!panel) return;
+  const on = l.order.filter((id) => LV_CARD[id]), off = LV_CARDS.filter((c) => !on.includes(c.id));
+  const preset = LV_PRESETS.find((p) => p.cards.length === on.length && p.cards.every((id) => on.includes(id)));
+  const more = LVL.showAll ? off : off.slice(0, 5);
+  const seg = (id) => id === "chat"
+    ? `<span class="lvx-seg" data-chat>${Object.entries(LV_CHAT_HEIGHTS).map(([k, n]) => `<button type="button" data-h="${k}" class="${l.chatH === k ? "on" : ""}">${n}</button>`).join("")}</span>`
+    : `<span class="lvx-seg">${LV_SIZES.map(([w, n]) => `<button type="button" data-w="${w}" class="${lvSizeOf(l, id) === w ? "on" : ""}">${n}</button>`).join("")}</span>`;
+  const html = `
+    <div class="lvx-head"><h2>Customize</h2><button type="button" class="icon-button" id="lvxClose" title="Done">${LVL_ICONS.x}</button></div>
+    <p class="lvx-sub">Pick what's on your console. Drag to change the order.</p>
+    <div class="lvx-presets">${LV_PRESETS.map((p) => `<button type="button" data-preset="${p.id}" class="${preset === p ? "on" : ""}"><b>${p.name}</b><small>${p.sub}</small></button>`).join("")}</div>
+    <div class="lvx-scroll">
+      <h4>On your console</h4>
+      <div class="lvx-list" id="lvxOn">${on.map((id) => `
+        <div class="lvx-item" data-id="${id}"><span class="lvx-grip" title="Drag to move">${LVL_ICONS.grip}</span>
+          <span class="lvx-name"><b>${lvEsc(LV_CARD[id].name)}</b></span>${seg(id)}
+          <label class="check" title="Take it off"><input type="checkbox" checked data-toggle="${id}"></label></div>`).join("") || `<p class="lv-muted">Nothing yet. Switch on a card below.</p>`}</div>
+      ${off.length ? `<h4>Add more</h4>
+      <div class="lvx-list">${more.map((c) => `
+        <div class="lvx-item off"><span class="lvx-name"><b>${lvEsc(c.name)}</b><small>${lvEsc(c.desc)}</small></span>
+          <label class="check" title="Put it on the console"><input type="checkbox" data-toggle="${c.id}"></label></div>`).join("")}</div>
+      ${off.length > 5 ? `<button type="button" class="lvx-more" id="lvxMore">${LVL.showAll ? "Show less" : `Show ${off.length - 5} more`}</button>` : ""}` : ""}
+    </div>
+    <div class="lvx-foot"><button type="button" class="link" id="lvxReset">Start over</button><span class="sp"></span><button type="button" class="small-button" id="lvxDone">Done</button></div>`;
+  if (panel.dataset.html === html) return;
+  const keep = panel.querySelector(".lvx-scroll")?.scrollTop || 0;
+  panel.dataset.html = html;
+  panel.innerHTML = html;
+  panel.querySelector(".lvx-scroll").scrollTop = keep;
+  $("lvxClose").onclick = $("lvxDone").onclick = () => lvLayoutEdit(false);
+  $("lvxReset").onclick = () => { savePref("lvLayout", {}); lvLayoutApply(true); };
+  if ($("lvxMore")) $("lvxMore").onclick = () => { LVL.showAll = !LVL.showAll; lvDrawCustom(lvLayout()); };
+  panel.querySelectorAll("[data-preset]").forEach((b) => b.onclick = () => lvLayoutChange((x) => {
+    const p = LV_PRESETS.find((q) => q.id === b.dataset.preset);
+    x.order = [...p.cards];  // (in the preset's own order: chat stays up top on the right)
+    x.off = LV_CARDS.map((c) => c.id).filter((id) => !p.cards.includes(id));
+  }));
+  panel.querySelectorAll("[data-toggle]").forEach((t) => t.onchange = () => lvLayoutChange((x) => {
+    const id = t.dataset.toggle;
+    if (t.checked) { x.off = x.off.filter((k) => k !== id); if (!x.order.includes(id)) x.order.push(id); }
+    else { x.order = x.order.filter((k) => k !== id); if (!x.off.includes(id)) x.off.push(id); }
+  }));
+  panel.querySelectorAll(".lvx-item[data-id] .lvx-seg button").forEach((b) => b.onclick = () => {
+    const id = b.closest(".lvx-item").dataset.id;
+    lvLayoutChange((x) => { if (b.dataset.h) x.chatH = b.dataset.h; else x.w[id] = +b.dataset.w; });
+  });
+  panel.querySelectorAll(".lvx-grip").forEach((g) => g.addEventListener("pointerdown", lvxDragStart));
+}
+
+// Drag a row in the panel to move its card (the console follows when you let go)
+function lvxDragStart(e) {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  const row = e.target.closest(".lvx-item"), list = $("lvxOn");
+  row.classList.add("drag");
+  const move = (ev) => {
+    for (const other of list.querySelectorAll(".lvx-item:not(.drag)")) {
+      const r = other.getBoundingClientRect();
+      if (ev.clientY > r.top && ev.clientY < r.bottom) {
+        list.insertBefore(row, ev.clientY < r.top + r.height / 2 ? other : other.nextElementSibling);
+        break;
+      }
+    }
+  };
+  const up = () => {
+    removeEventListener("pointermove", move);
+    row.classList.remove("drag");
+    const ids = [...list.querySelectorAll(".lvx-item")].map((x) => x.dataset.id);
+    lvLayoutChange((x) => { x.order = ids; });
+  };
+  addEventListener("pointermove", move);
+  addEventListener("pointerup", up, { once: true });
 }
 
 function lvlToolButton(icon, title, onclick, cls = "") {
@@ -141,6 +237,10 @@ function lvlToolButton(icon, title, onclick, cls = "") {
 }
 
 function lvDrawLayoutTools(l) {
+  return lvDrawCustom(l);  // (3.9.0) the panel replaces the bars on each card
+}
+
+function lvDrawLayoutToolsOld(l) {
   for (const c of LV_CARDS) {
     const el = lvSlot(c.id);
     if (!el) continue;

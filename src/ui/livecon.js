@@ -210,22 +210,36 @@ function lvDrawTopBar() {
   const live = s.session;
   const since = live ? Date.now() / 1000 - live.start : 0;
   const chip = (p, on, n, off) => `<span class="lv-pill ${on ? "" : "dim"}"><span class="lv-tiny ${p}">${LV_ICONS[p]}</span>${on ? `<b>${lvNum(n)}</b> watching` : off}</span>`;
+  // (3.9.0) One status strip on the left, two buttons on the right, the rest in the ··· menu.
+  const seg = (inner, dim) => `<span class="lvs-seg ${dim ? "dim" : ""}">${inner}</span>`;
   const html = `
-    ${live ? `<span class="lv-live-pill">LIVE <b id="lvClock"></b></span>` : `<span class="lv-pill dim"><i class="lv-off-dot"></i>Not live</span>`}
-    ${c.twitch ? chip("tw", tw.live, tw.viewers, tw.chat === "on" ? "Offline · chat on" : "Offline") : ""}
-    ${c.youtube ? chip("yt", yt.live, yt.viewers, "Offline") : ""}
+    <div class="lv-status">
+      ${live ? `<span class="lvs-seg lvs-live"><i class="lvs-dot"></i>LIVE <b id="lvClock"></b></span>` : seg(`<i class="lv-off-dot"></i>Not live`, true)}
+      ${c.twitch ? seg(`<span class="lv-tiny tw">${LV_ICONS.tw}</span>${tw.live ? `<b>${lvNum(tw.viewers)}</b>&nbsp;watching` : tw.chat === "on" ? "Offline · chat on" : "Offline"}`, !tw.live) : ""}
+      ${c.youtube ? seg(`<span class="lv-tiny yt">${LV_ICONS.yt}</span>${yt.live ? `<b>${lvNum(yt.viewers)}</b>&nbsp;watching` : "Offline"}`, !yt.live) : ""}
+      ${c.obsOn ? `<span class="lvs-seg ${obs.connected ? "" : "dim"}" title="${lvEsc(obs.error || (obs.connected ? (obs.streaming ? "Streaming" : "Connected") : ""))}"><i class="lv-obs-dot ${obs.connected ? (obs.streaming ? "on" : "ok") : ""}"></i>OBS${obs.connected ? "" : " not connected"}</span>` : ""}
+    </div>
     ${typeof lvMsPills === "function" ? lvMsPills() : ""}
-    ${c.obsOn ? `<span class="lv-pill ${obs.connected ? "" : "dim"}" title="${lvEsc(obs.error || "")}"><i class="lv-obs-dot ${obs.connected ? (obs.streaming ? "on" : "ok") : ""}"></i>OBS ${obs.connected ? (obs.streaming ? "streaming" : "connected") : "not connected"}</span>` : ""}
     <span class="sp"></span>
-    <button type="button" class="lv-ghost" id="lvPreOpen" title="Check OBS, your mic, title, alerts and internet before you go live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4.5h6M9 4.5a1.5 1.5 0 0 0 0 3h6a1.5 1.5 0 0 0 0-3M9 4.5H7A1.5 1.5 0 0 0 5.5 6v13A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V6A1.5 1.5 0 0 0 17 4.5h-2"/><path d="m9 13.5 2 2 4-4.5"/></svg>Pre-stream check</button>
-    <button type="button" class="lv-ghost" id="lvCustomize" title="Move, size and pick the cards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="4" rx="1.5"/><rect x="13.5" y="10.5" width="7" height="10" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/></svg>Customize</button>
     ${typeof lvgcButton === "function" ? lvgcButton() : ""}
-    <button type="button" class="lv-ghost" id="lvPop" title="Pop out chat (a small chat window that stays on top of your game)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4.5h5.5V10M19.5 4.5 12 12"/><path d="M18 14v4.5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1H10"/></svg>Pop out</button>
-    <button type="button" class="icon-button" id="lvSetupOpen" title="Set up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>`;
+    <button type="button" class="lv-ghost lv-primary" id="lvPreOpen" title="Check OBS, your mic, title, alerts and internet before you go live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4.5h6M9 4.5a1.5 1.5 0 0 0 0 3h6a1.5 1.5 0 0 0 0-3M9 4.5H7A1.5 1.5 0 0 0 5.5 6v13A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V6A1.5 1.5 0 0 0 17 4.5h-2"/><path d="m9 13.5 2 2 4-4.5"/></svg>Pre-stream check</button>
+    <span class="lv-menu-wrap"><button type="button" class="lv-ghost lv-dots" id="lvMenuBtn" title="More" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18.5" cy="12" r="1.8"/></svg></button>
+      <div class="lv-menu" id="lvMenu" role="menu" hidden>
+        <button type="button" role="menuitem" id="lvCustomize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="4" rx="1.5"/><rect x="13.5" y="10.5" width="7" height="10" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/></svg>Customize console</button>
+        <button type="button" role="menuitem" id="lvPop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4.5h5.5V10M19.5 4.5 12 12"/><path d="M18 14v4.5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1H10"/></svg>Pop out chat</button>
+        <hr>
+        <button type="button" role="menuitem" id="lvSetupOpen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Set up Twitch and OBS</button>
+      </div></span>`;
   // (3.0) Only redrawn when something in it changed: redrawing it every 2 seconds could swallow a click on its buttons.
   if ($("lvTop").dataset.html !== html) {
+    const open = $("lvMenu") && !$("lvMenu").hidden;
     $("lvTop").innerHTML = html;
     $("lvTop").dataset.html = html;
+    const menu = $("lvMenu"), btn = $("lvMenuBtn");
+    const show = (on) => { menu.hidden = !on; btn.setAttribute("aria-expanded", on); btn.classList.toggle("on", on); };
+    if (open) show(true);
+    btn.addEventListener("click", (e) => { e.stopPropagation(); show(menu.hidden); });
+    menu.addEventListener("click", () => show(false));
     $("lvPop").addEventListener("click", lvPopOut);
     if ($("lvGcOpen")) $("lvGcOpen").addEventListener("click", lvgcOpen);
     $("lvCustomize").addEventListener("click", () => lvLayoutEdit(true));
@@ -1243,3 +1257,7 @@ function lvSlWords(root) {
   });
   obs.observe(document.body, { childList: true, subtree: true, characterData: true });
 })();
+
+// (3.9.0) The ··· menu closes on a click anywhere else or Esc
+document.addEventListener("click", (e) => { const m = $("lvMenu"); if (m && !m.hidden && !e.target.closest(".lv-menu-wrap")) { m.hidden = true; $("lvMenuBtn")?.classList.remove("on"); } });
+document.addEventListener("keydown", (e) => { const m = $("lvMenu"); if (e.key === "Escape" && m && !m.hidden) { m.hidden = true; $("lvMenuBtn")?.classList.remove("on"); } });
