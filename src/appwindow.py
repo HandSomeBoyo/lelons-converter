@@ -1134,9 +1134,15 @@ class Window:
         put(hwnd, -20, (style & ~0x20) if self.game_move else (style | 0x20))  # WS_EX_TRANSPARENT: clicks go through
         self._game_look(hwnd)
         self._fit()
-        user32.InvalidateRect.argtypes = [wintypes.HWND, ctypes.c_void_p, wintypes.BOOL]
-        user32.InvalidateRect(hwnd, None, True)
+        self._game_redraw(hwnd)
         self._game_top(hwnd)
+
+    def _game_redraw(self, hwnd):
+        """(3.8.1) Paint the whole window again right now, child (the page) too, so nothing of the
+        "drag me" box is left behind as an outline once you press Done."""
+        user32 = ctypes.windll.user32
+        user32.RedrawWindow.argtypes = [wintypes.HWND, ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT]
+        user32.RedrawWindow(hwnd, None, None, 0x1 | 0x4 | 0x80 | 0x100 | 0x400)  # INVALIDATE|ERASE|ALLCHILDREN|UPDATENOW|FRAME
 
     def _game_top(self, hwnd):
         user32 = ctypes.windll.user32
@@ -1266,6 +1272,8 @@ class Window:
             return 0
         if message == WM_SIZE:
             self._fit()
+            if self.game:  # (3.8.1) sizing it: draw the box again, so no old edge stays on screen
+                self._game_redraw(hwnd)
             if self.controller:
                 # Minimized: tell the page (document.hidden), so it polls less and stops animating.
                 _method(self.controller, 4, ctypes.c_int)(0 if wparam == 1 else 1)  # put_IsVisible
@@ -1318,6 +1326,17 @@ class Window:
         elif self.game and message == 0x0113:  # WM_TIMER
             if not self.game_move:
                 self._game_top(hwnd)
+                self.game_ticks = getattr(self, "game_ticks", 0) + 1
+                if self.game_ticks % 5 == 0:  # (3.8.1) every 10 s: make sure it's still see-through
+                    self._game_look(hwnd)
+            return 0
+        elif self.game and message in (0x031E, 0x007E, 0x02E0):  # DWM restarted, screen or scaling changed
+            # (3.8.1) Windows can drop the see-through then (a game going fullscreen does this):
+            # it showed as a black box with an outline. Set it up again.
+            self._game_look(hwnd)
+            self._game_redraw(hwnd)
+            if message == 0x02E0:  # WM_DPICHANGED: let Windows size it as usual
+                return self.user32.DefWindowProcW(hwnd, message, wparam, lparam)
             return 0
         elif self.game and message == 0x0202:  # WM_LBUTTONUP: on Done
             rect = wintypes.RECT()

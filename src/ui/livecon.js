@@ -702,6 +702,13 @@ async function lvSaveSetup() {
 }
 $("lvSetupSave").addEventListener("click", lvSaveSetup);
 $("lvSetupCancel").addEventListener("click", () => { $("lvSetupModal").hidden = true; clearInterval(LV.signTimer); });
+// (3.8.1) Esc or a click outside closes the Live set up boxes, like the other boxes in the app
+$("lvSetupModal").addEventListener("mousedown", (e) => { if (e.target === $("lvSetupModal")) $("lvSetupCancel").click(); });
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (!$("lvSetupModal").hidden) $("lvSetupCancel").click();
+  else if ($("msSetupModal") && !$("msSetupModal").hidden) $("msSetupCancel").click();
+});
 
 // ---------------------------------------------------------------- sounds (soundboard and alerts)
 
