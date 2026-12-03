@@ -54,6 +54,10 @@ async function rhSignal(s) {
   await earlier;
   try {
     await rhOffer(s, body, release);
+  } catch (e) {
+    // (3.9.1) Something went wrong half way: end it, so this PC isn't stuck "in use" until a restart
+    // (every later try was turned away as busy while your other PC showed it as Ready).
+    if (rh.sess && rh.sess.nonce === body.nonce) rhEnd("dropped");
   } finally {
     release();
   }
@@ -73,6 +77,9 @@ async function rhOffer(s, body, release) {
   // (2.37.1) The app remembers used hellos too: after a screen switch this page starts fresh, and it
   // mustn't answer the hello from before the switch again (that blocked the new one as "busy").
   if ((await rdPost("/api/remote-nonce", { nonce: body.nonce })).fresh !== true) return;
+  // (3.9.1) The same PC calling again means it lost the last connection (a drop, sleep, Wi-Fi blip), even
+  // if this side hasn't noticed yet. Let the new one in instead of turning it away as "busy".
+  if (rh.sess && rh.sess.from === s.from && rh.sess.key === body.key) rhEnd("again", false);
   if (rh.sess) {
     await rdPost("/api/remote-signal", { to: s.from, kind: "bye", body: JSON.stringify({ nonce: body.nonce, why: "busy" }) });
     return;
@@ -86,6 +93,9 @@ async function rhOffer(s, body, release) {
     mode: RD_MODES[body.mode] ? body.mode : "auto", screen: Number(body.screen) || 0, stream: null,
   };
   release(); // the next hello may be looked at now (it gets "busy")
+  // (3.9.1) Watched from the start (it was only after the answer was sent, so a hiccup before that left
+  // the session hanging forever).
+  sess.timer = setInterval(() => rhWatch(sess), 700);
   pc.ondatachannel = (ev) => {
     const ch = ev.channel;
     if (ch.label === "ctl") { sess.ctl = ch; ch.onopen = () => rhReady(sess); if (ch.readyState === "open") rhReady(sess); }
@@ -107,7 +117,6 @@ async function rhOffer(s, body, release) {
     to: s.from, kind: "answer",
     body: JSON.stringify({ sdp, key: rh.keys.pub, pair: !known, pin: rh.me.pin ? (rh.me.pinSalt || true) : false, nonce: body.nonce, sig }),
   });
-  sess.timer = setInterval(() => rhWatch(sess), 700);
   if (!known) {
     // First time: you have to allow it here, on this PC, after checking the code matches.
     const code = await rdCode(body.key, rh.keys.pub, fpOffer, fpAnswer);

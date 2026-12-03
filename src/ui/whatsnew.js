@@ -2,6 +2,9 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.9.1", items: [
+    "Remote: connecting again after a drop or disconnect works now. Your PC used to show Ready but turn you away.",
+  ] },
   { version: "3.9.0", items: [
     "Live works with Streamlabs Desktop too. In Live > Set up, pick Streamlabs Desktop and paste its API token (Streamlabs: Settings > Remote Control). Scenes, sound, recording, stream health and Add to Streamlabs for alerts and overlays all work.",
     "A tidier Live console: one status strip on top, Pre-stream check and Chat overlay up front, and the rest in the ··· menu.",
