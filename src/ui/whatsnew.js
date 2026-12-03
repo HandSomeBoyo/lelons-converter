@@ -9,6 +9,9 @@ const CHANGES = [
     "VaultHub opens on the Audio page again if that's where you left it.",
     "New installs: the welcome tour and What's new no longer pop up on top of each other.",
     "Stream mode: Esc finishes Edit layout, like it does in the normal console.",
+    "Live: if Twitch can't send your title for a moment, VaultHub waits a bit before asking again, instead of asking non-stop.",
+    "Live: while OBS is closed, VaultHub checks for it calmly in the background, so it uses less of your PC.",
+    "Convert: in a narrow window the Convert button stays in view.",
   ] },
   { version: "3.10.0", items: [
     "Stream mode: in Live, open the ··· menu and pick Stream mode. Choose a monitor and VaultHub fills it, laid out to fit its shape: tall, wide or ultrawide.",

@@ -65,6 +65,8 @@ button { font: inherit; }
 
 /* Link box and Convert */
 .row { display: flex; gap: 10px; }
+#form > .input { min-width: 0; } /* (3.10.1) the link box gives way in a narrow window, so Convert stays in view */
+@container page (max-width: 560px) { #form { flex-wrap: wrap; } #form > .input { flex-basis: 100%; } }
 .input {
   flex: 1; display: flex; align-items: center; height: 56px; padding: 0 18px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 4px; transition: border-color .15s;
@@ -2776,6 +2778,7 @@ h2, h3, .home-head h2 { letter-spacing: -.02em; }
 .docs-search { display: flex; align-items: center; gap: 8px; width: 240px; max-width: 50%; height: 36px; padding: 0 12px; box-sizing: border-box; }
 .docs-search svg { width: 15px; height: 15px; color: var(--muted); flex: none; }
 .docs-search input { min-width: 0; flex: 1; }
+@container page (max-width: 620px) { .docs-list-head { flex-wrap: wrap; } .docs-search { width: 100%; max-width: none; } } /* (3.10.1) */
 .docs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 20px 16px; }
 
 .doc-card-info { display: flex; align-items: center; gap: 8px; margin-top: 6px; min-width: 0; }
