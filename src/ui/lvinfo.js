@@ -26,7 +26,9 @@ function lvDrawInfo() {
     $("lviSetup").onclick = () => lvOpenSetup();
     return;
   }
-  if ((!LVI.info || Date.now() - LVI.at > 120000) && !LVI.loading) lviLoad();
+  // (3.10.1) After a failed look, wait 30 seconds before the next (it used to ask again right away, non-stop).
+  const wait = LVI.info ? 120000 : LVI.at ? 30000 : 0;
+  if (Date.now() - LVI.at >= wait && !LVI.loading) lviLoad();
   const i = LVI.info;
   box.innerHTML = `
     <div class="lvi-row">

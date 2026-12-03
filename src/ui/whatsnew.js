@@ -2,6 +2,17 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.10.1", items: [
+    "A big check-up of the whole app: every page clicked through, sped up and tidied.",
+    "In a narrow window (like half a screen), the bar at the top of Live, Convert and the other places stays on one line.",
+    "In a short window, every place in the side bar fits again.",
+    "VaultHub opens on the Audio page again if that's where you left it.",
+    "New installs: the welcome tour and What's new no longer pop up on top of each other.",
+    "Stream mode: Esc finishes Edit layout, like it does in the normal console.",
+    "Live: if Twitch can't send your title for a moment, VaultHub waits a bit before asking again, instead of asking non-stop.",
+    "Live: while OBS is closed, VaultHub checks for it calmly in the background, so it uses less of your PC.",
+    "Convert: in a narrow window the Convert button stays in view.",
+  ] },
   { version: "3.10.0", items: [
     "Stream mode: in Live, open the ··· menu and pick Stream mode. Choose a monitor and VaultHub fills it, laid out to fit its shape: tall, wide or ultrawide.",
     "Only want half the screen? Pick Top half, Bottom half, Left half or Right half, and there's room for Discord next to it.",
@@ -734,7 +745,8 @@ function showWhatsNew(entries, sub) {
 let whatsNewChecked = false;
 function checkWhatsNew(s) {
   if (whatsNewChecked) return;
-  if (typeof tourShowing === "function" && tourShowing()) return; // after the tour
+  // (3.10.1) The tour's script may not have loaded yet: wait for it, or a new install showed both at once.
+  if (typeof tourShowing !== "function" || tourShowing()) return; // after the tour
   whatsNewChecked = true;
   if (s.seenVersion === s.version) return;
   // The tour opened by itself on a new install: that's enough for now.

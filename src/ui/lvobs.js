@@ -39,7 +39,8 @@ async function lvoTick() {
   if (res && res.ok) LVO.s = res.obs;
   lvoDraw();
   if (typeof lvDrawMic === "function") lvDrawMic();
-  LVO.timer = setTimeout(lvoTick, 120);
+  // (3.10.1) Meters move fast while OBS is connected; while it isn't, look again every 2 seconds, not 8 times a second.
+  LVO.timer = setTimeout(lvoTick, LVO.s && LVO.s.connected ? 120 : 2000);
 }
 
 function lvStopObs() {

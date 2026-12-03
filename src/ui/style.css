@@ -65,6 +65,8 @@ button { font: inherit; }
 
 /* Link box and Convert */
 .row { display: flex; gap: 10px; }
+#form > .input { min-width: 0; } /* (3.10.1) the link box gives way in a narrow window, so Convert stays in view */
+@container page (max-width: 560px) { #form { flex-wrap: wrap; } #form > .input { flex-basis: 100%; } }
 .input {
   flex: 1; display: flex; align-items: center; height: 56px; padding: 0 18px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 4px; transition: border-color .15s;
@@ -2776,6 +2778,7 @@ h2, h3, .home-head h2 { letter-spacing: -.02em; }
 .docs-search { display: flex; align-items: center; gap: 8px; width: 240px; max-width: 50%; height: 36px; padding: 0 12px; box-sizing: border-box; }
 .docs-search svg { width: 15px; height: 15px; color: var(--muted); flex: none; }
 .docs-search input { min-width: 0; flex: 1; }
+@container page (max-width: 620px) { .docs-list-head { flex-wrap: wrap; } .docs-search { width: 100%; max-width: none; } } /* (3.10.1) */
 .docs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 20px 16px; }
 
 .doc-card-info { display: flex; align-items: center; gap: 8px; margin-top: 6px; min-width: 0; }
@@ -5385,6 +5388,13 @@ main { container: page / inline-size; }
   .sidebar .tabs button, .side-link, html.side-small .sidebar .tabs button, html.side-small .side-link { padding-top: 7px; padding-bottom: 7px; }
   .tab-group { height: 30px; padding-top: 14px; padding-bottom: 6px; }
 }
+@media (max-height: 680px) { /* (3.10.1) a short window: every place in the side bar still fits */
+  .sidebar .tabs button, .side-link, html.side-small .sidebar .tabs button, html.side-small .side-link { padding-top: 5px; padding-bottom: 5px; }
+}
+@media (max-height: 600px) {
+  .sidebar .tabs button, .side-link, html.side-small .sidebar .tabs button, html.side-small .side-link { padding-top: 3px; padding-bottom: 3px; }
+  .side-brand { height: 34px; padding-bottom: 6px; }
+}
 /* Home: newest uploads */
 .upload-actions { flex-wrap: wrap; }
 .upload-actions button { white-space: nowrap; }
@@ -6739,6 +6749,13 @@ html.hw-grabbing, html.hw-grabbing * { cursor: grabbing !important; user-select:
 :root[data-theme="light"] .sub-tabs button.active svg { color: var(--text); }
 .sub-tabs .beta-tag { display: none; }
 .sub-tabs .tab-badge { position: static; margin: 0; }
+/* (3.10.1) A narrow window (like half a screen): the bar stays one row. Icons go first, then it scrolls sideways. */
+@container page (max-width: 820px) {
+  .sub-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .sub-tabs::-webkit-scrollbar { display: none; }
+  .sub-tabs button { padding: 7px 11px; gap: 6px; }
+  .sub-tabs button svg { display: none; }
+}
 /* a place with news inside shows a small dot */
 .sidebar .tabs .tab-dot { width: 7px; height: 7px; margin-left: auto; border-radius: 50%; background: var(--accent); flex: none; }
 .sidebar .tabs .tab-dot[hidden] { display: none; }

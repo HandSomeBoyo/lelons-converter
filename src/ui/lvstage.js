@@ -325,3 +325,8 @@ function lvDrawSoundsCard() {
   box.innerHTML = html;
   box.querySelectorAll(".lvs-pad").forEach((b) => b.onclick = () => lvPlayPad(+b.dataset.i));
 }
+
+// (3.10.1) Esc finishes Edit layout in Stream mode too, like it does in the normal console.
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && LVS.edit && !document.querySelector(".modal:not([hidden])")) lvStageEdit(false);
+});
