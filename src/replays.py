@@ -232,6 +232,8 @@ def path_of(cid):
 
 def thumb(cid):
     """A small picture of the clip (made the first time it's asked for)."""
+    if not re.fullmatch(r"[0-9a-f]{16}", str(cid)):  # (3.10.1) only a clip's own id, never a path
+        return None
     target = os.path.join(THUMBS, cid + ".jpg")
     if os.path.isfile(target):
         return target

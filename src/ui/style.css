@@ -5385,6 +5385,9 @@ main { container: page / inline-size; }
   .sidebar .tabs button, .side-link, html.side-small .sidebar .tabs button, html.side-small .side-link { padding-top: 7px; padding-bottom: 7px; }
   .tab-group { height: 30px; padding-top: 14px; padding-bottom: 6px; }
 }
+@media (max-height: 680px) { /* (3.10.1) a short window: every place in the side bar still fits */
+  .sidebar .tabs button, .side-link, html.side-small .sidebar .tabs button, html.side-small .side-link { padding-top: 5px; padding-bottom: 5px; }
+}
 /* Home: newest uploads */
 .upload-actions { flex-wrap: wrap; }
 .upload-actions button { white-space: nowrap; }
@@ -6739,6 +6742,13 @@ html.hw-grabbing, html.hw-grabbing * { cursor: grabbing !important; user-select:
 :root[data-theme="light"] .sub-tabs button.active svg { color: var(--text); }
 .sub-tabs .beta-tag { display: none; }
 .sub-tabs .tab-badge { position: static; margin: 0; }
+/* (3.10.1) A narrow window (like half a screen): the bar stays one row. Icons go first, then it scrolls sideways. */
+@container page (max-width: 820px) {
+  .sub-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .sub-tabs::-webkit-scrollbar { display: none; }
+  .sub-tabs button { padding: 7px 11px; gap: 6px; }
+  .sub-tabs button svg { display: none; }
+}
 /* a place with news inside shows a small dot */
 .sidebar .tabs .tab-dot { width: 7px; height: 7px; margin-left: auto; border-radius: 50%; background: var(--accent); flex: none; }
 .sidebar .tabs .tab-dot[hidden] { display: none; }
