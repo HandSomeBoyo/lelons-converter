@@ -8,6 +8,7 @@ const CHANGES = [
     "Make it yours: ··· > Edit layout, then drag any box where you want it (drop it on another box to swap them), pull a corner to resize, or add and remove boxes.",
     "New Soundboard box, so your sounds are one click away while you stream.",
     "Bigger text for chat and numbers, so you can read it from your chair, and Stream mode can start by itself when you go live.",
+    "Remote: connecting again after a drop or disconnect works now. Your PC used to show Ready but turn you away.",
   ] },
   { version: "3.9.0", items: [
     "Live works with Streamlabs Desktop too. In Live > Set up, pick Streamlabs Desktop and paste its API token (Streamlabs: Settings > Remote Control). Scenes, sound, recording, stream health and Add to Streamlabs for alerts and overlays all work.",

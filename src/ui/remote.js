@@ -277,7 +277,7 @@ async function rdConnect(id, screen = 0, mode = loadPref("rdMode") || "auto", sw
     if (rd.conn !== c) return;
     if (pc.connectionState === "failed") rdEnd("The connection dropped. Check the internet on both PCs and try again.");
   };
-  ctl.onmessage = (m) => rdCtl(c, m.data);
+  ctl.onmessage = (m) => { c.heard = Date.now(); rdCtl(c, m.data); };
   const offer = await pc.createOffer();
   // (3.1) Start fast: WebRTC normally starts at a low speed and creeps up, so the first seconds were
   // blurry and slow. On a home network it can start high (it still backs off by itself if it's too much).
@@ -754,6 +754,9 @@ function rdInputs() {
 setInterval(async () => {
   const c = rd.conn;
   if (!c || c.phase === "calling") return;
+  // (3.9.1) Nothing back from the other PC for 15 seconds while connected: it's gone. End it here too, so
+  // connecting again starts clean (the screen used to sit frozen until you closed it yourself).
+  if (c.phase === "on" && Date.now() - (c.heard || c.since) > 15000) return rdEnd("The connection dropped.");
   rdSend(c, { ping: Date.now() });
   try {
     const stats = await c.pc.getStats();

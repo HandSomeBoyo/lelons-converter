@@ -37,7 +37,19 @@ _state = {
     "nonces": {},  # (2.37.1) nonce -> time: hellos already used, kept while the app runs (the sender restarts)
     "screen": 0,  # (2.37.1) which screen the sender shows
     "engine": "",  # the switches the sender runs with (which screen)
+    "sender_seen": 0.0,  # (3.9.1) when the hidden sender last checked in (it does every 1.5 s)
 }
+
+
+def sender_alive():
+    """(3.9.1) True while the hidden sender is really running (checked in lately). Before, this PC showed
+    as Ready on your other PCs even when the sender had stopped, so connecting just failed."""
+    return bool(_state["engine"]) and time.time() - _state["sender_seen"] < 30
+
+
+def sender_stuck():
+    """(3.9.1) The switch is on and the sender should be running, but it hasn't checked in for a minute."""
+    return bool(_this_pc().get("host")) and bool(_state["engine"]) and time.time() - _state["sender_seen"] > 60
 _held_keys = set()
 _held_buttons = set()
 
@@ -309,7 +321,8 @@ def end(reason=""):
     cursor_hide(False)
     if reason != "screen":
         resolution_back()
-    if was and _this_pc().get("lockOnEnd") and os.name == "nt":
+    # (3.9.1) "again": the same PC is connecting again right away, so don't lock the screen in its face.
+    if was and reason != "again" and _this_pc().get("lockOnEnd") and os.name == "nt":
         try:
             ctypes.windll.user32.LockWorkStation()
         except OSError:
@@ -539,7 +552,7 @@ def nonce_fresh(nonce):
         return True
 
 
-def run_engine(url, icon, screen=None):
+def run_engine(url, icon, screen=None, fresh=False):
     """Start (or stop) the hidden sender to match the "let my other PCs control this one" switch."""
     import appwindow
     data = _this_pc()
@@ -555,6 +568,11 @@ def run_engine(url, icon, screen=None):
     if screen is not None:
         _state["screen"] = int(screen or 0)
     args = engine_args(_state["screen"])
+    if fresh or not _state["engine"]:
+        # (3.9.1) A stuck sender is closed and started again; give a new one a minute to check in.
+        if fresh:
+            appwindow.engine(url, folder, icon, "", close=True)
+        _state["sender_seen"] = time.time()
     _state["engine"] = args
     return appwindow.engine(url, folder, icon, args)
 
