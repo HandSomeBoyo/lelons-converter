@@ -267,6 +267,17 @@ def state():
     return out
 
 
+def refresh():
+    """Asks OBS for everything again (sounds added after VaultHub connected, a new scene...), then state()."""
+    conn = _conn
+    if conn and conn.alive:
+        try:
+            _load(conn)
+        except Exception:  # noqa: BLE001  (the old state is still better than nothing)
+            pass
+    return state()
+
+
 def reset():
     """(3.9.0) Set up changed the app or its password: connect again with the new ones."""
     conn = _conn

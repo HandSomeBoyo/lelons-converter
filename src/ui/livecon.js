@@ -112,7 +112,9 @@ function lvDrawConsole(fresh) {
   if (typeof lvDrawAds === "function") lvDrawAds();
   if (typeof lvDrawCo === "function") lvDrawCo();
   if (typeof lvDrawExtras === "function") lvDrawExtras();
+  if (typeof lvDrawSoundsCard === "function") lvDrawSoundsCard();
   if (typeof lvRefit === "function") lvRefit();
+  if (typeof lvStageTick === "function") lvStageTick();
   if (s && s.obs) $("lvRecBox").innerHTML = lvRecordingHtml(s.obs);
 }
 
@@ -176,6 +178,7 @@ function lvBuildConsole() {
       <div class="lv-card" data-c="clips" id="lvClips"></div>
       <div class="lv-card" data-c="modes" id="lvModes"></div>
       <div class="lv-card" data-c="newbies" id="lvNewbies"></div>
+      <div class="lv-card lvs-sounds" data-c="sounds" id="lvSounds"></div>
       <div class="lv-card lvco" data-c="costream" id="lvCo" hidden></div>
       <div class="lv-card lvx" data-c="gamedetect" id="lvGd" hidden></div>
       <div class="lv-card lvx" data-c="earn" id="lvEarn" hidden></div>
@@ -225,7 +228,9 @@ function lvDrawTopBar() {
     <button type="button" class="lv-ghost lv-primary" id="lvPreOpen" title="Check OBS, your mic, title, alerts and internet before you go live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4.5h6M9 4.5a1.5 1.5 0 0 0 0 3h6a1.5 1.5 0 0 0 0-3M9 4.5H7A1.5 1.5 0 0 0 5.5 6v13A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V6A1.5 1.5 0 0 0 17 4.5h-2"/><path d="m9 13.5 2 2 4-4.5"/></svg>Pre-stream check</button>
     <span class="lv-menu-wrap"><button type="button" class="lv-ghost lv-dots" id="lvMenuBtn" title="More" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18.5" cy="12" r="1.8"/></svg></button>
       <div class="lv-menu" id="lvMenu" role="menu" hidden>
-        <button type="button" role="menuitem" id="lvCustomize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="4" rx="1.5"/><rect x="13.5" y="10.5" width="7" height="10" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/></svg>Customize console</button>
+        <button type="button" role="menuitem" id="lvStageBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="13" height="11" rx="1.5"/><rect x="17.5" y="4" width="4" height="16" rx="1.2"/><path d="M6.5 19h5M9 15v4"/></svg>${typeof LVS !== "undefined" && LVS.on ? "Stream mode settings" : "Stream mode"}</button>
+        <button type="button" role="menuitem" id="lvCustomize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="4" rx="1.5"/><rect x="13.5" y="10.5" width="7" height="10" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/></svg>${typeof LVS !== "undefined" && LVS.on ? "Edit layout" : "Customize console"}</button>
+        ${typeof LVS !== "undefined" && LVS.on ? `<button type="button" role="menuitem" id="lvStageLeave"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4.5H5.5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1H9M15 8l4 4-4 4M19 12H9"/></svg>Leave stream mode</button>` : ""}
         <button type="button" role="menuitem" id="lvPop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4.5h5.5V10M19.5 4.5 12 12"/><path d="M18 14v4.5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1H10"/></svg>Pop out chat</button>
         <hr>
         <button type="button" role="menuitem" id="lvSetupOpen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Set up Twitch and OBS</button>
@@ -242,7 +247,9 @@ function lvDrawTopBar() {
     menu.addEventListener("click", () => show(false));
     $("lvPop").addEventListener("click", lvPopOut);
     if ($("lvGcOpen")) $("lvGcOpen").addEventListener("click", lvgcOpen);
-    $("lvCustomize").addEventListener("click", () => lvLayoutEdit(true));
+    $("lvCustomize").addEventListener("click", () => (typeof LVS !== "undefined" && LVS.on ? lvStageEdit(true) : lvLayoutEdit(true)));
+    $("lvStageBtn").addEventListener("click", () => typeof lvStageOpen === "function" && lvStageOpen());
+    if ($("lvStageLeave")) $("lvStageLeave").addEventListener("click", () => lvStageLeave());
     if ($("lvPreOpen")) $("lvPreOpen").addEventListener("click", () => typeof preOpen === "function" && preOpen());
     $("lvSetupOpen").addEventListener("click", lvOpenSetup);
   }

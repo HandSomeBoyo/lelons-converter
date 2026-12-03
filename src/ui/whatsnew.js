@@ -2,6 +2,15 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.10.0", items: [
+    "Stream mode: in Live, open the ··· menu and pick Stream mode. Choose a monitor and VaultHub fills it, laid out to fit its shape: tall, wide or ultrawide.",
+    "Only want half the screen? Pick Top half, Bottom half, Left half or Right half, and there's room for Discord next to it.",
+    "Make it yours: ··· > Edit layout, then drag any box where you want it (drop it on another box to swap them), pull a corner to resize, or add and remove boxes.",
+    "New Soundboard box, so your sounds are one click away while you stream.",
+    "Bigger text for chat and numbers, so you can read it from your chair, and Stream mode can start by itself when you go live.",
+    "Pre-stream check: far fewer false alarms. It waits for OBS properly, finds your mic wherever it is, and only says \"too loud\" when it really is.",
+    "Remote: connecting again after a drop or disconnect works now. Your PC used to show Ready but turn you away.",
+  ] },
   { version: "3.9.0", items: [
     "Live works with Streamlabs Desktop too. In Live > Set up, pick Streamlabs Desktop and paste its API token (Streamlabs: Settings > Remote Control). Scenes, sound, recording, stream health and Add to Streamlabs for alerts and overlays all work.",
     "A tidier Live console: one status strip on top, Pre-stream check and Chat overlay up front, and the rest in the ··· menu.",

@@ -1003,6 +1003,15 @@ class Handler(BaseHTTPRequestHandler):
                                       placement=settings.load().get("lv_popout_at"),
                                       on_closed=lambda at: at and settings.save(lv_popout_at=at))
                 return self.send_json({"ok": ok, "error": "" if ok else "The pop-out chat needs the app's own window."})
+            elif action == "stage":  # (3.10.0) Stream mode: fill a monitor (or half) / go back
+                what = str(data.get("do") or "")
+                if what == "screens":
+                    return self.send_json({"ok": True, "screens": appwindow.monitors()})
+                if what == "enter":
+                    part = str(data.get("part") or "whole")
+                    part = part if part in ("whole", "top", "bottom", "left", "right") else "whole"
+                    return self.send_json({"ok": appwindow.stage(str(data.get("screen") or ""), part)})
+                return self.send_json({"ok": appwindow.unstage()})
             elif action == "preview":
                 try:
                     return self.send_json({"ok": True, "url": streampreview.source(str(data.get("p") or ""), str(data.get("name") or ""), fresh=bool(data.get("fresh")))})
@@ -2109,13 +2118,15 @@ class Handler(BaseHTTPRequestHandler):
                 if any(k in data for k in ("host",)):
                     start_remote_engine()
             elif action == "hello":  # every few seconds: this PC is here; the others and notes for it
+                if data.get("sender"):
+                    remote._state["sender_seen"] = time.time()
                 me = remote.info()
                 args = {"token": sfx.library._token(), "what": "hello", "device": me["device"], "after": int(data.get("after") or 0),
                         "data": {"name": me["name"], "kind": me["kind"], "host": me["host"] and bool(data.get("sender")),
                                  "ctrlKey": str(data.get("ctrlKey") or "")[:400], "hostKey": str(data.get("hostKey") or "")[:400],
                                  "width": data.get("width"), "height": data.get("height"), "busy": bool(me["session"])}}
                 if not data.get("sender"):
-                    args["data"]["host"] = me["host"] and remote._state["engine"] != ""
+                    args["data"]["host"] = me["host"] and remote.sender_alive()
                 result = sfx._rpc("lelons_remote", **args) or {}
                 if not result.get("ok"):
                     return self.send_json({"ok": False, "error": result.get("error") or "no"})
@@ -2998,10 +3009,10 @@ def _quietly(fn, *args):
         pass
 
 
-def start_remote_engine(screen=None):
+def start_remote_engine(screen=None, fresh=False):
     """(2.37.0) The Remote desktop's hidden sender runs while "let my other PCs control this one" is on."""
     try:
-        remote.run_engine(f"http://127.0.0.1:{PORT[0]}/remote-host?t={TOKEN}", WINDOW_ICON, screen)
+        remote.run_engine(f"http://127.0.0.1:{PORT[0]}/remote-host?t={TOKEN}", WINDOW_ICON, screen, fresh)
         remote.awake()
     except Exception:  # noqa: BLE001 (never stop the app over this)
         pass
@@ -3025,7 +3036,8 @@ def remote_engine_watch():
     while True:
         try:
             if remote.info()["host"]:
-                start_remote_engine()
+                # (3.9.1) Also when it's there but stopped checking in (its page froze or crashed).
+                start_remote_engine(fresh=remote.sender_stuck())
         except Exception:  # noqa: BLE001
             pass
         time.sleep(30)

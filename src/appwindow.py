@@ -349,6 +349,122 @@ def popout(url, data_folder, icon, on_top=True, see=100, close=False, on_closed=
     return pop.ok
 
 
+# ---- (3.10.0) Stream mode: the main window fills a monitor, or half of one
+
+class _MONITORINFOEX(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT), ("rcWork", wintypes.RECT),
+                ("dwFlags", wintypes.DWORD), ("szDevice", wintypes.WCHAR * 32)]
+
+
+_staged_from = None  # where the main window was before Stream mode (a WINDOWPLACEMENT), to go back there
+
+
+def _monitor_list():
+    user32 = ctypes.windll.user32
+    found = []
+    proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HANDLE, wintypes.HDC, ctypes.POINTER(wintypes.RECT), wintypes.LPARAM)
+
+    def each(handle, hdc, rect, data):
+        info = _MONITORINFOEX(cbSize=ctypes.sizeof(_MONITORINFOEX))
+        if user32.GetMonitorInfoW(handle, ctypes.byref(info)):
+            found.append((handle, info))
+        return True
+    callback = proc(each)
+    user32.EnumDisplayMonitors.argtypes = [wintypes.HDC, ctypes.c_void_p, proc, wintypes.LPARAM]
+    user32.GetMonitorInfoW.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
+    user32.EnumDisplayMonitors(None, None, callback, 0)
+    return found
+
+
+def monitors():
+    """The screens, as [{id, x, y, w, h, primary, here}] (pixels; "here" = the app's window is on it now).
+    Empty when that can't be known (not Windows)."""
+    if os.name != "nt":
+        return []
+    try:
+        user32 = ctypes.windll.user32
+        window = _window
+        here = None
+        if window and window.alive and window.hwnd:
+            user32.MonitorFromWindow.restype = wintypes.HANDLE
+            user32.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+            here = user32.MonitorFromWindow(window.hwnd, 2)
+        out = []
+        for handle, info in _monitor_list():
+            r = info.rcMonitor
+            out.append({"id": info.szDevice, "x": r.left, "y": r.top, "w": r.right - r.left, "h": r.bottom - r.top,
+                        "primary": bool(info.dwFlags & 1), "here": bool(here and handle == here)})
+        return out
+    except Exception:  # noqa: BLE001 (never break the page over this)
+        return []
+
+
+def stage(device, part="whole"):
+    """Put the main window on the screen `device` (an id from monitors()): all of it, or a half
+    (part: whole, top, bottom, left, right), so the rest stays free for Discord and such.
+    Remembers where it was, for unstage(). Returns False when it can't."""
+    global _staged_from
+    window = _window
+    if os.name != "nt" or not (window and window.alive and window.hwnd):
+        return False
+    pick = next((info for handle, info in _monitor_list() if info.szDevice == device), None)
+    if not pick:
+        return False
+    user32 = ctypes.windll.user32
+    hwnd = wintypes.HWND(window.hwnd)
+    if _staged_from is None:
+        place = WINDOWPLACEMENT(length=ctypes.sizeof(WINDOWPLACEMENT))
+        if user32.GetWindowPlacement(hwnd, ctypes.byref(place)):
+            _staged_from = place
+    w = pick.rcWork
+    left, top, right, bottom = w.left, w.top, w.right, w.bottom
+    if part == "top":
+        bottom = top + (bottom - top) // 2
+    elif part == "bottom":
+        top = top + (bottom - top) // 2
+    elif part == "left":
+        right = left + (right - left) // 2
+    elif part == "right":
+        left = left + (right - left) // 2
+    user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT]
+    if user32.IsZoomed(hwnd) or user32.IsIconic(hwnd):
+        user32.ShowWindow(hwnd, 9)  # SW_RESTORE (a maximized window can't be moved)
+    user32.SetWindowPos(hwnd, None, left, top, right - left, bottom - top, 0x4 | 0x40)  # NOZORDER|SHOWWINDOW
+    if part == "whole":
+        user32.ShowWindow(hwnd, 3)  # SW_MAXIMIZE, on that screen
+    else:
+        # Windows 10/11 windows have an invisible border for resizing: grow by it so the window
+        # meets the screen's edges with no gap.
+        try:
+            seen = wintypes.RECT()
+            whole = wintypes.RECT()
+            ctypes.windll.dwmapi.DwmGetWindowAttribute(hwnd, 9, ctypes.byref(seen), ctypes.sizeof(seen))  # EXTENDED_FRAME_BOUNDS
+            user32.GetWindowRect(hwnd, ctypes.byref(whole))
+            dl, dt, dr, db = seen.left - whole.left, seen.top - whole.top, whole.right - seen.right, whole.bottom - seen.bottom
+            if 0 <= max(dl, dt, dr, db) < 40:
+                user32.SetWindowPos(hwnd, None, left - dl, top - dt, right - left + dl + dr, bottom - top + dt + db, 0x4)
+        except (AttributeError, OSError):
+            pass
+    user32.SetForegroundWindow(hwnd)
+    return True
+
+
+def unstage():
+    """Back to where the window was before Stream mode."""
+    global _staged_from
+    window, place = _window, _staged_from
+    _staged_from = None
+    if os.name != "nt" or not (window and window.alive and window.hwnd and place):
+        return False
+    user32 = ctypes.windll.user32
+    hwnd = wintypes.HWND(window.hwnd)
+    if place.showCmd == 2:  # was minimized: come back as a normal window
+        place.showCmd = 1
+    user32.ShowWindow(hwnd, 9)  # SW_RESTORE first, so the old size takes
+    user32.SetWindowPlacement(hwnd, ctypes.byref(place))
+    return True
+
+
 def game_chat(url, data_folder, icon, on=None, move=None, placement=None, on_closed=None):
     """(3.6.0) Your chat over the game you're playing: no window around it, see-through, always on top,
     and your mouse clicks go straight through to the game. move=True lets you drag and size it
