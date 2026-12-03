@@ -5391,6 +5391,10 @@ main { container: page / inline-size; }
 @media (max-height: 680px) { /* (3.10.1) a short window: every place in the side bar still fits */
   .sidebar .tabs button, .side-link, html.side-small .sidebar .tabs button, html.side-small .side-link { padding-top: 5px; padding-bottom: 5px; }
 }
+@media (max-height: 600px) {
+  .sidebar .tabs button, .side-link, html.side-small .sidebar .tabs button, html.side-small .side-link { padding-top: 3px; padding-bottom: 3px; }
+  .side-brand { height: 34px; padding-bottom: 6px; }
+}
 /* Home: newest uploads */
 .upload-actions { flex-wrap: wrap; }
 .upload-actions button { white-space: nowrap; }
