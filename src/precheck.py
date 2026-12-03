@@ -37,22 +37,33 @@ def _ask(kind, data=None):
         return None
 
 
-def _connect(wait=4.0):
-    """Wakes the console's OBS connection and waits a moment for it."""
+def _connect(wait=9.0):
+    """Wakes the console's OBS connection and waits for it. (The console tries again every 8 seconds when
+    OBS wasn't open yet, so a shorter wait said "not connected" right after you opened OBS.) Then asks OBS
+    for everything again, so sounds and scenes added since VaultHub connected are counted too."""
     end = time.time() + wait
     st = obsctl.state()
     while not st.get("connected") and time.time() < end:
         time.sleep(0.25)
         st = obsctl.state()
+    if st.get("connected"):
+        st = obsctl.refresh()
     return st
 
 
+_SCENES = set()  # (the scene names, so a scene put inside another scene is looked into, also in Streamlabs)
+
+
 def _items(scene, depth=0, seen=None, shown=True):
-    """Everything in a scene, also inside scenes and groups put in it: [(name, shown, parent scene, item id)]."""
+    """Everything in a scene, also inside scenes and groups put in it: [(name, shown, parent scene, item id)].
+    None when OBS didn't answer: then we don't know, and a check must not say something is missing."""
     seen = seen or set()
     seen.add(scene)
+    got = _ask("GetSceneItemList", {"sceneName": scene})
+    if got is None:
+        return None
     out = []
-    for it in (_ask("GetSceneItemList", {"sceneName": scene}) or {}).get("sceneItems") or []:
+    for it in got.get("sceneItems") or []:
         name = it.get("sourceName") or ""
         on = shown and it.get("sceneItemEnabled", True) is not False
         out.append((name, on, scene, it.get("sceneItemId")))
@@ -60,9 +71,14 @@ def _items(scene, depth=0, seen=None, shown=True):
             if it.get("isGroup"):
                 for sub in (_ask("GetGroupSceneItemList", {"sceneName": name}) or {}).get("sceneItems") or []:
                     out.append((sub.get("sourceName") or "", on and sub.get("sceneItemEnabled", True) is not False, name, sub.get("sceneItemId")))
-            elif it.get("sourceType") == "OBS_SOURCE_TYPE_SCENE":
-                out += _items(name, depth + 1, seen, on)
+            elif it.get("sourceType") == "OBS_SOURCE_TYPE_SCENE" or name in _SCENES:
+                out += _items(name, depth + 1, seen, on) or []
     return out
+
+
+def _is_twitch(server):
+    """Twitch's own servers, also the newer ones (ingest.global-contribute.live-video.net)."""
+    return bool(re.search(r"twitch|live-video\.net", server or "", re.I))
 
 
 # ---------------------------------------------------------------- the checks
@@ -74,7 +90,6 @@ def _check_obs(st):
                if "isn't open" in why or "can't reach" in why else why)
         return _row("obs", "bad", "OBS isn't connected", tip, "setup")
     live = (_ask("GetStreamStatus") or {}).get("outputActive")
-    import obsctl
     if obsctl.app() == "streamlabs":  # (3.9.0) Streamlabs doesn't say where it streams to
         if live:
             return _row("obs", "good", "OBS is streaming", "You're already live.", live=True)
@@ -83,15 +98,17 @@ def _check_obs(st):
     kind, s = service.get("streamServiceType") or "", service.get("streamServiceSettings") or {}
     server, name = str(s.get("server") or ""), str(s.get("service") or "")
     import multistream
+    if not service:  # (OBS didn't answer: don't guess)
+        return _row("obs", "good", "OBS is streaming" if live else "OBS is ready", "Open and connected.", live=bool(live))
     if multistream._is_ours(service):
         where = "VaultHub multistream"
     elif kind == "rtmp_common":
-        where = name or "a streaming site"
+        where = "Twitch" if _is_twitch(name) or _is_twitch(server) else (name or "a streaming site")
     else:
-        where = "Twitch" if "twitch" in server.lower() else (server or "a custom server")
+        where = "Twitch" if _is_twitch(server) else (server or "a custom server")
     if live:
         return _row("obs", "good", "OBS is streaming", f"You're already live, going to {where}.", live=True)
-    if not s.get("key") and kind != "whip_custom" and where != "VaultHub multistream":
+    if not str(s.get("key") or "").strip() and not s.get("bearer_token") and kind != "whip_custom" and where != "VaultHub multistream":
         return _row("obs", "bad", "OBS has no stream key",
                     "In OBS, open Settings > Stream, pick Twitch and press Connect Account (or paste your stream key).")
     if where not in ("Twitch", "VaultHub multistream"):
@@ -105,7 +122,7 @@ def _check_scene(st):
     if not scene:
         return _row("scene", "bad", "No scene in OBS", "Make a scene in OBS and add your game or screen to it.", scenes=scenes)
     items = _items(scene)
-    if not any(on for _n, on, _p, _i in items):
+    if items is not None and not any(on for _n, on, _p, _i in items):
         return _row("scene", "bad", f"“{scene}” is empty",
                     "Viewers would see a black screen. Add your game or screen to it in OBS, or pick another scene.",
                     "scene", scene=scene, scenes=scenes)
@@ -116,32 +133,57 @@ def _check_scene(st):
     return _row("scene", "good", f"Starting on “{scene}”", "", "scene", scene=scene, scenes=scenes)
 
 
+MIC_KINDS = ("wasapi_input_capture", "coreaudio_input_capture", "pulse_input_capture", "alsa_input_capture")
+DESKTOP_KINDS = ("wasapi_output_capture", "wasapi_process_output_capture", "coreaudio_output_capture", "pulse_output_capture")
+
+
 def _check_sound(st):
+    """Finds your mic the way you set it up: the one picked in Set up, OBS's Mic/Aux, or any mic source in the
+    scene you're on. (It used to pick one and stop there, so a muted or unplugged spare Mic/Aux said "muted"
+    or "couldn't hear you" while the mic you really use, added to the scene, was working fine.)"""
     inputs = {i["name"]: i for i in st.get("inputs") or []}
+    streamlabs = obsctl.app() == "streamlabs"
     special = _ask("GetSpecialInputs") or {}
-    mic = obsctl.mic_prefs()["mic"]
-    if mic not in inputs:
-        mic = special.get("mic1") if special.get("mic1") in inputs else \
-            next((n for n in inputs if re.search(r"mic|aux|headset|microphone|input", n, re.I)), "")
-    desktop = special.get("desktop1") if special.get("desktop1") in inputs else \
-        next((n for n in inputs if re.search(r"desktop|speaker|output", n, re.I)), "")
-    extra = {"mic": mic, "desktop": desktop, "desktopMuted": bool(desktop and inputs[desktop]["muted"])}
+    kinds = {i.get("inputName"): i.get("inputKind") or "" for i in (_ask("GetInputList") or {}).get("inputs") or []}
+    items = None if streamlabs else _items(st.get("scene") or "")
+    here = {n for n, on, _p, _i in items or [] if on}
+
+    def reach(n):
+        """Does this sound get to the stream from the scene you're on? (Streamlabs only lists those.)"""
+        return streamlabs or items is None or n in here or n in special.values()
+
+    pref = obsctl.mic_prefs()["mic"]
+    mics = []
+    for n in [pref] + [special.get(f"mic{k}") for k in range(1, 5)] + \
+            [n for n in inputs if kinds.get(n) in MIC_KINDS] + \
+            [n for n in inputs if re.search(r"\bmic|aux|headset|microphone|\binput", n, re.I)]:
+        if n and n in inputs and n not in mics and kinds.get(n) not in DESKTOP_KINDS:
+            mics.append(n)
+    ok = [n for n in mics if reach(n)]
+    mic = next((n for n in ok if not inputs[n]["muted"]), ok[0] if ok else "")
+    desktop = next((n for n in [special.get(f"desktop{k}") for k in (1, 2)] + [n for n in inputs if kinds.get(n) in DESKTOP_KINDS]
+                    + [n for n in inputs if re.search(r"desktop|speaker|output", n, re.I)] if n and n in inputs and reach(n)), "")
+    live = [n for n in ok if not inputs[n]["muted"]]
+    extra = {"mic": mic, "mics": live[:4] or ([mic] if mic else []), "desktop": desktop,
+             "desktopMuted": bool(desktop and inputs[desktop]["muted"])}
+    if not mics:
+        return _row("sound", "bad", f"{obsctl.app_name()} has no mic",
+                    ("In Streamlabs, open Settings > Audio and pick your mic." if streamlabs else
+                     "In OBS, open Settings > Audio and pick your mic under Mic/Auxiliary Audio."), **extra)
     if not mic:
-        return _row("sound", "bad", "OBS has no mic",
-                    "In OBS, open Settings > Audio and pick your mic under Mic/Auxiliary Audio.", **extra)
-    if mic not in special.values():  # (a mic added to one scene only counts when it's in the scene you're on)
-        here = [on for n, on, _p, _i in _items(st.get("scene") or "") if n == mic]
-        if not any(here):
-            return _row("sound", "bad", f"Your mic isn't in “{st.get('scene')}”",
-                        f"Viewers won't hear you. Add “{mic}” to this scene in OBS.", **extra)
+        return _row("sound", "bad", f"Your mic isn't in “{st.get('scene')}”",
+                    f"Viewers won't hear you. Add “{mics[0]}” to this scene in OBS.", **extra)
     if inputs[mic]["muted"]:
-        return _row("sound", "bad", "Your mic is muted", f"“{mic}” is muted in OBS.", "unmute", input=mic, **extra)
-    tr = _check_tracks(st, mic, extra)
-    if tr:
-        return tr
+        return _row("sound", "bad", "Your mic is muted", f"“{mic}” is muted in {obsctl.app_name()}.", "unmute", input=mic, **extra)
+    if not streamlabs:
+        tr = _check_tracks(st, mic, extra)
+        if tr:
+            return tr
     if extra["desktopMuted"]:
-        return _row("sound", "warn", "Game sound is muted", f"“{desktop}” is muted in OBS, so viewers won't hear your game.",
+        return _row("sound", "warn", "Game sound is muted", f"“{desktop}” is muted in {obsctl.app_name()}, so viewers won't hear your game.",
                     "unmute", input=desktop, **extra)
+    if streamlabs:  # (Streamlabs doesn't share its sound levels, so there's nothing to listen to)
+        return _row("sound", "good", "Your mic is on", f"“{mic}” is on and not muted.", **extra)
     # (good so far: the page now listens for a few seconds and changes it to good or warn)
     return _row("sound", "listen", "Say something", f"Listening to “{mic}”...", **extra)
 
@@ -167,7 +209,7 @@ def _check_tracks(st, mic, extra):
     audio track the stream doesn't send. Looks at the mic and every other sound that's on, returns a row or None."""
     track, sure = stream_track()
     special = set(v for v in (_ask("GetSpecialInputs") or {}).values() if v)
-    here = {n for n, on, _p, _i in _items(st.get("scene") or "") if on}
+    here = {n for n, on, _p, _i in _items(st.get("scene") or "") or [] if on}
     off = []
     for i in st.get("inputs") or []:
         name = i["name"]
@@ -251,22 +293,39 @@ def _check_twitch():
     return _row("twitch", "good", title, game, "title", info=info)
 
 
+def _same_url(a, b):
+    """The alerts' address, give or take a slash at the end or "localhost" for 127.0.0.1."""
+    def norm(u):
+        u = str(u or "").strip().lower().replace("://localhost", "://127.0.0.1").split("#")[0].split("?")[0]
+        return u.rstrip("/")
+    return norm(a) == norm(b)
+
+
 def _check_alerts(st):
     src = streamoverlay.SOURCE
-    names = [i.get("inputName") for i in (_ask("GetInputList") or {}).get("inputs") or []]
+    got = _ask("GetInputList")
+    if got is None:  # (OBS didn't answer: we don't know, so we don't say they're missing)
+        return _row("alerts", "skip", "Couldn't check the alerts", "OBS didn't answer. Press Check again.")
+    names = [i.get("inputName") for i in got.get("inputs") or []]
     if src not in names:
         return _row("alerts", "warn", "Alerts aren't in OBS", "Add them and follows, subs and raids pop up on your stream.", "alerts")
     scene = st.get("scene") or ""
-    here = [x for x in _items(scene) if x[0] == src]
-    if not here:
+    items = _items(scene)
+    here = [x for x in items or [] if x[0] == src]
+    if items is not None and not here:
         return _row("alerts", "warn", f"Alerts aren't in “{scene}”", "Add them to every scene with one click.", "alerts")
-    if not any(on for _n, on, _p, _i in here):
+    if here and not any(on for _n, on, _p, _i in here):
         _n, _on, parent, item = here[0]
         return _row("alerts", "warn", "Alerts are hidden in OBS", "The eye next to “VaultHub alerts” is off.", "show",
                     scene=parent, item=item)
     look = (_ask("GetInputSettings", {"inputName": src}) or {}).get("inputSettings") or {}
-    if look.get("url") and look.get("url") != streamoverlay.url():
+    if look.get("url") and streamoverlay.url() and not _same_url(look.get("url"), streamoverlay.url()):
         return _row("alerts", "warn", "Alerts point to an old address", "One click fixes it.", "alerts")
+    # The alerts in OBS ask VaultHub for news every second or so. Give them a few seconds before saying
+    # they don't (right after VaultHub or OBS opens, or when the scene was just switched, they can be late).
+    end = time.time() + 5
+    while not streamoverlay.status()["watching"] and time.time() < end:
+        time.sleep(0.25)
     if not streamoverlay.status()["watching"]:
         return _row("alerts", "warn", "OBS isn't loading the alerts", "Reloading them in OBS usually fixes it.", "reload")
     return _row("alerts", "good", "Alerts are on your stream", "", "test")
@@ -281,6 +340,8 @@ def run():
         st = {"connected": False}
     else:
         st = _connect()
+        _SCENES.clear()
+        _SCENES.update(st.get("scenes") or [])
         out.append(_check_obs(st))
     if st.get("connected"):
         out += [_check_scene(st), _check_sound(st)]
@@ -342,7 +403,7 @@ def net():
     try:
         mbps = multistream.speed_test(5)["mbps"]
     except multistream.Error as e:
-        return _row("net", "warn", "Couldn't test your internet", str(e), "net")
+        return _row("net", "skip", "Couldn't test your internet", str(e), "net")  # (unknown isn't a problem)
     have = int(mbps * 1000)
     need_text = f"{need / 1000:.1f} Mbps" if need else "about 6 Mbps"
     want = need or 6160

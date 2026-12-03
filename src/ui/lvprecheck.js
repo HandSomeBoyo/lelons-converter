@@ -60,39 +60,51 @@ async function preNet(run) {
   preDraw();
   const res = await api("/api/live-pre-net", {}).catch(() => null);
   if (run !== PRE.run) return;
-  PRE.rows.net = res && res.ok ? res.check : { key: "net", state: "warn", title: "Couldn't test your internet", text: "Is it on?", fix: "net" };
+  PRE.rows.net = res && res.ok ? res.check : { key: "net", state: "skip", title: "Couldn't test your internet", text: "The speed test didn't answer. Try again in a moment.", fix: "net" };
   preDraw();
 }
 
-// Say something: the bar follows your mic (OBS's own sound levels), for 5 seconds.
+// Say something: the bar follows your mic (OBS's own sound levels), for up to 8 seconds.
+// Listens to every mic that's on in the scene, not just one, so a spare Mic/Aux doesn't hide the mic you use.
 async function preListen(run) {
   const row = PRE.rows.sound;
+  const mics = (row.mics && row.mics.length ? row.mics : [row.mic]).filter(Boolean);
   row.state = "listen";
   row.title = "Say something";
   row.text = `Listening to “${row.mic}”...`;
   preDraw();
-  let top = 0;
-  const end = Date.now() + 5000;
+  let top = 0, heard = row.mic, clipped = 0, any = false;
+  const end = Date.now() + 8000;
   while (Date.now() < end) {
     const res = await api("/api/live-obs", {}).catch(() => null);
     if (run !== PRE.run) return;
-    const input = res && res.ok && (res.obs.inputs || []).find((i) => i.name === row.mic);
-    const level = input ? input.level || 0 : 0;
-    top = Math.max(top, level);
+    const inputs = (res && res.ok && res.obs.inputs) || [];
+    if (inputs.some((i) => (i.level || 0) > 0)) any = true; // (OBS is sending sound levels at all)
+    let level = 0;
+    for (const i of inputs) {
+      if (!mics.includes(i.name) || (i.level || 0) <= level) continue;
+      level = i.level || 0;
+      if (level > top) { top = level; heard = i.name; }
+    }
+    if (level >= 0.999) clipped++;
     const bar = $("preMeter");
     if (bar) bar.style.setProperty("--lvl", Math.min(1, Math.sqrt(level)).toFixed(3));
-    if (top > 0.12 && Date.now() > end - 3000) break; // (heard you clearly: no need to wait the whole time)
+    if (top > 0.12 && Date.now() > end - 6000) break; // (heard you clearly: no need to wait the whole time)
     await new Promise((r) => setTimeout(r, 160));
   }
   if (run !== PRE.run) return;
-  if (top < 0.02) {
-    Object.assign(row, { state: "warn", title: "Couldn't hear you", fix: "listen",
-      text: `Is the right mic picked? In OBS, press the gear next to “${row.mic}” and open Properties.` });
-  } else if (top >= 0.99) {
+  if (top < 0.02 && !any) {
+    // No sound levels came from OBS at all (not even game sound): we can't tell, so don't say the mic is broken.
+    Object.assign(row, { state: "skip", title: "Your mic is on", fix: "listen",
+      text: `“${row.mic}” is on and not muted. OBS didn't send sound levels, so watch its mic bar to be sure.` });
+  } else if (top < 0.02) {
+    Object.assign(row, { state: "warn", title: "Didn't hear anything", fix: "listen",
+      text: `Say something while it listens. Still nothing? In OBS, press the gear next to “${row.mic}” and check the device.` });
+  } else if (clipped >= 4) {
     Object.assign(row, { state: "warn", title: "Your mic is very loud", fix: "listen",
       text: "It may crackle for viewers. Turn it down a little in OBS's Audio Mixer." });
   } else {
-    Object.assign(row, { state: "good", title: "Your mic works", fix: null, text: `“${row.mic}” is on and viewers will hear you.` });
+    Object.assign(row, { state: "good", title: "Your mic works", fix: null, text: `“${heard}” is on and viewers will hear you.` });
   }
   preDraw();
 }
