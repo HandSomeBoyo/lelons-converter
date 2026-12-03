@@ -21,6 +21,7 @@ const LV_CARDS = [
   { id: "gamedetect", name: "Game auto-detect", desc: "Your Twitch game changes by itself to the game you're playing.", w: 4 },
   { id: "earn", name: "Earnings", desc: "A rough estimate of what this stream and this month made from subs, bits and ads.", w: 4 },
   { id: "mic", name: "Mic sound", desc: "Pro mic filters in OBS with one click: less noise, even volume, no clipping.", w: 4 },
+  { id: "sounds", name: "Soundboard", desc: "Your soundboard's buttons, to play a sound with one click.", w: 4, later: true },
   { id: "costream", name: "Co-stream", desc: "Streaming with friends? See their Twitch chats in your Chat card, mixed in or side by side.", w: 4 },
 ];
 const LV_CARD = Object.fromEntries(LV_CARDS.map((c) => [c.id, c]));
@@ -50,7 +51,8 @@ function lvLayout() {
   const off = Array.isArray(saved.off) ? saved.off.filter((id) => LV_CARD[id]) : [];
   // Cards that came with an update show up once, where they'd be in a fresh layout.
   for (const c of LV_CARDS) {
-    if (!order.includes(c.id) && !off.includes(c.id) && (!known || !known.includes(c.id))) order.splice(LV_CARDS.indexOf(c), 0, c.id);
+    if (c.later && !order.includes(c.id) && !off.includes(c.id)) off.push(c.id);
+    else if (!order.includes(c.id) && !off.includes(c.id) && (!known || !known.includes(c.id))) order.splice(LV_CARDS.indexOf(c), 0, c.id);
   }
   order = order.filter((id) => !off.includes(id));
   return { order, off, w: saved.w || {}, chatH: LV_CHAT_HEIGHTS[saved.chatH] ? saved.chatH : "l" };
@@ -88,12 +90,14 @@ function lvLayoutInit() {
 function lvFit(el) {
   const r = el.getBoundingClientRect(), h = r.height;
   if (r.width) { el.classList.toggle("lvc-narrow", r.width < 380); el.classList.toggle("lvc-small", r.width < 270); }
+  if (el.parentElement && el.parentElement.classList.contains("lv-stage")) return;  // (3.10.0) Stream mode places boxes itself
   el.style.gridRowEnd = h ? `span ${Math.max(1, Math.ceil((h + LV_GAP) / LV_ROW))}` : "";
 }
 
 function lvLayoutApply(animate) {
   const grid = $("lvGrid");
   if (!grid) return;
+  if (typeof LVS !== "undefined" && LVS.on) return lvStageApply();  // (3.10.0)
   const l = lvLayout();
   const move = () => {
     for (const id of l.order) { const el = lvSlot(id); if (el) grid.append(el); }

@@ -1003,6 +1003,15 @@ class Handler(BaseHTTPRequestHandler):
                                       placement=settings.load().get("lv_popout_at"),
                                       on_closed=lambda at: at and settings.save(lv_popout_at=at))
                 return self.send_json({"ok": ok, "error": "" if ok else "The pop-out chat needs the app's own window."})
+            elif action == "stage":  # (3.10.0) Stream mode: fill a monitor (or half) / go back
+                what = str(data.get("do") or "")
+                if what == "screens":
+                    return self.send_json({"ok": True, "screens": appwindow.monitors()})
+                if what == "enter":
+                    part = str(data.get("part") or "whole")
+                    part = part if part in ("whole", "top", "bottom", "left", "right") else "whole"
+                    return self.send_json({"ok": appwindow.stage(str(data.get("screen") or ""), part)})
+                return self.send_json({"ok": appwindow.unstage()})
             elif action == "preview":
                 try:
                     return self.send_json({"ok": True, "url": streampreview.source(str(data.get("p") or ""), str(data.get("name") or ""), fresh=bool(data.get("fresh")))})
