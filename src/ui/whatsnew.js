@@ -8,6 +8,7 @@ const CHANGES = [
     "Make it yours: ··· > Edit layout, then drag any box where you want it (drop it on another box to swap them), pull a corner to resize, or add and remove boxes.",
     "New Soundboard box, so your sounds are one click away while you stream.",
     "Bigger text for chat and numbers, so you can read it from your chair, and Stream mode can start by itself when you go live.",
+    "Pre-stream check: far fewer false alarms. It waits for OBS properly, finds your mic wherever it is, and only says \"too loud\" when it really is.",
     "Remote: connecting again after a drop or disconnect works now. Your PC used to show Ready but turn you away.",
   ] },
   { version: "3.9.0", items: [
