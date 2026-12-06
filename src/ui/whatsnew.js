@@ -3,7 +3,7 @@
 
 const CHANGES = [
   { version: "3.11.0", items: [
-    "New design: Glass. Frosted see-through panels, rounder corners and more room. Pick it in Settings > Appearance > Design.",
+    "New design: Glass. Clear glass on a colorful background, and the places move to a floating bar at the top. Pick it in Settings > Appearance > Design.",
     "It works with every theme, light and dark. The normal look (Studio) stays the default.",
   ] },
   { version: "3.10.1", items: [
