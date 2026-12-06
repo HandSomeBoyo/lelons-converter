@@ -170,6 +170,7 @@ document.querySelectorAll("#themePicks button").forEach((b) => b.addEventListene
 document.querySelectorAll("#designPicks button").forEach((b) => b.addEventListener("click", () => {
   savePref("design", b.dataset.design);
   applyDesign(b.dataset.design);
+  if (typeof snapTabLine === "function") requestAnimationFrame(() => snapTabLine());  // the bar of places changed shape
   drawSettings();
 }));
 
