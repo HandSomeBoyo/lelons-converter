@@ -2,7 +2,7 @@
 // - Things the page remembers (the open tab, sort, options). The app writes what was saved
 //   into the page as LELONS_SAVED, because the browser's own storage is lost every time
 //   the app starts (it gets a new address each time).
-// - Themes: dark, black or light, with an accent color, set before anything is drawn.
+// - Themes: dark, black or light, with an accent color, and the design (Studio or Glass), set before anything is drawn.
 
 const pageSaved = (typeof LELONS_SAVED === "object" && LELONS_SAVED) || {};
 // What the page showed last time (account, Home, the Library list): drawn straight away when the
@@ -82,6 +82,13 @@ function applyTheme(theme, accent) {
 }
 
 applyTheme(pageSaved.theme, pageSaved.accent);
+
+// The design (Settings > Appearance): "studio" is the normal look, "glass" is frosted see-through panels
+// (glass.css). Light or dark still comes from the theme. Set before anything is drawn.
+function applyDesign(design) {
+  document.documentElement.dataset.design = design === "glass" ? "glass" : "studio";
+}
+applyDesign(loadPref("design"));
 
 // Your own picture behind the pages (Settings > Appearance). Empty: the normal background.
 function applyPageBg(url) {

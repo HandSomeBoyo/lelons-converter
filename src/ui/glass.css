@@ -1,0 +1,242 @@
+/* ================================================================ Glass: an optional design (Settings > Appearance > Design).
+   Frosted see-through panels on a soft colored background, rounder corners, more room, calm motion.
+   Everything here only works when <html data-design="glass"> (theme.js sets it), so the normal
+   "Studio" look is never touched. Light or dark still comes from the theme (Dark, Black, Dim, Warm, Light).
+   Only floating things (side bar, player, menus, popups) really blur what's behind them; cards sit on a
+   background that is already soft, so they get the same look with a see-through fill, which costs nothing.
+   On a PC without a real graphics card (html.no-gpu) the blur is off and panels turn solid. */
+
+/* ---- the palette (dark) */
+:root[data-design="glass"] {
+  --bg: #0c0e14;
+  --panel: rgba(34, 37, 48, .62);
+  --panel2: rgba(255, 255, 255, .075);
+  --line: rgba(255, 255, 255, .09);
+  --line2: rgba(255, 255, 255, .16);
+  --text: #f4f5f8;
+  --muted: #9ea3b0;
+  --shade: rgba(12, 14, 20, .72);
+  --overlay: rgba(6, 8, 14, .5);
+
+  --gx-solid: #1b1e27;                                /* behind text where nothing may show through */
+  --gx-card: rgba(255, 255, 255, .045);
+  --gx-card-hover: rgba(255, 255, 255, .07);
+  --gx-edge: rgba(255, 255, 255, .09);
+  --gx-rim: inset 0 1px 0 rgba(255, 255, 255, .07), inset 0 0 0 1px rgba(255, 255, 255, .08);
+  --gx-float: rgba(26, 29, 39, .68);
+  --gx-pop: rgba(26, 29, 39, .86);
+  --gx-blur: blur(26px) saturate(160%);
+  --gx-shadow: 0 12px 32px rgba(0, 0, 0, .32), 0 1px 3px rgba(0, 0, 0, .2);
+  --gx-shadow-sm: 0 2px 10px rgba(0, 0, 0, .18);
+  --gx-field: rgba(255, 255, 255, .05);
+  --gx-active: rgba(255, 255, 255, .1);
+  --gx-blob-a: rgba(var(--accent-rgb), .2);
+  --gx-blob-b: rgba(96, 120, 255, .2);
+  --gx-blob-c: rgba(190, 110, 255, .12);
+
+  --r-xs: 10px; --r-sm: 14px; --r: 20px; --r-lg: 26px;
+  --gx-r-card: 20px; --gx-r-ctl: 12px;
+  --gx-ease: cubic-bezier(.22, 1, .36, 1);
+
+  --gl-tint: var(--gx-float);
+  --gl-line: var(--gx-edge);
+}
+:root[data-design="glass"][data-theme="black"] { --bg: #040507; --gx-solid: #111318; --panel: rgba(22, 24, 30, .66); --gx-float: rgba(16, 18, 24, .72); --gx-pop: rgba(16, 18, 24, .9); --gx-blob-a: rgba(var(--accent-rgb), .1); --gx-blob-b: rgba(96, 120, 255, .1); --gx-blob-c: rgba(190, 110, 255, .06); }
+:root[data-design="glass"][data-theme="dim"] { --bg: #1a1d26; --gx-solid: #272a35; --panel: rgba(44, 47, 60, .6); --gx-float: rgba(38, 41, 54, .68); --gx-pop: rgba(38, 41, 54, .88); }
+:root[data-design="glass"][data-theme="warm"] { --bg: #15110d; --gx-solid: #241d17; --panel: rgba(48, 38, 30, .6); --gx-float: rgba(40, 31, 24, .7); --gx-pop: rgba(40, 31, 24, .88); --text: #f7efe6; --muted: #ad9f90; --gx-blob-b: rgba(230, 140, 80, .14); --gx-blob-c: rgba(255, 110, 90, .08); }
+
+/* ---- the palette (light) */
+:root[data-design="glass"][data-theme="light"] {
+  --bg: #eef1f7;
+  --panel: rgba(255, 255, 255, .66);
+  --panel2: rgba(20, 30, 60, .06);
+  --line: rgba(20, 30, 60, .1);
+  --line2: rgba(20, 30, 60, .18);
+  --text: #161a24;
+  --muted: #5d6475;
+  --shade: rgba(238, 241, 247, .75);
+  --overlay: rgba(40, 48, 70, .22);
+
+  --gx-solid: #ffffff;
+  --gx-card: rgba(255, 255, 255, .58);
+  --gx-card-hover: rgba(255, 255, 255, .78);
+  --gx-edge: rgba(255, 255, 255, .85);
+  --gx-rim: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 0 0 1px rgba(20, 30, 60, .07);
+  --gx-float: rgba(255, 255, 255, .62);
+  --gx-pop: rgba(255, 255, 255, .86);
+  --gx-shadow: 0 12px 32px rgba(30, 40, 80, .1), 0 1px 3px rgba(30, 40, 80, .06);
+  --gx-shadow-sm: 0 2px 10px rgba(30, 40, 80, .06);
+  --gx-field: rgba(255, 255, 255, .7);
+  --gx-active: rgba(255, 255, 255, .95);
+  --gx-blob-a: rgba(var(--accent-rgb), .22);
+  --gx-blob-b: rgba(110, 140, 255, .22);
+  --gx-blob-c: rgba(200, 140, 255, .16);
+  --gl-line: rgba(20, 30, 60, .08);
+}
+
+/* ---- the background: soft colored light for the glass to catch (one fixed layer, drawn once) */
+:root[data-design="glass"] { background-color: var(--bg); }
+:root[data-design="glass"] body::before,
+:root[data-design="glass"][data-theme] body::before {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(52vw 48vh at 8% 0%, var(--gx-blob-a), transparent 70%),
+    radial-gradient(48vw 52vh at 100% 30%, var(--gx-blob-b), transparent 70%),
+    radial-gradient(60vw 50vh at 40% 110%, var(--gx-blob-c), transparent 70%);
+  background-size: auto; background-position: 0 0;
+}
+:root[data-design="glass"].has-page-bg body::before {
+  background-image: linear-gradient(color-mix(in srgb, var(--bg) 70%, transparent), color-mix(in srgb, var(--bg) 80%, transparent)), var(--page-bg);
+  background-size: cover; background-position: center;
+}
+
+/* ---- text: clear headings, easy body text */
+:root[data-design="glass"] body { font-size: 14.5px; line-height: 1.5; }
+:root[data-design="glass"] .headline { font: 700 32px/1.12 var(--head); letter-spacing: -.03em; margin: 8px 0 30px; }
+:root[data-design="glass"] .headline em { margin-top: 8px; font: 400 15px/1.45 var(--head); color: var(--muted); }
+:root[data-design="glass"] main { padding: 20px 48px 56px; }
+:root[data-design="glass"] ::selection { background: rgba(var(--accent-rgb), .3); }
+
+/* ---- the side bar: a frosted panel floating on the background */
+:root[data-design="glass"] { --side-gap: 14px; }
+:root[data-design="glass"] .sidebar {
+  border-radius: 26px; padding: 20px 12px 12px;
+  background: var(--gx-float); -webkit-backdrop-filter: var(--gx-blur); backdrop-filter: var(--gx-blur);
+  box-shadow: var(--gx-rim), var(--gx-shadow);
+}
+:root[data-design="glass"] .sidebar .tabs { gap: 3px; }
+:root[data-design="glass"] .sidebar .tabs button, :root[data-design="glass"] .side-link {
+  border-radius: 14px; padding: 10px 14px; transition: color .25s var(--gx-ease), background-color .25s var(--gx-ease);
+}
+:root[data-design="glass"] .sidebar .tabs button:hover, :root[data-design="glass"] .side-link:hover { background: var(--panel2); }
+:root[data-design="glass"] .sidebar .tabs .tab-line,
+:root[data-design="glass"][data-theme="light"] .sidebar .tabs .tab-line {
+  border-radius: 14px; background: var(--gx-active); box-shadow: var(--gx-rim), var(--gx-shadow-sm);
+}
+:root[data-design="glass"] .sidebar .tabs button.active svg,
+:root[data-design="glass"][data-theme="light"] .sidebar .tabs button.active svg { color: var(--accent); }
+:root[data-design="glass"][data-theme="light"] .sidebar .tabs button.active svg { color: color-mix(in srgb, var(--accent) 70%, #000); }
+:root[data-design="glass"] .tab-group { padding: 20px 14px 8px; font: 600 11.5px/1 var(--head); letter-spacing: .02em; text-transform: none; }
+:root[data-design="glass"] .side-brand .mark { border-radius: 11px; }
+:root[data-design="glass"] .side-fold { border-radius: 10px; }
+:root[data-design="glass"] .side-foot { border-top-color: var(--gl-line); }
+:root[data-design="glass"] .side-link.open { background: var(--gx-active); box-shadow: var(--gx-rim); }
+
+/* ---- the bar of pages inside a place (Link / Files / Images ...): a glass pill */
+:root[data-design="glass"] .sub-tabs {
+  padding: 5px; gap: 4px; margin-bottom: 28px; border-radius: 16px;
+  background: var(--gx-card); box-shadow: var(--gx-rim);
+}
+:root[data-design="glass"] .sub-tabs button { border-radius: 12px; padding: 8px 16px; transition: color .25s var(--gx-ease), background-color .25s var(--gx-ease), box-shadow .25s var(--gx-ease); }
+:root[data-design="glass"] .sub-tabs button:hover { background: var(--panel2); }
+:root[data-design="glass"] .sub-tabs button.active { background: var(--gx-active); box-shadow: var(--gx-shadow-sm); }
+
+/* ---- cards: see-through glass with a soft light edge */
+:root[data-design="glass"] :is(.home-card, .home-stats div, .channel-card, .stats-card, .upload-card, .acct-card, .acct-out, .lib-out, .copy-card,
+  .image-options, .playlist, .upload-strip, .preview, .sound-list, .set-group),
+:root[data-design="glass"][data-theme="light"] :is(.home-card, .channel-card, .sound-list, .stats-card, .upload-card, .copy-card) {
+  background: var(--gx-card); border-color: transparent; border-radius: var(--gx-r-card); box-shadow: var(--gx-rim);
+  transition: background-color .3s var(--gx-ease), box-shadow .3s var(--gx-ease), transform .3s var(--gx-ease);
+}
+:root[data-design="glass"] :is(.channel-card, .home-card):hover { background: var(--gx-card-hover); box-shadow: var(--gx-rim), var(--gx-shadow-sm); }
+:root[data-design="glass"] .channel-card:hover { transform: translateY(-2px); }
+:root[data-design="glass"] .preview .thumb, :root[data-design="glass"] .job .thumb { border-radius: 12px; }
+:root[data-design="glass"] img { border-radius: inherit; }
+
+/* ---- buttons: round, clear, one accent for the main action */
+:root[data-design="glass"] :is(.convert, .small-button:not(.ghost-button):not(.outline-button)) {
+  border-radius: 999px; box-shadow: var(--gx-shadow-sm), inset 0 1px 0 rgba(255, 255, 255, .3);
+  transition: transform .25s var(--gx-ease), box-shadow .25s var(--gx-ease), filter .2s, opacity .2s;
+}
+:root[data-design="glass"] .convert { padding: 0 30px; }
+:root[data-design="glass"] :is(.convert, .small-button:not(.ghost-button):not(.outline-button)):hover:not(:disabled) {
+  transform: translateY(-1px); filter: brightness(1.04); box-shadow: var(--gx-shadow), inset 0 1px 0 rgba(255, 255, 255, .3);
+}
+:root[data-design="glass"] :is(.convert, .small-button, .ghost-button, .outline-button, .toggle button, .chips button):active:not(:disabled) { transform: scale(.97); }
+:root[data-design="glass"] :is(.ghost-button, .outline-button, .toggle button, .chips button, .quality, .lib-tools .find-open, .lib-people-button) {
+  border-radius: 999px; transition: background-color .25s var(--gx-ease), border-color .25s var(--gx-ease), color .25s var(--gx-ease), transform .25s var(--gx-ease);
+}
+:root[data-design="glass"] .ghost-button { background: var(--panel2); box-shadow: var(--gx-rim); }
+:root[data-design="glass"] .ghost-button:hover:not(:disabled) { background: var(--gx-active); }
+:root[data-design="glass"] :is(.toggle button, .chips button, .quality) { border-color: var(--line); background: var(--gx-field); }
+:root[data-design="glass"] .quality select option { background: var(--gx-solid); }
+:root[data-design="glass"] :is(.head-button, .icon-button, .account-button) { border-radius: 999px; transition: background-color .25s var(--gx-ease), transform .25s var(--gx-ease); }
+
+/* ---- fields */
+:root[data-design="glass"] .input, :root[data-design="glass"] .history-search {
+  border-radius: 16px; background: var(--gx-field); border-color: var(--line); box-shadow: var(--gx-rim);
+  transition: border-color .25s var(--gx-ease), box-shadow .25s var(--gx-ease), background-color .25s var(--gx-ease);
+}
+:root[data-design="glass"] .input:focus-within, :root[data-design="glass"] .history-search:focus-within {
+  border-color: rgba(var(--accent-rgb), .7); box-shadow: 0 0 0 4px rgba(var(--accent-rgb), .14);
+}
+:root[data-design="glass"] :is(input[type=text], input[type=search], input[type=password], input[type=email], input[type=number], input:not([type]), textarea, select):not(.input input):not(.history-search input) {
+  border-radius: var(--gx-r-ctl);
+}
+
+/* ---- floating things: the player, menus, popups (real frosted glass, thick enough to read on) */
+:root[data-design="glass"] :is(.player-bar, .account-panel, .help-pop, .people-pop, .lib-menu, .note-panel, .quick-box, .chat-panel) {
+  --gl-tint: var(--gx-pop);
+  background: var(--gx-pop); -webkit-backdrop-filter: var(--gx-blur); backdrop-filter: var(--gx-blur);
+  box-shadow: var(--gx-rim), var(--gx-shadow); border-color: transparent;
+}
+:root[data-design="glass"] .player-bar { border-radius: 22px; }
+:root[data-design="glass"] :is(.account-panel, .help-pop, .people-pop, .lib-menu, .note-panel) { border-radius: 18px; }
+
+/* popups: the page goes soft behind them and the window is a frosted sheet */
+:root[data-design="glass"] .modal { background: var(--overlay); -webkit-backdrop-filter: blur(8px) saturate(120%); backdrop-filter: blur(8px) saturate(120%); }
+:root[data-design="glass"] .modal > .dialog, :root[data-design="glass"] .dialog,
+:root[data-design="glass"][data-theme="light"] .modal > .dialog {
+  border-radius: 26px; background: var(--gx-pop); box-shadow: var(--gx-rim), 0 30px 80px rgba(0, 0, 0, .35);
+}
+:root[data-design="glass"][data-theme="light"] .modal > .dialog { box-shadow: var(--gx-rim), 0 30px 80px rgba(30, 40, 80, .18); }
+
+/* ---- Settings, in the same glass */
+:root[data-design="glass"] .set-nav { background: transparent; border-right-color: var(--gl-line); }
+:root[data-design="glass"] .set-nav button { border-radius: 12px; }
+:root[data-design="glass"] .set-group { border-radius: 18px; }
+:root[data-design="glass"] .theme-picks button, :root[data-design="glass"] .design-picks button { border-radius: 16px; }
+:root[data-design="glass"] .theme-sample { border-radius: 10px; }
+
+/* ---- motion: pages float in gently */
+:root[data-design="glass"] .tab-page:not([hidden]) { animation: gx-page-in .45s var(--gx-ease) both; }
+@keyframes gx-page-in { from { opacity: 0; transform: translateY(8px) scale(.995); } }
+@media (prefers-reduced-motion: reduce) {
+  :root[data-design="glass"] .tab-page:not([hidden]) { animation: none; }
+  :root[data-design="glass"] * { transition-duration: .01s !important; }
+}
+
+/* ---- a narrow window: a bit less room around things */
+@container page (max-width: 640px) {
+  :root[data-design="glass"] .headline { font-size: 26px; margin-bottom: 22px; }
+}
+@media (max-width: 900px) { :root[data-design="glass"] main { padding: 14px 24px 40px; } }
+
+/* ---- no real graphics card, or the PC asks for less see-through: solid panels, no blur */
+:root[data-design="glass"].no-gpu { --panel: var(--gx-solid); --gx-float: var(--gx-solid); --gx-pop: var(--gx-solid); }
+:root[data-design="glass"].no-gpu .modal { background: rgba(0, 0, 0, .5); }
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-design="glass"] { --panel: var(--gx-solid); --gx-float: var(--gx-solid); --gx-pop: var(--gx-solid); }
+}
+
+/* ---- the Design picker in Settings > Appearance (shown in both designs) */
+.design-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-bottom: 6px; }
+.design-picks button { display: flex; align-items: center; gap: 12px; padding: 10px; border: 0; border-radius: var(--r-sm, 12px);
+  background: var(--panel2); color: var(--text); text-align: left; cursor: pointer;
+  transition: box-shadow .25s var(--ease, ease), transform .25s var(--ease, ease); }
+.design-picks button:hover { transform: translateY(-1px); }
+.design-picks button.active { box-shadow: 0 0 0 2px var(--accent); }
+.design-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.design-name b { font: 600 14px var(--head); }
+.design-name small { color: var(--muted); font-size: 12.5px; }
+.design-sample { position: relative; flex: none; width: 74px; height: 50px; overflow: hidden; border-radius: 6px; background: #141416;
+  box-shadow: inset 0 0 0 1px rgba(128, 128, 128, .25); }
+.design-sample i { position: absolute; left: 6px; top: 6px; bottom: 6px; width: 18px; border-radius: 3px; background: #26262a; }
+.design-sample b { position: absolute; left: 30px; right: 6px; top: 8px; height: 6px; border-radius: 2px; background: #e8e8ea; opacity: .85; }
+.design-sample u { position: absolute; left: 30px; right: 22px; bottom: 8px; height: 12px; border-radius: 2px; background: var(--accent); }
+.design-sample.glass { border-radius: 12px;
+  background: radial-gradient(50px 40px at 0% 0%, rgba(var(--accent-rgb), .55), transparent 70%),
+              radial-gradient(50px 40px at 100% 100%, rgba(110, 130, 255, .6), transparent 70%), #151826; }
+.design-sample.glass i { border-radius: 7px; background: rgba(255, 255, 255, .16); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); }
+.design-sample.glass b { border-radius: 99px; }
+.design-sample.glass u { border-radius: 99px; }

@@ -2,6 +2,10 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.11.0", items: [
+    "New design: Glass. Frosted see-through panels, rounder corners and more room. Pick it in Settings > Appearance > Design.",
+    "It works with every theme, light and dark. The normal look (Studio) stays the default.",
+  ] },
   { version: "3.10.1", items: [
     "A big check-up of the whole app: every page clicked through, sped up and tidied.",
     "In a narrow window (like half a screen), the bar at the top of Live, Convert and the other places stays on one line.",

@@ -16,6 +16,8 @@ function drawSettings() {
   $("setChatSound").checked = loadPref("chatSound") !== false;
   $("setCallSounds").checked = loadPref("callSounds") !== false;
   document.querySelectorAll("#themePicks button").forEach((b) => b.classList.toggle("active", b.dataset.theme === appSettings.theme));
+  const design = loadPref("design") === "glass" ? "glass" : "studio";
+  document.querySelectorAll("#designPicks button").forEach((b) => b.classList.toggle("active", b.dataset.design === design));
   const light = appSettings.theme === "light";
   setChildren($("accentPicks"), Object.keys(ACCENT_COLORS).map((name) => {
     const b = document.createElement("button");
@@ -164,6 +166,12 @@ $("setCallSounds").addEventListener("change", () => {
 $("setMicHear").addEventListener("change", () => callSetHearSelf($("setMicHear").checked));
 $("setHardware").addEventListener("change", () => changeSettings({ hardware: $("setHardware").checked }));
 document.querySelectorAll("#themePicks button").forEach((b) => b.addEventListener("click", () => changeSettings({ theme: b.dataset.theme })));
+// The design is remembered like the page's other choices (see theme.js), so it's there before the page draws.
+document.querySelectorAll("#designPicks button").forEach((b) => b.addEventListener("click", () => {
+  savePref("design", b.dataset.design);
+  applyDesign(b.dataset.design);
+  drawSettings();
+}));
 
 // ---- Size: the buttons in Settings, Ctrl and scroll, Ctrl and + / - / 0
 
