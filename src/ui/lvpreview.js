@@ -132,8 +132,15 @@ async function lvpStart(t) {
   lvStopPreview(true);
   LVP.key = key;
   if (typeof Hls !== "undefined" && Hls.isSupported()) {
-    const hls = new Hls({ lowLatencyMode: true, liveSyncDurationCount: 2, maxBufferLength: 10, backBufferLength: 10 });
+    // (3.11.1) capLevelToPlayerSize: the small box gets a smaller version of the stream. Those are
+    // always plain H.264, which every PC shows, while the full "source" can be a newer format
+    // (from OBS Enhanced Broadcasting or an HEVC/AV1 encoder) that plays as a black box.
+    const hls = new Hls({ lowLatencyMode: true, liveSyncDurationCount: 2, maxBufferLength: 10, backBufferLength: 10, capLevelToPlayerSize: true });
     LVP.hls = hls;
+    hls.on(Hls.Events.MANIFEST_PARSED, (_, d) => {
+      const lv = (d && d.levels) || [];
+      api("/api/live-preview-log", { what: "versions: " + lv.map((l) => `${l.height || "?"}p ${l.videoCodec || "?"}`).join(", ") }).catch(() => {});
+    });
     hls.on(Hls.Events.ERROR, (_, d) => {
       if (!d.fatal || LVP.hls !== hls) return;
       // (3.11.1) Kept in preview.log, so a broken preview can be looked at afterwards.
@@ -197,7 +204,10 @@ function lvpCheckPicture() {
     if (!noPicture) return;
     if (h && h.levels && h.levels.length > 1 && !LVP.lowered) {
       LVP.lowered = true;
-      h.nextLevel = Math.max(0, (h.currentLevel > 0 ? h.currentLevel : h.levels.length) - 1);
+      // The best plain H.264 version that isn't the one playing now, else just a smaller one.
+      const avc = h.levels.map((l, i) => [l, i]).filter(([l, i]) => i !== h.currentLevel && /^avc/i.test(l.videoCodec || ""));
+      h.autoLevelCapping = -1;
+      h.nextLevel = avc.length ? avc[avc.length - 1][1] : Math.max(0, (h.currentLevel > 0 ? h.currentLevel : h.levels.length) - 1);
       return lvpCheckPicture();
     }
     lvpMessage("The stream is playing, but the picture doesn't show here.", true);

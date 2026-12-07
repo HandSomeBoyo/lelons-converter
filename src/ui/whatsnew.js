@@ -2,6 +2,9 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.11.1", items: [
+    "Live preview: no more black box while you stream. It now picks a version of your stream that every PC can show, and if the picture still doesn't come through, it tells you and gives you a button to watch on Twitch.",
+  ] },
   { version: "3.11.0", items: [
     "Phone app: the Live tab now has a Stream deck (Clip that, mute your mic, run an ad, go live, scenes), a Dashboard (viewers, stream health, chat where you can delete, time out or ban) and a Mixer for your PC's sound.",
   ] },
