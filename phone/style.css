@@ -726,3 +726,113 @@ textarea.sheet-in { height: auto; min-height: 76px; padding: 12px 14px; resize: 
 .rm-tap { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .8); pointer-events: none; animation: tap .45s ease-out forwards; z-index: 1; }
 .rm-tap.right { border-color: var(--accent); }
 @keyframes tap { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.3); opacity: 0; } }
+
+/* ================================================================ (phone 1.7) Live: Deck, Dashboard, Mixer */
+.lv-seg { margin: 0 0 16px; }
+.dk-note { margin: 0 4px 12px; }
+.dk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.dk { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; min-height: 128px; padding: 16px; border-radius: 24px;
+  background: var(--panel); text-align: left; transition: transform .15s cubic-bezier(.3, 1.4, .5, 1), background .2s, opacity .2s; }
+.dk:active { transform: scale(.95); }
+.dk:disabled { opacity: .45; }
+.dk.busy { opacity: .6; }
+.dk b { font: 600 17px var(--sys); margin-top: 14px; }
+.dk .xs { color: var(--muted); font-size: 12.5px; }
+.dk-i { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .1); color: #fff; }
+.dk-i svg { width: 23px; height: 23px; }
+.dk-clip { background: linear-gradient(150deg, #4a3c10, #1c1c1e 80%); } .dk-clip .dk-i { background: var(--accent); color: #141414; }
+.dk-mic .dk-i { background: rgba(52, 199, 89, .2); color: #4cd964; }
+.dk-off { background: rgba(255, 69, 58, .16); } .dk-off .dk-i { background: #ff453a; } .dk-off .xs { color: #ff8a80; }
+.dk-ad .dk-i { background: rgba(145, 70, 255, .25); color: #b98cff; }
+.dk.live { background: rgba(255, 69, 58, .16); } .dk.live .dk-i { background: #ff453a; } .dk.live .xs { color: #ff8a80; }
+.dk.rec { background: rgba(255, 69, 58, .16); } .dk.rec .dk-i { color: #ff453a; background: #fff; } .dk.rec .xs { color: #ff8a80; }
+.dk-scenes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dk-scenes button { min-height: 58px; padding: 0 16px; border-radius: 18px; background: var(--panel); font: 600 15.5px var(--sys); text-align: left;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: background .2s, color .2s, transform .15s; }
+.dk-scenes button:active { transform: scale(.96); }
+.dk-scenes button.on { background: var(--accent); color: #141414; }
+.dk-scenes button.busy { opacity: .6; }
+.dk-len { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 4px; }
+.dk-len .btn2 { height: 50px; font-size: 16px; }
+
+.hl { padding: 16px; }
+.hl-w { gap: 8px; font: 600 16px var(--sys); }
+.hl-dot { width: 10px; height: 10px; border-radius: 50%; background: #34c759; }
+.hl.warn .hl-dot { background: var(--accent); } .hl.bad .hl-dot { background: #ff453a; }
+.hl.bad { background: linear-gradient(160deg, #2a1717, #1c1c1e 60%); }
+.hl-nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 14px; }
+.hl-nums div { display: flex; flex-direction: column; } .hl-nums b { font: 600 20px var(--sys); } .hl-nums span { font-size: 12px; color: var(--muted); }
+.hl-tip { margin-top: 12px; color: #ffd98a; }
+#lvChat [data-mid] { border-radius: 8px; margin: 0 -6px; padding: 1px 6px; }
+#lvChat [data-mid]:active { background: rgba(255, 255, 255, .08); }
+#lvChat .gone { opacity: .35; text-decoration: line-through; }
+.mod-said { font-style: italic; overflow-wrap: anywhere; }
+.mod-b { width: 100%; height: 50px; margin-top: 8px; font-size: 16px; }
+.mod-b.red { color: #ff6b61; }
+
+.mx-card { padding: 4px 16px; }
+.mx { padding: 12px 0 14px; border-bottom: .5px solid var(--line); }
+.mx:last-child { border-bottom: 0; }
+.mx-top { gap: 10px; }
+.mx-top b { font: 600 15.5px var(--sys); }
+.mx-pct { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mx-mute { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .1); color: #fff; flex: none; }
+.mx-mute svg { width: 20px; height: 20px; }
+.mx.muted .mx-mute { background: #ff453a; }
+.mx.muted b { color: var(--muted); }
+.mx-l { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: var(--accent); color: #141414; font-size: 12px; margin-right: 8px; vertical-align: 1px; }
+.mx-sl { -webkit-appearance: none; appearance: none; width: 100%; height: 30px; margin: 10px 0 0; background: transparent; --v: 50%; }
+.mx-sl::-webkit-slider-runnable-track { height: 30px; border-radius: 999px; background: linear-gradient(90deg, rgba(255, 255, 255, .85) var(--v), rgba(255, 255, 255, .12) var(--v)); }
+.mx-sl::-webkit-slider-thumb { -webkit-appearance: none; width: 0; height: 30px; }
+.mx-sl::-moz-range-track { height: 30px; border-radius: 999px; background: linear-gradient(90deg, rgba(255, 255, 255, .85) var(--v), rgba(255, 255, 255, .12) var(--v)); }
+.mx.muted .mx-sl::-webkit-slider-runnable-track { background: linear-gradient(90deg, rgba(255, 255, 255, .3) var(--v), rgba(255, 255, 255, .08) var(--v)); }
+.mx-ab { display: flex; gap: 6px; margin-top: 10px; }
+.mx-ab button { min-width: 44px; height: 32px; border-radius: 999px; background: rgba(255, 255, 255, .1); font: 600 14px var(--sys); }
+.mx-ab button.on { background: var(--accent); color: #141414; }
+.mx-pre { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 4px; }
+.mx-pre button { flex: none; height: 38px; padding: 0 16px; border-radius: 999px; background: var(--panel); font: 600 14.5px var(--sys); }
+.mx-pre button.on { background: var(--accent); color: #141414; }
+
+/* the Deck sideways: four buttons a row, no big title */
+@media (orientation: landscape) and (max-height: 500px) {
+  body[data-lvsub="deck"] .scroll[data-tab="live"] h1 { display: none; }
+  body[data-lvsub="deck"] .scroll[data-tab="live"] { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+  body[data-lvsub="deck"] .dk-grid { grid-template-columns: repeat(3, 1fr); }
+  body[data-lvsub="deck"] .dk { min-height: 104px; }
+  body[data-lvsub="deck"] .dk-scenes { grid-template-columns: repeat(4, 1fr); }
+  .lv-seg { max-width: 420px; margin-left: auto; margin-right: auto; }
+  body[data-lvsub="deck"] .tabs { left: 50%; right: auto; width: 440px; margin-left: -220px; height: 56px; }
+}
+
+/* bigger, thumb-friendly buttons */
+.btn2 { min-height: 40px; }
+.seg button { min-height: 36px; }
+
+/* ================================================================ (phone 1.7) the tab bar you can drag (the glass follows your finger) */
+.tabs { --i: 0; }
+.tab-lens { position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px) / 5); border-radius: 999px; pointer-events: none;
+  background: rgba(255, 255, 255, .11); transform: translateX(calc(var(--i) * 100%)); transition: transform .38s cubic-bezier(.3, 1.3, .5, 1), background .2s, box-shadow .2s, scale .25s; }
+.tabs button.on { background: transparent; }
+.tabs button { position: relative; z-index: 1; transition: color .2s, transform .2s; }
+.tabs.drag .tab-lens { transition: scale .25s cubic-bezier(.3, 1.4, .5, 1), background .2s; scale: 1.12 1.18;
+  background: rgba(255, 255, 255, .16); -webkit-backdrop-filter: blur(4px) brightness(1.25) saturate(1.6); backdrop-filter: blur(4px) brightness(1.25) saturate(1.6);
+  box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .35), inset 0 1px 1px rgba(255, 255, 255, .3), 0 6px 22px rgba(0, 0, 0, .35); }
+.tabs.drag button.hover { color: var(--accent); }
+.tabs.drag button.on:not(.hover) { color: #c7c7cc; }
+
+/* swipe back: the screen you came from waits underneath */
+.feel-under { position: absolute; inset: 0; z-index: 0; display: flex; flex-direction: column; pointer-events: none; transform: translateX(-28%); filter: brightness(.6); will-change: transform; }
+#app > .screen { will-change: auto; }
+
+/* ================================================================ (phone 1.7) the optional Glass look (More > Look and feel) */
+:root[data-design="glass"] body { background: #07060c; }
+:root[data-design="glass"] #app::before { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-events: none;
+  background: radial-gradient(40% 35% at 15% 10%, rgba(124, 77, 255, .55), transparent 70%), radial-gradient(35% 30% at 90% 25%, rgba(255, 79, 163, .4), transparent 70%),
+    radial-gradient(40% 35% at 20% 80%, rgba(0, 200, 190, .35), transparent 70%), radial-gradient(35% 30% at 85% 90%, rgba(255, 176, 46, .35), transparent 70%); }
+:root[data-design="glass"] { --bg: transparent; --panel: rgba(255, 255, 255, .075); --panel2: rgba(255, 255, 255, .1); --glass: rgba(40, 36, 56, .45); }
+:root[data-design="glass"] .screen, :root[data-design="glass"] .scroll { background: transparent; }
+:root[data-design="glass"] .card, :root[data-design="glass"] .dk, :root[data-design="glass"] .dk-scenes button {
+  -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .16), inset 0 1px 0 rgba(255, 255, 255, .1); }
+:root[data-design="glass"] .sheet { background: rgba(30, 28, 40, .72); }
+:root[data-design="glass"] h1 { font-size: 38px; }
