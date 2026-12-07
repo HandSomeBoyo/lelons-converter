@@ -136,6 +136,8 @@ async function lvpStart(t) {
     LVP.hls = hls;
     hls.on(Hls.Events.ERROR, (_, d) => {
       if (!d.fatal || LVP.hls !== hls) return;
+      // (3.11.1) Kept in preview.log, so a broken preview can be looked at afterwards.
+      api("/api/live-preview-log", { what: [d.type, d.details, d.response && d.response.code, d.reason || (d.error && d.error.message) || ""].join(" ") }).catch(() => {});
       if (d.type === Hls.ErrorTypes.MEDIA_ERROR) return hls.recoverMediaError();
       lvStopPreview(true);
       LVP.waitUntil = Date.now() + 8000;
@@ -152,6 +154,7 @@ async function lvpStart(t) {
   LVP.watch = setTimeout(() => {
     const vid = $("lvpVideo");
     if (LVP.key !== key || !vid || vid.readyState >= 3) return;
+    api("/api/live-preview-log", { what: `nothing playing after 25 s (readyState ${vid.readyState}, ${vid.error ? "video error " + vid.error.code : "no video error"})` }).catch(() => {});
     lvStopPreview(true);
     LVP.tries++;
     LVP.waitUntil = Date.now() + (LVP.tries >= 2 ? 30000 : 0);
