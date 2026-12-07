@@ -2,9 +2,12 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
-  { version: "3.11.0", items: [
+  { version: "3.12.0", items: [
     "New design: Glass. Clear glass on a colorful background, and the places move to a floating bar at the top. Pick it in Settings > Appearance > Design.",
     "It works with every theme, light and dark. The normal look (Studio) stays the default.",
+  ] },
+  { version: "3.11.0", items: [
+    "Phone app: the Live tab now has a Stream deck (Clip that, mute your mic, run an ad, go live, scenes), a Dashboard (viewers, stream health, chat where you can delete, time out or ban) and a Mixer for your PC's sound.",
   ] },
   { version: "3.10.1", items: [
     "A big check-up of the whole app: every page clicked through, sped up and tidied.",

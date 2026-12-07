@@ -4,7 +4,7 @@
 "use strict";
 
 const TWITCH_CLIENT_ID = "93vewoxax6ixje6tg26af1yfwzrtxn";  // the user's Twitch developer app (dev.twitch.tv); its redirect URL must be this page
-const TWITCH_SCOPES = "chat:read chat:edit channel:manage:broadcast channel:edit:commercial clips:edit moderator:read:followers channel:read:ads";
+const TWITCH_SCOPES = "chat:read chat:edit channel:manage:broadcast channel:edit:commercial clips:edit moderator:read:followers channel:read:ads moderator:manage:chat_messages moderator:manage:banned_users";
 const HELIX = "https://api.twitch.tv/helix/";
 
 const LV = {
@@ -19,6 +19,7 @@ const LV = {
   loaded: false,
   timer: null,
   editing: false,
+  scopes: null,                   // (phone 1.7) what the sign-in allows (old sign-ins can't use the mod buttons)
 };
 
 // ---------------------------------------------------------------- signing in
@@ -75,11 +76,12 @@ async function helix(path, opts = {}) {
 async function liveLoad() {
   if (!LV.token || !TWITCH_CLIENT_ID) return;
   try {
-    if (!LV.me) {
+    if (!LV.me || !LV.scopes) {
       const v = await fetch("https://id.twitch.tv/oauth2/validate", { headers: { Authorization: "OAuth " + LV.token } });
       if (!v.ok) { twitchSignOut(); return; }
       const j = await v.json();
       LV.me = { login: j.login, user_id: j.user_id };
+      LV.scopes = j.scopes || [];
       store.set("tw_me", LV.me);
     }
     const id = LV.me.user_id;
@@ -122,9 +124,10 @@ function twOpenChat() {
       if (line.startsWith("PING")) { ws.send("PONG :tmi.twitch.tv"); continue; }
       const m = parseIrc(line);
       if (!m) continue;
-      if (m.cmd === "PRIVMSG") twAdd({ name: m.tags["display-name"] || m.nick, color: m.tags.color || "", text: m.text });
+      if (m.cmd === "PRIVMSG") twAdd({ name: m.tags["display-name"] || m.nick, color: m.tags.color || "", text: m.text, id: m.tags.id || "", uid: m.tags["user-id"] || "" });
       else if (m.cmd === "USERNOTICE") twAdd({ notice: m.tags["system-msg"] || "", text: m.text });
-      else if (m.cmd === "CLEARCHAT" || m.cmd === "CLEARMSG") { /* (removed messages stay on the phone for now) */ }
+      else if (m.cmd === "CLEARMSG") twGone((x) => x.id && x.id === m.tags["target-msg-id"]);  // (phone 1.7) a mod removed it
+      else if (m.cmd === "CLEARCHAT" && m.tags["target-user-id"]) twGone((x) => x.uid === m.tags["target-user-id"]);
     }
   };
   ws.onclose = () => { if (LV.ws === ws) { LV.ws = null; if (LV.token) setTimeout(twOpenChat, 5000); } };
@@ -175,7 +178,7 @@ function twAdd(m) {
 function twLine(m) {
   if (m.notice !== undefined) return `<div class="lv-note">⭐ ${esc(m.notice)}${m.text ? ` <span class="muted">${esc(m.text)}</span>` : ""}</div>`;
   const color = /^#[0-9a-f]{6}$/i.test(m.color) ? m.color : NAMECOLORS[hash(m.name) % NAMECOLORS.length];
-  return `<div><b style="color:${color}">${esc(m.name)}</b> ${esc(m.text)}</div>`;
+  return `<div${m.id ? ` data-mid="${esc(m.id)}"` : ""}${m.gone ? ' class="gone"' : ""}><b style="color:${color}">${esc(m.name)}</b> ${esc(m.text)}</div>`;
 }
 
 function sendTwitch() {
@@ -229,12 +232,17 @@ function ago(iso) {
 
 // ---------------------------------------------------------------- the page
 
+// (phone 1.7) Deck, Dashboard and Mixer (deck.js).
 function liveHtml() {
-  return liveTwitchHtml().replace("<!--obs-->", obsHtml());
+  const head = `<h1>Live</h1>${lvSubHtml()}`;
+  if (LV.token && !LV.loaded && DK.sub !== "dash") { liveLoad(); liveTick(); }  // (the Deck's ad button needs to know if you're live)
+  if (DK.sub === "deck") return head + deckHtml();
+  if (DK.sub === "mix") return head + mixHtml();
+  return head + liveTwitchHtml();
 }
 
 function liveTwitchHtml() {
-  const head = `<h1>Live</h1><!--obs--><div class="lbl">Twitch</div>`;
+  const head = `<div class="lbl">Twitch</div>`;
   if (!LV.token) {
     return head + `<div class="card tw-in"><div class="row"><span class="tw-ic">${I.live}</span>
       <div class="grow"><b>Your Twitch stream</b><div class="sm muted">Viewers, chat, title, ads and clips.</div></div></div>
@@ -258,7 +266,8 @@ function liveTwitchHtml() {
       <div class="row sm" style="margin-top:10px;gap:14px;color:var(--muted)">
         ${LV.followers != null ? `<span><b style="color:var(--text)">${LV.followers}</b> followers</span>` : ""}
         ${nextAd != null && s ? `<span style="color:var(--accent)">Next ad in ${nextAd} min</span>` : ""}</div></div>
-    <div class="lbl">Chat</div>
+    ${healthHtml()}
+    <div class="lbl">Chat${LV.chat.length ? " · tap a message to delete it, time out or ban" : ""}</div>
     <div class="card" style="padding:10px 14px"><div id="lvChat" class="lv-chat">${LV.chat.length ? LV.chat.map(twLine).join("") : '<div class="muted sm lv-empty">Nothing in chat yet.</div>'}</div>
       <div class="row" style="gap:8px;margin-top:8px"><input class="field" id="lvSay" placeholder="Say something in chat" enterkeyhint="send" style="height:42px;flex:1;border-radius:999px;background:var(--panel2)">
       <button class="send" data-lv="say" aria-label="Send">${I.send}</button></div></div>
