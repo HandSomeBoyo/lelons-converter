@@ -5,7 +5,23 @@
 
 // ---------------------------------------------------------------- slides between screens
 
-const FEEL = { dir: null, at: 0 };
+const FEEL = { dir: null, at: 0, stack: [], swiped: false };
+
+// (phone 1.7) Keep a picture of the screen you leave, so swiping back can show it underneath right away.
+function feelKeep() {
+  const app = document.getElementById("app");
+  const under = document.createElement("div");
+  under.className = "feel-under";
+  for (const n of app.children) {
+    if (n.classList.contains("sheet-wrap") || n.classList.contains("feel-under")) continue;
+    const c = n.cloneNode(true);
+    const sc = n.querySelector(".scroll");
+    if (sc) c.dataset.scrollTop = sc.scrollTop;
+    under.appendChild(c);
+  }
+  FEEL.stack.push(under);
+  if (FEEL.stack.length > 6) FEEL.stack.shift();
+}
 const FEEL_MS = 340;
 
 function feelNav(dir) { FEEL.dir = dir; FEEL.at = performance.now(); }
@@ -14,7 +30,12 @@ function feelNav(dir) { FEEL.dir = dir; FEEL.at = performance.now(); }
 for (const [name, dir] of [["openChat", "in"], ["openServer", "in"], ["openDocs", "in"], ["openDoc", "in"], ["openGames", "in"], ["openBoards", "in"], ["openRemote", "in"], ["openBoard", "in"], ["closeView", "out"], ["closeDoc", "out"]]) {
   const orig = window[name];
   if (typeof orig !== "function") continue;
-  window[name] = function (...args) { feelNav(dir); return orig.apply(this, args); };
+  window[name] = function (...args) {
+    if (dir === "in") feelKeep();
+    else if (!FEEL.swiped) FEEL.stack.pop();
+    feelNav(FEEL.swiped ? null : dir);
+    return orig.apply(this, args);
+  };
 }
 
 // Each time a screen is put on, give it its slide. A screen drawn again a moment later
@@ -35,27 +56,41 @@ document.addEventListener("click", (e) => {
 }, true);
 
 // ---------------------------------------------------------------- swipe back from the left edge
+// (phone 1.7) Like iPhone apps: the screen follows your finger straight away, the one you came from slides in
+// underneath, and letting go finishes the move from where your finger is (no wait, no second animation).
 
 (function swipeBack() {
   let drag = null;
   const backBtn = () => document.getElementById("back");
   document.addEventListener("touchstart", (e) => {
     const t = e.touches[0];
-    if (e.touches.length !== 1 || t.clientX > 24 || !S.view || !backBtn() || document.getElementById("call") || PL.open) return;
+    if (e.touches.length !== 1 || t.clientX > 32 || !S.view || !backBtn() || document.getElementById("call") || PL.open) return;
     const screen = document.querySelector("#app > .screen");
     if (!screen) return;
-    drag = { x: t.clientX, y: t.clientY, dx: 0, t: performance.now(), screen, moved: false };
+    drag = { x: t.clientX, y: t.clientY, dx: 0, last: [[t.clientX, performance.now()]], screen, moved: false, under: null };
   }, { passive: true });
   document.addEventListener("touchmove", (e) => {
     if (!drag) return;
     const t = e.touches[0];
     const dx = t.clientX - drag.x, dy = t.clientY - drag.y;
-    if (!drag.moved && Math.abs(dy) > Math.abs(dx)) { drag = null; return; }  // scrolling up/down
-    drag.moved = true;
+    if (!drag.moved) {
+      if (Math.abs(dy) > Math.abs(dx) + 2) { drag = null; return; }  // scrolling up/down
+      drag.moved = true;
+      const app = document.getElementById("app");
+      const under = FEEL.stack[FEEL.stack.length - 1];
+      if (under) {
+        drag.under = under.cloneNode(true);
+        app.prepend(drag.under);
+        drag.under.querySelectorAll("[data-scroll-top]").forEach((c) => { const sc = c.querySelector(".scroll"); if (sc) sc.scrollTop = +c.dataset.scrollTop; });
+      }
+      Object.assign(drag.screen.style, { transition: "none", position: "relative", zIndex: 2, boxShadow: "-12px 0 34px rgba(0,0,0,.55)" });
+    }
     drag.dx = Math.max(0, dx);
-    drag.screen.style.transition = "none";
-    drag.screen.style.transform = `translateX(${drag.dx}px)`;
-    drag.screen.style.boxShadow = "-10px 0 30px rgba(0,0,0,.5)";
+    drag.last.push([t.clientX, performance.now()]);
+    if (drag.last.length > 5) drag.last.shift();
+    const w = window.innerWidth, f = drag.dx / w;
+    drag.screen.style.transform = `translate3d(${drag.dx}px,0,0)`;
+    if (drag.under) { drag.under.style.transform = `translate3d(${-28 * (1 - f)}%,0,0)`; drag.under.style.filter = `brightness(${0.6 + 0.4 * f})`; }
     e.preventDefault();
   }, { passive: false });
   const end = () => {
@@ -63,16 +98,146 @@ document.addEventListener("click", (e) => {
     const d = drag;
     drag = null;
     if (!d.moved) return;
-    const fast = d.dx / Math.max(1, performance.now() - d.t) > 0.5;
-    const go = d.dx > window.innerWidth * 0.33 || (fast && d.dx > 40);
-    d.screen.style.transition = "transform .22s cubic-bezier(.2,.8,.2,1)";
-    d.screen.style.transform = go ? "translateX(100%)" : "";
-    if (go) setTimeout(() => { FEEL.dir = "back"; FEEL.at = performance.now(); const b = backBtn(); if (b) b.click(); FEEL.dir = "back"; }, 200);
-    else setTimeout(() => { d.screen.style.boxShadow = ""; d.screen.style.transition = ""; }, 230);
+    const [x0, t0] = d.last[0], [x1, t1] = d.last[d.last.length - 1];
+    const speed = (x1 - x0) / Math.max(1, t1 - t0);  // px per ms, at the end of the swipe
+    const w = window.innerWidth;
+    const go = speed > 0.35 || (d.dx > w * 0.4 && speed > -0.2);
+    const ms = Math.round(Math.max(120, Math.min(300, (go ? w - d.dx : d.dx) / Math.max(0.8, Math.abs(speed)))));
+    const ease = `${ms}ms cubic-bezier(.25,.9,.3,1)`;
+    d.screen.style.transition = `transform ${ease}`;
+    d.screen.style.transform = go ? `translate3d(${w}px,0,0)` : "translate3d(0,0,0)";
+    if (d.under) {
+      d.under.style.transition = `transform ${ease}, filter ${ease}`;
+      d.under.style.transform = go ? "translate3d(0,0,0)" : "translate3d(-28%,0,0)";
+      d.under.style.filter = go ? "brightness(1)" : "brightness(.6)";
+    }
+    setTimeout(() => {
+      if (go) {
+        FEEL.stack.pop();
+        FEEL.swiped = true;
+        const b = backBtn();
+        try { if (b) b.click(); } finally { FEEL.swiped = false; FEEL.dir = null; }
+      } else {
+        Object.assign(d.screen.style, { transition: "", transform: "", boxShadow: "", position: "", zIndex: "" });
+        if (d.under) d.under.remove();
+      }
+    }, ms);
   };
   document.addEventListener("touchend", end);
   document.addEventListener("touchcancel", end);
 })();
+
+// ---------------------------------------------------------------- (phone 1.7) the tab bar: drag the glass
+
+(function tabDrag() {
+  let d = null;
+  const idx = (nav, x) => {
+    const r = nav.getBoundingClientRect();
+    return Math.max(0, Math.min(TABS.length - 1, Math.floor((x - r.left - 5) / ((r.width - 10) / TABS.length))));
+  };
+  document.addEventListener("touchstart", (e) => {
+    const nav = e.target.closest(".tabs");
+    if (!nav || e.touches.length !== 1) return;
+    d = { nav, x: e.touches[0].clientX, on: false, hover: -1 };
+  }, { passive: true });
+  document.addEventListener("touchmove", (e) => {
+    if (!d) return;
+    const x = e.touches[0].clientX;
+    if (!d.on && Math.abs(x - d.x) < 6) return;
+    e.preventDefault();
+    const nav = d.nav, lens = nav.querySelector(".tab-lens");
+    if (!d.on) { d.on = true; nav.classList.add("drag"); }
+    const r = nav.getBoundingClientRect(), w = (r.width - 10) / TABS.length;
+    const left = Math.max(0, Math.min(r.width - 10 - w, x - r.left - 5 - w / 2));
+    lens.style.transform = `translateX(${left}px)`;
+    const i = idx(nav, x);
+    if (i !== d.hover) {
+      d.hover = i;
+      nav.querySelectorAll("button").forEach((b, j) => b.classList.toggle("hover", j === i));
+      haptic();
+    }
+  }, { passive: false });
+  const end = (e) => {
+    if (!d) return;
+    const x = d;
+    d = null;
+    if (!x.on) return;
+    if (e.cancelable) e.preventDefault();  // (no click on the tab you started on)
+    const nav = x.nav, lens = nav.querySelector(".tab-lens");
+    nav.classList.remove("drag");
+    lens.style.transform = "";
+    nav.style.setProperty("--i", x.hover);
+    const b = nav.querySelectorAll("button")[x.hover];
+    if (b && !b.classList.contains("on")) setTimeout(() => { FEEL.lensFrom = x.hover; b.click(); }, 0);
+    else nav.querySelectorAll("button").forEach((y) => y.classList.remove("hover"));
+  };
+  document.addEventListener("touchend", end, { passive: false });
+  document.addEventListener("touchcancel", end);
+  // A tapped tab: the glass slides from the old tab to the new one.
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest(".tabs button");
+    if (b && FEEL.lensFrom == null) FEEL.lensFrom = [...b.parentNode.querySelectorAll("button")].findIndex((y) => y.classList.contains("on"));
+  }, true);
+  new MutationObserver(() => {
+    if (FEEL.lensFrom == null) return;
+    const nav = document.querySelector(".tabs");
+    if (!nav) return;
+    const to = nav.style.getPropertyValue("--i"), from = FEEL.lensFrom;
+    FEEL.lensFrom = null;
+    const lens = nav.querySelector(".tab-lens");
+    lens.style.transition = "none";
+    nav.style.setProperty("--i", from);
+    lens.getBoundingClientRect();
+    lens.style.transition = "";
+    nav.style.setProperty("--i", to);
+  }).observe(document.getElementById("app"), { childList: true });
+})();
+
+// ---------------------------------------------------------------- (phone 1.7) a little tap you can feel
+
+// iPhones don't let web apps vibrate, but they do give a tiny "tick" when a switch flips (iOS 18 and newer).
+// So we flip an invisible switch. Other phones use the normal vibrate.
+function haptic() {
+  if (!store.get("haptics", true)) return;
+  try {
+    if (navigator.vibrate) { navigator.vibrate(8); return; }
+    const label = document.createElement("label");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.setAttribute("switch", "");
+    label.appendChild(box);
+    label.style.display = "none";
+    document.body.appendChild(label);
+    label.click();
+    label.remove();
+  } catch { /* no tick, that's fine */ }
+}
+document.addEventListener("click", (e) => {
+  if (e.isTrusted && e.target.closest("button")) haptic();
+}, true);
+
+// ---------------------------------------------------------------- (phone 1.7) Look and feel (in More)
+
+const feelDesign = () => document.documentElement.dataset.design = store.get("design", "") === "glass" ? "glass" : "";
+feelDesign();
+
+function feelRowsHtml(ic) {
+  const glass = store.get("design", "") === "glass", tick = store.get("haptics", true);
+  const drop = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>';
+  const hand = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 3v3M5.6 5.6l2.1 2.1M18.4 5.6l-2.1 2.1M3 12h3M18 12h3"/><circle cx="12" cy="15" r="4"/></svg>';
+  return `<div class="srow">${ic("#7c4dff", drop)}<div class="grow">Glass look<div class="sm muted">Colorful see-through design, like the PC's Glass</div></div>
+      <button class="switch ${glass ? "on" : ""}" data-feel="design" aria-label="Glass look"><i></i></button></div>
+    <div class="srow">${ic("#ff9500", hand)}<div class="grow">Feel taps<div class="sm muted">A tiny tick when you press buttons</div></div>
+      <button class="switch ${tick ? "on" : ""}" data-feel="haptics" aria-label="Feel taps"><i></i></button></div>`;
+}
+
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-feel]");
+  if (!t) return;
+  if (t.dataset.feel === "design") { store.set("design", store.get("design", "") === "glass" ? "" : "glass"); feelDesign(); }
+  else store.set("haptics", !store.get("haptics", true));
+  t.classList.toggle("on");
+});
 
 // ---------------------------------------------------------------- pull down to refresh
 

@@ -5,7 +5,7 @@
 const SUPA = "https://hjuoeiouotgaapuevflp.supabase.co";
 const KEY = "sb_publishable_4cNy4W_7OjXUjGaoxXKneg_-YcdccQ2";  // the public (publishable) key, same as the PC app
 const BUCKET = "lelons-sounds";
-const VERSION = "phone 1.6.0";
+const VERSION = "phone 1.7.0";
 
 const FRIENDLY = {
   wrong: "Wrong username or password.",
@@ -285,7 +285,9 @@ const TABS = [["home", "Home"], ["chat", "Chat"], ["lib", "Library"], ["live", "
 
 function tabsHtml() {
   const n = unreadChats().length + serverUnread();
-  return `<nav class="tabs glass">${TABS.map(([k, name]) => `<button data-tab="${k}" class="${S.tab === k ? "on" : ""}">${I[k]}${name}${k === "chat" && n ? `<span class="badge">${n > 99 ? "99+" : n}</span>` : ""}</button>`).join("")}</nav>`;
+  try { if (navigator.setAppBadge) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); } catch { /* (phone 1.7) the number on the app icon */ }
+  const on = Math.max(0, TABS.findIndex(([k]) => k === S.tab));
+  return `<nav class="tabs glass" style="--i:${on}"><i class="tab-lens"></i>${TABS.map(([k, name]) => `<button data-tab="${k}" class="${S.tab === k ? "on" : ""}">${I[k]}${name}${k === "chat" && n ? `<span class="badge">${n > 99 ? "99+" : n}</span>` : ""}</button>`).join("")}</nav>`;
 }
 
 function renderTabsBadge() {
@@ -760,6 +762,8 @@ function moreHtml() {
       <div class="grow"><b>${esc(me.username)}</b><div class="sm muted">${esc({ owner: "Owner", admin: "Admin" }[me.role] || "Member")} · this ${esc(phoneName())}</div></div></div>
     <div class="card list set">
       <div class="srow">${ic("#ff3b30", bell)}${pushRowHtml()}</div></div>
+    <div class="lbl">Look and feel</div>
+    <div class="card list set">${typeof feelRowsHtml === "function" ? feelRowsHtml(ic) : ""}</div>
     <div class="lbl">Your PCs</div>
     <div class="card list set">${pcMoreHtml(ic, pc)}</div>
     <div class="card list set" style="margin-top:22px">

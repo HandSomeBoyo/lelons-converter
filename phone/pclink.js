@@ -105,39 +105,13 @@ function sendToPcSheet(what) {
   };
 }
 
-// ---------------------------------------------------------------- Live: OBS
-
-function obsHtml() {
-  const pc = pcPick();
-  const o = pc && pc.status && pc.status.obs;
-  const head = `<div class="row between obs-head"><b>OBS</b><span class="sm muted row pc-st">${pc ? `<span class="pc-dot on"></span>${esc(pc.name)}` : PCL.pcs ? '<span class="pc-dot"></span>PC off' : ""}</span></div>`;
-  if (!PCL.pcs) return `<div class="card obs" id="obsCard">${head}<div class="spin" style="margin:18px auto"></div></div>`;
-  if (!pc) return `<div class="card obs" id="obsCard">${head}<div class="sm muted">Open VaultHub on your PC to control OBS from here. Minimized is fine.</div></div>`;
-  if (!o) return `<div class="card obs" id="obsCard">${head}<div class="sm muted">Asking ${esc(pc.name)} about OBS...</div></div>`;
-  if (!o.connected) return `<div class="card obs" id="obsCard">${head}<div class="sm muted">${esc(o.error || "Connecting to OBS...")}</div></div>`;
-  const busy = (k) => (PCL.busy[k] ? " busy" : "");
-  return `<div class="card obs" id="obsCard">${head}
-    <div class="obs-big">
-      <button class="obs-b ${o.stream ? "live" : ""}${busy("stream")}" data-obs="stream"><span class="obs-i">${OI.live}</span><b>${o.stream ? "End stream" : "Go live"}</b><span class="xs">${o.stream ? "You're live" : "Offline"}</span></button>
-      <button class="obs-b ${o.record ? "rec" : ""}${busy("record")}" data-obs="record"><span class="obs-i">${OI.rec}</span><b>${o.record ? "Stop" : "Record"}</b><span class="xs">${o.record ? (o.recordPaused ? "Paused" : "Recording") : "Not recording"}</span></button>
-    </div>
-    ${(o.scenes || []).length ? `<div class="obs-lbl">Scenes</div><div class="obs-scenes">${o.scenes.map((s) => `<button class="${s === o.scene ? "on" : ""}${busy("scene:" + s)}" data-obs-scene="${esc(s)}">${esc(s)}</button>`).join("")}</div>` : ""}
-    ${(o.inputs || []).length ? `<div class="obs-lbl">Sound</div><div class="obs-mix">${o.inputs.map((i) => `<button class="obs-in ${i.muted ? "muted" : ""}" data-obs-mute="${esc(i.name)}">
-        <span class="obs-mic">${i.muted ? OI.off : OI.mic}</span><span class="grow one">${esc(i.name)}</span><span class="xs">${i.muted ? "Muted" : "On"}</span></button>`).join("")}</div>` : ""}
-    ${o.replay ? `<button class="btn2 obs-replay" data-obs="replay-save">Save replay</button>` : ""}
-  </div>`;
-}
-
-function obsRefresh() {
-  const card = $("#obsCard");
-  if (card) card.outerHTML = obsHtml();
-}
+// ---------------------------------------------------------------- Live: OBS (the buttons are drawn by deck.js)
 
 // While the Live tab is open: ask every 2 seconds (your PC answers faster while you look).
 function obsLoop() {
   clearTimeout(PCL.obsTimer);
   if (S.tab !== "live" || S.view || document.hidden || !S.token) return;
-  pcList(true).then(() => obsRefresh());
+  pcList(true).then(() => lvPcRefresh());
   PCL.obsTimer = setTimeout(obsLoop, 2000);
 }
 
@@ -147,11 +121,11 @@ async function obsDo(key, data, change) {
   const o = pc.status && pc.status.obs;
   PCL.busy[key] = true;
   if (o && change) change(o);  // show it straight away (the next look fixes it if it didn't work)
-  obsRefresh();
+  lvPcRefresh();
   let ok = true;
   try { await pcDo(pc, "obs", data); } catch (e) { toast(e.message); ok = false; }
   delete PCL.busy[key];
-  pcList(true).then(obsRefresh);
+  pcList(true).then(lvPcRefresh);
   return ok;
 }
 

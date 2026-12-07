@@ -2,6 +2,9 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.11.0", items: [
+    "Phone app: the Live tab now has a Stream deck (Clip that, mute your mic, run an ad, go live, scenes), a Dashboard (viewers, stream health, chat where you can delete, time out or ban) and a Mixer for your PC's sound.",
+  ] },
   { version: "3.10.1", items: [
     "A big check-up of the whole app: every page clicked through, sped up and tidied.",
     "In a narrow window (like half a screen), the bar at the top of Live, Convert and the other places stays on one line.",
