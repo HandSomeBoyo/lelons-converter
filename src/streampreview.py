@@ -5,13 +5,18 @@ hls.js, and every playlist and video piece goes through this app (/live-hls?u=..
 sites don't let other web pages load them directly. Only Twitch and YouTube video addresses pass.
 """
 
+import os
 import re
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
 import live
+import settings
+
+LOG = os.path.join(settings.DATA_DIR, "preview.log")
 
 HOSTS = (".ttvnw.net", ".twitch.tv", ".live-video.net", ".googlevideo.com", ".youtube.com")
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
@@ -23,6 +28,25 @@ _seen = set()  # (3.8.1) hosts named by a playlist we got from Twitch / YouTube 
 
 class Error(Exception):
     pass
+
+
+def log(text):
+    """(3.11.1) A short note of what went wrong with the preview, so the next fix isn't a guess.
+    Only addresses' host names go in, never the stream's access token."""
+    try:
+        if os.path.exists(LOG) and os.path.getsize(LOG) > 256 * 1024:
+            os.replace(LOG, LOG + ".old")
+        with open(LOG, "a", encoding="utf-8") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + str(text)[:600].replace("\n", " ") + "\n")
+    except OSError:
+        pass
+
+
+def _host(url):
+    try:
+        return urllib.parse.urlsplit(url).hostname or "?"
+    except ValueError:
+        return "?"
 
 
 def allowed(url):
@@ -55,9 +79,11 @@ def source(p, name, fresh=False):
         with yt_dlp.YoutubeDL(live._options()) as ydl:
             info = ydl.extract_info(page, download=False) or {}
     except Exception as e:  # noqa: BLE001 (yt-dlp says "not live" in many ways)
+        log(f"find {p}:{name} failed: {type(e).__name__}: {e}")
         raise Error("Twitch isn't showing your stream yet. It can take a minute after you go live." if live._not_live(e) and p == "tw"
                     else "Couldn't find your stream. Are you live?" if live._not_live(e) else "Couldn't load the stream just now.")
     if info.get("is_live") is False:
+        log(f"find {p}:{name}: not live yet")
         raise Error("Twitch isn't showing your stream yet. It can take a minute after you go live." if p == "tw" else "You're not live there right now.")
     playlist = ""
     for f in reversed(info.get("formats") or []):  # (best last)
@@ -66,7 +92,9 @@ def source(p, name, fresh=False):
             if playlist:
                 break
     if not allowed(playlist):
+        log(f"find {p}:{name}: no playable playlist ({len(info.get('formats') or [])} formats, host {_host(playlist) if playlist else 'none'})")
         raise Error("Couldn't load the stream just now.")
+    log(f"find {p}:{name}: ok, playlist on {_host(playlist)}")
     with _lock:
         _found[page] = (time.time(), playlist)
     return local(playlist)
@@ -75,7 +103,7 @@ def source(p, name, fresh=False):
 def local(url):
     try:
         u = urllib.parse.urlsplit(url)
-        if u.scheme == "https" and u.hostname and len(_seen) < 200:
+        if u.scheme == "https" and u.hostname and len(_seen) < 2000:
             _seen.add(u.hostname.lower())
     except ValueError:
         pass
@@ -121,14 +149,27 @@ def _rewrite(text, base):
 def fetch(url):
     """(body, content type) of one playlist or video piece."""
     if not allowed(url):
+        log(f"blocked address on {_host(url)}")
         raise Error("Not a stream address.")
     req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=15) as r:
-        if not allowed(r.geturl()):
-            raise Error("Not a stream address.")
-        body = r.read(64 * 1024 * 1024)
-        kind = r.headers.get("Content-Type") or "application/octet-stream"
-        final = r.geturl()
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            final = r.geturl()
+            if not allowed(final):
+                # (3.11.1) Twitch / YouTube sent us on to another of their video servers. That's fine
+                # (the answer must still be a playlist or video, see below), so remember the server.
+                if not final.lower().startswith("https://"):
+                    log(f"blocked redirect {_host(url)} -> {_host(final)}")
+                    raise Error("Not a stream address.")
+                local(final)
+            body = r.read(64 * 1024 * 1024)
+            kind = r.headers.get("Content-Type") or "application/octet-stream"
+    except urllib.error.HTTPError as e:
+        log(f"fetch {_host(url)}: HTTP {e.code}")
+        raise
+    except (OSError, ValueError) as e:
+        log(f"fetch {_host(url)}: {type(e).__name__}: {e}")
+        raise
     if body[:7] == b"#EXTM3U":
         return _rewrite(body.decode("utf-8", "replace"), final).encode(), "application/vnd.apple.mpegurl"
     # (2.34.1) Only video pieces come back through here, never a web page that could act as part of the app.

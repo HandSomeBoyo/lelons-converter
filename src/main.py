@@ -1017,6 +1017,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json({"ok": True, "url": streampreview.source(str(data.get("p") or ""), str(data.get("name") or ""), fresh=bool(data.get("fresh")))})
                 except streampreview.Error as e:
                     return self.send_json({"ok": False, "error": str(e)})
+            elif action == "preview-log":  # (3.11.1) what the player saw, for preview.log
+                streampreview.log("player: " + str(data.get("what") or "")[:300])
+                return self.send_json({"ok": True})
             elif action == "ms-config":  # (2.36.0) multistreaming
                 return self.send_json({"ok": True, "config": multistream.config()})
             elif action == "ms-setup":

@@ -3,7 +3,7 @@
 // It only plays while the Console is open and the preview is on, so it doesn't use your internet otherwise.
 // Uses $, api(), loadPref/savePref from app.js and LV, LV_ICONS, lvEsc from livecon.js / liveui.js.
 
-const LVP = { hls: null, key: "", loading: false, waitUntil: 0, msg: "", tries: 0, watch: 0 };
+const LVP = { hls: null, key: "", loading: false, waitUntil: 0, msg: "", tries: 0, watch: 0, pic: 0, lowered: false };
 const LVP_ICONS = {
   on: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>',
   off: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9zm12.6 3 2.7-2.7-1.3-1.3-2.7 2.7-2.7-2.7-1.3 1.3 2.7 2.7-2.7 2.7 1.3 1.3 2.7-2.7 2.7 2.7 1.3-1.3z"/></svg>',
@@ -91,7 +91,7 @@ function lvpBuild(card, pref, sites, p) {
   };
   $("lvpMute").onclick = () => { v.muted = !v.muted; lvpSave({ muted: v.muted }); lvpDrawSound(); v.play().catch(() => {}); };
   $("lvpBig").onclick = () => ($("lvpBox").requestFullscreen ? $("lvpBox").requestFullscreen() : null);
-  v.addEventListener("playing", () => { LVP.tries = 0; lvpMessage(""); });
+  v.addEventListener("playing", () => { LVP.tries = 0; lvpMessage(""); lvpCheckPicture(); });
   v.addEventListener("waiting", () => lvpMessage("Loading..."));
   lvpDrawSound();
 }
@@ -132,10 +132,19 @@ async function lvpStart(t) {
   lvStopPreview(true);
   LVP.key = key;
   if (typeof Hls !== "undefined" && Hls.isSupported()) {
-    const hls = new Hls({ lowLatencyMode: true, liveSyncDurationCount: 2, maxBufferLength: 10, backBufferLength: 10 });
+    // (3.11.1) capLevelToPlayerSize: the small box gets a smaller version of the stream. Those are
+    // always plain H.264, which every PC shows, while the full "source" can be a newer format
+    // (from OBS Enhanced Broadcasting or an HEVC/AV1 encoder) that plays as a black box.
+    const hls = new Hls({ lowLatencyMode: true, liveSyncDurationCount: 2, maxBufferLength: 10, backBufferLength: 10, capLevelToPlayerSize: true });
     LVP.hls = hls;
+    hls.on(Hls.Events.MANIFEST_PARSED, (_, d) => {
+      const lv = (d && d.levels) || [];
+      api("/api/live-preview-log", { what: "versions: " + lv.map((l) => `${l.height || "?"}p ${l.videoCodec || "?"}`).join(", ") }).catch(() => {});
+    });
     hls.on(Hls.Events.ERROR, (_, d) => {
       if (!d.fatal || LVP.hls !== hls) return;
+      // (3.11.1) Kept in preview.log, so a broken preview can be looked at afterwards.
+      api("/api/live-preview-log", { what: [d.type, d.details, d.response && d.response.code, d.reason || (d.error && d.error.message) || ""].join(" ") }).catch(() => {});
       if (d.type === Hls.ErrorTypes.MEDIA_ERROR) return hls.recoverMediaError();
       lvStopPreview(true);
       LVP.waitUntil = Date.now() + 8000;
@@ -152,6 +161,7 @@ async function lvpStart(t) {
   LVP.watch = setTimeout(() => {
     const vid = $("lvpVideo");
     if (LVP.key !== key || !vid || vid.readyState >= 3) return;
+    api("/api/live-preview-log", { what: `nothing playing after 25 s (readyState ${vid.readyState}, ${vid.error ? "video error " + vid.error.code : "no video error"})` }).catch(() => {});
     lvStopPreview(true);
     LVP.tries++;
     LVP.waitUntil = Date.now() + (LVP.tries >= 2 ? 30000 : 0);
@@ -167,9 +177,48 @@ async function lvpStart(t) {
   });
 }
 
+// (3.11.1) "Playing" but a black box: the sound plays but no picture comes through. Looks at the
+// picture a few seconds in, writes what it found to preview.log, and if there's really nothing,
+// tries a smaller version of the stream, then says so (with a Twitch button) instead of a silent black box.
+function lvpCheckPicture() {
+  clearTimeout(LVP.pic);
+  const key = LVP.key;
+  LVP.pic = setTimeout(() => {
+    const v = $("lvpVideo");
+    if (!v || LVP.key !== key || v.paused) return;
+    const q = v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : {};
+    let light = -1;  // how bright the picture is, 0-255 (-1: couldn't look)
+    try {
+      const c = document.createElement("canvas");
+      c.width = 32; c.height = 18;
+      const g = c.getContext("2d", { willReadFrequently: true });
+      g.drawImage(v, 0, 0, 32, 18);
+      const d = g.getImageData(0, 0, 32, 18).data;
+      let sum = 0;
+      for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
+      light = Math.round(sum / (d.length / 4) / 3);
+    } catch (e) { /* keep -1 */ }
+    const h = LVP.hls, lv = h && h.levels && h.levels[h.currentLevel];
+    const noPicture = !v.videoWidth || q.totalVideoFrames === 0;
+    api("/api/live-preview-log", { what: `playing: ${v.videoWidth}x${v.videoHeight}, frames ${q.totalVideoFrames ?? "?"} (dropped ${q.droppedVideoFrames ?? "?"}), brightness ${light}, level ${h ? h.currentLevel : "-"}/${h && h.levels ? h.levels.length : 0} ${lv ? (lv.videoCodec || "?") + " " + (lv.height || "?") + "p" : ""}, gpu ${document.documentElement.classList.contains("no-gpu") ? "off" : "on"}` }).catch(() => {});
+    if (!noPicture) return;
+    if (h && h.levels && h.levels.length > 1 && !LVP.lowered) {
+      LVP.lowered = true;
+      // The best plain H.264 version that isn't the one playing now, else just a smaller one.
+      const avc = h.levels.map((l, i) => [l, i]).filter(([l, i]) => i !== h.currentLevel && /^avc/i.test(l.videoCodec || ""));
+      h.autoLevelCapping = -1;
+      h.nextLevel = avc.length ? avc[avc.length - 1][1] : Math.max(0, (h.currentLevel > 0 ? h.currentLevel : h.levels.length) - 1);
+      return lvpCheckPicture();
+    }
+    lvpMessage("The stream is playing, but the picture doesn't show here.", true);
+  }, 5000);
+}
+
 // Stops the video (keepBox: leave the player on the page, ready for the next start).
 function lvStopPreview(keepBox) {
   clearTimeout(LVP.watch);
+  clearTimeout(LVP.pic);
+  LVP.lowered = false;
   if (LVP.hls) { LVP.hls.destroy(); LVP.hls = null; }
   LVP.key = "";
   const v = $("lvpVideo");
