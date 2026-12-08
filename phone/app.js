@@ -343,6 +343,7 @@ function bindPage() {
     if (t.dataset.act === "logout") return logOut(false);
     if (t.dataset.act === "push-on") return pushOn();
     if (t.dataset.act === "push-off") return pushOff();
+    if (t.dataset.act === "push-live") return pushLive();
     if (t.dataset.act === "toggle") return togglePlay();
     if (t.dataset.act === "pl-next") return plStep(1);
     if (t.dataset.act === "np-open") return plOpen();
@@ -761,7 +762,7 @@ function moreHtml() {
     <div class="profile">${avatar(me.username, publicUrl(me.avatar), { big: true, dot: "#34c759" })}
       <div class="grow"><b>${esc(me.username)}</b><div class="sm muted">${esc({ owner: "Owner", admin: "Admin" }[me.role] || "Member")} · this ${esc(phoneName())}</div></div></div>
     <div class="card list set">
-      <div class="srow">${ic("#ff3b30", bell)}${pushRowHtml()}</div></div>
+      <div class="srow">${ic("#ff3b30", bell)}${pushRowHtml()}</div>${pushLiveRowHtml(ic)}</div>
     <div class="lbl">Look and feel</div>
     <div class="card list set">${typeof feelRowsHtml === "function" ? feelRowsHtml(ic) : ""}</div>
     <div class="lbl">Your PCs</div>
@@ -801,7 +802,7 @@ function pushRowHtml() {
       ? "Open VaultHub from your Home Screen to turn them on." : "This browser can't show notifications."}</div></div>`;
   }
   if (Notification.permission === "denied") {
-    return `<div class="grow">Notifications<div class="sm muted">Blocked. Turn them on in Settings > Notifications > VaultHub.</div></div>`;
+    return `<div class="grow">Notifications<div class="sm muted">${/Android/.test(navigator.userAgent) ? "Blocked. Tap the lock next to the address (or long-press the app icon > App info) and allow notifications." : "Blocked. Turn them on in Settings > Notifications > VaultHub."}</div></div>`;
   }
   const on = pushStatus === "on" && Notification.permission === "granted";
   return `<div class="grow">Notifications<div class="sm muted">New messages and calls</div></div>
@@ -825,7 +826,8 @@ async function pushOn() {
     const r = await rpcMe("lelons_push_sub", { what: "on", sub: sub.toJSON() });
     if (!r || !r.ok) throw new Error("Couldn't turn on notifications. Try again.");
     pushStatus = "on"; store.set("push", "on");
-    toast("Notifications are on. You'll get new messages and calls here.");
+    store.set("pushLive", true);
+    toast("Notifications are on. You'll get messages, calls and friends going live here.");
   } catch (e) {
     toast(e.message || "Couldn't turn on notifications.");
   }
@@ -845,13 +847,34 @@ async function pushOff(quiet, token) {
   if (!quiet) render();
 }
 
+// (phone 1.8) "Friends going live": a second switch, only while notifications are on.
+function pushLiveRowHtml(ic) {
+  if (!(pushStatus === "on" && "Notification" in window && Notification.permission === "granted")) return "";
+  const on = store.get("pushLive", true);
+  const svg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="2.5"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4"/></svg>';
+  return `<div class="srow">${ic("#3a3a3c", svg)}<div class="grow">Friends going live<div class="sm muted">When someone in VaultHub starts streaming</div></div>
+    <button class="switch ${on ? "on" : ""}" data-act="push-live" aria-label="Friends going live"><i></i></button></div>`;
+}
+
+async function pushLive() {
+  const on = !store.get("pushLive", true);
+  store.set("pushLive", on); render();
+  try {
+    const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+    if (sub) await rpcMe("lelons_push_sub", { what: "live", sub: { endpoint: sub.endpoint, on } });
+  } catch (e) { store.set("pushLive", !on); render(); toast(e.message || "Couldn't change that. Try again."); }
+}
+
 // On every start: tell the library this phone's push address again (it can change, or the account can).
 async function pushRefresh() {
   if (pushStatus !== "on" || !("PushManager" in window) || Notification.permission !== "granted") return;
   try {
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription();
-    if (sub) await rpcMe("lelons_push_sub", { what: "on", sub: sub.toJSON() });
+    if (sub) {
+      const r = await rpcMe("lelons_push_sub", { what: "on", sub: sub.toJSON() });
+      if (r && r.live === true && !store.get("pushLive", true)) await rpcMe("lelons_push_sub", { what: "live", sub: { endpoint: sub.endpoint, on: false } });
+    }
   } catch { /* next time */ }
 }
 

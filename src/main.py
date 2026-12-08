@@ -3112,6 +3112,25 @@ def start_audio(port):
     rules.wake()
 
 
+def start_live_ping():
+    """(3.12.0, phone 1.8) When your OBS / Streamlabs starts streaming, tell VaultHub once, so friends get a
+    "<you> is live" notification on their phones. (The database sends at most one per 30 minutes.)"""
+    def loop():
+        was = None
+        while True:
+            time.sleep(20)
+            try:
+                token = settings.load().get("library_token")
+                live = bool(token) and obs_live()
+                went = live and was is False
+                was = live
+                if went:
+                    sfx._rpc("lelons_went_live", token=token, title="")
+            except Exception:  # noqa: BLE001 (offline, OBS closed, old setup.sql: try again next time)
+                pass
+    threading.Thread(target=loop, daemon=True, name="live-ping").start()
+
+
 def start_myvault_watch(port):
     """(3.2.0) MyVault's login pop-up: watches for login windows (see myvault.watch_*)."""
     url = f"http://127.0.0.1:{port}/myvault-bubble.html"
@@ -3278,6 +3297,7 @@ def main():
     start_myvault_watch(server.server_port)
     start_clip_popup(server.server_port)
     start_audio(server.server_port)
+    start_live_ping()
     sfx.presence.start()
     home.on_update = sfx.library.log_channel
     state.set(last_ping=time.time())  # the window has 3 minutes to start checking in
