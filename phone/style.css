@@ -814,14 +814,30 @@ textarea.sheet-in { height: auto; min-height: 76px; padding: 12px 14px; resize: 
   background: rgba(255, 255, 255, .11); transform: translateX(calc(var(--i) * 100%)); transition: transform .38s cubic-bezier(.3, 1.3, .5, 1), background .2s, box-shadow .2s, scale .25s; }
 .tabs button.on { background: transparent; }
 .tabs button { position: relative; z-index: 1; transition: color .2s, transform .2s; }
-.tabs.drag .tab-lens { transition: scale .25s cubic-bezier(.3, 1.4, .5, 1), background .2s; scale: 1.12 1.18;
-  background: rgba(255, 255, 255, .16); -webkit-backdrop-filter: blur(4px) brightness(1.25) saturate(1.6); backdrop-filter: blur(4px) brightness(1.25) saturate(1.6);
-  box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .35), inset 0 1px 1px rgba(255, 255, 255, .3), 0 6px 22px rgba(0, 0, 0, .35); }
 .tabs.drag button.hover { color: var(--accent); }
 .tabs.drag button.on:not(.hover) { color: #c7c7cc; }
 
+/* ================================================================ (phone 1.8) Studio colors, the same as the PC app
+   Flat dark greys, one yellow accent, no colorful icon tiles. */
+:root {
+  --bg: #0f0f11; --panel: #1c1c1e; --panel2: #2c2c2e; --line: rgba(84, 84, 88, .42); --text: #f5f5f7; --muted: #98989f;
+  --accent: #ffcf3f; --ink: #141414; --red: #ff6961; --green: #30d158; --glass: rgba(28, 28, 30, .78);
+}
+.dot { border-color: var(--bg); }
+.app-ic { background: var(--panel2) !important; color: var(--accent); box-shadow: none; }
+.sico { background: var(--panel2) !important; }
+.sico svg { color: var(--accent); }
+.btn2.go { background: rgba(48, 209, 88, .16); color: var(--green); }
+.top { background: linear-gradient(rgba(15, 15, 17, .9), rgba(15, 15, 17, .72)); }
+.dk-mic .dk-i { background: rgba(48, 209, 88, .18); color: var(--green); }
+.dk-ad .dk-i { background: rgba(255, 207, 63, .16); color: var(--accent); }
+.hl-dot { background: var(--green); }
+
 /* swipe back: the screen you came from waits underneath */
-.feel-under { position: absolute; inset: 0; z-index: 0; display: flex; flex-direction: column; pointer-events: none; transform: translateX(-28%); filter: brightness(.6); will-change: transform; }
+.feel-under { position: absolute; inset: 0; z-index: 0; display: flex; flex-direction: column; pointer-events: none; transform: translateX(-28%); will-change: transform; background: var(--bg); }
+.feel-dim { position: absolute; inset: 0; z-index: 9; background: #000; opacity: .4; pointer-events: none; will-change: opacity; }
+#app > .screen.feel-drag { animation: none !important; will-change: transform; box-shadow: -12px 0 34px rgba(0, 0, 0, .55); }
+:root[data-design="glass"] .screen.feel-drag, :root[data-design="glass"] .feel-under { background: #07060c; }
 #app > .screen { will-change: auto; }
 
 /* ================================================================ (phone 1.7) the optional Glass look (More > Look and feel) */
@@ -836,3 +852,19 @@ textarea.sheet-in { height: auto; min-height: 76px; padding: 12px 14px; resize: 
   box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .16), inset 0 1px 0 rgba(255, 255, 255, .1); }
 :root[data-design="glass"] .sheet { background: rgba(30, 28, 40, .72); }
 :root[data-design="glass"] h1 { font-size: 38px; }
+
+/* ================================================================ (phone 1.8) liquid glass tab bar
+   Clearer glass with a bright rim (light catches the top-left and bottom-right edges), and a lens that swells into a
+   clear bubble while you hold it. The movement itself is a spring in feel.js. */
+.tabs.glass { background: rgba(28, 28, 30, .34); -webkit-backdrop-filter: blur(16px) saturate(200%) brightness(1.06); backdrop-filter: blur(16px) saturate(200%) brightness(1.06);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), inset 0 -1px 0 rgba(255, 255, 255, .05), inset 0 0 0 .5px rgba(255, 255, 255, .14), 0 10px 34px rgba(0, 0, 0, .45);
+  transition: scale .35s cubic-bezier(.3, 1.5, .5, 1); }
+.tabs.glass::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(135deg, rgba(255, 255, 255, .38), rgba(255, 255, 255, .04) 32%, rgba(255, 255, 255, 0) 60%, rgba(255, 255, 255, .16));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.tabs.glass.press { scale: 1.015; }
+.tab-lens { background: rgba(255, 255, 255, .1); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12); transform-origin: 50% 50%; will-change: transform; }
+.tabs.press .tab-lens { background: rgba(255, 255, 255, .07); -webkit-backdrop-filter: blur(1.5px) brightness(1.35) saturate(1.8) contrast(1.05); backdrop-filter: blur(1.5px) brightness(1.35) saturate(1.8) contrast(1.05);
+  box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .45), inset 1px 1.5px 1px rgba(255, 255, 255, .35), inset -1px -1.5px 1px rgba(255, 255, 255, .12), 0 8px 24px rgba(0, 0, 0, .35); }
+.tabs.press button.on:not(.hover) svg, .tabs.drag button.hover svg { transform: scale(1.08); }
+.tabs button svg { transition: transform .25s cubic-bezier(.3, 1.5, .5, 1); }
