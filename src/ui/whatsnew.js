@@ -2,6 +2,11 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.12.0", items: [
+    "VaultHub is on your phone! Open the ? menu and pick Get the phone app, scan the code and add it to your home screen.",
+    "Phone app: it now uses the same colors as VaultHub on your PC, swiping back is smooth again, and the tab bar has a new glassy look.",
+    "Get a ping on your phone when a friend goes live (phone app: More > Friends going live). VaultHub on your PC tells your friends when you go live in OBS.",
+  ] },
   { version: "3.11.1", items: [
     "Live preview: no more black box while you stream. It now picks a version of your stream that every PC can show, and if the picture still doesn't come through, it tells you and gives you a button to watch on Twitch.",
   ] },
@@ -744,6 +749,7 @@ function showWhatsNew(entries, sub) {
   }));
   $("whatsNewSub").textContent = sub;
   $("whatsNewAll").hidden = entries.length >= CHANGES.length;
+  $("whatsNewPhone").hidden = !entries.some((e) => e.version === "3.12.0");
   $("whatsNewModal").hidden = false;
   $("whatsNewList").scrollTop = 0;
 }
@@ -768,3 +774,15 @@ $("whatsNewAll").addEventListener("click", () => showWhatsNew(CHANGES, ""));
 $("whatsNewClose").addEventListener("click", () => { $("whatsNewModal").hidden = true; });
 $("whatsNewModal").addEventListener("click", (e) => { if (e.target === $("whatsNewModal")) $("whatsNewModal").hidden = true; });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("whatsNewModal").hidden = true; });
+
+// (3.12.0) "Get the phone app": a QR code to the phone web app and 3 short steps.
+const PHONE_APP_URL = "https://handsomeboyo.github.io/lelons-converter/";
+function openPhoneApp() { $("whatsNewModal").hidden = true; $("phoneAppModal").hidden = false; }
+$("phoneAppOpen").addEventListener("click", openPhoneApp);
+$("whatsNewPhone").addEventListener("click", openPhoneApp);
+$("phoneAppClose").addEventListener("click", () => { $("phoneAppModal").hidden = true; });
+$("phoneAppModal").addEventListener("click", (e) => { if (e.target === $("phoneAppModal")) $("phoneAppModal").hidden = true; });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("phoneAppModal").hidden = true; });
+$("phoneAppCopy").addEventListener("click", () => {
+  navigator.clipboard.writeText(PHONE_APP_URL).then(() => { $("phoneAppCopy").textContent = "Copied!"; setTimeout(() => { $("phoneAppCopy").textContent = "Copy link"; }, 1600); }).catch(() => {});
+});

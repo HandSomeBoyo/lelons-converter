@@ -4531,9 +4531,12 @@ begin
     on conflict (endpoint) do update set account_id = me.id, p256dh = excluded.p256dh, auth = excluded.auth, created_at = now();
     delete from lelons.push_subs p where p.account_id = me.id and p.endpoint not in
       (select x.endpoint from lelons.push_subs x where x.account_id = me.id order by x.created_at desc limit 10);
-    return json_build_object('ok', true);
+    return json_build_object('ok', true, 'live', (select p.live from lelons.push_subs p where p.endpoint = left(sub->>'endpoint', 1000)));
   elsif what = 'off' then
     delete from lelons.push_subs p where p.account_id = me.id and p.endpoint = sub->>'endpoint';
+    return json_build_object('ok', true);
+  elsif what = 'live' then  -- (phone 1.8) sub: {endpoint, on}: "Friends going live" on this phone
+    update lelons.push_subs p set live = coalesce((sub->>'on')::boolean, true) where p.account_id = me.id and p.endpoint = sub->>'endpoint';
     return json_build_object('ok', true);
   end if;
   raise exception 'bad what' using hint = 'bad_input';
@@ -4603,6 +4606,21 @@ begin
     title := case when g.id is null then starter || ' is calling you' else starter || ' started a call' end;
     body := case when g.id is null then 'Open VaultHub to answer.' else 'In ' || g.name || '. Open VaultHub to join.' end;
     link := '#call'; tag := 'call:' || rid;
+  elsif kind = 'live' then  -- (phone 1.8) a friend went live: everyone else who left "Friends going live" on
+    aid := ref::uuid;
+    select a.username, a.twitch, a.live_title into who, starter, body from lelons.accounts a where a.id = aid;
+    if who is null then
+      return json_build_object('ok', true, 'sends', '[]'::json);
+    end if;
+    select array_agg(a.id) into people from lelons.accounts a where a.id <> aid;
+    title := who || ' is live';
+    body := coalesce(nullif(body, ''), case when starter <> '' then 'Watch on Twitch' else 'Come say hi' end);
+    link := case when starter <> '' then 'https://www.twitch.tv/' || starter else '' end;
+    tag := 'live:' || aid;
+    return json_build_object('ok', true, 'vapid_public', cfg.vapid_public, 'vapid_private', cfg.vapid_private, 'subject', cfg.subject,
+      'sends', coalesce((select json_agg(json_build_object('endpoint', p.endpoint, 'p256dh', p.p256dh, 'auth', p.auth,
+                           'payload', json_build_object('title', title, 'body', body, 'url', link, 'tag', tag)))
+                         from lelons.push_subs p where p.live and p.account_id = any (coalesce(people, '{}'))), '[]'::json));
   else
     raise exception 'bad kind' using hint = 'bad_input';
   end if;
@@ -4647,6 +4665,27 @@ begin
 end $$;
 drop trigger if exists push_on_ring on lelons.room_people;
 create trigger push_on_ring after insert or update of state on lelons.room_people for each row execute function lelons.push_on_ring();
+
+-- ---- (phone 1.8) "Friend is live" notifications. The PC app tells us when your OBS / Streamlabs starts streaming;
+-- everyone else gets a ping on their phone (at most one per streamer every 30 minutes, so a dropped stream
+-- that comes back doesn't ping again).
+alter table lelons.push_subs add column if not exists live boolean not null default true;
+alter table lelons.accounts add column if not exists live_at timestamptz;
+alter table lelons.accounts add column if not exists live_title text not null default '';
+
+create or replace function public.lelons_went_live(token text, title text default '')
+returns json language plpgsql security definer set search_path = '' as $$
+declare
+  me lelons.accounts := lelons.who(token);
+begin
+  if me.live_at is not null and me.live_at > now() - interval '30 minutes' then
+    update lelons.accounts set live_at = now() where id = me.id;  -- (still the same stream)
+    return json_build_object('ok', true, 'sent', false);
+  end if;
+  update lelons.accounts set live_at = now(), live_title = left(btrim(coalesce(title, '')), 140) where id = me.id;
+  perform lelons.push_poke('live', me.id::text);
+  return json_build_object('ok', true, 'sent', true);
+end $$;
 
 -- ---- (2.40.0, Beta) Projects: edit videos together. One shared folder per video: the footage, every saved
 -- cut (Resolve timeline files), notes at an exact second of a cut, and music and sounds from the Library.
@@ -5407,7 +5446,7 @@ begin
     'lelons_games(text, text, uuid, jsonb)', 'lelons_pov(text, text, uuid, jsonb, bigint)', 'lelons_feed(text, int)', 'lelons_live_channels(text)', 'lelons_trash(text, text, text, uuid)',
     'lelons_server(text, text, uuid, jsonb)', 'lelons_server_event(text, text, text, jsonb)', 'lelons_remote(text, text, uuid, jsonb, bigint)',
     'lelons_push_sub(text, text, jsonb)', 'lelons_push_job(text, text, text)', 'lelons_project(text, text, uuid, jsonb)',
-    'lelons_pc(text, text, uuid, jsonb, bigint)'] loop
+    'lelons_pc(text, text, uuid, jsonb, bigint)', 'lelons_went_live(text, text)'] loop
     execute format('revoke execute on function public.%s from public', f);
     execute format('grant execute on function public.%s to anon, authenticated', f);
   end loop;

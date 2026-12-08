@@ -77,20 +77,28 @@ document.addEventListener("click", (e) => {
       if (Math.abs(dy) > Math.abs(dx) + 2) { drag = null; return; }  // scrolling up/down
       drag.moved = true;
       const app = document.getElementById("app");
+      // Use the saved picture as it is (no copy while your finger moves, so the first frame doesn't stutter).
       const under = FEEL.stack[FEEL.stack.length - 1];
       if (under) {
-        drag.under = under.cloneNode(true);
-        app.prepend(drag.under);
-        drag.under.querySelectorAll("[data-scroll-top]").forEach((c) => { const sc = c.querySelector(".scroll"); if (sc) sc.scrollTop = +c.dataset.scrollTop; });
+        drag.under = under;
+        if (!under.querySelector(".feel-dim")) under.insertAdjacentHTML("beforeend", '<div class="feel-dim"></div>');
+        drag.dim = under.querySelector(".feel-dim");
+        Object.assign(under.style, { transition: "none", transform: "" });
+        drag.dim.style.transition = "none";
+        app.prepend(under);
+        under.querySelectorAll("[data-scroll-top]").forEach((c) => { const sc = c.querySelector(".scroll"); if (sc) sc.scrollTop = +c.dataset.scrollTop; });
       }
-      Object.assign(drag.screen.style, { transition: "none", position: "relative", zIndex: 2, boxShadow: "-12px 0 34px rgba(0,0,0,.55)" });
+      // The slide-in animation would otherwise keep the screen pinned in place while you drag.
+      drag.screen.classList.remove("go-in", "go-out", "go-back", "go-tab");
+      drag.screen.classList.add("feel-drag");
+      Object.assign(drag.screen.style, { transition: "none", position: "relative", zIndex: 2, animation: "none" });
     }
     drag.dx = Math.max(0, dx);
     drag.last.push([t.clientX, performance.now()]);
     if (drag.last.length > 5) drag.last.shift();
     const w = window.innerWidth, f = drag.dx / w;
     drag.screen.style.transform = `translate3d(${drag.dx}px,0,0)`;
-    if (drag.under) { drag.under.style.transform = `translate3d(${-28 * (1 - f)}%,0,0)`; drag.under.style.filter = `brightness(${0.6 + 0.4 * f})`; }
+    if (drag.under) { drag.under.style.transform = `translate3d(${-28 * (1 - f)}%,0,0)`; drag.dim.style.opacity = String(0.4 * (1 - f)); }
     e.preventDefault();
   }, { passive: false });
   const end = () => {
@@ -107,9 +115,10 @@ document.addEventListener("click", (e) => {
     d.screen.style.transition = `transform ${ease}`;
     d.screen.style.transform = go ? `translate3d(${w}px,0,0)` : "translate3d(0,0,0)";
     if (d.under) {
-      d.under.style.transition = `transform ${ease}, filter ${ease}`;
+      d.under.style.transition = `transform ${ease}`;
       d.under.style.transform = go ? "translate3d(0,0,0)" : "translate3d(-28%,0,0)";
-      d.under.style.filter = go ? "brightness(1)" : "brightness(.6)";
+      d.dim.style.transition = `opacity ${ease}`;
+      d.dim.style.opacity = go ? "0" : ".4";
     }
     setTimeout(() => {
       if (go) {
@@ -118,8 +127,9 @@ document.addEventListener("click", (e) => {
         const b = backBtn();
         try { if (b) b.click(); } finally { FEEL.swiped = false; FEEL.dir = null; }
       } else {
-        Object.assign(d.screen.style, { transition: "", transform: "", boxShadow: "", position: "", zIndex: "" });
-        if (d.under) d.under.remove();
+        d.screen.classList.remove("feel-drag");
+        Object.assign(d.screen.style, { transition: "", transform: "", position: "", zIndex: "", animation: "" });
+        if (d.under) d.under.remove();  // still saved, for the next swipe
       }
     }, ms);
   };
@@ -130,66 +140,99 @@ document.addEventListener("click", (e) => {
 // ---------------------------------------------------------------- (phone 1.7) the tab bar: drag the glass
 
 (function tabDrag() {
+  // (phone 1.8) The glass "lens" is moved by a small spring, like iOS liquid glass: it lags a touch behind your finger,
+  // stretches the way it moves, swells while you hold it, and wobbles a little when it settles.
+  const L = { x: null, v: 0, to: 0, b: 1, bv: 0, press: false, raf: 0, t: 0 };
+  const nav = () => document.querySelector(".tabs");
+  const geo = (n) => { const r = n.getBoundingClientRect(); return { r, w: (r.width - 10) / TABS.length }; };
+  const idx = (n, x) => { const { r, w } = geo(n); return Math.max(0, Math.min(TABS.length - 1, Math.floor((x - r.left - 5) / w))); };
+  const onIdx = (n) => +(n.style.getPropertyValue("--i") || 0);
+  function paint() {
+    const n = nav(), lens = n && n.querySelector(".tab-lens");
+    if (!lens) return;
+    const st = Math.min(0.32, Math.abs(L.v) / 2600);
+    lens.style.transition = "background .2s, box-shadow .2s";
+    lens.style.transform = `translateX(${L.x}px) scale(${L.b * (1 + st)}, ${L.b * (1 - st * 0.5) + (L.b - 1) * 0.3})`;
+  }
+  function step(now) {
+    const dt = Math.min(0.032, (now - (L.t || now)) / 1000 || 0.016);
+    L.t = now;
+    const k = 560, c = 2 * Math.sqrt(k) * 0.6;                     // a bit bouncy
+    L.v += (k * (L.to - L.x) - c * L.v) * dt; L.x += L.v * dt;
+    const bk = 700, bc = 2 * Math.sqrt(bk) * 0.45, bt = L.press ? 1.16 : 1;  // the swell, with a wobble
+    L.bv += (bk * (bt - L.b) - bc * L.bv) * dt; L.b += L.bv * dt;
+    paint();
+    const done = !L.press && Math.abs(L.to - L.x) < 0.3 && Math.abs(L.v) < 4 && Math.abs(1 - L.b) < 0.002 && Math.abs(L.bv) < 0.02;
+    if (done) {
+      L.raf = 0; L.t = 0; L.v = 0; L.b = 1;
+      const lens = nav() && nav().querySelector(".tab-lens");
+      if (lens) { lens.style.transform = ""; lens.style.transition = ""; }
+      return;
+    }
+    L.raf = requestAnimationFrame(step);
+  }
+  const run = () => { if (!L.raf) { L.t = 0; L.raf = requestAnimationFrame(step); } };
+
   let d = null;
-  const idx = (nav, x) => {
-    const r = nav.getBoundingClientRect();
-    return Math.max(0, Math.min(TABS.length - 1, Math.floor((x - r.left - 5) / ((r.width - 10) / TABS.length))));
-  };
   document.addEventListener("touchstart", (e) => {
-    const nav = e.target.closest(".tabs");
-    if (!nav || e.touches.length !== 1) return;
-    d = { nav, x: e.touches[0].clientX, on: false, hover: -1 };
+    const n = e.target.closest(".tabs");
+    if (!n || e.touches.length !== 1) return;
+    const { w } = geo(n);
+    if (!L.raf) L.x = onIdx(n) * w;
+    L.to = L.x; L.press = true;
+    n.classList.add("press");
+    d = { x: e.touches[0].clientX, on: false, hover: -1 };
+    run();
   }, { passive: true });
   document.addEventListener("touchmove", (e) => {
     if (!d) return;
-    const x = e.touches[0].clientX;
+    const x = e.touches[0].clientX, n = nav();
+    if (!n) return;
     if (!d.on && Math.abs(x - d.x) < 6) return;
     e.preventDefault();
-    const nav = d.nav, lens = nav.querySelector(".tab-lens");
-    if (!d.on) { d.on = true; nav.classList.add("drag"); }
-    const r = nav.getBoundingClientRect(), w = (r.width - 10) / TABS.length;
-    const left = Math.max(0, Math.min(r.width - 10 - w, x - r.left - 5 - w / 2));
-    lens.style.transform = `translateX(${left}px)`;
-    const i = idx(nav, x);
+    if (!d.on) { d.on = true; n.classList.add("drag"); }
+    const { r, w } = geo(n);
+    L.to = Math.max(-6, Math.min(r.width - 4 - w, x - r.left - 5 - w / 2));
+    run();
+    const i = idx(n, x);
     if (i !== d.hover) {
       d.hover = i;
-      nav.querySelectorAll("button").forEach((b, j) => b.classList.toggle("hover", j === i));
+      n.querySelectorAll("button").forEach((b, j) => b.classList.toggle("hover", j === i));
       haptic();
     }
   }, { passive: false });
   const end = (e) => {
     if (!d) return;
-    const x = d;
+    const x = d, n = nav();
     d = null;
-    if (!x.on) return;
+    L.press = false;
+    if (!n) return;
+    n.classList.remove("press", "drag");
+    const { w } = geo(n);
+    if (!x.on) { L.to = onIdx(n) * w; run(); return; }   // a tap: the click below moves it
     if (e.cancelable) e.preventDefault();  // (no click on the tab you started on)
-    const nav = x.nav, lens = nav.querySelector(".tab-lens");
-    nav.classList.remove("drag");
-    lens.style.transform = "";
-    nav.style.setProperty("--i", x.hover);
-    const b = nav.querySelectorAll("button")[x.hover];
-    if (b && !b.classList.contains("on")) setTimeout(() => { FEEL.lensFrom = x.hover; b.click(); }, 0);
-    else nav.querySelectorAll("button").forEach((y) => y.classList.remove("hover"));
+    L.to = x.hover * w; run();
+    const b = n.querySelectorAll("button")[x.hover];
+    if (b && !b.classList.contains("on")) setTimeout(() => { FEEL.lensFrom = "keep"; b.click(); }, 0);
+    else n.querySelectorAll("button").forEach((y) => y.classList.remove("hover"));
   };
   document.addEventListener("touchend", end, { passive: false });
   document.addEventListener("touchcancel", end);
-  // A tapped tab: the glass slides from the old tab to the new one.
+  // A tapped tab: the glass slides over from the old tab.
   document.addEventListener("click", (e) => {
     const b = e.target.closest(".tabs button");
-    if (b && FEEL.lensFrom == null) FEEL.lensFrom = [...b.parentNode.querySelectorAll("button")].findIndex((y) => y.classList.contains("on"));
+    if (!b) return;
+    const n = b.parentNode, { w } = geo(n);
+    if (FEEL.lensFrom == null) { if (L.x == null || !L.raf) L.x = onIdx(n) * w; FEEL.lensFrom = "keep"; }
   }, true);
+  // The tab bar is drawn again when the tab changes: carry on from where the glass was, straight away (no flash).
   new MutationObserver(() => {
     if (FEEL.lensFrom == null) return;
-    const nav = document.querySelector(".tabs");
-    if (!nav) return;
-    const to = nav.style.getPropertyValue("--i"), from = FEEL.lensFrom;
+    const n = nav();
+    if (!n) return;
     FEEL.lensFrom = null;
-    const lens = nav.querySelector(".tab-lens");
-    lens.style.transition = "none";
-    nav.style.setProperty("--i", from);
-    lens.getBoundingClientRect();
-    lens.style.transition = "";
-    nav.style.setProperty("--i", to);
+    L.to = onIdx(n) * geo(n).w;
+    paint(); run();
   }).observe(document.getElementById("app"), { childList: true });
 })();
 
@@ -219,13 +262,14 @@ document.addEventListener("click", (e) => {
 // ---------------------------------------------------------------- (phone 1.7) Look and feel (in More)
 
 const feelDesign = () => document.documentElement.dataset.design = store.get("design", "") === "glass" ? "glass" : "";
+if (!store.get("studio18", false)) { store.set("design", ""); store.set("studio18", true); }  // (1.8) back to the PC look
 feelDesign();
 
 function feelRowsHtml(ic) {
   const glass = store.get("design", "") === "glass", tick = store.get("haptics", true);
   const drop = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>';
   const hand = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 3v3M5.6 5.6l2.1 2.1M18.4 5.6l-2.1 2.1M3 12h3M18 12h3"/><circle cx="12" cy="15" r="4"/></svg>';
-  return `<div class="srow">${ic("#7c4dff", drop)}<div class="grow">Glass look<div class="sm muted">Colorful see-through design, like the PC's Glass</div></div>
+  return `<div class="srow">${ic("#7c4dff", drop)}<div class="grow">Glass look<div class="sm muted">Colorful see-through design (off = the PC's look)</div></div>
       <button class="switch ${glass ? "on" : ""}" data-feel="design" aria-label="Glass look"><i></i></button></div>
     <div class="srow">${ic("#ff9500", hand)}<div class="grow">Feel taps<div class="sm muted">A tiny tick when you press buttons</div></div>
       <button class="switch ${tick ? "on" : ""}" data-feel="haptics" aria-label="Feel taps"><i></i></button></div>`;

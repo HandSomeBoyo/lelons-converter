@@ -10203,3 +10203,15 @@ html.lv-stage-editing .lv-board.lv-stage > [data-c] { opacity: .55; filter: satu
 .lvs-pad:hover { background: var(--line2); } .lvs-pad:active { transform: scale(.96); }
 .lvs-pad .emo { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; font-size: 16px; }
 .lvs-pad b { font: 600 12.5px var(--head); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+
+/* (3.12.0) Get the phone app */
+.phone-app-dialog { max-width: 560px; }
+.pa-body { display: flex; gap: 24px; align-items: center; margin-top: 18px; }
+.pa-qr { flex: none; width: 168px; height: 168px; padding: 14px; background: #fff; color: #111; border-radius: 18px; box-sizing: border-box; }
+.pa-qr svg { display: block; width: 100%; height: 100%; }
+.pa-steps { margin: 0; padding: 0; list-style: none; counter-reset: pa; display: grid; gap: 14px; }
+.pa-steps li { counter-increment: pa; position: relative; padding-left: 38px; font-size: 14px; line-height: 1.45; }
+.pa-steps li::before { content: counter(pa); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--panel2); color: var(--accent); font: 600 13px/26px var(--head); text-align: center; }
+.pa-steps b { display: block; font-weight: 600; }
+.pa-steps span { color: var(--muted); }
+@container page (max-width: 560px) { .pa-body { flex-direction: column; align-items: flex-start; } }

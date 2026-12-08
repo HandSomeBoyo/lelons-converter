@@ -1,6 +1,6 @@
 // Keeps the app's own files so it opens fast (and opens at all with bad signal).
 // Always asks the network first, so a new version shows up on the next open.
-const CACHE = "vaulthub-phone-11";
+const CACHE = "vaulthub-phone-13";
 const FILES = ["./", "index.html", "style.css", "player.js", "app.js", "call.js", "live.js", "docs.js", "boards.js", "games.js", "pclink.js", "deck.js", "remote.js", "feel.js", "manifest.webmanifest", "inter.woff2", "spacegrotesk.woff2", "icon-180.png"];
 
 self.addEventListener("install", (e) => {
@@ -35,6 +35,7 @@ self.addEventListener("push", (e) => {
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   const url = (e.notification.data && e.notification.data.url) || "";
+  if (/^https:\/\//.test(url)) { e.waitUntil(self.clients.openWindow(url)); return; }  // (1.8) a friend is live: open Twitch
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
     for (const c of list) {
       c.postMessage({ open: url });
