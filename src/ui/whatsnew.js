@@ -5,6 +5,7 @@ const CHANGES = [
   { version: "3.12.1", items: [
     "A calmer, cleaner look all over: small labels are no longer in shouty capitals.",
     "Home tells you plainly when it can't get your channels' numbers, instead of showing an empty count.",
+    "Live: the Check again and Done buttons of the pre-stream check no longer fall off the bottom of smaller windows, Esc closes the title editor, it says LIVE as soon as Twitch does, and the number boxes no longer leave one box alone on a second row in a narrow window.",
     "Little fixes: no stray empty strip under an empty Library, focus outlines show up right away when you use the keyboard, and the Audio page stops asking for sound levels when there's nothing to show.",
   ] },
   { version: "3.12.0", items: [
