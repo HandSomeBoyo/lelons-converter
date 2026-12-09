@@ -267,11 +267,11 @@ function lvDrawNumbers() {
   if (!live) {
     const html = `<div class="lv-offline"><i class="lv-off-dot"></i><div><b>You're offline</b>
       <small>Viewers, chat speed, followers and subs show up here when you go live.${tw.followers != null ? ` ${lvNum(tw.followers)} followers so far.` : ""}</small></div>
-      <span class="sp"></span><button type="button" class="small-button" data-pre>Pre-stream check</button></div>`;
+</div>`;  // (3.12.2) the Pre-stream check button at the top is enough (it was there twice)
     if ($("lvNums").dataset.html !== html) {
       $("lvNums").dataset.html = html;
       $("lvNums").innerHTML = html;
-      $("lvNums").querySelector("[data-pre]").onclick = () => (typeof preOpen === "function" ? preOpen() : $("lvPreOpen")?.click());
+      const pre = $("lvNums").querySelector("[data-pre]"); if (pre) pre.onclick = () => (typeof preOpen === "function" ? preOpen() : $("lvPreOpen")?.click());
     }
   } else {
     $("lvNums").dataset.html = "";
