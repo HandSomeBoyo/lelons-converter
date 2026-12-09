@@ -2,6 +2,11 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.12.2", items: [
+    "Live: the Game auto-detect, Earnings and Mic sound cards no longer sit on top of the Chat card.",
+    "Switches that are off are easy to see again, all over the app.",
+    "Live: the Co-stream name box fits, the Pre-stream check button shows once, and the mic picker matches the rest.",
+  ] },
   { version: "3.12.1", items: [
     "A calmer, cleaner look all over: small labels are no longer in shouty capitals.",
     "Home tells you plainly when it can't get your channels' numbers, instead of showing an empty count.",

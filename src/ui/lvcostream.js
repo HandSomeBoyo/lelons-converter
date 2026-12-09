@@ -56,7 +56,7 @@ function lvDrawCo(force) {
         <button type="button" class="lvco-x" data-drop="${lvEsc(f.name)}" title="Stop showing ${lvEsc(f.name)}'s chat">✕</button></div>`).join("")}</div>`
       : `<p class="lv-muted">Streaming together with a friend? Add their Twitch name and their chat shows up in your Chat card, so you can see what their viewers say.</p>`}
     ${co.length < 3 ? `<form class="lvco-add" id="lvcoAdd" autocomplete="off">
-      <label class="input"><input id="lvcoName" maxlength="60" placeholder="Friend's Twitch name or link"></label>
+      <label class="input"><input id="lvcoName" maxlength="60" placeholder="Their Twitch name"></label>
       <button type="submit" class="small-button" ${LVC.busy ? "disabled" : ""}>Add</button></form>` : `<p class="lv-muted lvco-note">That's the most at once (3 friends).</p>`}
     ${offer.length && co.length < 3 ? `<div class="lvco-offer"><span class="lv-muted">Friends on VaultHub:</span>${offer.map((f) => `<button type="button" class="lvi-chip" data-add="${lvEsc(f.twitch)}">${live.has(f.username.toLowerCase()) ? '<i class="lvco-on"></i>' : ""}${lvEsc(f.username)}</button>`).join("")}</div>` : ""}
     ${LVC.error ? `<p class="lvi-err">${lvEsc(LVC.error)}</p>` : ""}

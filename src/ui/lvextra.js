@@ -126,9 +126,9 @@ function lvDrawEarn(force) {
       <div><small>${lvEsc(month)}</small><b>${lvMoney(e.month || 0, p)}</b><span class="lv-muted">${lvNum(e.monthStreams || 0)} stream${e.monthStreams === 1 ? "" : "s"}</span></div>
     </div>
     <div class="lvx-rows">
-      <div><span>⭐ Subs <i>${lvNum(s ? s.subCount : 0)}</i></span><b>${lvMoney(s ? s.subs : 0, p)}</b></div>
-      <div><span>💎 Bits <i>${lvNum(s ? s.bitCount : 0)}</i></span><b>${lvMoney(s ? s.bits : 0, p)}</b></div>
-      <div><span>📺 Ads</span><b>${lvMoney(s ? s.ads : 0, p)}</b></div>
+      <div><span>Subs <i>${lvNum(s ? s.subCount : 0)}</i></span><b>${lvMoney(s ? s.subs : 0, p)}</b></div>
+      <div><span>Bits <i>${lvNum(s ? s.bitCount : 0)}</i></span><b>${lvMoney(s ? s.bits : 0, p)}</b></div>
+      <div><span>Ads</span><b>${lvMoney(s ? s.ads : 0, p)}</b></div>
     </div>
     ${LVX.earnEdit ? `<div class="lvx-earnset">
       <label class="fx-field"><span>Your sub split</span><select id="lvxSplit">${[50, 60, 70].map((v) => `<option value="${v}" ${+p.split === v ? "selected" : ""}>${v}%${v === 50 ? " (most streamers)" : v === 70 ? " (Plus program)" : ""}</option>`).join("")}</select></label>
