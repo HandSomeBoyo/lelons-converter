@@ -7370,7 +7370,7 @@ body.lv-popbody { margin: 0; padding: 0 !important; min-height: 0; height: 100vh
 .lv-board > [data-c] { grid-column: span var(--w, 12); min-width: 0; position: relative; }
 .lv-board > .lv-off { display: none; }
 @container page (max-width: 900px) { .lv-board > [data-c] { grid-column: 1 / -1; } }
-#lvBody .lv-board > .lv-nums { margin: 0; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+#lvBody .lv-board > .lv-nums { margin: 0; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
 .lv-board > .lv-chatbox { position: relative; top: auto; }
 .lv-board[data-chat="s"] > .lv-chatbox { height: 420px; min-height: 0; }
 .lv-board[data-chat="m"] > .lv-chatbox { height: 620px; min-height: 0; }
@@ -10223,3 +10223,5 @@ html.lv-stage-editing .lv-board.lv-stage > [data-c] { opacity: .55; filter: satu
 .sound-list:empty { display: none; }
 /* (3.12.1) Small labels are plain sentence case now (no capitals), so they get a touch bigger to stay easy to read. */
 .tt-field > span, .tt-where, .docs-label, .opt-label, .lib-field span, .inv-pick > span, .edit-label, .fmt-label, .gm-label, .pv-add-dialog .fx-field > span:first-child, .tab-group, .qk-group, .sc-part h3, .ap-pick-row h3, .call-pop h4, .chat-pop h5, .queue-head h2 { font-size: 12.5px; }
+/* (3.12.1) Pre-stream check: Check again and Done stay in view on short windows. */
+.lvp .dialog-actions { position: sticky; bottom: -22px; z-index: 1; margin: 18px -26px -22px; padding: 14px 26px 22px; background: inherit; }
