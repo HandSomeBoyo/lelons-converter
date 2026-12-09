@@ -93,8 +93,12 @@ function lviOpen() {
   };
   $("lviGame").onkeydown = (e) => {
     if (e.key === "Enter") { e.preventDefault(); const first = LVI.results[0]; if (first) lviPick(first); }
-    if (e.key === "Escape") $("lviResults").hidden = true;
+    if (e.key === "Escape" && !$("lviResults").hidden) { e.stopPropagation(); $("lviResults").hidden = true; }
   };
+  // (3.12.1) Esc leaves the title editor, like Cancel
+  box.querySelector(".lvi-edit").addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !e.defaultPrevented && LVI.editing) { e.preventDefault(); LVI.editing = false; lvDrawInfo(); }
+  });
   $("lviTag").onkeydown = (e) => {
     const v = $("lviTag").value.replace(/[^\p{L}\p{N}_]/gu, "");
     if ((e.key === "Enter" || e.key === ",") && v) {

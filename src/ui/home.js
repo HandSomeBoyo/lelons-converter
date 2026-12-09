@@ -124,7 +124,10 @@ function drawChannels() {
   $("homeTotal").classList.toggle("waiting", !known.length); // a quiet grey dash until there's a number
   $("homeTotalNote").textContent = !d.channels.length ? "No channels picked yet."
     : d.channels.every((c) => c.loading) ? "Looking at the channels..."
+    : !known.length && !d.channels.some((c) => c.loading) ? "Couldn't get the numbers right now."
     : `subscribers across ${d.channels.length === 1 ? "1 channel" : d.channels.length + " channels"}`;
+  // (3.12.1) every channel failed: no grey dash, the line above says so
+  $("homeTotal").hidden = !known.length && d.channels.length > 0 && !d.channels.some((c) => c.loading);
   $("homeEditChannels").hidden = !d.canEditChannels;
 
   const list = $("homeChannels");

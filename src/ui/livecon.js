@@ -217,7 +217,7 @@ function lvDrawTopBar() {
   const seg = (inner, dim) => `<span class="lvs-seg ${dim ? "dim" : ""}">${inner}</span>`;
   const html = `
     <div class="lv-status">
-      ${live ? `<span class="lvs-seg lvs-live"><i class="lvs-dot"></i>LIVE <b id="lvClock"></b></span>` : seg(`<i class="lv-off-dot"></i>Not live`, true)}
+      ${live || tw.live || yt.live ? `<span class="lvs-seg lvs-live"><i class="lvs-dot"></i>LIVE <b id="lvClock"></b></span>` : seg(`<i class="lv-off-dot"></i>Not live`, true)}
       ${c.twitch ? seg(`<span class="lv-tiny tw">${LV_ICONS.tw}</span>${tw.live ? `<b>${lvNum(tw.viewers)}</b>&nbsp;watching` : tw.chat === "on" ? "Offline · chat on" : "Offline"}`, !tw.live) : ""}
       ${c.youtube ? seg(`<span class="lv-tiny yt">${LV_ICONS.yt}</span>${yt.live ? `<b>${lvNum(yt.viewers)}</b>&nbsp;watching` : "Offline"}`, !yt.live) : ""}
       ${c.obsOn ? `<span class="lvs-seg ${obs.connected ? "" : "dim"}" title="${lvEsc(obs.error || (obs.connected ? (obs.streaming ? "Streaming" : "Connected") : ""))}"><i class="lv-obs-dot ${obs.connected ? (obs.streaming ? "on" : "ok") : ""}"></i>OBS${obs.connected ? "" : " not connected"}</span>` : ""}
@@ -253,7 +253,7 @@ function lvDrawTopBar() {
     if ($("lvPreOpen")) $("lvPreOpen").addEventListener("click", () => typeof preOpen === "function" && preOpen());
     $("lvSetupOpen").addEventListener("click", lvOpenSetup);
   }
-  if ($("lvClock")) $("lvClock").textContent = lvClock(since);
+  if ($("lvClock")) $("lvClock").textContent = live ? lvClock(since) : "";
 }
 
 function lvDrawNumbers() {

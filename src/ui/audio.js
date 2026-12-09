@@ -239,7 +239,8 @@ function auDrawMixer() {
 }
 
 async function auMeters() {
-  if (document.hidden || AU.tab !== "audio" || !AU.page) return;
+  if (document.hidden || AU.tab !== "audio" || !AU.page || !AU.page.windows) return;
+  if (!document.querySelector("#audioBody .au-strip")) return; // (3.12.1) nothing to show levels on
   const mics = [...document.querySelectorAll('#audioBody .au-strip.mic[data-id^="dev:"]')].map((el) => el.dataset.id.slice(4));
   const res = await api("/api/audio-levels", { mics }).catch(() => null);
   if (!res || !res.ok) return;
