@@ -918,6 +918,13 @@ function chatGifEl(m) {
   img.alt = m.file_name || "GIF";
   img.loading = "lazy";
   img.addEventListener("load", () => { const list = $("chatList"); if (list.scrollHeight - list.scrollTop - list.clientHeight < img.height + 120) list.scrollTop = list.scrollHeight; }, { once: true });
+  if (m.file_name === "Screenshot" && m.gif === "@file") {  // (3.13.0) a screenshot: a picture, not a GIF to keep. Click: full size.
+    box.classList.add("chat-shot");
+    img.title = "Open it big";
+    img.addEventListener("click", () => window.open(m.gifUrl, "_blank"));
+    box.append(img);
+    return box;
+  }
   const saved = savedGifs().includes(gifKey(m));
   box.append(img, cpButton("chat-gif-star" + (saved ? " on" : ""), CP_ICONS.star, saved ? "Remove from your GIFs" : "Save to your GIFs", (e, b) => {
     toggleSavedGif(gifKey(m), m.gifUrl);

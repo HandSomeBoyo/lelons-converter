@@ -54,6 +54,7 @@ import atexit  # noqa: E402
 atexit.register(lambda: myvault.at_exit())
 import povs  # noqa: E402
 import replays  # noqa: E402
+import snip  # noqa: E402
 import remote  # noqa: E402
 remote.cursor_restore_on_start()  # (3.4.1) arrows back if the app closed during a session
 atexit.register(lambda: remote.cursor_hide(False))
@@ -753,6 +754,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_error(404)
             ext = os.path.splitext(path)[1].lower()
             return self.send_media(path, "video/mp4" if ext in (".mp4", ".m4v", ".mov") else "video/webm")
+        if url.path in ("/snip-frozen.png", "/snip-last.png"):  # (3.13.0) the screenshot being picked / the one cut out
+            body = snip.frozen() if url.path == "/snip-frozen.png" else snip.last_png()
+            return self.send_body(body, "image/png") if body else self.send_error(404)
         if self.path.startswith("/clip-thumb/"):
             path = replays.thumb(self.path[len("/clip-thumb/"):].split("?")[0])
             return self.send_file(path) if path and os.path.isfile(path) else self.send_error(404)
@@ -1801,6 +1805,64 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": False, "error": "Something about that wasn't right. Try again."})
         self.send_json({"ok": True, **result})
 
+    def handle_snip(self, action, data):
+        """(3.13.0) Screenshots: the cover over your screens (ui/snip-cover.js), the editor (ui/snip-edit.js)
+        and Settings > Screenshots (ui/snip-set.js). See snip.py."""
+        try:
+            if action == "info":  # the cover: how big the picture is and where the windows are on it
+                accent = state.accent
+                result = {**snip.frozen_info(), "accent": accent if accent.startswith("#") else CLIP_ACCENTS.get(accent, "#ffcf3f")}
+            elif action == "ready":  # the cover has the new picture: show it
+                appwindow.snip_reveal()
+                result = {}
+            elif action == "cut":
+                result = snip.cut(data.get("x"), data.get("y"), data.get("w"), data.get("h"))
+            elif action == "cancel":
+                snip.cancel()
+                result = {}
+            elif action == "now":  # (the button in Settings: same as pressing the key)
+                result = {"started": snip.start(appwindow.own_windows())}
+            elif action == "last":
+                accent = state.accent
+                result = {"last": {**snip.last(), "accent": accent if accent.startswith("#") else CLIP_ACCENTS.get(accent, "#ffcf3f"),
+                                   "theme": state.theme}}
+            elif action == "edit-last":  # the "Copied!" pop-up was clicked
+                appwindow.clip_popup(None, None, None, False)
+                result = {"edit": bool(snip.last_png() and snip.editor and snip.editor())}
+            elif action == "editor-close":
+                appwindow.snip_editor_close()
+                result = {}
+            elif action == "prefs":
+                result = {"prefs": snip.set_prefs(data) if data else snip.prefs()}
+            elif action == "pick-folder":
+                picked = pick_folder(snip.folder(), "Where should your screenshots go?")
+                result = {"prefs": snip.set_prefs({"folder": picked}) if picked else snip.prefs()}
+            elif action == "open-folder":
+                where = snip.folder()
+                os.makedirs(where, exist_ok=True)
+                open_folder(where)
+                result = {}
+            elif action == "show-file":
+                path = snip.last()["path"]
+                if path:
+                    show_in_folder(path)
+                result = {}
+            elif action == "chats":  # who you can send it to
+                try:
+                    found = sfx.library.chat(10 ** 12)
+                    result = {"chats": [{"key": "", "name": "everyone"}]
+                              + [{"key": "g:" + str(g.get("id")), "name": g.get("name") or "Group", "pic": g.get("pictureUrl") or ""} for g in found.get("groups") or []]
+                              + [{"key": p.get("username"), "name": p.get("username"), "pic": p.get("avatarUrl") or ""} for p in found.get("private") or [] if p.get("username")]}
+                except sfx.Error as e:
+                    result = {"chats": [], "error": str(e), "loggedOut": isinstance(e, sfx.LoggedOut)}
+            else:
+                return self.send_json({"ok": False, "error": "Unknown action."})
+        except snip.Error as e:
+            return self.send_json({"ok": False, "error": str(e)})
+        except (TypeError, ValueError):
+            return self.send_json({"ok": False, "error": "Something about that wasn't right. Try again."})
+        self.send_json({"ok": True, **result})
+
     def handle_clips(self, action, data):
         """(3.4.0) The Clips page (ui/clips.js) and its "Clipped!" pop-up (ui/clip-popup.js), see replays.py."""
         cid = str(data.get("id") or "")
@@ -2397,6 +2459,32 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": False, "error": str(e)})
             except OSError:
                 return self.send_json({"ok": False, "error": "Couldn't open this file."})
+        if self.path in ("/api/snip-copy", "/api/snip-save", "/api/snip-chat"):  # (3.13.0) the body is the edited screenshot (PNG)
+            if length > 60 * 1024 * 1024:
+                return self.send_json({"ok": False, "error": "That picture is too big."})
+            body = self.rfile.read(length)
+            try:
+                if self.path == "/api/snip-copy":
+                    snip.copy(body)
+                    return self.send_json({"ok": True})
+                if self.path == "/api/snip-save":
+                    path = snip.save(body, self.headers.get("X-New") == "1")
+                    return self.send_json({"ok": True, "path": path, "name": os.path.basename(path)})
+                jpeg = snip.as_jpeg(body)
+                if len(jpeg) > 10 * 1024 * 1024:
+                    return self.send_json({"ok": False, "error": "That screenshot is too big to send."})
+                # (no new database bits needed: it goes up like a GIF from your PC, and the chat shows it as a picture)
+                path = sfx.library._put_file("gif", jpeg, "image/jpeg")
+                upload = {"file": path, "file_name": "Screenshot", "gif": "@file"}
+                to = urllib.parse.unquote(self.headers.get("X-With") or "") or None
+                sfx.library.chat_send(urllib.parse.unquote(self.headers.get("X-Text") or ""), to, upload=upload)
+                return self.send_json({"ok": True})
+            except snip.Error as e:
+                return self.send_json({"ok": False, "error": str(e)})
+            except sfx.Error as e:
+                return self.send_json({"ok": False, "error": str(e), "loggedOut": isinstance(e, sfx.LoggedOut)})
+            except (OSError, ValueError):
+                return self.send_json({"ok": False, "error": "That didn't work. Try again."})
         if self.path in ("/api/chat-voice", "/api/chat-gif"):  # (2.31.0) the body is a voice message (WebM) or a GIF
             if length > 40 * 1024 * 1024:
                 return self.send_json({"ok": False, "error": "That's too big to send."})
@@ -2722,6 +2810,8 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_myvault(self.path[len("/api/mv-"):], data)
         elif self.path.startswith("/api/pov-"):
             self.handle_povs(self.path[len("/api/pov-"):], data)
+        elif self.path.startswith("/api/snip-"):
+            self.handle_snip(self.path[len("/api/snip-"):], data)
         elif self.path.startswith("/api/clips-"):
             self.handle_clips(self.path[len("/api/clips-"):], data)
         elif self.path.startswith("/api/audio-"):
@@ -3070,6 +3160,15 @@ def start_clip_popup(port):
     threading.Thread(target=cliprec.sync, daemon=True).start()
 
 
+def start_snip(port):
+    """(3.13.0) Screenshots: the key, the cover over your screens, the editor and the "Copied!" pop-up."""
+    base, folder = f"http://127.0.0.1:{port}", os.path.join(settings.DATA_DIR, "webview")
+    snip.overlay = lambda show: appwindow.snip_cover(base + "/snip-cover.html", folder, WINDOW_ICON, show)
+    snip.editor = lambda: appwindow.snip_editor(base + "/snip-edit.html", folder, WINDOW_ICON)
+    snip.popup = lambda show: appwindow.clip_popup(base + "/clip-popup.html", folder, WINDOW_ICON, show)
+    appwindow.key_actions[500] = lambda: snip.start(appwindow.own_windows())
+
+
 def audio_swap():
     """(3.7.0) The Audio page's swap key: switch between your two picked speakers/headphones."""
     import audiomix
@@ -3296,6 +3395,7 @@ def main():
     open_window(f"http://127.0.0.1:{server.server_port}/?t={TOKEN}")
     start_myvault_watch(server.server_port)
     start_clip_popup(server.server_port)
+    start_snip(server.server_port)
     start_audio(server.server_port)
     start_live_ping()
     sfx.presence.start()

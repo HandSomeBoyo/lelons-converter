@@ -142,3 +142,8 @@ def clipboard_text(limit=4000):
         return text.split("\0", 1)[0]
     finally:
         user32.CloseClipboard()
+
+
+def pictures_folder():
+    """(3.13.0) The user's real Pictures folder (screenshots go in there)."""
+    return _known_folder("{33E28130-4E1E-4676-835A-98395C3BC3BB}", "Pictures")

@@ -2,6 +2,11 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.13.0", items: [
+    "Screenshots! Press Ctrl+Shift+S anywhere, even in a game. Drag a box, click a window, or press Enter for the whole screen. It's copied right away, so you can paste it anywhere.",
+    "A quick editor opens after each screenshot: crop it, add arrows, text and highlights, and blur out names or passwords. Then copy it, save it or send it to a chat.",
+    "Change the key, turn off the editor or pick the folder in Settings > Screenshots.",
+  ] },
   { version: "3.12.2", items: [
     "Live: the Game auto-detect, Earnings and Mic sound cards no longer sit on top of the Chat card.",
     "Switches that are off are easy to see again, all over the app.",

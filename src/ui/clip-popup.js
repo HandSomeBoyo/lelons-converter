@@ -8,9 +8,11 @@ const ICON = {
 };
 let shown = "", hideTimer = 0, pollTimer = 0;
 
+let snipAt = 0;  // (3.13.0) this pop-up also says "Copied!" for a screenshot (see snip.py)
+
 async function post(path) {
   try {
-    const r = await fetch("/api/clips-" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    const r = await fetch(path.startsWith("snip-") ? "/api/" + path : "/api/clips-" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
     return await r.json();
   } catch { return null; }
 }
@@ -24,7 +26,8 @@ function draw(l) {
   const box = $("cp");
   box.className = "cp " + kind;
   $("cpIcon").innerHTML = ICON[kind];
-  $("cpTitle").textContent = kind === "wait" ? "Clipping..." : kind === "ok" ? "Clipped!" : "No clip this time";
+  $("cpTitle").textContent = l.snip ? "Copied!" : kind === "wait" ? "Clipping..." : kind === "ok" ? "Clipped!" : "No clip this time";
+  box.classList.toggle("can-edit", !!l.snip);
   $("cpSub").textContent = l.text || "";
   requestAnimationFrame(() => box.classList.add("on"));
   return kind;
@@ -32,9 +35,14 @@ function draw(l) {
 
 async function look() {
   clearTimeout(pollTimer);
-  const res = await post("last");
+  const [res, sn] = await Promise.all([post("last"), post("snip-last")]);
   if (!res || !res.ok) return;
-  const kind = draw(res.last);
+  let l = res.last;
+  if (sn && sn.ok && sn.last.at && sn.last.at > (l.at || 0)) {
+    l = { at: sn.last.at, ok: true, snip: true, accent: sn.last.accent, text: sn.last.name ? "Saved too. Click to edit it." : "Paste it anywhere. Click to edit it." };
+    snipAt = sn.last.at;
+  } else snipAt = 0;
+  const kind = draw(l);
   clearTimeout(hideTimer);
   if (kind === "wait") pollTimer = setTimeout(look, 200);
   else hideTimer = setTimeout(hide, kind === "ok" ? 2400 : 4200);
@@ -51,3 +59,5 @@ if (window.chrome && window.chrome.webview) {
   window.chrome.webview.addEventListener("message", (e) => { if (e.data === "bubble:show") look(); });
 }
 look();
+
+$("cp").addEventListener("click", () => { if (snipAt) { snipAt = 0; post("snip-edit-last"); } });
