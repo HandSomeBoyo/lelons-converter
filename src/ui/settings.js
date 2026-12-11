@@ -220,6 +220,17 @@ async function refreshPage() {
   if (tab === "history") work.push(loadHistory());
   if (!$("accountTab").hidden && typeof openAccount === "function") openAccount();
   if (typeof loadChat === "function") work.push(loadChat());
+  // (3.12.3) The other pages load again too (F5 used to do nothing on most of them): the same thing
+  // that happens when you open the page.
+  const page = loadPref("tab");
+  if (page && $(page + "Tab") && !$(page + "Tab").hidden) {
+    const hooks = { docs: "docsTabChanged", boards: "boardsTabChanged", projects: "pjTabChanged", games: "gamesTabChanged", povs: "povsTabChanged",
+      clips: "clipsTabChanged", channel: "channelTabChanged", comments: "commentsTabChanged", copyright: "openCopyright", remote: "remoteTabChanged",
+      live: "liveTabChanged", lvboard: "liveTabChanged", lvalerts: "liveTabChanged", lvinput: "liveTabChanged", lvstats: "liveTabChanged", lvtwitch: "liveTabChanged",
+      audio: "audioTabChanged", auobs: "audioTabChanged", audev: "audioTabChanged" };
+    const fn = hooks[page] && window[hooks[page]];
+    if (typeof fn === "function") { try { work.push(Promise.resolve(fn(page))); } catch (e) { /* the page draws again next time */ } }
+  }
   await Promise.allSettled(work);
 }
 $("refreshButton").addEventListener("click", refreshPage);

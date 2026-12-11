@@ -100,6 +100,9 @@ function clSteps() {
 }
 
 // The bar at the top: your key, a Clip now button, the folder. Before it all works: a short setup.
+// (buttons changed by hand, like "Press a key...": drawn fresh next time)
+function clForget() { for (const id of ["clBar", "clSetup"]) if ($(id)) $(id)._html = null; }
+
 function clDrawTop() {
   const bar = $("clBar"), setup = $("clSetup");
   if (!bar || CL.catching) return;
@@ -107,7 +110,7 @@ function clDrawTop() {
   const steps = clSteps();
   const show = CL.st && (!clReady() || CL.setupOpen) && !(steps.length === 1 && steps[0].done && !CL.setupOpen);
   const head = clReady() ? "All set" : steps.length === 1 ? "Pick a key to start clipping" : clObs() ? "Get clipping in three steps" : "Almost there";
-  setup.innerHTML = show ? `
+  const setupHtml = show ? `
     <div class="cl-setup">
       <div class="cl-setup-head"><b>${head}</b>${clReady() ? `<button type="button" class="link" id="clSetupClose">Done</button>` : ""}</div>
       <ol>${steps.map((s, i) => `
@@ -116,10 +119,12 @@ function clDrawTop() {
           ${s.alt ? `<button type="button" class="link cl-alt" id="${s.alt[0]}">${s.alt[1]}</button>` : ""}
           ${s.btn ? `<button type="button" class="small-button" id="${s.btn[0]}">${s.btn[1]}</button>` : ""}</li>`).join("")}</ol>
     </div>` : "";
+  // (3.12.3) Only when it changed: the 4-second check drew it again every time, so the card faded in again and again.
+  if (setup._html !== setupHtml) { setup._html = setupHtml; setup.innerHTML = setupHtml; }
   const secs = clObs() ? (CL.obs && CL.obs.seconds) : CL.prefs.seconds;
   const len = secs ? `the last ${secs} seconds` : "the last moments";
   const live = clRecording() && key.vk;
-  bar.innerHTML = `
+  const barHtml = `
     <div class="cl-bar">
       <button type="button" class="cl-now" id="clNow" ${clRecording() ? "" : "disabled"}>${CL_I.clip}<span>Clip now</span></button>
       <div class="cl-key"><span>${key.vk ? `Press <kbd>${clEsc(clKeyLabel(key))}</kbd> to save ${len}` : "No clip key yet"}</span>
@@ -129,6 +134,7 @@ function clDrawTop() {
       <button type="button" class="cl-icon-btn" id="clFolder" title="Open your clips folder">${CL_I.folder}</button>
       <button type="button" class="cl-icon-btn" id="clMore" title="Settings">${CL_I.more}</button>
     </div>`;
+  if (bar._html !== barHtml) { bar._html = barHtml; bar.innerHTML = barHtml; }
   $("clNow").onclick = clNow;
   $("clKey").onclick = () => clPickKey($("clKey"));
   $("clFolder").onclick = () => api("/api/clips-open-folder", {});
@@ -137,7 +143,7 @@ function clDrawTop() {
   on("clKey2", () => clPickKey($("clKey2")));
   on("clRetry", clCheckObs);
   on("clTurnOn", clTurnOn);
-  on("clRestart", async () => { $("clRestart").disabled = true; await clSetPrefs({ keepOn: true }); setTimeout(clCheckObs, 2500); });
+  on("clRestart", async () => { $("clRestart").disabled = true; clForget(); await clSetPrefs({ keepOn: true }); setTimeout(clCheckObs, 2500); });
   on("clRecOn", async () => { await clSetPrefs({ keepOn: true }); setTimeout(clCheckObs, 2500); });
   on("clUseObs", async () => { await clSetPrefs({ source: "obs" }); clCheckObs(); });
   on("clUseVh", async () => { await clSetPrefs({ source: "vaulthub" }); setTimeout(clCheckObs, 1500); });
@@ -198,7 +204,7 @@ async function clWatchLast(tries = 0) {
 
 async function clTurnOn() {
   const btn = $("clTurnOn");
-  if (btn) { btn.disabled = true; btn.textContent = "Turning on..."; }
+  if (btn) { btn.disabled = true; btn.textContent = "Turning on..."; clForget(); }
   const res = await api("/api/clips-turn-on", {}).catch(() => null);
   if (!res || !res.ok) { callToast((res && res.error) || "Couldn't reach OBS."); return clCheckObs(); }
   CL.obs = res;
@@ -221,7 +227,7 @@ function clPickKey(btn) {
   CL.catching = true;
   const was = btn.textContent;
   btn.textContent = "Press a key... (Esc to cancel)";
-  const done = () => { CL.catching = false; document.removeEventListener("keydown", grab, true); clDrawTop(); clDrawGrid(); };
+  const done = () => { CL.catching = false; clForget(); document.removeEventListener("keydown", grab, true); clDrawTop(); clDrawGrid(); };
   const grab = async (e) => {
     e.preventDefault();
     e.stopPropagation();

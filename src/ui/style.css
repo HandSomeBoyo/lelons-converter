@@ -10227,3 +10227,10 @@ html.lv-stage-editing .lv-board.lv-stage > [data-c] { opacity: .55; filter: satu
 .lvp .dialog-actions { position: sticky; bottom: -22px; z-index: 1; margin: 18px -26px -22px; padding: 14px 26px 22px; background: inherit; }
 /* (3.12.2) Live > Mic sound: the mic picker looks like the other pickers */
 #lvMic select { width: 100%; height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line2); background: var(--panel2); color: var(--text); font: 500 13px var(--head); cursor: pointer; }
+
+/* (3.13.0) Settings > Screenshots */
+.snip-key { min-width: 120px; font-variant-numeric: tabular-nums; }
+.snip-key.listening { box-shadow: 0 0 0 2px var(--accent); }
+.snip-taken { color: var(--red); }
+.chat-gif.chat-shot { max-width: min(420px, 100%); }
+.chat-gif.chat-shot img { max-height: 300px; cursor: zoom-in; }

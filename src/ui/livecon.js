@@ -939,6 +939,8 @@ function lvSendHotkeys() {
   if (typeof lvoKeyList === "function") lvoKeyList().forEach(([, k], n) => keys.push({ id: 200 + n, mods: k.mods || 0, vk: k.vk }));  // (OBS scenes, lvobs.js)
   const saveClip = typeof CL !== "undefined" && CL.prefs.key;
   if (saveClip && saveClip.vk) keys.push({ id: 300, mods: saveClip.mods || 0, vk: saveClip.vk });  // (3.4.0) the Clips page's key, clips.js
+  const snipKey = typeof snipKeyNow === "function" ? snipKeyNow() : null;
+  if (snipKey && snipKey.vk) keys.push({ id: 500, mods: snipKey.mods || 0, vk: snipKey.vk });  // (3.13.0) the screenshot key, snip-set.js
   const swap = loadPref("auSwapKey");
   if (swap && swap.vk) keys.push({ id: 400, mods: swap.mods || 0, vk: swap.vk });  // (3.7.0) the Audio page's swap key, audio.js
   if (typeof auKeyList === "function") auKeyList().forEach(([, k], n) => keys.push({ id: 401 + n, mods: k.mods || 0, vk: k.vk }));  // (3.8.0) the mixer's shortcuts
@@ -1108,7 +1110,8 @@ function lvVk(e) {
 if (window.chrome && window.chrome.webview) {
   window.chrome.webview.addEventListener("message", (e) => {
     const m = /^hotkey:(\d+)$/.exec(String(e.data || ""));
-    if (m && +m[1] === 300) { if (typeof clHotkey === "function") clHotkey(); }
+    if (m && +m[1] === 500) api("/api/snip-now", {}).catch(() => {});  // (3.13.0) (normally Python takes this one itself)
+    else if (m && +m[1] === 300) { if (typeof clHotkey === "function") clHotkey(); }
     else if (m && +m[1] === 400) { if (typeof auSwapKey === "function") auSwapKey(); }
     else if (m && +m[1] > 400 && +m[1] < 450) { if (typeof auHotkey === "function") auHotkey(+m[1]); }
     else if (m && +m[1] >= 200) lvoSceneKey(+m[1]);
@@ -1233,7 +1236,9 @@ function liveTabChanged(tab) {
   if (tab === "lvtwitch" && typeof ltsDraw === "function") ltsDraw();
 }
 
-lvLoadConfig().then((c) => {
+lvLoadConfig().then((c) => new Promise((ok) => (document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", () => ok(c), { once: true }) : ok(c)))).then((c) => {
+  // (waits for every script: lvobs.js and the other Live files load after this one, and a quick answer
+  // used to come first after a refresh, so the Live page opened half drawn)
   if (c && c.set) lvPoll();
   if (lvPads().length || (loadPref("lvClipKey") || {}).vk || lvoKeyList().length) lvSendHotkeys();
   const t = loadPref("tab");

@@ -118,7 +118,8 @@ window.addEventListener("resize", () => {
   snapTabLine();
   if (!following) requestAnimationFrame(() => tabLine.classList.add("ready"));
 });
-document.fonts && document.fonts.ready.then(moveTabLine);
+// (3.12.3) The font coming in moves the buttons a little: the highlight snaps along, it doesn't slide in from above.
+document.fonts && document.fonts.ready.then(() => { snapTabLine(); if (!following) requestAnimationFrame(() => tabLine.classList.add("ready")); });
 moveTabLine();
 
 // ---- the side bar: fold it in (icons only) and out again; remembered. A narrow window always shows it small.
