@@ -20,7 +20,9 @@ svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; s
 .group button.on { background: var(--text); color: var(--bg); }
 .group button.icon { width: 32px; padding: 0; justify-content: center; }
 .group button:disabled { opacity: .35; pointer-events: none; }
-.tools span { font-weight: 500; }
+.tools button { padding: 0 9px; }
+.tools span { font-weight: 500; display: none; }
+.tools button.on span { display: inline; }
 #colors button { width: 32px; padding: 0; justify-content: center; }
 #colors i { width: 16px; height: 16px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); transition: transform .15s var(--ease); }
 #colors button.on { background: var(--panel2); color: inherit; }
@@ -40,6 +42,8 @@ svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; s
 .act.main { background: var(--accent); color: var(--ink); }
 .act.main:hover { filter: brightness(1.06); }
 .act.done svg { color: #5ad17a; }
+.act.icon-act { width: 38px; padding: 0; justify-content: center; }
+#del:hover { color: var(--red, #ff7a6b); }
 .act.main.done svg { color: inherit; }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 

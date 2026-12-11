@@ -1826,8 +1826,14 @@ class Handler(BaseHTTPRequestHandler):
                 accent = state.accent
                 result = {"last": {**snip.last(), "accent": accent if accent.startswith("#") else CLIP_ACCENTS.get(accent, "#ffcf3f"),
                                    "theme": state.theme}}
-            elif action == "edit-last":  # the "Copied!" pop-up was clicked
-                appwindow.clip_popup(None, None, None, False)
+            elif action == "popup-hide":
+                appwindow.snip_popup(None, None, None, False)
+                result = {}
+            elif action == "delete":  # the saved file goes; the picture stays copied
+                snip.delete()
+                result = {"last": snip.last()}
+            elif action == "edit-last":  # the pop-up in the corner was clicked
+                appwindow.snip_popup(None, None, None, False)
                 result = {"edit": bool(snip.last_png() and snip.editor and snip.editor())}
             elif action == "editor-close":
                 appwindow.snip_editor_close()
@@ -3165,7 +3171,7 @@ def start_snip(port):
     base, folder = f"http://127.0.0.1:{port}", os.path.join(settings.DATA_DIR, "webview")
     snip.overlay = lambda show: appwindow.snip_cover(base + "/snip-cover.html", folder, WINDOW_ICON, show)
     snip.editor = lambda: appwindow.snip_editor(base + "/snip-edit.html", folder, WINDOW_ICON)
-    snip.popup = lambda show: appwindow.clip_popup(base + "/clip-popup.html", folder, WINDOW_ICON, show)
+    snip.popup = lambda show: appwindow.snip_popup(base + "/snip-pop.html", folder, WINDOW_ICON, show)
     appwindow.key_actions[500] = lambda: snip.start(appwindow.own_windows())
 
 

@@ -59,6 +59,7 @@ _game_key_taken = False
 _bubble = None  # (3.2.0) MyVault's login pop-up window (made the first time it's needed, then kept hidden)
 _snip = None  # (3.13.0) the window that covers your screens while you pick what to screenshot
 _snipedit = None  # (3.13.0) the screenshot editor
+_snippop = None  # (3.13.0) the pop-up in the corner with your screenshot in it (click it: the editor)
 key_actions = {}  # (3.13.0) hotkey id -> fn() run right here (not through the page): the screenshot key
 _volpop = None  # (3.7.0) the volume pop-up by the clock (the Audio page), made the first time it's clicked
 tray_keep = False  # (3.7.0) the volume pop-up is on: the icon is always by the clock, and closing the window only hides it
@@ -585,6 +586,30 @@ def snip_cover(url, data_folder, icon, show):
     return True
 
 
+def snip_popup(url, data_folder, icon, show):
+    """(3.13.0) The pop-up in the corner of the screen your mouse is on, with the screenshot you just took.
+    On top of everything, and it never takes the keyboard from your game. False: no window of our own."""
+    global _snippop
+    if not available():
+        return False
+    with _lock:
+        p = _snippop if _snippop and _snippop.alive else None
+        if not p and not show:
+            return True
+        if not p:
+            p = _snippop = Window(url, data_folder, icon, lambda placement: None, None, popout=True, hidden=True, bubble=True)
+            p.snippop = True
+            p.thread.start()
+            fresh = True
+        else:
+            fresh = False
+    if fresh and (not p.started.wait(30) or not p.ok):
+        p.cancel()
+        return False
+    p.user32.PostMessageW(p.hwnd, WM_BUBBLE, 1 if show else 0, 0)
+    return True
+
+
 def snip_reveal():
     c = _snip
     if c and c.alive and c.hwnd:
@@ -747,7 +772,7 @@ class Window:
         self.bubble, self.bubble_near, self.bubble_h = bubble, None, 230  # (3.2.0) MyVault's login pop-up
         self.popup = False  # (3.4.0) a bubble that's the Clips page's "Clipped!" pop-up instead
         self.volpop, self.vol_hidden_at = False, 0.0  # (3.7.0) a bubble that's the volume pop-up by the clock
-        self.snip, self.snipedit = False, False  # (3.13.0) the screenshot cover (a bubble) / the screenshot editor
+        self.snip, self.snipedit, self.snippop = False, False, False  # (3.13.0) the screenshot cover (a bubble) / the screenshot editor
         self.game, self.game_move, self.game_shown = game, False, True  # (3.6.0) the chat over your game
         self.cancelled = False
         self.webview = None
@@ -1164,6 +1189,8 @@ class Window:
             return
         if self.popup:
             return self._place_popup(hwnd)
+        if self.snippop:
+            return self._place_snippop(hwnd)
         if self.volpop:
             return self._place_volpop(hwnd)
         w, h = int(360 * self.scale), int(self.bubble_h * self.scale)
@@ -1203,6 +1230,32 @@ class Window:
         x = screen.left + (screen.right - screen.left - w) // 2
         user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT]
         user32.SetWindowPos(hwnd, wintypes.HWND(-1), x, screen.top + int(20 * self.scale), w, h, 0x10 | 0x40)  # TOPMOST; NOACTIVATE|SHOWWINDOW
+        self._fit()
+        if self.webview:
+            _method(self.webview, 33, wintypes.LPCWSTR)("bubble:show")  # PostWebMessageAsString
+
+    def _place_snippop(self, hwnd):
+        """(3.13.0) Bottom right, above the taskbar, on the screen your mouse is on."""
+        user32 = self.user32
+        w, h = int(316 * self.scale), int(248 * self.scale)
+        pt = wintypes.POINT()
+        user32.GetCursorPos(ctypes.byref(pt))
+        user32.MonitorFromPoint.restype = wintypes.HANDLE
+        user32.MonitorFromPoint.argtypes = [wintypes.POINT, wintypes.DWORD]
+
+        class MONITORINFO(ctypes.Structure):
+            _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT), ("rcWork", wintypes.RECT), ("dwFlags", wintypes.DWORD)]
+        info = MONITORINFO(cbSize=ctypes.sizeof(MONITORINFO))
+        user32.GetMonitorInfoW.argtypes = [wintypes.HANDLE, ctypes.POINTER(MONITORINFO)]
+        user32.GetMonitorInfoW(user32.MonitorFromPoint(pt, 2), ctypes.byref(info))  # NEAREST
+        work, gap = info.rcWork, int(16 * self.scale)
+        try:  # Windows 11: round corners like its own pop-ups
+            round_ = ctypes.c_int(2)  # DWMWCP_ROUND
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(wintypes.HWND(hwnd), 33, ctypes.byref(round_), 4)  # DWMWA_WINDOW_CORNER_PREFERENCE
+        except (AttributeError, OSError):
+            pass
+        user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT]
+        user32.SetWindowPos(hwnd, wintypes.HWND(-1), work.right - w - gap, work.bottom - h - gap, w, h, 0x10 | 0x40)  # TOPMOST; NOACTIVATE|SHOWWINDOW
         self._fit()
         if self.webview:
             _method(self.webview, 33, wintypes.LPCWSTR)("bubble:show")  # PostWebMessageAsString

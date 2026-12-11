@@ -109,7 +109,42 @@ function text(c, o) {
   c.restore();
 }
 
-const DRAW = { arrow, blur, mark, text };
+function pen(c, o) {
+  if (!o.p.length) return;
+  c.save();
+  c.strokeStyle = o.c;
+  c.lineWidth = o.w;
+  c.lineCap = c.lineJoin = "round";
+  c.beginPath();
+  c.moveTo(o.p[0][0], o.p[0][1]);
+  for (let i = 1; i < o.p.length - 1; i++) {  // (smooth: through the middle of each pair of points)
+    const [x, y] = o.p[i], [nx, ny] = o.p[i + 1];
+    c.quadraticCurveTo(x, y, (x + nx) / 2, (y + ny) / 2);
+  }
+  const [lx, ly] = o.p[o.p.length - 1];
+  c.lineTo(lx + (o.p.length === 1 ? 0.1 : 0), ly);
+  c.stroke();
+  c.restore();
+}
+
+function shape(c, o) {
+  const n = norm(o);
+  if (n.w < 2 || n.h < 2) return;
+  c.save();
+  c.strokeStyle = o.c;
+  c.lineWidth = o.lw;
+  c.lineJoin = "round";
+  c.shadowColor = "rgba(0,0,0,.3)";
+  c.shadowBlur = o.lw;
+  c.beginPath();
+  if (o.t === "oval") c.ellipse(n.x + n.w / 2, n.y + n.h / 2, n.w / 2, n.h / 2, 0, 0, Math.PI * 2);
+  else if (c.roundRect) c.roundRect(n.x, n.y, n.w, n.h, Math.min(o.lw * 2, n.w / 2, n.h / 2));
+  else c.rect(n.x, n.y, n.w, n.h);
+  c.stroke();
+  c.restore();
+}
+
+const DRAW = { arrow, blur, mark, text, pen, rect: shape, oval: shape };
 
 // Draws the picture with everything on it. full: the whole picture (cropping), else just the cropped part.
 function paint(c, full) {
@@ -184,6 +219,8 @@ cv.addEventListener("pointerdown", (e) => {
   if (ED.tool === "arrow") ED.cur = { t: "arrow", x1: x, y1: y, x2: x, y2: y, c: ED.color, w: unit() };
   else if (ED.tool === "blur" || ED.tool === "crop") ED.cur = { t: ED.tool, x, y, w: 0, h: 0 };
   else if (ED.tool === "mark") ED.cur = { t: "mark", p: [[x, y]], c: ED.color, w: unit() * 5 };
+  else if (ED.tool === "pen") ED.cur = { t: "pen", p: [[x, y]], c: ED.color, w: unit() };
+  else if (ED.tool === "rect" || ED.tool === "oval") ED.cur = { t: ED.tool, x, y, w: 0, h: 0, c: ED.color, lw: unit() };
   draw();
 });
 cv.addEventListener("pointermove", (e) => {
@@ -191,6 +228,7 @@ cv.addEventListener("pointermove", (e) => {
   if (!o) return;
   let [x, y] = at(e);
   if (o.t === "arrow") { o.x2 = x; o.y2 = y; }
+  else if (o.t === "pen") o.p.push([x, y]);
   else if (o.t === "mark") {
     if (e.shiftKey) { const [x0, y0] = o.p[0]; if (Math.abs(x - x0) > Math.abs(y - y0)) y = y0; else x = x0; o.p = [o.p[0], [x, y]]; }
     else o.p.push([x, y]);
@@ -202,10 +240,11 @@ cv.addEventListener("pointerup", () => {
   ED.cur = null;
   if (!o) return;
   if (o.t === "arrow" && Math.hypot(o.x2 - o.x1, o.y2 - o.y1) < 6) return draw();
-  if (o.t === "blur" || o.t === "crop") {
+  if (o.t === "blur" || o.t === "crop" || o.t === "rect" || o.t === "oval") {
     const n = norm(o);
     if (n.w < 6 || n.h < 6) return draw();
     if (o.t === "crop") { add({ t: "crop", ...n }); return pick("arrow"); }
+    if (o.t === "rect" || o.t === "oval") return add({ ...o, ...n });
     return add({ t: "blur", ...n });
   }
   add(o);
@@ -328,6 +367,14 @@ async function save() {
 $("copy").addEventListener("click", copy);
 $("save").addEventListener("click", save);
 $("showFile").addEventListener("click", () => post("show-file"));
+$("del").addEventListener("click", async () => {
+  const res = await post("delete");
+  if (!res.ok) return toast(res.error);
+  ED.last = { ...(ED.last || {}), path: "", name: "" };
+  markChanged();
+  note();
+  toast("File deleted. It's still copied.");
+});
 
 function closePop() { $("chatPop").hidden = true; }
 async function openChats() {
@@ -391,7 +438,7 @@ document.addEventListener("keydown", (e) => {
   else if (e.ctrlKey && key === "s") { e.preventDefault(); save(); }
   else if (e.key === "Escape") { if (!$("chatPop").hidden) closePop(); else if (ED.tool === "crop") pick("arrow"); }
   else if (!e.ctrlKey && !e.altKey) {
-    const t = { c: "crop", a: "arrow", t: "text", b: "blur", h: "mark" }[key];
+    const t = { c: "crop", p: "pen", a: "arrow", r: "rect", o: "oval", t: "text", b: "blur", h: "mark" }[key];
     if (t) pick(t);
   }
 });
@@ -406,6 +453,7 @@ function note() {
   b.textContent = "Copied";
   n.append(b, l.name ? ". Saved as " + l.name : ". Paste it anywhere.");
   $("showFile").hidden = !l.name;
+  $("del").hidden = !l.name;
 }
 
 async function load() {
@@ -433,7 +481,7 @@ try {
   const p = JSON.parse(localStorage.getItem("snipPick") || "{}");
   if (COLORS.includes(p.color)) ED.color = p.color;
   if ([1, 2, 3].includes(p.size)) ED.size = p.size;
-  if (["arrow", "text", "blur", "mark"].includes(p.tool)) ED.tool = p.tool;
+  if (["pen", "arrow", "rect", "oval", "text", "blur", "mark"].includes(p.tool)) ED.tool = p.tool;
 } catch { /* fine */ }
 pick(ED.tool); setColor(ED.color); setSize(ED.size);
 if (window.chrome && window.chrome.webview) {

@@ -3,7 +3,8 @@
 The whole screen is photographed first, then a window covers every monitor and shows that photo, dimmed.
 Drag a box, click a window, or press Enter for the whole screen. The picture is copied right away (paste
 it anywhere), saved in Pictures\\VaultHub Screenshots if that's on, and then either the quick editor opens
-(crop, arrows, text, blur, highlighter) or a small "Copied!" pop-up shows, whichever you picked.
+or (the normal way) a small pop-up in the corner shows the picture: click it for the editor (crop, pen,
+arrows, boxes, circles, text, blur, highlighter).
 
 The key itself is one of the app's hotkeys (id 500, see appwindow.key_actions, ui/livecon.js and ui/snip-set.js).
 """
@@ -24,7 +25,7 @@ _frozen = {"png": b"", "img": None, "w": 0, "h": 0, "wins": [], "at": 0}  # the 
 _last = {"png": b"", "w": 0, "h": 0, "path": "", "at": 0, "saved": False}  # the last picture you cut out
 overlay = None  # main.py: overlay(show) shows or hides the window that covers the screens
 editor = None  # main.py: editor() opens the quick editor
-popup = None  # main.py: popup(show) the "Copied!" pop-up
+popup = None  # main.py: popup(show) the pop-up in the corner with the picture in it
 _busy = False
 
 
@@ -36,13 +37,13 @@ class Error(Exception):
 
 def prefs():
     s = settings.load()  # (the key itself is kept by the page, with the app's other hotkeys: ui/snip-set.js)
-    return {"after": "copy" if s.get("snip_after") == "copy" else "edit",
+    return {"after": "edit" if s.get("snip_after") == "edit" else "popup",
             "save": s.get("snip_save") is not False, "folder": folder()}
 
 
 def set_prefs(data):
     changes = {}
-    if data.get("after") in ("edit", "copy"):
+    if data.get("after") in ("edit", "popup"):
         changes["snip_after"] = data["after"]
     if "save" in data:
         changes["snip_save"] = bool(data["save"])
@@ -288,6 +289,16 @@ def save(png, as_new=False):
         raise Error("Couldn't save it there. Check the folder in Settings > Screenshots.") from e
     _last.update(path=path, saved=True)
     return path
+
+
+def delete():
+    """The editor's Delete: the saved file goes to the Recycle Bin. The picture stays copied."""
+    path = _last["path"]
+    if path and os.path.isfile(path):
+        import replays
+        if not replays._recycle(path):
+            raise Error("Couldn't delete it. Is it open in another app?")
+    _last.update(path="", saved=False)
 
 
 def as_jpeg(png):
