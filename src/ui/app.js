@@ -1259,7 +1259,9 @@ showFormatExtras();
 // Quick while something is going on (the answer keeps changing), calmer when it's all quiet.
 async function keepRefreshing() {
   await refresh();
-  setTimeout(keepRefreshing, document.hidden ? 5000 : Date.now() - lastChangeAt < 4000 ? 500 : 1000);
+  // (3.12.3) Nothing going on for a while: every 2 seconds is plenty.
+  const quiet = Date.now() - lastChangeAt;
+  setTimeout(keepRefreshing, document.hidden ? 5000 : quiet < 4000 ? 500 : quiet < 30000 ? 1000 : 2000);
 }
 keepRefreshing();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });

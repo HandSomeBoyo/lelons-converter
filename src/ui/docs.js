@@ -387,8 +387,12 @@ function typeBlocks(t) {
 
 // ---------------------------------------------------------------- the Docs home (the lists)
 
+let docsRestored = false;
 function docsTabChanged(tab) {
   if (tab !== "docs") return; // the document stays open as it is (nothing is saved without Save)
+  const last = !doc && !docsRestored && loadPref("docOpen");
+  docsRestored = true;  // (only right after the app opens: once you close it, the list shows)
+  if (last && last.id) openDoc(last.where === "collab" ? "collab" : "local", last.id, { restore: true });
   if (!doc) loadDocsList();
   else if (doc.where === "collab") docNotesLoad(); // comments were only checked now and then while away
 }
@@ -969,7 +973,8 @@ async function openDoc(where, id, opts = {}) {
   const res = await api("/api/docs-open", { where, id }).catch(() => null);
   if (mine !== docOpenRun) return;
   if (!res || !res.ok) {
-    docToast((res && res.error) || "Couldn't open the document.");
+    savePref("docOpen", null);
+    if (!opts.restore) docToast((res && res.error) || "Couldn't open the document.");
     $("docEditor").hidden = true;
     $("docsHome").hidden = false;
     document.body.classList.remove("doc-open");
@@ -978,6 +983,7 @@ async function openDoc(where, id, opts = {}) {
     return;
   }
   const d = res.doc;
+  savePref("docOpen", { where, id });  // (3.12.3) open again after a refresh, like a board
   if (!opts.fresh) docsRemember(where, id);
   doc = { where, id, kind: d.kind === "script" ? "script" : "doc", baseKind: d.kind === "script" ? "script" : "doc", title: d.title, mine: where === "local" || d.mine,
           people: d.people || [], rev: d.rev || 0, settings: docCleanSettings(d.settings), fresh: !!opts.fresh };
@@ -1856,6 +1862,7 @@ async function closeDoc(quiet) {
   if (was.where === "collab") api("/api/docs-close", { id: was.id }).catch(() => null);
   pdfeHide();
   doc = null;
+  if (!quiet) savePref("docOpen", null);
   docNotesCloseDoc();
   docHidePops();
   $("docFind").hidden = true;

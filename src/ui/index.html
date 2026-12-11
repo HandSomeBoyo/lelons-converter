@@ -109,7 +109,7 @@
     <nav class="tabs" id="tabs">
       <button data-tab="myvault" id="mvSideBtn" class="mv-side-btn" title="MyVault: your passwords, locked"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg><span>MyVault</span><i class="mv-side-state" id="mvSideState"></i></button>
       <i class="mv-side-line" aria-hidden="true"></i>
-      <button class="active" data-tab="home" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/></svg><span>Home</span></button>
+      <button data-tab="home" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/></svg><span>Home</span></button>
       <button data-section="convert" data-tab="video" title="Convert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5h13l-3.5-3.5"/><path d="M20 15.5H7l3.5 3.5"/></svg><span>Convert</span><b class="tab-dot" hidden></b></button>
       <button data-section="library" data-tab="sfx" title="Library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg><span>Library</span><b class="tab-dot" hidden></b></button>
       <button data-tab="projects" title="Projects: edit videos together"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M10.5 11.2v4.6l4-2.3z"/></svg><span>Projects</span><i class="beta-tag" title="Still being worked on">Beta</i><b class="tab-badge" id="projectsTabBadge" hidden></b></button>
@@ -2780,6 +2780,21 @@
   </div>
 </div>
 
+<script data-boot>
+// (3.12.3) After a refresh, show the page you were on straight away: without this, Home's button lit up
+// (and Home's page showed) for a moment, until the scripts below had loaded.
+(function () {
+  var t = loadPref("tab"), home = document.querySelector('#tabs button[data-tab="home"]');
+  var pages = ["video", "files", "images", "resolve", "remote", "myvault", "sfx", "projects", "docs", "boards", "games", "povs", "clips", "channel", "comments", "titles", "copyright", "history", "live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch", "audio", "auobs", "audev"];
+  if (pages.indexOf(t) < 0 || !loadPref("homeSeen")) return home.classList.add("active");  // (the same list as images.js)
+  var page = document.getElementById(t + "Tab"), sub = document.querySelector('.sub-tabs button[data-tab="' + t + '"]');
+  var side = sub ? document.querySelector('#tabs button[data-section="' + sub.closest(".sub-tabs").dataset.section + '"]') : document.querySelector('#tabs button[data-tab="' + t + '"]');
+  if (!page || !side || side.hidden) return home.classList.add("active");
+  document.getElementById("homeTab").hidden = true;
+  page.hidden = false;
+  side.classList.add("active");
+})();
+</script>
 <script src="motion.js"></script>
 <script src="volume.js"></script>
 <script src="player.js"></script>

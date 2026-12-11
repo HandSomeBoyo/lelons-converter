@@ -661,6 +661,7 @@ class Handler(BaseHTTPRequestHandler):
             cache = json.dumps(pagecache.get(), separators=(",", ":")).replace("<", "\\u003c")
             nonce = secrets.token_urlsafe(16)
             body = body.replace(b"<!--SAVED-->", f"<script nonce=\"{nonce}\">const LELONS_SAVED = {text};\nconst LELONS_CACHE = {cache};</script>".encode())
+            body = body.replace(b"<script data-boot>", f"<script nonce=\"{nonce}\">".encode())  # (3.12.3) the page you were on, at once
         content_type = CONTENT_TYPES.get(os.path.splitext(path)[1].lower(), "application/octet-stream")
         self.send_body(body, content_type, cookie, nonce=nonce if os.path.basename(path) == "index.html" else None)
 

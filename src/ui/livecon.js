@@ -1233,7 +1233,9 @@ function liveTabChanged(tab) {
   if (tab === "lvtwitch" && typeof ltsDraw === "function") ltsDraw();
 }
 
-lvLoadConfig().then((c) => {
+lvLoadConfig().then((c) => new Promise((ok) => (document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", () => ok(c), { once: true }) : ok(c)))).then((c) => {
+  // (waits for every script: lvobs.js and the other Live files load after this one, and a quick answer
+  // used to come first after a refresh, so the Live page opened half drawn)
   if (c && c.set) lvPoll();
   if (lvPads().length || (loadPref("lvClipKey") || {}).vk || lvoKeyList().length) lvSendHotkeys();
   const t = loadPref("tab");

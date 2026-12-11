@@ -13,7 +13,7 @@ function loadPref(key) {
 }
 function savePref(key, value) {
   pageSaved[key] = value;
-  fetch("/api/page-pref", { method: "POST", headers: { "Content-Type": "application/json" },
+  fetch("/api/page-pref", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
                             body: JSON.stringify({ key, value }) }).catch(() => {});
 }
 
