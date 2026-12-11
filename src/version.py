@@ -1,6 +1,6 @@
 """The app's version, and where it looks for new versions."""
 
-VERSION = "3.12.2"
+VERSION = "3.13.0"
 
 # GitHub repository ("owner/name") whose Releases hold new versions of the
 # installer. Leave empty to turn the update check off.

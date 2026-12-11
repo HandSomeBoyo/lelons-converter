@@ -3,6 +3,9 @@
 
 const CHANGES = [
   { version: "3.13.0", items: [
+    "Screenshots! Press Ctrl+Shift+S anywhere, even in a game. Drag a box, click a window, or press Enter for the whole screen. It's copied right away, so you can paste it anywhere.",
+    "A small pop-up shows your screenshot. Click it to open the editor: draw, add text, arrows, boxes and circles, crop it, or blur out names and passwords. Then copy it, save it, or delete the saved file.",
+    "Change the key, the folder and more in Settings > Screenshots.",
     "Another full check-up of the whole app: every page clicked through, refreshed, and tried in small and big windows.",
     "Refreshing no longer flashes Home first: you see the page you were on right away, and the highlight in the side bar doesn't slide in from the top.",
     "F5 now loads the page you're on again (Docs, Boards, Live, Audio and the rest), not just Home and the Library.",

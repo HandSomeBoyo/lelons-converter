@@ -1,0 +1,71 @@
+/* (3.13.0) The screenshot editor (see snip-edit.js). Calm, flat, rounded: like the rest of VaultHub. */
+:root { --bg: #141414; --panel: #1d1d1d; --panel2: #262626; --line: #2e2e2e; --text: #f1efe9; --muted: #8d8a83;
+  --accent: #ffcf3f; --ink: #141414; --stage: #101010; --ease: cubic-bezier(.22, 1, .36, 1); color-scheme: dark; }
+:root[data-theme="light"] { --bg: #f4f2ee; --panel: #fff; --panel2: #ebe8e2; --line: #e2ded6; --text: #1c1b19; --muted: #6f6b63;
+  --stage: #e9e6e0; color-scheme: light; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body { display: grid; grid-template-rows: auto 1fr auto; background: var(--bg); color: var(--text); overflow: hidden;
+  font: 13px/1.35 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none; }
+button { font: inherit; color: inherit; }
+svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.spacer { flex: 1; }
+
+.top { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.group { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 12px; background: var(--panel); }
+.group button { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 11px; border: 0; border-radius: 9px;
+  background: transparent; cursor: pointer; transition: background .12s, color .12s, transform .12s; }
+.group button:hover { background: var(--panel2); }
+.group button:active { transform: scale(.96); }
+.group button.on { background: var(--text); color: var(--bg); }
+.group button.icon { width: 32px; padding: 0; justify-content: center; }
+.group button:disabled { opacity: .35; pointer-events: none; }
+.tools button { padding: 0 9px; }
+.tools span { font-weight: 500; display: none; }
+.tools button.on span { display: inline; }
+#colors button { width: 32px; padding: 0; justify-content: center; }
+#colors i { width: 16px; height: 16px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); transition: transform .15s var(--ease); }
+#colors button.on { background: var(--panel2); color: inherit; }
+#colors button.on i { transform: scale(1.15); box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--c); }
+.sizes button { width: 32px; padding: 0; justify-content: center; }
+.sizes i { border-radius: 50%; background: currentColor; }
+.sizes [data-size="1"] i { width: 5px; height: 5px; }
+.sizes [data-size="2"] i { width: 8px; height: 8px; }
+.sizes [data-size="3"] i { width: 12px; height: 12px; }
+.sizes button.on { background: var(--panel2); color: inherit; box-shadow: inset 0 0 0 1.5px var(--text); }
+
+.acts { display: flex; gap: 6px; }
+.act { color: var(--text); display: flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px; border: 0; border-radius: 11px; background: var(--panel);
+  font-weight: 600; cursor: pointer; transition: background .12s, transform .12s, filter .12s; }
+.act:hover { background: var(--panel2); }
+.act:active { transform: scale(.97); }
+.act.main { background: var(--accent); color: var(--ink); }
+.act.main:hover { filter: brightness(1.06); }
+.act.done svg { color: #5ad17a; }
+.act.icon-act { width: 38px; padding: 0; justify-content: center; }
+#del:hover { color: var(--red, #ff7a6b); }
+.act.main.done svg { color: inherit; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.stage { position: relative; min-height: 0; display: grid; place-items: center; padding: 28px; background: var(--stage); overflow: hidden; }
+.frame { position: relative; line-height: 0; border-radius: 10px; overflow: hidden;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .06), 0 18px 50px rgba(0, 0, 0, .45); opacity: 0; transform: scale(.985);
+  transition: opacity .25s ease, transform .35s var(--ease); }
+:root[data-theme="light"] .frame { box-shadow: 0 0 0 1px rgba(0, 0, 0, .06), 0 18px 50px rgba(40, 30, 10, .16); }
+.frame.in { opacity: 1; transform: none; }
+canvas { display: block; max-width: 100%; max-height: 100%; cursor: crosshair; touch-action: none; }
+.txt { position: absolute; min-width: 40px; padding: 0; border: 1.5px dashed rgba(255, 255, 255, .6); border-radius: 4px; background: transparent;
+  font: 700 20px/1.2 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; resize: none; outline: none; overflow: hidden; white-space: pre;
+  text-shadow: 0 0 3px rgba(0, 0, 0, .8); }
+
+.foot { display: flex; align-items: center; gap: 12px; height: 60px; padding: 0 12px 0 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; }
+.note { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.note b { color: var(--text); font-weight: 600; }
+.link { border: 0; background: none; padding: 0; color: var(--text); font-weight: 600; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.link:hover { text-decoration-color: currentColor; }
+.dims { font-variant-numeric: tabular-nums; padding-left: 10px; border-left: 1px solid var(--line); }
+
+.toast { position: fixed; left: 50%; bottom: 76px; padding: 9px 14px; border-radius: 12px; background: var(--text); color: var(--bg); font-weight: 600;
+  transform: translate(-50%, 8px); opacity: 0; pointer-events: none; transition: opacity .2s, transform .3s var(--ease); }
+.toast.on { opacity: 1; transform: translate(-50%, 0); }
+[hidden] { display: none !important; }

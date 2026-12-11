@@ -38,6 +38,7 @@ WM_HIDE = WM_APP + 8  # (2.36.0) "hide to the tray": the window goes, the app ke
 WM_BUBBLE = WM_APP + 9  # (3.2.0) MyVault's login pop-up: show (wparam 1) or hide it, from another thread
 WM_GAMESET = WM_APP + 10  # (3.6.0) the chat over your game: moving it or not, from another thread
 WM_TRAYSET = WM_APP + 11  # (3.7.0) the volume pop-up was turned on: put the icon by the clock now
+WM_SNIP = WM_APP + 12  # (3.13.0) screenshots: 0 hide the cover, 1 show it, 2 "a new picture" to the page
 WM_HOTKEY = 0x0312
 GAME_KEY = 0xBF01  # (3.6.0) Ctrl+Shift+C: show or hide the chat over your game
 GAME_BAR = 30  # (3.6.0) the "drag me" bar at the top while you move the chat over your game
@@ -56,6 +57,10 @@ _popup = None  # (3.4.0) the Clips page's "Clipped!" pop-up (on top of everythin
 _game = None  # (3.6.0) the chat over your game (see-through, clicks go to the game), if it's open
 _game_key_taken = False
 _bubble = None  # (3.2.0) MyVault's login pop-up window (made the first time it's needed, then kept hidden)
+_snip = None  # (3.13.0) the window that covers your screens while you pick what to screenshot
+_snipedit = None  # (3.13.0) the screenshot editor
+_snippop = None  # (3.13.0) the pop-up in the corner with your screenshot in it (click it: the editor)
+key_actions = {}  # (3.13.0) hotkey id -> fn() run right here (not through the page): the screenshot key
 _volpop = None  # (3.7.0) the volume pop-up by the clock (the Audio page), made the first time it's clicked
 tray_keep = False  # (3.7.0) the volume pop-up is on: the icon is always by the clock, and closing the window only hides it
 start_hidden = False  # (3.7.0) started with Windows (--tray): the window starts hidden, by the clock
@@ -556,6 +561,87 @@ def clip_popup(url, data_folder, icon, show):
     return True
 
 
+def snip_cover(url, data_folder, icon, show):
+    """(3.13.0) The window over all your screens that shows the screenshot to pick from. show True: the page
+    loads the new picture first (the window stays hidden), then snip_reveal() shows it, so nothing flashes.
+    Returns False when there's no window of our own."""
+    global _snip
+    if not available():
+        return False
+    with _lock:
+        c = _snip if _snip and _snip.alive else None
+        if not c and not show:
+            return True
+        if not c:
+            c = _snip = Window(url, data_folder, icon, lambda placement: None, None, popout=True, hidden=True, bubble=True)
+            c.snip = True
+            c.thread.start()
+            fresh = True
+        else:
+            fresh = False
+    if fresh and (not c.started.wait(30) or not c.ok):
+        c.cancel()
+        return False
+    c.user32.PostMessageW(c.hwnd, WM_SNIP, 2 if show else 0, 0)
+    return True
+
+
+def snip_popup(url, data_folder, icon, show):
+    """(3.13.0) The pop-up in the corner of the screen your mouse is on, with the screenshot you just took.
+    On top of everything, and it never takes the keyboard from your game. False: no window of our own."""
+    global _snippop
+    if not available():
+        return False
+    with _lock:
+        p = _snippop if _snippop and _snippop.alive else None
+        if not p and not show:
+            return True
+        if not p:
+            p = _snippop = Window(url, data_folder, icon, lambda placement: None, None, popout=True, hidden=True, bubble=True)
+            p.snippop = True
+            p.thread.start()
+            fresh = True
+        else:
+            fresh = False
+    if fresh and (not p.started.wait(30) or not p.ok):
+        p.cancel()
+        return False
+    p.user32.PostMessageW(p.hwnd, WM_BUBBLE, 1 if show else 0, 0)
+    return True
+
+
+def snip_reveal():
+    c = _snip
+    if c and c.alive and c.hwnd:
+        c.user32.PostMessageW(c.hwnd, WM_SNIP, 1, 0)
+
+
+def snip_editor(url, data_folder, icon):
+    """(3.13.0) The quick editor for the screenshot you just took (its own window, in the taskbar)."""
+    global _snipedit
+    if not available():
+        return False
+    with _lock:
+        e = _snipedit if _snipedit and _snipedit.alive else None
+        if e:
+            e.user32.PostMessageW(e.hwnd, WM_SNIP, 2, 0)
+            e.show()
+            return True
+        e = _snipedit = Window(url, data_folder, icon, lambda placement: None, None, popout=True)
+        e.snipedit = True
+    e.thread.start()
+    if not e.started.wait(30):
+        e.cancel()
+        return False
+    return e.ok
+
+
+def snip_editor_close():
+    e = _snipedit
+    if e and e.alive:
+        e.cancel()
+
+
 def volume_popup(url, data_folder, icon, show=None, height=None):
     """(3.7.0) The volume pop-up above the icon by the clock: a slider for each app. show None: open it, or
     close it if it's open. It goes away by itself when you click anywhere else. False: no window of our own."""
@@ -686,6 +772,7 @@ class Window:
         self.bubble, self.bubble_near, self.bubble_h = bubble, None, 230  # (3.2.0) MyVault's login pop-up
         self.popup = False  # (3.4.0) a bubble that's the Clips page's "Clipped!" pop-up instead
         self.volpop, self.vol_hidden_at = False, 0.0  # (3.7.0) a bubble that's the volume pop-up by the clock
+        self.snip, self.snipedit, self.snippop = False, False, False  # (3.13.0) the screenshot cover (a bubble) / the screenshot editor
         self.game, self.game_move, self.game_shown = game, False, True  # (3.6.0) the chat over your game
         self.cancelled = False
         self.webview = None
@@ -799,21 +886,22 @@ class Window:
         self.small_icon = small
         user32.RegisterClassExW(ctypes.byref(cls))  # fails harmlessly when already registered
 
-        width, height = (int(n * scale) for n in ((360, 230) if self.bubble else (380, 440) if self.game else (360, 560) if self.popout else SIZE))
+        width, height = (int(n * scale) for n in ((360, 230) if self.bubble else (380, 440) if self.game else (1060, 740) if self.snipedit
+                                                  else (360, 560) if self.popout else SIZE))
         self.scale = scale
         self.closed_at = None
         x = y = -0x80000000  # CW_USEDEFAULT: Windows picks the spot
         if self.game:  # on top, not in the taskbar, never takes the keyboard, see-through and clicks go through
             ex, style = 0x8 | 0x80 | 0x08000000 | 0x80000 | 0x20, 0x80000000 | 0x02000000  # +LAYERED|TRANSPARENT; POPUP
             x, y = int(24 * scale), max(0, (user32.GetSystemMetrics(1) - height) // 3)  # left side, a bit above the middle
-        elif self.volpop:  # (3.7.0) like a bubble, but it takes the keyboard, so clicking anywhere else closes it
+        elif self.volpop or self.snip:  # (3.7.0) like a bubble, but it takes the keyboard, so clicking anywhere else closes it
             ex, style = 0x8 | 0x80, 0x80000000 | 0x02000000  # TOPMOST|TOOLWINDOW; POPUP|CLIPCHILDREN
         elif self.bubble:  # no title bar, not in the taskbar, on top, and clicking it doesn't take the keyboard
             ex, style = 0x8 | 0x80 | 0x08000000, 0x80000000 | 0x02000000  # TOPMOST|TOOLWINDOW|NOACTIVATE; POPUP|CLIPCHILDREN
         else:
             ex, style = (0x8 if self.popout and self.pop_on_top else 0), 0x00CF0000 | 0x02000000
         self.hwnd = user32.CreateWindowExW(ex,  # WS_EX_TOPMOST
-                                           "LelonsConverterWindow", TITLE + (" clipped" if self.popup else " volume" if self.volpop else " login" if self.bubble else " chat" if self.popout else ""), style,
+                                           "LelonsConverterWindow", TITLE + (" screenshot" if self.snip or self.snipedit else " clipped" if self.popup else " volume" if self.volpop else " login" if self.bubble else " chat" if self.popout else ""), style,
                                            # WS_OVERLAPPEDWINDOW, and WS_CLIPCHILDREN so the window
                                            # doesn't paint its background over the page
                                            x, y, width, height,
@@ -1101,6 +1189,8 @@ class Window:
             return
         if self.popup:
             return self._place_popup(hwnd)
+        if self.snippop:
+            return self._place_snippop(hwnd)
         if self.volpop:
             return self._place_volpop(hwnd)
         w, h = int(360 * self.scale), int(self.bubble_h * self.scale)
@@ -1144,6 +1234,32 @@ class Window:
         if self.webview:
             _method(self.webview, 33, wintypes.LPCWSTR)("bubble:show")  # PostWebMessageAsString
 
+    def _place_snippop(self, hwnd):
+        """(3.13.0) Bottom right, above the taskbar, on the screen your mouse is on."""
+        user32 = self.user32
+        w, h = int(316 * self.scale), int(248 * self.scale)
+        pt = wintypes.POINT()
+        user32.GetCursorPos(ctypes.byref(pt))
+        user32.MonitorFromPoint.restype = wintypes.HANDLE
+        user32.MonitorFromPoint.argtypes = [wintypes.POINT, wintypes.DWORD]
+
+        class MONITORINFO(ctypes.Structure):
+            _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT), ("rcWork", wintypes.RECT), ("dwFlags", wintypes.DWORD)]
+        info = MONITORINFO(cbSize=ctypes.sizeof(MONITORINFO))
+        user32.GetMonitorInfoW.argtypes = [wintypes.HANDLE, ctypes.POINTER(MONITORINFO)]
+        user32.GetMonitorInfoW(user32.MonitorFromPoint(pt, 2), ctypes.byref(info))  # NEAREST
+        work, gap = info.rcWork, int(16 * self.scale)
+        try:  # Windows 11: round corners like its own pop-ups
+            round_ = ctypes.c_int(2)  # DWMWCP_ROUND
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(wintypes.HWND(hwnd), 33, ctypes.byref(round_), 4)  # DWMWA_WINDOW_CORNER_PREFERENCE
+        except (AttributeError, OSError):
+            pass
+        user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT]
+        user32.SetWindowPos(hwnd, wintypes.HWND(-1), work.right - w - gap, work.bottom - h - gap, w, h, 0x10 | 0x40)  # TOPMOST; NOACTIVATE|SHOWWINDOW
+        self._fit()
+        if self.webview:
+            _method(self.webview, 33, wintypes.LPCWSTR)("bubble:show")  # PostWebMessageAsString
+
     def _place_volpop(self, hwnd):
         """(3.7.0) In the corner by the clock, on the screen your mouse is on, and it takes the keyboard
         (so a click anywhere else closes it, like Windows' own volume)."""
@@ -1173,6 +1289,27 @@ class Window:
         if self.webview:
             _method(self.controller, 12, ctypes.c_int)(0)  # MoveFocus: the page has the keyboard (Esc closes it)
             _method(self.webview, 33, wintypes.LPCWSTR)("bubble:show")  # PostWebMessageAsString: look again now
+
+    def _snip_message(self, hwnd, what):
+        """(3.13.0) 0: hide the cover. 1: show it over every screen and take the keyboard (Esc). 2: tell the
+        page there's a new picture (the cover loads it while hidden, then asks to be shown)."""
+        user32 = self.user32
+        if what == 2:
+            if self.webview:
+                _method(self.webview, 33, wintypes.LPCWSTR)("snip:new")  # PostWebMessageAsString
+            return
+        if not self.snip:
+            return
+        if what == 0:
+            user32.ShowWindow(hwnd, 0)  # SW_HIDE
+            return
+        m = user32.GetSystemMetrics
+        user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT]
+        user32.SetWindowPos(hwnd, wintypes.HWND(-1), m(76), m(77), m(78), m(79), 0x40)  # the whole desktop; TOPMOST; SHOWWINDOW
+        user32.SetForegroundWindow(hwnd)
+        self._fit()
+        if self.controller:
+            _method(self.controller, 12, ctypes.c_int)(0)  # MoveFocus: Esc and Enter go to the page
 
     def _tray_menu(self, hwnd):
         """(3.7.0) Right-click on the icon by the clock: Open VaultHub, Volume, Quit."""
@@ -1472,6 +1609,9 @@ class Window:
             return 0
         elif self.game and message == 0x0021:  # WM_MOUSEACTIVATE: never take the keyboard from the game
             return 3  # MA_NOACTIVATE
+        elif message == WM_HOTKEY and wparam in key_actions:  # (3.13.0) the screenshot key: no trip through the page
+            threading.Thread(target=key_actions[wparam], daemon=True).start()
+            return 0
         elif message == WM_HOTKEY:
             if self.webview:
                 _method(self.webview, 33, wintypes.LPCWSTR)("hotkey:%d" % wparam)  # PostWebMessageAsString
@@ -1481,6 +1621,9 @@ class Window:
             return 0
         elif message == WM_BUBBLE:
             self._place_bubble(hwnd, bool(wparam))
+            return 0
+        elif message == WM_SNIP:
+            self._snip_message(hwnd, wparam)
             return 0
         elif message == WM_TRAY:
             event = lparam & 0xFFFF
