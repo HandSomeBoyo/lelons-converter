@@ -738,7 +738,7 @@ async function hwDrawTwitch() {
   head.onclick = () => showTab("lvtwitch");
   const text = hwEl("span", "hw-row-text");
   text.append(hwEl("b", "", st.name || hwTw.channel), hwEl("small", "", live ? (st.title || t.title || "Live now")
-    : st.partner === "partner" ? "Twitch Partner" : st.partner === "affiliate" ? "Twitch Affiliate" : "Offline"));
+    : st.partner === "partner" ? "Twitch Partner" : st.partner === "affiliate" ? "Twitch Affiliate" : "twitch.tv/" + hwTw.channel));  // (the tag on the right already says Offline)
   const face = hwEl("span", "hw-tw-face", st.avatar ? "" : hwTw.channel.slice(0, 1).toUpperCase());
   if (st.avatar) { const img = hwEl("img"); img.alt = ""; img.src = st.avatar; face.append(img); }
   head.append(face, text, hwEl("span", "hw-tag " + (live ? "live" : ""), live ? (viewers != null ? `Live · ${shortNumber(viewers)}` : "Live") : "Offline"));
