@@ -2,6 +2,15 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.13.0", items: [
+    "Another full check-up of the whole app: every page clicked through, refreshed, and tried in small and big windows.",
+    "Refreshing no longer flashes Home first: you see the page you were on right away, and the highlight in the side bar doesn't slide in from the top.",
+    "F5 now loads the page you're on again (Docs, Boards, Live, Audio and the rest), not just Home and the Library.",
+    "A document you had open in Docs opens again after a refresh, just like a board.",
+    "Live: after a refresh the Console always draws fully, instead of sometimes stopping half way.",
+    "Clips: the setup card no longer fades in again every few seconds.",
+    "Home: the Your Twitch card no longer says Offline twice, and VaultHub checks for news a bit less often when nothing is going on.",
+  ] },
   { version: "3.12.2", items: [
     "Live: the Game auto-detect, Earnings and Mic sound cards no longer sit on top of the Chat card.",
     "Switches that are off are easy to see again, all over the app.",
