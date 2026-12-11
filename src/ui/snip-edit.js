@@ -1,5 +1,5 @@
 // (3.13.0) The screenshot editor: opens after you take a screenshot (see snip.py). Crop, arrows, text, blur
-// and a highlighter, drawn on top of the picture (undo/redo). Copy, Save and Send to chat use the result.
+// and a highlighter, drawn on top of the picture (undo/redo). Copy and Save use the result.
 // Everything is kept in the picture's own pixels, so the result is as sharp as the screenshot.
 const $ = (id) => document.getElementById(id);
 const COLORS = ["#ff4d4d", "#ffcf3f", "#3ddc84", "#3d9bff", "#ffffff", "#111111"];
@@ -376,57 +376,6 @@ $("del").addEventListener("click", async () => {
   toast("File deleted. It's still copied.");
 });
 
-function closePop() { $("chatPop").hidden = true; }
-async function openChats() {
-  commitText();
-  const pop = $("chatPop");
-  if (!pop.hidden) return closePop();
-  const b = $("send").getBoundingClientRect();
-  pop.style.bottom = innerHeight - b.top + 8 + "px";
-  pop.style.right = innerWidth - b.right + "px";
-  pop.hidden = false;
-  $("chatText").value = "";
-  const list = $("chatList");
-  list.innerHTML = '<p class="pop-empty">Loading your chats...</p>';
-  $("chatText").focus();
-  const res = await post("chats");
-  if (!res.ok || res.loggedOut || !(res.chats || []).length) {
-    list.innerHTML = "";
-    const p = document.createElement("p");
-    p.className = "pop-empty";
-    p.textContent = res.loggedOut ? "Log in to VaultHub first (Account, at the bottom of the side bar)." : res.error || "No chats yet.";
-    return list.append(p);
-  }
-  list.replaceChildren(...res.chats.map((c) => {
-    const row = document.createElement("button");
-    row.type = "button";
-    const face = document.createElement("span");
-    face.className = "face";
-    if (c.pic) face.style.backgroundImage = `url("${c.pic.replace(/"/g, "")}")`;
-    else if (!c.key) face.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 7 20M17 4l-2 16M4 9h16M3 15h16"/></svg>';
-    else face.textContent = (c.name || "?").slice(0, 1).toUpperCase();
-    const name = document.createElement("span");
-    name.textContent = c.key ? c.name : "Everyone";
-    const kind = document.createElement("small");
-    kind.textContent = !c.key ? "Channel" : c.key.startsWith("g:") ? "Group" : "";
-    row.append(face, name, kind);
-    row.addEventListener("click", () => send(c));
-    return row;
-  }));
-}
-async function send(c) {
-  closePop();
-  const btn = $("send");
-  btn.querySelector("span").textContent = "Sending...";
-  const res = await postPng("chat", await result(), { "X-With": encodeURIComponent(c.key || ""), "X-Text": encodeURIComponent($("chatText").value.trim()) });
-  btn.querySelector("span").textContent = "Send to chat";
-  if (!res.ok) return toast(res.loggedOut ? "Log in to VaultHub first." : res.error);
-  toast(`Sent to ${c.key ? c.name : "everyone"}`);
-}
-$("send").addEventListener("click", openChats);
-$("chatText").addEventListener("keydown", (e) => { if (e.key === "Escape") closePop(); });
-document.addEventListener("pointerdown", (e) => { if (!$("chatPop").hidden && !e.target.closest("#chatPop, #send")) closePop(); });
-
 // ---- keys
 
 document.addEventListener("keydown", (e) => {
@@ -436,7 +385,7 @@ document.addEventListener("keydown", (e) => {
   else if (e.ctrlKey && key === "y") { e.preventDefault(); redo(); }
   else if (e.ctrlKey && key === "c") { e.preventDefault(); copy(); }
   else if (e.ctrlKey && key === "s") { e.preventDefault(); save(); }
-  else if (e.key === "Escape") { if (!$("chatPop").hidden) closePop(); else if (ED.tool === "crop") pick("arrow"); }
+  else if (e.key === "Escape") { if (ED.tool === "crop") pick("arrow"); }
   else if (!e.ctrlKey && !e.altKey) {
     const t = { c: "crop", p: "pen", a: "arrow", r: "rect", o: "oval", t: "text", b: "blur", h: "mark" }[key];
     if (t) pick(t);

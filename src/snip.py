@@ -299,16 +299,3 @@ def delete():
         if not replays._recycle(path):
             raise Error("Couldn't delete it. Is it open in another app?")
     _last.update(path="", saved=False)
-
-
-def as_jpeg(png):
-    """For the chat: a JPEG (smaller), at most 2560 wide."""
-    _check(png)
-    from PIL import Image
-    with Image.open(io.BytesIO(png)) as im:
-        im = im.convert("RGB")
-        if im.width > 2560:
-            im = im.resize((2560, round(im.height * 2560 / im.width)), Image.LANCZOS)
-        out = io.BytesIO()
-        im.save(out, "JPEG", quality=88)
-    return out.getvalue()

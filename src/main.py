@@ -1853,14 +1853,6 @@ class Handler(BaseHTTPRequestHandler):
                 if path:
                     show_in_folder(path)
                 result = {}
-            elif action == "chats":  # who you can send it to
-                try:
-                    found = sfx.library.chat(10 ** 12)
-                    result = {"chats": [{"key": "", "name": "everyone"}]
-                              + [{"key": "g:" + str(g.get("id")), "name": g.get("name") or "Group", "pic": g.get("pictureUrl") or ""} for g in found.get("groups") or []]
-                              + [{"key": p.get("username"), "name": p.get("username"), "pic": p.get("avatarUrl") or ""} for p in found.get("private") or [] if p.get("username")]}
-                except sfx.Error as e:
-                    result = {"chats": [], "error": str(e), "loggedOut": isinstance(e, sfx.LoggedOut)}
             else:
                 return self.send_json({"ok": False, "error": "Unknown action."})
         except snip.Error as e:
@@ -2465,7 +2457,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": False, "error": str(e)})
             except OSError:
                 return self.send_json({"ok": False, "error": "Couldn't open this file."})
-        if self.path in ("/api/snip-copy", "/api/snip-save", "/api/snip-chat"):  # (3.13.0) the body is the edited screenshot (PNG)
+        if self.path in ("/api/snip-copy", "/api/snip-save"):  # (3.13.0) the body is the edited screenshot (PNG)
             if length > 60 * 1024 * 1024:
                 return self.send_json({"ok": False, "error": "That picture is too big."})
             body = self.rfile.read(length)
@@ -2473,22 +2465,10 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path == "/api/snip-copy":
                     snip.copy(body)
                     return self.send_json({"ok": True})
-                if self.path == "/api/snip-save":
-                    path = snip.save(body, self.headers.get("X-New") == "1")
-                    return self.send_json({"ok": True, "path": path, "name": os.path.basename(path)})
-                jpeg = snip.as_jpeg(body)
-                if len(jpeg) > 10 * 1024 * 1024:
-                    return self.send_json({"ok": False, "error": "That screenshot is too big to send."})
-                # (no new database bits needed: it goes up like a GIF from your PC, and the chat shows it as a picture)
-                path = sfx.library._put_file("gif", jpeg, "image/jpeg")
-                upload = {"file": path, "file_name": "Screenshot", "gif": "@file"}
-                to = urllib.parse.unquote(self.headers.get("X-With") or "") or None
-                sfx.library.chat_send(urllib.parse.unquote(self.headers.get("X-Text") or ""), to, upload=upload)
-                return self.send_json({"ok": True})
+                path = snip.save(body, self.headers.get("X-New") == "1")
+                return self.send_json({"ok": True, "path": path, "name": os.path.basename(path)})
             except snip.Error as e:
                 return self.send_json({"ok": False, "error": str(e)})
-            except sfx.Error as e:
-                return self.send_json({"ok": False, "error": str(e), "loggedOut": isinstance(e, sfx.LoggedOut)})
             except (OSError, ValueError):
                 return self.send_json({"ok": False, "error": "That didn't work. Try again."})
         if self.path in ("/api/chat-voice", "/api/chat-gif"):  # (2.31.0) the body is a voice message (WebM) or a GIF

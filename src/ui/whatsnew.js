@@ -4,7 +4,7 @@
 const CHANGES = [
   { version: "3.13.0", items: [
     "Screenshots! Press Ctrl+Shift+S anywhere, even in a game. Drag a box, click a window, or press Enter for the whole screen. It's copied right away, so you can paste it anywhere.",
-    "A small pop-up shows your screenshot. Click it to open the editor: draw, add text, arrows, boxes and circles, crop it, or blur out names and passwords. Then copy it, save it, send it to a chat, or delete the saved file.",
+    "A small pop-up shows your screenshot. Click it to open the editor: draw, add text, arrows, boxes and circles, crop it, or blur out names and passwords. Then copy it, save it, or delete the saved file.",
     "Change the key, the folder and more in Settings > Screenshots.",
   ] },
   { version: "3.12.2", items: [

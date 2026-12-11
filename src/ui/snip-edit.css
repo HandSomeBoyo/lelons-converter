@@ -65,20 +65,6 @@ canvas { display: block; max-width: 100%; max-height: 100%; cursor: crosshair; t
 .link:hover { text-decoration-color: currentColor; }
 .dims { font-variant-numeric: tabular-nums; padding-left: 10px; border-left: 1px solid var(--line); }
 
-.pop { position: fixed; z-index: 5; width: 290px; padding: 8px; border-radius: 16px; background: var(--panel);
-  box-shadow: 0 0 0 1px var(--line), 0 20px 50px rgba(0, 0, 0, .45); transform-origin: bottom right; animation: pop .22s var(--ease); }
-@keyframes pop { from { opacity: 0; transform: translateY(6px) scale(.97); } }
-.pop input { width: 100%; height: 36px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--panel2); color: var(--text); font: inherit; outline: none; }
-.pop input:focus { box-shadow: 0 0 0 2px var(--accent); }
-.pop-list { display: grid; gap: 1px; max-height: 320px; margin-top: 6px; overflow: auto; }
-.pop-list button { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 8px; border: 0; border-radius: 10px; background: transparent; cursor: pointer; text-align: left; }
-.pop-list button:hover { background: var(--panel2); }
-.pop-list .face { width: 26px; height: 26px; border-radius: 50%; flex: none; display: grid; place-items: center; background: var(--panel2) center / cover; font-weight: 700; font-size: 12px; color: var(--muted); }
-.pop-list .face svg { width: 14px; height: 14px; }
-.pop-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pop-list small { margin-left: auto; color: var(--muted); }
-.pop-empty { padding: 14px 8px; color: var(--muted); line-height: 1.45; }
-
 .toast { position: fixed; left: 50%; bottom: 76px; padding: 9px 14px; border-radius: 12px; background: var(--text); color: var(--bg); font-weight: 600;
   transform: translate(-50%, 8px); opacity: 0; pointer-events: none; transition: opacity .2s, transform .3s var(--ease); }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
