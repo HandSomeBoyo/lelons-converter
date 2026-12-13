@@ -45,6 +45,7 @@ BORE_HOST = "bore.pub"
 DEFAULTS = {"gamemode": "survival", "difficulty": "normal", "whitelist": True, "pvp": True, "maxPlayers": 10,
             "motd": "", "memoryGb": 4, "autoStop": True, "backupHours": 6, "keepBackups": 10, "share": True}
 LOG_LINES = 600
+ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 EMPTY_STOP = 30 * 60  # "Stop when nobody plays": after this long with nobody on
 
 # For tests: a command that stands in for "java" (see tests), so no real Java or Minecraft is needed.
@@ -588,6 +589,15 @@ class Server:
 
     # ---- the address for friends (bore.pub)
 
+    def retry_tunnel(self):
+        if self.state != "running":
+            raise Error("Start the server first.")
+        self.stop_tunnel()
+        self.tunnel_note = ""
+        self.conf["settings"]["share"] = True
+        self.save()
+        threading.Thread(target=self.start_tunnel, daemon=True).start()
+
     def start_tunnel(self):
         if FAKE_JAVA:
             return
@@ -615,24 +625,41 @@ class Server:
                 return
             proc.kill()
         self.tunnel_note = "The free address isn't working right now. Friends on your Wi-Fi can still join."
+        try:
+            with open(os.path.join(TOOLS, "bore.log"), encoding="utf-8") as f:
+                last = [ANSI.sub("", x).strip() for x in f.read().splitlines()[-4:] if x.strip() and not x.startswith("---")]
+            if last:
+                self.add_log("Free address: " + last[-1][-200:], "warn")
+        except OSError:
+            pass
 
     def _wait_tunnel(self, proc):
         found = {}
 
         def read():
-            for line in proc.stdout:
-                m = re.search(r"listening at ([\w.\-]+:\d+)", line)
-                if m:
-                    found["a"] = m.group(1)
-                    return
+            with open(os.path.join(TOOLS, "bore.log"), "a", encoding="utf-8") as log:  # (to see why, if it fails)
+                log.write(f"--- {time.strftime('%Y-%m-%d %H:%M:%S')} {self.conf.get('name', '')}\n")
+                for line in proc.stdout:
+                    log.write(line)
+                    log.flush()
+                    m = re.search(r"listening at ([\w.\-]+:\d+)", ANSI.sub("", line))
+                    if m:
+                        found["a"] = m.group(1)
+                        return
         t = threading.Thread(target=read, daemon=True)
         t.start()
         t.join(15)
         return found.get("a", "")
 
     def _watch_tunnel(self, proc):
-        for _ in proc.stdout:
-            pass  # (keeps the pipe from filling up)
+        try:
+            with open(os.path.join(TOOLS, "bore.log"), "a", encoding="utf-8") as log:
+                for line in proc.stdout:  # (also keeps the pipe from filling up)
+                    log.write(line)
+                    log.flush()
+        except OSError:
+            for _ in proc.stdout:
+                pass
         proc.wait()
         if self.tunnel is proc:
             self.tunnel, self.address = None, ""
@@ -1043,7 +1070,6 @@ def _memory_mb(pid):
 ORACLE_FILE = os.path.join(ROOT, "_oracle.json")
 ORACLE_KEY = os.path.join(ROOT, "_oracle_key")
 BORE_LINUX = "https://github.com/ekzhang/bore/releases/download/v0.6.0/bore-v0.6.0-{arch}-unknown-linux-musl.tar.gz"
-ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 
 
 def _ssh_tool(name):

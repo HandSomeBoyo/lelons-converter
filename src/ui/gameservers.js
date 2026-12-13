@@ -72,7 +72,7 @@ function gsDrawList() {
     <div class="gs-card gs-srv" data-open="${s.id}">
       <div class="gs-ico">${GS_I.cube}</div>
       <div class="t"><b>${gsEsc(s.name)}</b><small>${gsPill(s)}${s.state === "running" ? `<span>${s.players.length} of ${s.maxPlayers} playing</span>` : ""}<span>${gsWhat(s)}</span>${s.where === "oracle" ? "<span>Free server</span>" : ""}</small></div>
-      ${s.state === "running" ? gsAddr(s.address || s.lan) : ""}
+      ${s.state === "running" ? gsAddr(s.address) : ""}
       ${s.state === "stopped" ? `<button type="button" class="gs-btn go" data-start="${s.id}">${GS_I.play}Start</button>` : `<button type="button" class="gs-btn" data-open="${s.id}">Open</button>`}
     </div>`).join("");
   page.innerHTML = `<h1 class="headline">Game servers.<br><em>Your own server for you and your friends.</em></h1>
@@ -212,7 +212,7 @@ function gsDrawServer() {
   else body = gsBackupsView(s);
   page.innerHTML = `
     <div class="gs-head"><button type="button" class="gs-btn icon" data-back title="Back">${GS_I.back}</button><div class="gs-ico">${GS_I.cube}</div>
-      <div class="t"><h2>${gsEsc(s.name)}</h2><small>${sub}</small></div>${running ? gsAddr(s.address || s.lan) : ""}${btn}</div>
+      <div class="t"><h2>${gsEsc(s.name)}</h2><small>${sub}</small></div>${running ? gsAddr(s.address) : ""}${btn}</div>
     ${s.error && s.state === "error" ? `<div class="gs-note bad">${gsEsc(s.error)}</div>` : ""}
     ${s.state !== "setup" ? `<div class="gs-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" class="${GS.tab === k ? "on" : ""}">${l}</button>`).join("")}</div>` : ""}
     ${body}`;
@@ -224,8 +224,9 @@ function gsDrawServer() {
 function gsConsole(s) {
   const running = s.state === "running";
   const join = running ? `<div class="gs-card"><p class="gs-cardh">Friends join with</p>
-      ${s.address ? `<div class="gs-join"><small>Anywhere</small>${gsAddr(s.address)}</div>` : `<div class="gs-join"><small>Anywhere</small><span class="gs-muted">${gsEsc(s.tunnelNote || (s.settings.share ? "Getting a free address..." : "Turned off in Settings"))}</span></div>`}
-      ${s.lan ? `<div class="gs-join"><small>Same Wi-Fi</small>${gsAddr(s.lan)}</div>` : ""}
+      ${s.address ? `<div class="gs-join"><small>Anywhere</small>${gsAddr(s.address)}</div>` : `<div class="gs-join"><small>Anywhere</small><span class="gs-muted">${gsEsc(s.tunnelNote || (s.settings.share ? "Getting a free address..." : "Turned off in Settings"))}</span></div>
+        ${s.tunnelNote || !s.settings.share ? `<button type="button" class="gs-link gs-retry" data-share-retry>Try the free address again</button>` : ""}`}
+      ${s.lan ? `<div class="gs-join"><small>Same Wi-Fi only</small>${gsAddr(s.lan)}</div>` : ""}
       <small class="gs-muted">In Minecraft: Multiplayer > Add Server, and paste the address.${s.where === "oracle" ? " It keeps running when your PC is off." : ""}</small></div>` : "";
   const knock = (s.knocked || []).length ? `<div class="gs-card gs-knock"><p class="gs-cardh">Tried to join</p>
       ${s.knocked.map((n) => `<div class="gs-pl">${gsFace(n)}<span>${gsEsc(n)}</span><button type="button" class="gs-btn go" data-allow-name="${gsEsc(n)}">Let in</button></div>`).join("")}
@@ -403,6 +404,7 @@ document.addEventListener("click", async (e) => {
     return;
   }
   if (t("[data-stop]")) return gsDo("stop");
+  if (t("[data-share-retry]")) return gsDo("share-retry", {}, "Getting a free address...");
   if (t("[data-retry]")) return gsDo("retry");
   if ((b = t("[data-kick]"))) return gsDo("kick", { name: b.dataset.kick });
   if ((b = t("[data-set] button"))) {

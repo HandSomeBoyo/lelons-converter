@@ -1898,6 +1898,9 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "player":
                 gs.get(sid).set_player(data.get("name"), data.get("allowed"), data.get("op"))
                 result = {}
+            elif action == "share-retry":
+                gs.get(sid).retry_tunnel()
+                result = {}
             elif action == "kick":
                 gs.get(sid).kick(str(data.get("name") or ""))
                 result = {}
