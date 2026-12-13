@@ -10388,3 +10388,4 @@ html.lv-stage-editing .lv-board.lv-stage > [data-c] { opacity: .55; filter: satu
 .gs-guide .gs-addp { margin: 8px 0 0; }
 .gs-key { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
 .gs-key code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--panel2); border-radius: 9px; padding: 8px 10px; font: 12px ui-monospace, Consolas, monospace; color: var(--muted); }
+.gs-knock { border-color: rgba(var(--accent-rgb), .45); }

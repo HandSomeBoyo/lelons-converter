@@ -185,7 +185,7 @@ async function gsLoadServer(draw) {
   GS.log.push(...s.log); GS.log = GS.log.slice(-600);
   if (s.log.length) GS.since = s.log[s.log.length - 1][0];
   GS.srv = s;
-  const sig = (x) => x && JSON.stringify([x.state, x.players, x.address, x.tunnelNote, x.settings, x.allowed, x.ops, x.modList, x.backups, x.backingUp, x.setup, x.error, x.name, Math.floor(x.uptime / 60), Math.round(x.memMb / 100)]);
+  const sig = (x) => x && JSON.stringify([x.state, x.players, x.address, x.tunnelNote, x.settings, x.allowed, x.ops, x.modList, x.backups, x.backingUp, x.knocked, x.setup, x.error, x.name, Math.floor(x.uptime / 60), Math.round(x.memMb / 100)]);
   if (draw || sig(old) !== sig(s)) gsDrawServer();
   else if (s.log.length) gsDrawLog();
 }
@@ -227,6 +227,9 @@ function gsConsole(s) {
       ${s.address ? `<div class="gs-join"><small>Anywhere</small>${gsAddr(s.address)}</div>` : `<div class="gs-join"><small>Anywhere</small><span class="gs-muted">${gsEsc(s.tunnelNote || (s.settings.share ? "Getting a free address..." : "Turned off in Settings"))}</span></div>`}
       ${s.lan ? `<div class="gs-join"><small>Same Wi-Fi</small>${gsAddr(s.lan)}</div>` : ""}
       <small class="gs-muted">In Minecraft: Multiplayer > Add Server, and paste the address.${s.where === "oracle" ? " It keeps running when your PC is off." : ""}</small></div>` : "";
+  const knock = (s.knocked || []).length ? `<div class="gs-card gs-knock"><p class="gs-cardh">Tried to join</p>
+      ${s.knocked.map((n) => `<div class="gs-pl">${gsFace(n)}<span>${gsEsc(n)}</span><button type="button" class="gs-btn go" data-allow-name="${gsEsc(n)}">Let in</button></div>`).join("")}
+      <small class="gs-muted">They're not on your Allowed players list yet.</small></div>` : "";
   const players = `<div class="gs-card"><p class="gs-cardh">Online now <span class="gs-muted">${s.players.length} of ${s.maxPlayers}</span></p>
       ${s.players.length ? s.players.map((p) => `<div class="gs-pl">${gsFace(p)}<span>${gsEsc(p)}</span>${s.ops.some((o) => o.toLowerCase() === p.toLowerCase()) ? "<em>Op</em>" : ""}<button type="button" class="gs-link" data-kick="${gsEsc(p)}">Kick</button></div>`).join("")
         : `<small class="gs-muted">${running ? "Nobody yet." : "Start the server to play."}</small>`}</div>`;
@@ -235,7 +238,7 @@ function gsConsole(s) {
       <div><b>${s.memMb ? (s.memMb / 1024).toFixed(1) + " GB" : "..."}</b><small>of ${s.memoryGb} GB memory</small></div></div></div>` : "";
   return `<div class="gs-row"><div class="gs-con"><div class="lines" id="gsLines"></div>
       <input id="gsCmd" placeholder="${running ? "Type a command, like time set day" : "Start the server to type commands"}" ${running ? "" : "disabled"} autocomplete="off" spellcheck="false"></div>
-    <div class="gs-side">${join}${players}${stats}</div></div>`;
+    <div class="gs-side">${knock}${join}${players}${stats}</div></div>`;
 }
 
 function gsDrawLog() {
@@ -412,6 +415,7 @@ document.addEventListener("click", async (e) => {
     if (!name) return $("gsAddName").focus();
     return gsDo("player", { name, allowed: true });
   }
+  if ((b = t("[data-allow-name]"))) return gsDo("player", { name: b.dataset.allowName, allowed: true }, `${b.dataset.allowName} can join now.`);
   if ((b = t("[data-unallow]"))) return gsDo("player", { name: b.dataset.unallow, allowed: false });
   if ((b = t("[data-op]"))) return gsDo("player", { name: b.dataset.op, op: !b.classList.contains("on") });
   if (t("[data-folder]")) return gsDo("open-folder");

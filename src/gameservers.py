@@ -256,6 +256,7 @@ class Server:
         self.started = 0
         self.ready_at = 0
         self.players = {}  # name -> joined at
+        self.knocked = {}  # name -> when someone not on the list tried to join
         self.empty_since = 0
         self.address = ""
         self.tunnel_note = ""
@@ -324,6 +325,8 @@ class Server:
         out["modList"] = list(self.conf["mods"])
         out["backups"] = self.backups()
         out["backingUp"] = self.backing_up
+        allowed = {n.lower() for n in self.conf["allowed"]}
+        out["knocked"] = [n for n, at in self.knocked.items() if n.lower() not in allowed and _now() - at < 3600]
         return out
 
     # ---- setting it up (the first time)
@@ -501,10 +504,15 @@ class Server:
     RE_JOIN = re.compile(r"\]: (?:\[[^\]]*\] )?([A-Za-z0-9_]{2,16}) joined the game")
     RE_LEFT = re.compile(r"\]: (?:\[[^\]]*\] )?([A-Za-z0-9_]{2,16}) left the game")
     RE_WARN = re.compile(r"/(WARN|ERROR)\]")
+    RE_KNOCK = re.compile(r"Disconnecting ([A-Za-z0-9_]{2,16}) \(.*\): You are not white-listed")
 
     def on_line(self, line):
         kind = ""
         if self.RE_WARN.search(line):
+            kind = "warn"
+        m = self.RE_KNOCK.search(line)
+        if m:
+            self.knocked[m.group(1)] = _now()
             kind = "warn"
         m = self.RE_JOIN.search(line)
         if m:
