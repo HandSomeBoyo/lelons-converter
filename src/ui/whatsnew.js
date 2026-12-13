@@ -2,6 +2,10 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.13.1", items: [
+    "Games should feel smooth again with VaultHub open. The Clips recorder now keeps the picture on your graphics card instead of copying every frame back and forth, which could make games stutter even with good FPS.",
+    "The screenshot bar now always opens on your main screen.",
+  ] },
   { version: "3.13.0", items: [
     "Screenshots! Press Ctrl+Shift+S anywhere, even in a game. Drag a box, click a window, or press Enter for the whole screen. It's copied right away, so you can paste it anywhere.",
     "A small pop-up shows your screenshot. Click it to open the editor: draw, add text, arrows, boxes and circles, crop it, or blur out names and passwords. Then copy it, save it, or delete the saved file.",

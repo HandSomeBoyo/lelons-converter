@@ -114,6 +114,18 @@ def _screens(ox, oy):
         return []
 
 
+def _main_screen(ox, oy):
+    """(3.13.1) The main (primary) monitor as [x, y, w, h] on the photo: the bar opens there."""
+    try:
+        import appwindow
+        for m in appwindow.monitors():
+            if m.get("primary"):
+                return [m["x"] - ox, m["y"] - oy, m["w"], m["h"]]
+    except Exception:  # noqa: BLE001
+        pass
+    return [-ox, -oy, 0, 0]  # Windows keeps the main monitor at 0,0
+
+
 def _mouse(ox, oy):
     if not IS_WINDOWS:
         return None
@@ -138,7 +150,7 @@ def start(own=()):
         img.save(out, "PNG", compress_level=1)
         _frozen.update(png=out.getvalue(), img=img, w=img.width, h=img.height, at=time.time(),
                        wins=_windows_on_screen(set(own), ox, oy, img.width, img.height),
-                       screens=_screens(ox, oy), mouse=_mouse(ox, oy))
+                       screens=_screens(ox, oy), main=_main_screen(ox, oy), mouse=_mouse(ox, oy))
     except Exception:  # noqa: BLE001
         _busy = False
         return False
@@ -153,7 +165,7 @@ def frozen():
 
 
 def frozen_info():
-    return {k: _frozen.get(k) for k in ("w", "h", "wins", "screens", "mouse", "at")}
+    return {k: _frozen.get(k) for k in ("w", "h", "wins", "screens", "main", "mouse", "at")}
 
 
 def cancel():

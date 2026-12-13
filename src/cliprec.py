@@ -74,7 +74,11 @@ class Recorder:
 
     def _loop(self):
         fails = 0
-        modes = ["dda", "gdi"]
+        # (3.13.1) "dda-gpu" first: the picture stays on the graphics card from capture to video. The old way
+        # copied every frame (60 a second) from the card to the processor and back, which can make games
+        # stutter even with good FPS. Only for NVIDIA/AMD video makers (they take the card's frames as they are).
+        zero_copy = not test_input and media.gpu_encoder() in ("h264_nvenc", "h264_amf")
+        modes = (["dda-gpu"] if zero_copy else []) + ["dda", "gdi"]
         while not self.stop_now.is_set():
             mode = modes[min(fails // 2, len(modes) - 1)]
             began = time.time()
@@ -92,25 +96,33 @@ class Recorder:
             self.stop_now.wait(min(30, 2 * fails))
 
     def _video_args(self, mode, encoder):
-        fps = 60 if encoder else 30
+        # (3.13.1) 60 a second only on the zero-copy path; the copying ways use 30 to go easy on games
+        fps = self._fps(mode, encoder)
         height = 1080 if encoder else 720
         if test_input:
             return list(test_input), f"scale=-2:'min({height},ih)'"
+        if mode == "dda-gpu":  # straight into the video maker, at the screen's own size
+            return (["-f", "lavfi", "-i", f"ddagrab=output_idx=0:framerate={fps}:draw_mouse=1"], "null")
         if mode == "dda":
             return (["-f", "lavfi", "-i", f"ddagrab=output_idx=0:framerate={fps}:draw_mouse=1"],
                     f"hwdownload,format=bgra,scale=-2:'min({height},ih)':flags=bilinear,format=yuv420p")
         return (["-f", "gdigrab", "-framerate", str(fps), "-draw_mouse", "1", "-i", "desktop"],
                 f"scale=-2:'min({height},ih)':flags=bilinear,format=yuv420p")
 
-    def _codec(self, encoder):
+    @staticmethod
+    def _fps(mode, encoder):
+        return 60 if encoder and mode == "dda-gpu" else 30
+
+    def _codec(self, encoder, fps=30):
+        g = str(fps * PIECE)  # a key picture at the start of every piece
         if encoder == "h264_nvenc":
-            return ["-c:v", encoder, "-preset", "p2", "-tune", "ll", "-rc", "vbr", "-cq", "24", "-b:v", "0",
-                    "-maxrate", "20M", "-bufsize", "20M", "-g", str(60 * PIECE), "-bf", "0"]
+            return ["-c:v", encoder, "-preset", "p1", "-tune", "ll", "-rc", "vbr", "-cq", "24", "-b:v", "0",
+                    "-maxrate", "30M", "-bufsize", "30M", "-g", g, "-bf", "0"]
         if encoder == "h264_qsv":
-            return ["-c:v", encoder, "-preset", "veryfast", "-global_quality", "25", "-g", str(60 * PIECE)]
+            return ["-c:v", encoder, "-preset", "veryfast", "-global_quality", "25", "-g", g]
         if encoder == "h264_amf":
-            return ["-c:v", encoder, "-quality", "speed", "-rc", "cqp", "-qp_i", "22", "-qp_p", "24", "-g", str(60 * PIECE)]
-        return ["-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-crf", "26", "-g", str(30 * PIECE)]
+            return ["-c:v", encoder, "-quality", "speed", "-rc", "cqp", "-qp_i", "22", "-qp_p", "24", "-g", g]
+        return ["-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-crf", "26", "-g", g]
 
     def _run(self, mode):
         shutil.rmtree(FOLDER, ignore_errors=True)
@@ -139,7 +151,7 @@ class Recorder:
         elif audio_in:
             graph += f";{audio_in[0]}anull[a]"
         args += ["-filter_complex", graph, "-map", "[v]", *(["-map", "[a]"] if audio_in else []),
-                 *self._codec(encoder), *(["-c:a", "aac", "-b:a", "160k", "-ar", "48000"] if audio_in else []),
+                 *self._codec(encoder, self._fps(mode, encoder)), *(["-c:a", "aac", "-b:a", "160k", "-ar", "48000"] if audio_in else []),
                  "-f", "segment", "-segment_time", str(PIECE), "-segment_format", "mpegts", "-segment_wrap", str(keep + 1),
                  "-segment_list", os.path.join(FOLDER, "pieces.csv"), "-segment_list_type", "csv",
                  "-segment_list_size", str(keep), "-reset_timestamps", "0", os.path.join(FOLDER, "piece%03d.ts")]
