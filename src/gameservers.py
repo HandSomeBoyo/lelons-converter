@@ -602,13 +602,21 @@ class Server:
         if FAKE_JAVA:
             return
         try:
+            self._start_tunnel()
+        except Exception as e:  # noqa: BLE001 (say what went wrong instead of "Getting a free address..." for ever)
+            self.tunnel_note = "The free address didn't work. Press Try again."
+            self.add_log(f"Free address: {e}", "warn")
+
+    def _start_tunnel(self):
+        self.add_log("Getting a free address for friends...", "info")
+        try:
             exe = bore_exe()
         except Error as e:
             self.tunnel_note = "The free address didn't work: " + str(e)
             return
         want = int(self.conf.get("borePort") or 0)
         for attempt in (want, 0) if want else (0,):
-            proc = subprocess.Popen([exe, "local", str(self.conf.get("port", 25565)), "--to", BORE_HOST, "--port", str(attempt)],
+            proc = subprocess.Popen([exe, "local", str(self.conf.get("port", 25565)), "--local-host", "127.0.0.1", "--to", BORE_HOST, "--port", str(attempt)],
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
                                     errors="replace", creationflags=NO_WINDOW)
             got = self._wait_tunnel(proc)
@@ -1523,7 +1531,7 @@ class OracleServer(Server):
         for attempt in (want, 0) if want else (0,):
             try:
                 out = r.run(f"cd {self.rdir} && tmux kill-session -t {self.session}-bore 2>/dev/null; : > bore.log; "
-                            f"tmux new-session -d -s {self.session}-bore {_q(f'$HOME/vaulthub/_tools/bore local {port} --to {BORE_HOST} --port {attempt} 2>&1 | tee bore.log')}; "
+                            f"tmux new-session -d -s {self.session}-bore {_q(f'$HOME/vaulthub/_tools/bore local {port} --local-host 127.0.0.1 --to {BORE_HOST} --port {attempt} 2>&1 | tee bore.log')}; "
                             "for i in $(seq 1 30); do grep -ao 'listening at [^ ]*' bore.log && break; sleep 0.5; done; true", timeout=40)
             except Error as e:
                 self.tunnel_note = str(e)
