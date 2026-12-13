@@ -18,6 +18,7 @@ const GS_I = {
   cloud: gsIcon('<path d="M7 18h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.5 9.5 4.25 4.25 0 0 0 7 18z"/>', 1.8),
   folder: gsIcon('<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>'),
   x: gsIcon('<path d="M6 6l12 12M18 6 6 18"/>'),
+  gear: gsIcon('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>', 1.7),
   search: gsIcon('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>'),
 };
 const gsEsc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -55,7 +56,7 @@ function gsPill(s) {
   return `<span class="gs-pill"><span class="gs-dot${dot}"></span>${GS_STATE[st] || st}${extra}</span>`;
 }
 const gsWhat = (s) => `Minecraft ${gsEsc(s.mc)} · ${GS_KIND[s.kind] || ""}${s.mods ? ` · ${s.mods} ${s.kind === "paper" ? "plugin" : "mod"}${s.mods === 1 ? "" : "s"}` : ""}`;
-const gsAddr = (a, title = "Copy") => (a ? `<span class="gs-addr">${gsEsc(a)}<button type="button" data-copy="${gsEsc(a)}" title="${title}">${GS_I.copy}</button></span>` : "");
+const gsAddr = (a, title = "Copy") => (a ? `<span class="gs-addr"><span class="v" title="${gsEsc(a)}">${gsEsc(a)}</span><button type="button" data-copy="${gsEsc(a)}" title="${title}">${GS_I.copy}</button></span>` : "");
 
 // ---------------------------------------------------------------- the list
 
@@ -204,9 +205,7 @@ function gsConsole(s) {
   const players = `<div class="gs-card"><p class="gs-cardh">Online now <span class="gs-muted">${s.players.length} of ${s.maxPlayers}</span></p>
       ${s.players.length ? s.players.map((p) => `<div class="gs-pl">${gsFace(p)}<span>${gsEsc(p)}</span>${s.ops.some((o) => o.toLowerCase() === p.toLowerCase()) ? "<em>Op</em>" : ""}<button type="button" class="gs-link" data-kick="${gsEsc(p)}">Kick</button></div>`).join("")
         : `<small class="gs-muted">${running ? "Nobody yet." : "Start the server to play."}</small>`}</div>`;
-  const stats = running ? `<div class="gs-card"><p class="gs-cardh">How it's doing</p><div class="gs-stat">
-      <div><b>${gsAgo(s.uptime) || "Just now"}</b><small>Running for</small></div>
-      <div><b>${s.memMb ? (s.memMb / 1024).toFixed(1) + " GB" : "..."}</b><small>of ${s.memoryGb} GB memory</small></div></div></div>` : "";
+  const stats = running ? gsStatsCard(s) : "";
   return `<div class="gs-row"><div class="gs-con"><div class="lines" id="gsLines"></div>
       <input id="gsCmd" placeholder="${running ? "Type a command, like time set day" : "Start the server to type commands"}" ${running ? "" : "disabled"} autocomplete="off" spellcheck="false"></div>
     <div class="gs-side">${knock}${join}${players}${stats}</div></div>`;
@@ -225,6 +224,33 @@ function gsAnywhere(s) {
   return line("Getting the address from playit.gg...");
 }
 
+// ---- how it's doing
+
+function gsSpark(values, max) {
+  const v = values.map((x) => (typeof x === "number" ? x : null));
+  if (v.filter((x) => x !== null).length < 2) return "";
+  const top = max || Math.max(1, ...v.filter((x) => x !== null)), n = v.length - 1;
+  const pts = v.map((x, i) => (x === null ? null : `${(i / n * 100).toFixed(1)},${(28 - (x / top) * 26).toFixed(1)}`)).filter(Boolean).join(" ");
+  return `<svg class="gs-spark" viewBox="0 0 100 30" preserveAspectRatio="none"><polyline points="${pts}"/></svg>`;
+}
+
+function gsStatsCard(s) {
+  const st = s.stats || {}, h = st.history || [], col = (i) => h.map((r) => r[i]);
+  const tps = st.tps;
+  const lag = tps == null ? ["...", "Checking speed", ""] : tps >= 19 ? [`${tps.toFixed(1)}`, "TPS · Smooth", "ok"]
+    : tps >= 15 ? [`${tps.toFixed(1)}`, "TPS · A bit laggy", "meh"] : [`${tps.toFixed(1)}`, "TPS · Laggy", "bad"];
+  const tile = (big, small, spark = "", cls = "") => `<div class="${cls}"><b>${big}</b><small>${small}</small>${spark}</div>`;
+  const gb = (mb) => (mb / 1024).toFixed(1) + " GB";
+  return `<div class="gs-card"><p class="gs-cardh">How it's doing</p><div class="gs-stat">
+      ${tile(lag[0], lag[1], gsSpark(col(4), 20), "lag " + lag[2])}
+      ${tile(st.cpu == null ? "..." : st.cpu + "%", "CPU", gsSpark(col(2), 100))}
+      ${tile(s.memMb ? gb(s.memMb) : "...", `of ${s.memoryGb} GB memory`, gsSpark(col(3), s.memoryGb * 1024))}
+      ${tile(`${s.players.length}<i>/${s.maxPlayers}</i>`, st.peak ? `Playing · top ${st.peak}` : "Playing", gsSpark(col(1), Math.max(2, s.maxPlayers)))}
+      ${tile(gsAgo(s.uptime) || "Just now", "Running for")}
+      ${tile(st.worldMb == null ? "..." : st.worldMb >= 1000 ? (st.worldMb / 1000).toFixed(1) + " GB" : st.worldMb + " MB", "World size")}
+    </div>${tps != null && tps < 15 ? `<small class="gs-muted">Laggy? Try fewer mods, a smaller view distance, or more memory in Settings.</small>` : ""}</div>`;
+}
+
 function gsDrawLog() {
   const box = $("gsLines");
   if (!box) return;
@@ -240,7 +266,8 @@ function gsModsView(s) {
   const word = s.kind === "paper" ? "plugin" : "mod";
   const have = s.modList.map((m) => `<div class="gs-mod${m.off ? " off" : ""}">
       ${m.icon ? `<img src="${gsEsc(m.icon)}" alt="" loading="lazy">` : `<i class="gs-mico">${GS_I.cube}</i>`}
-      <div class="t"><b>${gsEsc(m.title)}</b><small>${m.own ? "Your own file" : gsEsc(m.version)}${m.dep ? " · needed by another mod" : ""}${m.client === "required" && s.kind !== "paper" ? " · friends need it too" : ""}</small></div>
+      <div class="t"><b>${gsEsc(m.title)}</b>${gsModState(m)}<small>${m.own ? "Your own file" : gsEsc(m.version)}${m.dep ? " · needed by another mod" : ""}${m.client === "required" && s.kind !== "paper" ? " · friends need it too" : ""}</small></div>
+      <button type="button" class="gs-x" data-mod-config="${gsEsc(m.project)}" title="Settings">${GS_I.gear || GS_I.cube}</button>
       ${GS.updates && GS.updates.some((u) => u.project === m.project) ? `<button type="button" class="gs-link" data-mod-update="${gsEsc(m.project)}">Update</button>` : ""}
       <span class="gs-sw${m.off ? "" : " on"}" data-mod-toggle="${gsEsc(m.project)}" role="switch" aria-checked="${!m.off}" tabindex="0"></span>
       <button type="button" class="gs-x" data-mod-remove="${gsEsc(m.project)}" title="Remove">${GS_I.x}</button></div>`).join("");
@@ -258,6 +285,58 @@ function gsModsView(s) {
       <div class="gs-drop" data-mod-pick>${GS_I.folder}<span>Have ${word} files? Drag .jar files here, or <u>pick them</u>.</span></div>
       ${s.modList.length ? `<div class="gs-cardfoot"><button type="button" class="gs-link" data-mod-check>Check for updates</button>${s.kind !== "paper" ? `<button type="button" class="gs-link" data-modpack>Make a modpack for friends</button>` : ""}</div>` : ""}
       </div></div></div>`;
+}
+
+function gsModState(m) {
+  const map = { running: ["ok", "Running", "The server loaded it."], next: ["wait", "After restart", "Restart the server to start it."],
+    missing: ["bad", "Didn't load", "The server didn't load it. It may be for another Minecraft version, or need another mod. Look in the Console for why."],
+    trouble: ["meh", "Warnings", "Running, but it wrote a warning: " + (m.why || "")] };
+  const x = map[m.status];
+  return x ? `<em class="gs-ms ${x[0]}" title="${gsEsc(x[2])}">${x[1]}</em>` : "";
+}
+
+// ---- a mod's settings files
+
+async function gsOpenConfig(project) {
+  const s = GS.srv, m = s && s.modList.find((x) => x.project === project);
+  if (!m) return;
+  const res = await gsCall("mod-configs", { id: GS.id, project });
+  if (!res.ok) return gsToast(res.error);
+  GS.cfg = { project, title: m.title, files: res.files, path: res.files[0] ? res.files[0].path : "", text: "", dirty: false };
+  if (GS.cfg.path) await gsLoadConfig(GS.cfg.path); else gsDrawConfig();
+}
+
+async function gsLoadConfig(path) {
+  const res = await gsCall("config-read", { id: GS.id, path });
+  if (!GS.cfg) return;
+  if (!res.ok) return gsToast(res.error);
+  Object.assign(GS.cfg, { path, text: res.text, dirty: false });
+  gsDrawConfig();
+}
+
+function gsDrawConfig() {
+  let box = $("gsCfg");
+  const c = GS.cfg;
+  if (!c) { if (box) box.remove(); return; }
+  if (!box) { box = document.createElement("div"); box.id = "gsCfg"; box.className = "gs-modal gs-page"; document.body.appendChild(box); }
+  const running = GS.srv && ["running", "starting"].includes(GS.srv.state);
+  box.innerHTML = `<div class="gs-mbox"><div class="gs-mhead"><b>${gsEsc(c.title)} settings</b><button type="button" class="gs-btn icon" data-cfg-close title="Close">${GS_I.x}</button></div>
+    ${c.files.length ? `<div class="gs-cfgfiles">${c.files.map((f) => `<button type="button" class="${f.path === c.path ? "on" : ""}" data-cfg-file="${gsEsc(f.path)}">${gsEsc(f.path.split("/").slice(1).join("/"))}</button>`).join("")}</div>
+      <textarea id="gsCfgText" spellcheck="false">${gsEsc(c.text)}</textarea>
+      <div class="gs-foot"><span class="gs-muted">${running ? "Changes work after you restart the server." : "Changes work the next time the server starts."} VaultHub keeps a copy of the old file.</span>
+        <button type="button" class="gs-btn" data-cfg-close>Close</button><button type="button" class="gs-btn go" data-cfg-save>Save</button></div>`
+      : `<p class="gs-muted gs-pad">${gsEsc(c.title)} doesn't have a settings file yet. Most mods make one the first time the server runs with them, so start the server once and look again.${GS.srv && GS.srv.kind !== "paper" ? " Some mods have no server settings at all." : ""}</p>
+      <div class="gs-foot"><button type="button" class="gs-btn" data-folder>${GS_I.folder}Open server folder</button><button type="button" class="gs-btn go" data-cfg-close>OK</button></div>`}</div>`;
+  const ta = $("gsCfgText");
+  if (ta) ta.addEventListener("input", () => { c.text = ta.value; c.dirty = true; });
+}
+
+// Unsaved changes: the first close only warns.
+function gsLeaveOk() {
+  if (GS.cfg.warned) return true;
+  GS.cfg.warned = true;
+  gsToast("You have changes that aren't saved. Click again to leave without saving.");
+  return false;
 }
 
 let gsSearchTimer = 0;
@@ -333,7 +412,8 @@ async function gsSet(changes) {
 
 document.addEventListener("click", async (e) => {
   const page = $("serversTab");
-  if (!page || page.hidden || !page.contains(e.target)) return;
+  const cfg = $("gsCfg");
+  if (!page || page.hidden || !(page.contains(e.target) || (cfg && cfg.contains(e.target)))) return;
   const t = (sel) => e.target.closest(sel);
   let b;
   if ((b = t("[data-copy]"))) {
@@ -352,7 +432,7 @@ document.addEventListener("click", async (e) => {
   }
   if (t("#gsNew")) return gsOpenNew();
   if ((b = t("[data-open]"))) return gsOpenServer(b.dataset.open, "console");
-  if (t("[data-back]")) { GS.view = "list"; GS.id = ""; gsDrawList(); return gsLoadList(); }
+  if (t("[data-back]")) { GS.cfg = null; gsDrawConfig(); GS.view = "list"; GS.id = ""; gsDrawList(); return gsLoadList(); }
   if ((b = t("[data-seg] button"))) {
     const key = b.parentElement.dataset.seg;
     GS.form[key] = b.dataset.v;
@@ -366,6 +446,22 @@ document.addEventListener("click", async (e) => {
     return;
   }
   if (t("#gsMake")) return gsMake(t("#gsMake"));
+  if ((b = t("[data-mod-config]"))) return gsOpenConfig(b.dataset.modConfig);
+  if ((b = t("[data-cfg-file]"))) {
+    if (GS.cfg.dirty && !gsLeaveOk()) return;
+    GS.cfg.warned = false;
+    return gsLoadConfig(b.dataset.cfgFile);
+  }
+  if (t("[data-cfg-close]") || e.target.id === "gsCfg") {
+    if (GS.cfg && GS.cfg.dirty && !gsLeaveOk()) return;
+    GS.cfg = null; return gsDrawConfig();
+  }
+  if (t("[data-cfg-save]")) {
+    const res = await gsCall("config-save", { id: GS.id, path: GS.cfg.path, text: GS.cfg.text });
+    if (!res.ok) return gsToast(res.error);
+    GS.cfg.dirty = false; GS.cfg.warned = false;
+    return gsToast(GS.srv && GS.srv.state === "running" ? "Saved. Restart the server to use it." : "Saved.");
+  }
   if (t("[data-playit-setup]")) {
     const res = await gsCall("playit-setup");
     if (!res.ok) return gsToast(res.error);
@@ -465,7 +561,7 @@ document.addEventListener("scroll", (e) => {
 
 function serversTabChanged(tab) {
   clearInterval(GS.timer);
-  if (tab !== "servers") return;
+  if (tab !== "servers") { GS.cfg = null; gsDrawConfig(); return; }
   if (GS.view === "server" && GS.id) gsLoadServer(true);
   else if (GS.view === "new") gsDrawNew();
   else { GS.view = "list"; gsDrawList(); gsLoadList(); }

@@ -1917,6 +1917,12 @@ class Handler(BaseHTTPRequestHandler):
                 result = {"mods": gs.get(sid).search_mods(data.get("query"), data.get("offset"))}
             elif action == "mod-add":
                 result = {"added": gs.get(sid).install_mod(str(data.get("project") or ""))}
+            elif action == "mod-configs":
+                result = {"files": gs.get(sid).mod_configs(str(data.get("project") or ""))}
+            elif action == "config-read":
+                result = {"text": gs.get(sid).config_read(data.get("path"))}
+            elif action == "config-save":
+                gs.get(sid).config_write(data.get("path"), data.get("text", ""))
             elif action == "mod-toggle":
                 gs.get(sid).toggle_mod(str(data.get("project") or ""), bool(data.get("on")))
                 result = {}

@@ -246,6 +246,13 @@ class Server:
         self.tunnel_note = ""
         self.mem_mb = 0
         self.backing_up = False
+        self.stats = {}  # tps, mspt, cpu, peak, worldMb, history
+        self.loaded = set()  # mod/plugin ids the server said it loaded, this run
+        self.mod_trouble = {}  # mod id -> the last warning/error line about it
+        self._cpu_last = None
+        self._ask_tps = 0  # when VaultHub last asked for the tick speed (its answer stays out of the console)
+        self._no_tps = False
+        self._loading_list = False
         self.load()
 
     # ---- notes
@@ -305,7 +312,15 @@ class Server:
         out["settings"] = dict(self.conf["settings"])
         out["allowed"] = list(self.conf["allowed"])
         out["ops"] = list(self.conf["ops"])
-        out["modList"] = list(self.conf["mods"])
+        mods = []
+        for m in self.conf["mods"]:
+            if "modId" not in m:  # (mods added before VaultHub kept this)
+                path = os.path.join(self.content_dir, m["file"] + (".disabled" if m.get("off") else ""))
+                m["modId"] = _jar_info(path, m["file"])[2] if os.path.isfile(path) else ""
+            st, why = self.mod_status(m)
+            mods.append(dict(m, status=st, why=why))
+        out["modList"] = mods
+        out["stats"] = {k: v for k, v in self.stats.items() if k != "worldAt"}
         out["backups"] = self.backups()
         out["backingUp"] = self.backing_up
         allowed = {n.lower() for n in self.conf["allowed"]}
@@ -459,6 +474,8 @@ class Server:
             args = self.command_line()
             self.state, self.error = "starting", ""
             self.players, self.empty_since, self.started, self.ready_at = {}, 0, _now(), 0
+            self.loaded, self.mod_trouble, self._cpu_last, self._no_tps = set(), {}, None, False
+            self.stats = {"history": [], "peak": 0, "worldMb": self.stats.get("worldMb")}
             self.add_log("Starting the server...", "info")
             self.proc = subprocess.Popen(args, cwd=self.folder, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                          stderr=subprocess.STDOUT, creationflags=NO_WINDOW, bufsize=1,
@@ -490,7 +507,57 @@ class Server:
     RE_WARN = re.compile(r"/(WARN|ERROR)\]")
     RE_KNOCK = re.compile(r"Disconnecting ([A-Za-z0-9_]{2,16}) \(.*\): You are not white-listed")
 
+    RE_MSPT = re.compile(r"Average time per tick: ([\d.,]+) ?ms")
+    RE_PAPER_TPS = re.compile(r"TPS from last 1m, 5m, 15m: \D*([\d.,]+)")
+    RE_TPS_NOISE = re.compile(r"(Target tick rate|The game is running|Percentiles|P50:|P95:|P99:|Sample size|tick query|"
+                              r"TPS from last|Current Memory Usage|Unknown or incomplete command|<--\[HERE\]|"
+                              r"Incorrect argument for command|Unknown command)")
+    RE_FABRIC_MOD = re.compile(r"^\s+[-|]+\s*([a-z0-9_.\-]+) \S")
+    RE_PLUGIN_ON = re.compile(r"\[([^\]]+)\] Enabling \1")
+
+    def _quiet_line(self, line):
+        """VaultHub's own "how fast is the server" question and its answer stay out of the console."""
+        if not self._ask_tps or _now() - self._ask_tps > 4:
+            return False
+        m = self.RE_MSPT.search(line)
+        if m:
+            mspt = float(m.group(1).replace(",", "."))
+            self.stats["mspt"] = round(mspt, 1)
+            self.stats["tps"] = round(min(20.0, 1000 / mspt), 1) if mspt > 0 else 20.0
+            return True
+        m = self.RE_PAPER_TPS.search(line)
+        if m:
+            self.stats["tps"] = round(min(20.0, float(m.group(1).replace(",", "."))), 1)
+            return True
+        if "Unknown or incomplete command" in line or "Unknown command" in line:
+            self._no_tps = True  # (an older Minecraft: no tick query)
+        return bool(self.RE_TPS_NOISE.search(line))
+
+    def _mod_lines(self, line):
+        """Which mods the server says it loaded (Fabric lists them; Paper says "Enabling" per plugin)."""
+        if re.search(r"Loading \d+ mods:", line):
+            self._loading_list = True
+            return
+        if self._loading_list:
+            m = self.RE_FABRIC_MOD.match(line)
+            if m and not line.startswith("["):
+                self.loaded.add(m.group(1).lower())
+                return
+            self._loading_list = False
+        m = self.RE_PLUGIN_ON.search(line)
+        if m:
+            self.loaded.add(m.group(1).lower())
+        if self.RE_WARN.search(line) or "Exception" in line:
+            low = line.lower()
+            for mod in self.conf["mods"]:
+                mid = (mod.get("modId") or "").lower()
+                if mid and len(mid) > 2 and re.search(r"(?<![a-z0-9_])" + re.escape(mid) + r"(?![a-z0-9_])", low):
+                    self.mod_trouble[mid] = self._short(line)[:300]
+
     def on_line(self, line):
+        if self._quiet_line(line):
+            return
+        self._mod_lines(line)
         kind = ""
         if self.RE_WARN.search(line):
             kind = "warn"
@@ -856,7 +923,8 @@ class Server:
                "version": ver.get("version_number", ""), "versionId": ver["id"], "file": fname, "url": f["url"],
                "sha1": (f.get("hashes") or {}).get("sha1", ""), "sha512": (f.get("hashes") or {}).get("sha512", ""),
                "size": f.get("size", 0), "client": info.get("client_side", "required"),
-               "server": info.get("server_side", "required"), "dep": _dep, "off": False, "added": _now()}
+               "server": info.get("server_side", "required"), "dep": _dep, "off": False, "added": _now(),
+               "modId": _jar_info(os.path.join(self.content_dir, fname), fname)[2]}
         with self.lock:
             self.conf["mods"].append(mod)
             self.save()
@@ -895,7 +963,7 @@ class Server:
         if left > 0:
             os.remove(path + ".part")
             raise Error("The file didn't arrive in one piece. Try again.")
-        title, client = _jar_info(path + ".part", fname)
+        title, client, mod_id = _jar_info(path + ".part", fname)
         if not title:
             os.remove(path + ".part")
             raise Error(f"{fname} doesn't look like a mod or plugin.")
@@ -905,7 +973,7 @@ class Server:
             self.conf["mods"] = [m for m in self.conf["mods"] if m["project"] != key]
             self.conf["mods"].append({"project": key, "title": title, "icon": "", "version": "", "versionId": "",
                                       "file": fname, "url": "", "sha1": file_sha1(path), "sha512": "",
-                                      "size": length, "client": client, "own": True})
+                                      "size": length, "client": client, "own": True, "modId": mod_id, "added": _now()})
             self.save()
         if self.state in ("running", "starting"):
             self.add_log(f"Added {title}. Restart the server to use it.", "info")
@@ -949,6 +1017,65 @@ class Server:
         with self.lock:
             self.conf["mods"] = [x for x in self.conf["mods"] if x["project"] != project]
             self.save()
+
+    # ---- a mod's own settings (its files in config/, or plugins/<name>/ for Paper)
+
+    CONFIG_EXT = (".json", ".json5", ".toml", ".properties", ".yml", ".yaml", ".cfg", ".conf", ".txt", ".ini")
+
+    def mod_configs(self, project):
+        m = self._mod(project)
+        key = lambda t: re.sub(r"[^a-z0-9]", "", str(t or "").lower())  # noqa: E731
+        names = {k for k in (key(m.get("modId")), key(m.get("title")), key(m.get("title", "").split(" ")[0])) if len(k) > 2}
+        out = []
+        roots = [os.path.join(self.folder, "plugins")] if self.conf.get("kind") == "paper" else [os.path.join(self.folder, "config")]
+        for root in roots:
+            if not os.path.isdir(root):
+                continue
+            for dirpath, dirs, files in os.walk(root):
+                depth = os.path.relpath(dirpath, root).count(os.sep)
+                if depth > 2:
+                    dirs[:] = []
+                    continue
+                rel_dir = os.path.relpath(dirpath, root)
+                in_named_dir = rel_dir != "." and any(n in key(rel_dir.split(os.sep)[0]) for n in names)
+                for f in files:
+                    if not f.lower().endswith(self.CONFIG_EXT):
+                        continue
+                    if in_named_dir or any(n in key(os.path.splitext(f)[0]) for n in names):
+                        path = os.path.join(dirpath, f)
+                        out.append({"path": os.path.relpath(path, self.folder).replace(os.sep, "/"), "size": os.path.getsize(path)})
+        return sorted(out, key=lambda x: (x["path"].count("/"), x["path"]))[:30]
+
+    def _config_path(self, rel):
+        rel = str(rel or "").replace("\\", "/")
+        if not rel.startswith(("config/", "plugins/")) or not rel.lower().endswith(self.CONFIG_EXT):
+            raise Error("VaultHub can only open settings files.")
+        path = os.path.realpath(os.path.join(self.folder, rel))
+        if not any(path.startswith(os.path.realpath(os.path.join(self.folder, d)) + os.sep) for d in ("config", "plugins")):
+            raise Error("VaultHub can only open settings files.")
+        return path
+
+    def config_read(self, rel):
+        path = self._config_path(rel)
+        if os.path.getsize(path) > 1_000_000:
+            raise Error("That file is too big to edit here. Use Open folder instead.")
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read()
+
+    def config_write(self, rel, text):
+        path = self._config_path(rel)
+        if not os.path.isfile(path):
+            raise Error("That file is gone.")
+        text = str(text)
+        if path.lower().endswith(".json"):
+            try:
+                json.loads(text)
+            except ValueError as e:
+                raise Error(f"That isn't valid JSON anymore (line {getattr(e, 'lineno', '?')}). Check for a missing comma or quote.") from None
+        shutil.copy2(path, path + ".vaulthub-backup")
+        with open(path + ".tmp", "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+        os.replace(path + ".tmp", path)
 
     def check_updates(self):
         """The mods that have a newer version for this server."""
@@ -1011,10 +1138,51 @@ class Server:
 
     # ---- every minute or so
 
+    def sample(self):
+        """(Every 10 s while running) how the server is doing: speed, CPU, memory, players."""
+        proc = self.proc
+        if self.state != "running" or not proc:
+            return
+        self.mem_mb = _memory_mb(proc.pid)
+        cpu, now = _cpu_seconds(proc.pid), time.time()
+        if cpu is not None:
+            if self._cpu_last:
+                used, wall = cpu - self._cpu_last[0], now - self._cpu_last[1]
+                if wall > 0:
+                    self.stats["cpu"] = max(0, min(100, round(used / wall / (os.cpu_count() or 1) * 100)))
+            self._cpu_last = (cpu, now)
+        if not self._no_tps:
+            self._ask_tps = _now()
+            try:
+                self.send("tps" if self.conf.get("kind") == "paper" else "tick query")
+            except Error:
+                pass
+        self.stats["peak"] = max(self.stats.get("peak", 0), len(self.players))
+        h = self.stats.setdefault("history", [])
+        h.append([int(_now()), len(self.players), self.stats.get("cpu"), self.mem_mb, self.stats.get("tps")])
+        del h[:-90]  # (15 minutes)
+        if not self.stats.get("worldAt") or _now() - self.stats["worldAt"] > 300:
+            self.stats["worldAt"] = _now()
+            self.stats["worldMb"] = round(sum(_dir_size(d) for d in self.world_dirs()) / 1e6)
+
+    def mod_status(self, m):
+        """running / off / next (added after it started) / missing (didn't load) / trouble / unknown"""
+        if m.get("off"):
+            return "off", ""
+        mid = (m.get("modId") or "").lower()
+        if self.state not in ("running", "starting"):
+            return "", ""
+        if self.started and float(m.get("added") or 0) > self.started:
+            return "next", ""
+        if mid and mid in self.mod_trouble:
+            return "trouble", self.mod_trouble[mid]
+        if self.state == "running" and mid and self.loaded:
+            return ("running", "") if mid in self.loaded else ("missing", "")
+        return ("running", "") if self.state == "running" else ("", "")
+
     def tick(self):
         s = self.conf["settings"]
         if self.state == "running":
-            self.mem_mb = _memory_mb(self.proc.pid) if self.proc else 0
             if s.get("autoStop") and not self.players and self.empty_since and _now() - self.empty_since > EMPTY_STOP:
                 self.stop(why="Nobody played for 30 minutes, so the server is stopping to save power.")
                 return
@@ -1028,28 +1196,69 @@ class Server:
 
 
 def _jar_info(path, fname):
-    """A dropped .jar's name, and whether friends need it too: (title, "required"/"unsupported"), or ("", "")
-    if it isn't a mod or plugin at all."""
+    """A .jar's name, whether friends need it too, and the id the server knows it by:
+    (title, "required"/"unsupported", id), or ("", "", "") if it isn't a mod or plugin at all."""
     stem = re.sub(r"[-_ ]?(mc)?\d[\w.+-]*$", "", fname[:-4]) or fname[:-4]
     try:
         with zipfile.ZipFile(path) as z:
             names = set(z.namelist())
             if "fabric.mod.json" in names:
                 info = json.loads(z.read("fabric.mod.json").decode("utf-8", "replace"), strict=False)
-                return info.get("name") or stem, "unsupported" if info.get("environment") == "server" else "required"
+                return (info.get("name") or stem, "unsupported" if info.get("environment") == "server" else "required",
+                        str(info.get("id") or ""))
             if "quilt.mod.json" in names:
-                return stem, "required"
-            if "META-INF/mods.toml" in names or "META-INF/neoforge.mods.toml" in names:
-                text = z.read("META-INF/mods.toml" if "META-INF/mods.toml" in names else "META-INF/neoforge.mods.toml").decode("utf-8", "replace")
-                m = re.search(r'displayName\s*=\s*"([^"]+)"', text)
-                return (m.group(1) if m else stem), "required"
+                info = json.loads(z.read("quilt.mod.json").decode("utf-8", "replace"), strict=False)
+                return stem, "required", str((info.get("quilt_loader") or {}).get("id") or "")
+            for toml in ("META-INF/mods.toml", "META-INF/neoforge.mods.toml"):
+                if toml in names:
+                    text = z.read(toml).decode("utf-8", "replace")
+                    m = re.search(r'displayName\s*=\s*"([^"]+)"', text)
+                    i = re.search(r'modId\s*=\s*"([^"]+)"', text)
+                    return (m.group(1) if m else stem), "required", (i.group(1) if i else "")
             for meta in ("plugin.yml", "paper-plugin.yml"):
                 if meta in names:
                     m = re.search(r"^name:\s*['\"]?([^'\"\n]+)", z.read(meta).decode("utf-8", "replace"), re.M)
-                    return (m.group(1).strip() if m else stem), "unsupported"
-            return stem, "required"  # (an older kind of mod: let it in)
+                    name = m.group(1).strip() if m else stem
+                    return name, "unsupported", name
+            return stem, "required", ""  # (an older kind of mod: let it in)
     except (zipfile.BadZipFile, OSError, ValueError, KeyError):
-        return "", ""
+        return "", "", ""
+
+
+def _dir_size(path):
+    total = 0
+    for root, _dirs, files in os.walk(path):
+        for f in files:
+            try:
+                total += os.path.getsize(os.path.join(root, f))
+            except OSError:
+                pass
+    return total
+
+
+def _cpu_seconds(pid):
+    """How much CPU time a process has used so far (seconds), or None."""
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+        k32 = ctypes.windll.kernel32
+        h = k32.OpenProcess(0x1000, False, int(pid))  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return None
+        try:
+            c, e, kt, ut = (wintypes.FILETIME() for _ in range(4))
+            if not k32.GetProcessTimes(h, ctypes.byref(c), ctypes.byref(e), ctypes.byref(kt), ctypes.byref(ut)):
+                return None
+            ft = lambda f: (f.dwHighDateTime << 32 | f.dwLowDateTime) / 1e7  # noqa: E731
+            return ft(kt) + ft(ut)
+        finally:
+            k32.CloseHandle(h)
+    try:
+        with open(f"/proc/{pid}/stat") as f:
+            parts = f.read().rsplit(")", 1)[1].split()
+        return (int(parts[11]) + int(parts[12])) / os.sysconf("SC_CLK_TCK")
+    except (OSError, ValueError, IndexError):
+        return None
 
 
 def _memory_mb(pid):
@@ -1387,14 +1596,19 @@ class Servers:
             self.servers[s.id] = s
 
     def _tick_loop(self):
+        n = 0
         while True:
-            time.sleep(30)
+            time.sleep(10)
+            n += 1
             for s in list(self.servers.values()):
                 try:
-                    s.tick()
+                    s.sample()
+                    if n % 3 == 0:
+                        s.tick()
                 except Exception:  # noqa: BLE001 (one server's trouble shouldn't stop the others)
                     pass
-            PLAYIT.keep_alive()
+            if n % 3 == 0:
+                PLAYIT.keep_alive()
 
     def ensure_ticker(self):
         if not self.ticker:
