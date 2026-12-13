@@ -1188,6 +1188,10 @@ class Playit:
                         f.write(f'secret_key = "{key}"\n')
                     os.replace(self.secret_path + ".tmp", self.secret_path)
                     self.note = ""
+                    try:
+                        self.ensure_running()  # (playit.gg's page waits for the program to say hello)
+                    except Exception as e:  # noqa: BLE001
+                        self.note = f"Couldn't start playit's program: {e}"
                     if self.on_ready:
                         self.on_ready()
                     return
@@ -1251,38 +1255,88 @@ class Playit:
 
     # ---- one address per server
 
-    def address_for(self, server):
-        port = int(server.conf.get("port", 25565))
-        data = self.call("/v1/agents/rundata", {})
-        agent_id = data["agent_id"]
-        tid = server.conf.get("playitTunnel")
-        known = {t.get("id") for t in data.get("tunnels", []) + data.get("pending", [])}
-        if not tid or tid not in known:
-            name = re.sub(r"[^a-z0-9-]", "", f"vaulthub-{server.conf.get('name', '')}".lower().replace(" ", "-"))[:30] or "vaulthub"
-            tid = self.call("/v1/tunnels/create", {
+    def _rundata(self):
+        """This PC's addresses on playit.gg: (agent id, [{id, address, port, disabled}])."""
+        try:
+            d = self.call("/v1/agents/rundata", {})
+            out = []
+            for t in d.get("tunnels", []):
+                fields = {f.get("name"): f.get("value") for f in ((t.get("agent_config") or {}).get("fields") or [])}
+                out.append({"id": t.get("id"), "address": t.get("display_address") or "", "type": t.get("tunnel_type"),
+                            "port": str(fields.get("local_port") or ""), "disabled": t.get("disabled_reason")})
+            out += [{"id": t.get("id"), "address": "", "type": t.get("tunnel_type"), "port": "", "disabled": None} for t in d.get("pending", [])]
+            return d["agent_id"], out
+        except (Error, KeyError) as e:
+            first = e
+        try:  # (the older way playit's own program used to ask)
+            d = self.call("/agents/rundata", {})
+        except Error:
+            raise first from None
+        out = []
+        for t in d.get("tunnels", []):
+            addr = t.get("custom_domain") or t.get("assigned_domain") or ""
+            if addr and t.get("tunnel_type") != "minecraft-java":
+                addr += f":{(t.get('port') or {}).get('from', '')}"
+            out.append({"id": t.get("id"), "address": addr, "type": t.get("tunnel_type"), "port": str(t.get("local_port") or ""),
+                        "disabled": t.get("disabled")})
+        out += [{"id": t.get("id"), "address": "", "type": None, "port": "", "disabled": None} for t in d.get("pending", [])]
+        return d["agent_id"], out
+
+    def _create(self, agent_id, name, port):
+        try:
+            return self.call("/v1/tunnels/create", {
                 "name": name,
                 "ports": {"type": "tunnel-type", "details": "minecraft-java"},
                 "origin": {"type": "agent", "data": {"agent_id": agent_id, "config": {"fields": [
                     {"name": "local_ip", "value": "127.0.0.1"}, {"name": "local_port", "value": str(port)}]}}},
                 "enabled": True, "alloc": None, "firewall_id": None,
             })["id"]
-            server.conf["playitTunnel"] = tid
-            server.save()
+        except Error as e:
+            first = e
+        try:  # (the older way)
+            return self.call("/tunnels/create", {
+                "name": name, "tunnel_type": "minecraft-java", "port_type": "tcp", "port_count": 1,
+                "origin": {"type": "agent", "data": {"agent_id": agent_id, "local_ip": "127.0.0.1", "local_port": port}},
+                "enabled": True, "alloc": None, "firewall_id": None, "proxy_protocol": None,
+            })["id"]
+        except Error as e:
+            raise Error(f"{first} / {e}") from None
+
+    def address_for(self, server):
+        port = int(server.conf.get("port", 25565))
         with self.lock:
             self.users.add(server.id)
         self.ensure_running()
+        agent_id, tunnels = self._rundata()
+        tid = server.conf.get("playitTunnel")
+        if not tid or tid not in {t["id"] for t in tunnels}:
+            # One you made yourself on playit.gg (Minecraft Java, this server's port) counts too.
+            mine = next((t for t in tunnels if t["type"] == "minecraft-java" and t["port"] == str(port)), None)
+            if mine:
+                tid = mine["id"]
+            else:
+                name = re.sub(r"[^a-z0-9-]", "", f"vaulthub-{server.conf.get('name', '')}".lower().replace(" ", "-"))[:30] or "vaulthub"
+                try:
+                    tid = self._create(agent_id, name, port)
+                except Error as e:
+                    server.add_log(f"playit.gg: {e}", "warn")
+                    raise Error(f"VaultHub couldn't make the address by itself. On playit.gg, open your agent, press Add Tunnel, "
+                                f"pick Minecraft Java and local port {port}, then press Try again here.") from None
+            server.conf["playitTunnel"] = tid
+            server.save()
         give_up = time.time() + 90
         while time.time() < give_up:
-            for t in data.get("tunnels", []):
-                if t.get("id") == tid:
-                    if t.get("disabled_reason"):
-                        raise Error(PLAYIT_ERRORS.get(t["disabled_reason"], f"playit.gg turned this address off ({t['disabled_reason']})."))
-                    if t.get("display_address"):
-                        return t["display_address"]
+            for t in tunnels:
+                if t["id"] == tid:
+                    if t["disabled"]:
+                        why = t["disabled"] if isinstance(t["disabled"], str) else json.dumps(t["disabled"])
+                        raise Error(PLAYIT_ERRORS.get(why, f"playit.gg turned this address off ({why})."))
+                    if t["address"]:
+                        return t["address"]
             if server.state != "running":
                 return ""
             time.sleep(3)
-            data = self.call("/v1/agents/rundata", {})
+            agent_id, tunnels = self._rundata()
         raise Error("playit.gg is still making the address. Press Try again in a minute.")
 
     def done_with(self, server):
