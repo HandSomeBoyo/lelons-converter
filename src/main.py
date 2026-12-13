@@ -1872,6 +1872,10 @@ class Handler(BaseHTTPRequestHandler):
                 result = {"servers": gs.list(), "lan": gameservers.lan_ip()}
             elif action == "versions":
                 result = {"versions": gameservers.versions_for(data.get("kind"))}
+            elif action == "oracle":  # the free Oracle server: VaultHub's key to paste there, and the one connected
+                result = {"key": gameservers.oracle_key(), "host": gameservers.oracle_host()}
+            elif action == "oracle-connect":
+                result = {"host": gameservers.oracle_connect(data.get("ip"), data.get("user"))}
             elif action == "create":
                 result = {"server": gs.create(data)}
             elif action == "get":

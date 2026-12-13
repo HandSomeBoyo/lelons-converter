@@ -311,6 +311,7 @@ class Server:
             "uptime": int(_now() - self.ready_at) if self.state == "running" and self.ready_at else 0,
             "mods": len([m for m in c["mods"] if not m.get("off")]), "made": c.get("made", 0),
             "lastBackup": c.get("lastBackup", 0), "memMb": self.mem_mb, "memoryGb": c["settings"]["memoryGb"],
+            "where": c.get("where", "pc"),
         }
 
     def detail(self, since=0):
@@ -403,7 +404,8 @@ class Server:
 
     # ---- server.properties
 
-    def write_properties(self):
+    def properties_text(self, existing=""):
+        """server.properties with VaultHub's settings put in (keeping every other line as it was)."""
         s = self.conf["settings"]
         wanted = {
             "gamemode": s["gamemode"], "difficulty": s["difficulty"], "white-list": str(bool(s["whitelist"])).lower(),
@@ -412,22 +414,26 @@ class Server:
             "motd": (s.get("motd") or self.conf.get("name", "A VaultHub server"))[:59],
             "online-mode": "true",
         }
-        path = os.path.join(self.folder, "server.properties")
         lines, seen = [], set()
+        for line in (existing or "").splitlines():
+            key = line.split("=", 1)[0].strip()
+            if not line.startswith("#") and key in wanted:
+                lines.append(f"{key}={wanted[key]}")
+                seen.add(key)
+            else:
+                lines.append(line)
+        lines += [f"{k}={v}" for k, v in wanted.items() if k not in seen]
+        return "\n".join(lines) + "\n"
+
+    def write_properties(self):
+        path = os.path.join(self.folder, "server.properties")
         try:
             with open(path, encoding="utf-8") as f:
-                for line in f.read().splitlines():
-                    key = line.split("=", 1)[0].strip()
-                    if not line.startswith("#") and key in wanted:
-                        lines.append(f"{key}={wanted[key]}")
-                        seen.add(key)
-                    else:
-                        lines.append(line)
+                existing = f.read()
         except OSError:
-            pass
-        lines += [f"{k}={v}" for k, v in wanted.items() if k not in seen]
+            existing = ""
         with open(path, "w", encoding="utf-8") as f:
-            f.write("\n".join(lines) + "\n")
+            f.write(self.properties_text(existing))
 
     # ---- start and stop
 
@@ -880,8 +886,7 @@ class Server:
         if not f:
             raise Error("That mod has no file to download.")
         fname = re.sub(r'[\\/:*?"<>|]', "_", f["filename"])
-        os.makedirs(self.content_dir, exist_ok=True)
-        download(f["url"], os.path.join(self.content_dir, fname), limit=500_000_000)
+        self.fetch_mod(f["url"], fname)
         mod = {"project": project, "title": info.get("title", fname), "icon": info.get("icon_url") or "",
                "version": ver.get("version_number", ""), "versionId": ver["id"], "file": fname, "url": f["url"],
                "sha1": (f.get("hashes") or {}).get("sha1", ""), "sha512": (f.get("hashes") or {}).get("sha512", ""),
@@ -899,32 +904,41 @@ class Server:
                     pass
         return added
 
+    def fetch_mod(self, url, fname):
+        os.makedirs(self.content_dir, exist_ok=True)
+        download(url, os.path.join(self.content_dir, fname), limit=500_000_000)
+
     def _mod(self, project):
         m = next((m for m in self.conf["mods"] if m["project"] == project), None)
         if not m:
             raise Error("That mod isn't on this server.")
         return m
 
+    def content_move(self, src, dst):
+        src, dst = os.path.join(self.content_dir, src), os.path.join(self.content_dir, dst)
+        if os.path.isfile(src):
+            os.replace(src, dst)
+
+    def content_remove(self, name):
+        try:
+            os.remove(os.path.join(self.content_dir, name))
+        except OSError:
+            pass
+
     def toggle_mod(self, project, on):
         m = self._mod(project)
-        path = os.path.join(self.content_dir, m["file"])
         if on and m.get("off"):
-            if os.path.isfile(path + ".disabled"):
-                os.replace(path + ".disabled", path)
+            self.content_move(m["file"] + ".disabled", m["file"])
             m["off"] = False
         elif not on and not m.get("off"):
-            if os.path.isfile(path):
-                os.replace(path, path + ".disabled")
+            self.content_move(m["file"], m["file"] + ".disabled")
             m["off"] = True
         self.save()
 
     def remove_mod(self, project):
         m = self._mod(project)
         for p in (m["file"], m["file"] + ".disabled"):
-            try:
-                os.remove(os.path.join(self.content_dir, p))
-            except OSError:
-                pass
+            self.content_remove(p)
         with self.lock:
             self.conf["mods"] = [x for x in self.conf["mods"] if x["project"] != project]
             self.save()
@@ -1016,7 +1030,556 @@ def _memory_mb(pid):
         return 0
 
 
+# ---------------------------------------------------------------- a free server on Oracle Cloud
+
+ORACLE_FILE = os.path.join(ROOT, "_oracle.json")
+ORACLE_KEY = os.path.join(ROOT, "_oracle_key")
+BORE_LINUX = "https://github.com/ekzhang/bore/releases/download/v0.6.0/bore-v0.6.0-{arch}-unknown-linux-musl.tar.gz"
+ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+
+
+def _ssh_tool(name):
+    if os.name == "nt":
+        path = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "OpenSSH", name + ".exe")
+        if os.path.isfile(path):
+            return path
+    found = shutil.which(name)
+    if not found:
+        raise Error("Windows' SSH tool is missing. Turn on \"OpenSSH Client\" in Settings > System > Optional features.")
+    return found
+
+
+def oracle_key():
+    """VaultHub's own key for the Oracle server (made once). Returns the public half, to paste into Oracle."""
+    if not os.path.isfile(ORACLE_KEY):
+        os.makedirs(ROOT, exist_ok=True)
+        r = subprocess.run([_ssh_tool("ssh-keygen"), "-t", "ed25519", "-N", "", "-C", "vaulthub", "-f", ORACLE_KEY],
+                           capture_output=True, text=True, creationflags=NO_WINDOW)
+        if r.returncode != 0:
+            raise Error("Couldn't make a key for the server.")
+        if os.name == "nt":  # (Windows' ssh only uses a key that just you can read)
+            user = os.environ.get("USERNAME", "")
+            subprocess.run(["icacls", ORACLE_KEY, "/inheritance:r", "/grant:r", f"{user}:F"], capture_output=True,
+                           creationflags=NO_WINDOW)
+    with open(ORACLE_KEY + ".pub", encoding="utf-8") as f:
+        return f.read().strip()
+
+
+def oracle_host():
+    try:
+        with open(ORACLE_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+class Remote:
+    """Commands on the Oracle server, over SSH (Windows' own ssh.exe)."""
+
+    def __init__(self, host):
+        self.ip, self.user = host.get("ip", ""), host.get("user", "ubuntu")
+        self.port = int(host.get("port") or 22)
+
+    def args(self, *extra):
+        known = os.path.join(ROOT, "_known_hosts")
+        return [_ssh_tool("ssh"), "-i", ORACLE_KEY, "-p", str(self.port), "-o", "BatchMode=yes",
+                "-o", "StrictHostKeyChecking=accept-new", "-o", f"UserKnownHostsFile={known}",
+                "-o", "ConnectTimeout=12", "-o", "ServerAliveInterval=20", "-o", "LogLevel=ERROR",
+                *extra, f"{self.user}@{self.ip}"]
+
+    def run(self, cmd, data=None, timeout=60, check=True):
+        try:
+            r = subprocess.run(self.args() + [cmd], input=data, capture_output=True, text=True, encoding="utf-8",
+                               errors="replace", timeout=timeout, creationflags=NO_WINDOW)
+        except subprocess.TimeoutExpired as e:
+            raise Error("The free server took too long to answer.") from e
+        if r.returncode == 255:
+            raise Error("Couldn't reach your free server. Is it running in Oracle? " + (r.stderr.strip().splitlines() or [""])[-1][:160])
+        if check and r.returncode != 0:
+            raise Error((r.stderr or r.stdout).strip()[-300:] or "A command on the free server failed.")
+        return r.stdout
+
+    def stream(self, cmd):
+        return subprocess.Popen(self.args() + [cmd], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                text=True, encoding="utf-8", errors="replace", creationflags=NO_WINDOW)
+
+
+def oracle_connect(ip, user="ubuntu"):
+    """Check VaultHub can get in to the Oracle server, then remember it."""
+    ip = str(ip or "").strip()
+    user = str(user or "ubuntu").strip() or "ubuntu"
+    port = 22
+    m = re.fullmatch(r"(.+):(\d+)", ip)
+    if m and "." in m.group(1):
+        ip, port = m.group(1), int(m.group(2))
+    if not re.fullmatch(r"[A-Za-z0-9.\-]{3,253}", ip):
+        raise Error("Paste the server's Public IP address (it looks like 140.238.12.34).")
+    if not re.fullmatch(r"[a-z_][a-z0-9_\-]{0,31}", user):
+        raise Error("That user name doesn't look right. On Ubuntu it's \"ubuntu\".")
+    oracle_key()
+    r = Remote({"ip": ip, "user": user, "port": port})
+    out = r.run("uname -m; nproc; free -m | awk '/Mem:/{print $2}'; command -v tmux >/dev/null && echo tmux-ok", timeout=40)
+    lines = out.split()
+    if "tmux-ok" not in lines:
+        r.run("sudo -n apt-get update -qq && sudo -n DEBIAN_FRONTEND=noninteractive apt-get install -y -qq tmux curl", timeout=600)
+    info = {"ip": ip, "user": user, "port": port, "arch": lines[0] if lines else "", "cores": lines[1] if len(lines) > 1 else "",
+            "memMb": int(lines[2]) if len(lines) > 2 and lines[2].isdigit() else 0, "connected": _now()}
+    with open(ORACLE_FILE, "w", encoding="utf-8") as f:
+        json.dump(info, f)
+    return info
+
+
+def _q(text):
+    return "'" + str(text).replace("'", "'\"'\"'") + "'"
+
+
+class OracleServer(Server):
+    """A server that runs on the free Oracle machine. It keeps running when this PC is off: VaultHub only
+    steers it (in a tmux session there, over SSH) and shows what it says."""
+
+    def __init__(self, folder):
+        super().__init__(folder)
+        self.follower = None
+        self.attached = False
+
+    @property
+    def remote(self):
+        host = oracle_host()
+        if not host.get("ip"):
+            raise Error("Connect your free Oracle server first.")
+        return Remote(host)
+
+    @property
+    def rdir(self):
+        return f"vaulthub/{self.id}"
+
+    @property
+    def session(self):
+        return f"vh-{self.id}"
+
+    @property
+    def rcontent(self):
+        return f"{self.rdir}/{'plugins' if self.conf.get('kind') == 'paper' else 'mods'}"
+
+    def summary(self):
+        out = super().summary()
+        host = oracle_host()
+        out["lan"] = ""
+        out["host"] = host.get("ip", "")
+        return out
+
+    # ---- setting it up
+
+    def install(self):
+        kind, mc = self.conf["kind"], self.conf["mc"]
+        try:
+            self.state, self.error = "setup", ""
+            self._step("Connecting to your free server", 3)
+            r = self.remote
+            major = java_major(mc)
+            self.conf["java"] = major
+            if kind == "vanilla":
+                url = (_mc_info(mc).get("downloads") or {}).get("server", {}).get("url")
+            elif kind == "fabric":
+                loader = next(x["version"] for x in get_json(f"{FABRIC}/versions/loader") if x.get("stable"))
+                inst = next(x["version"] for x in get_json(f"{FABRIC}/versions/installer") if x.get("stable"))
+                url = f"{FABRIC}/versions/loader/{mc}/{loader}/{inst}/server/jar"
+                self.conf["loaderVersion"] = loader
+            elif kind == "paper":
+                builds = get_json(f"{PAPER}/versions/{mc}/builds")
+                build = next((b for b in builds if b.get("channel") == "STABLE"), builds[0] if builds else None)
+                url = build and ((build.get("downloads") or {}).get("server:default") or {}).get("url")
+                self.conf["loaderVersion"] = str((build or {}).get("id", ""))
+            else:
+                promos = get_json(FORGE_PROMOS).get("promos", {})
+                fv = promos.get(f"{mc}-recommended") or promos.get(f"{mc}-latest")
+                if not fv:
+                    raise Error(f"Forge has no version for {mc}.")
+                url = f"{FORGE_MAVEN}/{mc}-{fv}/forge-{mc}-{fv}-installer.jar"
+                self.conf["loaderVersion"] = fv
+            if not url:
+                raise Error(f"There's no server download for {mc}.")
+            script = REMOTE_SETUP.format(dir=self.rdir, major=major, url=_q(url), ua=_q(UA), forge="1" if kind == "forge" else "",
+                                         java=_q(JAVA), bore=_q(BORE_LINUX), content="plugins" if kind == "paper" else "mods" if kind != "vanilla" else "")
+            proc = subprocess.Popen(r.args() + ["bash -s"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    text=True, encoding="utf-8", errors="replace", creationflags=NO_WINDOW)
+            proc.stdin.write(script)
+            proc.stdin.close()
+            last = []
+            for line in proc.stdout:
+                line = line.rstrip()
+                m = re.match(r"@@step (\d+) (.*)", line)
+                if m:
+                    self._step(m.group(2), int(m.group(1)))
+                elif line:
+                    last = (last + [line])[-12:]
+            if proc.wait() != 0:
+                for line in last:
+                    self.add_log(line, "warn")
+                raise Error("Setting up on the free server didn't finish. See the console for what it said.")
+            self.write_properties()
+            self.conf["installed"] = True
+            self.save()
+            self.state = "stopped"
+            self._step("", 0)
+            self.add_log("Server is set up on your free Oracle server. Press Start to play.", "ok")
+        except Error as e:
+            self.state, self.error = "error", str(e)
+            self.add_log(str(e), "warn")
+        except Exception as e:  # noqa: BLE001
+            self.state, self.error = "error", "Setting up the server didn't work. Try again."
+            self.add_log(f"Setup failed: {e}", "warn")
+
+    # ---- files there
+
+    def write_properties(self):
+        r = self.remote
+        existing = r.run(f"cat {self.rdir}/server.properties 2>/dev/null || true")
+        r.run(f"cat > {self.rdir}/server.properties", data=self.properties_text(existing))
+
+    def fetch_mod(self, url, fname):
+        self.remote.run(f"mkdir -p {self.rcontent} && curl -fsSL -A {_q(UA)} -o {self.rcontent}/{_q(fname)} {_q(url)}", timeout=300)
+
+    def content_move(self, src, dst):
+        self.remote.run(f"cd {self.rcontent} && [ -f {_q(src)} ] && mv -f {_q(src)} {_q(dst)} || true")
+
+    def content_remove(self, name):
+        self.remote.run(f"rm -f {self.rcontent}/{_q(name)}")
+
+    def world_dirs(self):
+        out = self.remote.run(f"cd {self.rdir} && L=$(grep -s '^level-name=' server.properties | cut -d= -f2); L=${{L:-world}}; "
+                              "for d in \"$L\" \"${L}_nether\" \"${L}_the_end\"; do [ -d \"$d\" ] && echo \"$d\"; done; true")
+        return [x for x in out.splitlines() if x.strip()]
+
+    def backups(self):
+        try:
+            out = self.remote.run(f"cd {self.rdir}/_backups 2>/dev/null && stat -c '%n|%s|%Y' *.tar.gz 2>/dev/null; true", timeout=20)
+        except Error:
+            return []
+        rows = []
+        for line in out.splitlines():
+            parts = line.rsplit("|", 2)
+            if len(parts) == 3 and parts[1].isdigit():
+                rows.append({"file": parts[0], "size": int(parts[1]), "at": float(parts[2])})
+        return sorted(rows, key=lambda b: b["file"], reverse=True)
+
+    def backup(self, why="manual"):
+        worlds = self.world_dirs()
+        if not worlds:
+            raise Error("There's no world to back up yet. Start the server once first.")
+        with self.lock:
+            if self.backing_up:
+                raise Error("A backup is already being made.")
+            self.backing_up = True
+        running = self.state == "running"
+        try:
+            if running:
+                self.send("save-off")
+                self.send("save-all flush")
+                time.sleep(3)
+            name = time.strftime("%Y-%m-%d %H-%M-%S") + ".tar.gz"
+            keep = int(self.conf["settings"].get("keepBackups") or 10)
+            self.remote.run(f"cd {self.rdir} && mkdir -p _backups && tar czf {_q('_backups/' + name + '.part')} --exclude=session.lock "
+                            + " ".join(_q(w) for w in worlds) + f" && mv {_q('_backups/' + name + '.part')} {_q('_backups/' + name)}"
+                            + f" && ls -1t _backups/*.tar.gz | tail -n +{keep + 1} | xargs -r rm -f", timeout=900)
+            self.conf["lastBackup"] = _now()
+            self.save()
+            self.add_log("Backed up the world (kept on the free server).", "ok")
+            return name
+        finally:
+            if running:
+                try:
+                    self.send("save-on")
+                except Error:
+                    pass
+            self.backing_up = False
+
+    def restore(self, fname):
+        if self.state not in ("stopped", "error"):
+            raise Error("Stop the server before you go back to a backup.")
+        name = os.path.basename(str(fname or ""))
+        if not name.endswith(".tar.gz"):
+            raise Error("That backup is gone.")
+        if self.world_dirs():
+            self.backup("before-restore")
+        worlds = " ".join(_q(w) for w in self.world_dirs())
+        self.remote.run(f"cd {self.rdir} && [ -f {_q('_backups/' + name)} ] && rm -rf {worlds or 'world'} && tar xzf {_q('_backups/' + name)}", timeout=900)
+        self.add_log(f"Went back to the backup from {name[:-7]}.", "ok")
+
+    def delete_backup(self, fname):
+        name = os.path.basename(str(fname or ""))
+        if name.endswith(".tar.gz"):
+            self.remote.run(f"rm -f {self.rdir}/_backups/{_q(name)}")
+
+    def sync_players(self):
+        r = self.remote
+        try:
+            raw = r.run(f"cd {self.rdir}; echo '@@W'; cat whitelist.json 2>/dev/null; echo; echo '@@O'; cat ops.json 2>/dev/null; true")
+        except Error:
+            return
+        part = {"W": "", "O": ""}
+        cur = None
+        for line in raw.splitlines():
+            if line in ("@@W", "@@O"):
+                cur = line[2]
+            elif cur:
+                part[cur] += line
+        def names(text):
+            try:
+                return {p.get("name", "").lower() for p in json.loads(text or "[]")}
+            except ValueError:
+                return set()
+        have_w, have_o = names(part["W"]), names(part["O"])
+        want_w = {n.lower(): n for n in self.conf["allowed"]}
+        want_o = {n.lower(): n for n in self.conf["ops"]}
+        cmds = [f"whitelist add {n}" for low, n in want_w.items() if low not in have_w]
+        cmds += [f"whitelist remove {low}" for low in have_w - set(want_w)]
+        cmds += [f"op {n}" for low, n in want_o.items() if low not in have_o]
+        cmds += [f"deop {low}" for low in have_o - set(want_o)]
+        cmds += ["whitelist on" if self.conf["settings"]["whitelist"] else "whitelist off", "whitelist reload"]
+        for c in cmds:
+            try:
+                self.send(c)
+            except Error:
+                pass
+
+    # ---- running it there
+
+    def command_line(self):
+        mem = max(1, min(32, int(self.conf["settings"]["memoryGb"])))
+        java = f"$HOME/vaulthub/_tools/java-{self.conf.get('java') or 21}/bin/java"
+        args = [java, f"-Xmx{mem}G", f"-Xms{min(mem, 1)}G", f"-Dvaulthub={self.id}"]
+        if self.conf["kind"] == "forge":
+            fv = self.conf.get("loaderVersion", "")
+            return args + [f"@libraries/net/minecraftforge/forge/{self.conf['mc']}-{fv}/unix_args.txt", "nogui"]
+        return args + ["-jar", "server.jar", "nogui"]
+
+    def start(self, taken_ports=()):
+        with self.lock:
+            if self.state in ("starting", "running", "stopping", "setup"):
+                return
+            if not self.conf.get("installed"):
+                raise Error("This server isn't set up yet.")
+            if not self.conf.get("eula"):
+                raise Error("Agree to Minecraft's EULA first.")
+            self.state, self.error = "starting", ""
+        try:
+            r = self.remote
+            self.write_properties()
+            run = " ".join(self.command_line())
+            inner = f"cd ~/{self.rdir} && {{ {run}; echo \"@@VH-EXIT $?\"; }} 2>&1 | tee -a console.log"
+            r.run(f"cd {self.rdir} && printf 'eula=true\\n' > eula.txt && : > console.log && "
+                  f"tmux kill-session -t {self.session} 2>/dev/null; "
+                  f"tmux new-session -d -s {self.session} {_q('bash -c ' + _q(inner))}")
+        except Error:
+            self.state = "stopped"
+            raise
+        self.players, self.empty_since, self.started, self.ready_at = {}, 0, _now(), 0
+        self.add_log("Starting the server on your free Oracle server...", "info")
+        self.follow()
+
+    def follow(self, replay=False):
+        """Read the server's console (from the free server) as it comes."""
+        if self.follower and self.follower.poll() is None:
+            return
+        try:
+            proc = self.remote.stream(f"tail -n +1 -F {self.rdir}/console.log 2>/dev/null")
+        except Error:
+            return
+        self.follower = proc
+        threading.Thread(target=self._follow_read, args=(proc, replay), daemon=True).start()
+
+    def _follow_read(self, proc, replay):
+        quiet_until = _now() + 3 if replay else 0
+        for raw in proc.stdout:
+            line = ANSI.sub("", raw.rstrip("\r\n"))
+            if not line:
+                continue
+            if line.startswith("@@VH-EXIT"):
+                code = line.split()[-1]
+                with self.lock:
+                    stopping = self.state == "stopping"
+                    self.state = "stopped" if stopping or code == "0" else "error"
+                    if self.state == "error":
+                        self.error = "The server stopped by itself. See the console for why."
+                    self.players, self.ready_at, self.mem_mb = {}, 0, 0
+                self.add_log("Server stopped." if self.state == "stopped" else self.error, "info" if self.state == "stopped" else "warn")
+                self.stop_tunnel()
+                break
+            if replay and _now() < quiet_until and self.state == "running":
+                self.add_log(self._short(line), "")  # (old lines, after VaultHub opened again)
+                continue
+            self.on_line(line)
+        try:
+            proc.kill()
+        except OSError:
+            pass
+        if self.follower is proc:
+            self.follower = None
+            if self.state in ("starting", "running", "stopping"):
+                time.sleep(5)  # the connection dropped: the server itself keeps going there
+                self.attach()
+
+    def attach(self):
+        """After VaultHub opens (or the connection drops): is the server running there? Then follow it."""
+        try:
+            out = self.remote.run(f"tmux has-session -t {self.session} 2>/dev/null && echo up; "
+                                  f"tmux has-session -t {self.session}-bore 2>/dev/null && grep -ao 'listening at [^ ]*' {self.rdir}/bore.log | tail -1; true",
+                                  timeout=30)
+        except Error as e:
+            self.tunnel_note = str(e)
+            return
+        if "up" not in out.split("\n")[0]:
+            if self.state in ("starting", "running", "stopping"):
+                self.state = "stopped"
+            return
+        if self.state not in ("running", "starting"):
+            self.state, self.ready_at = "running", self.ready_at or _now()
+        m = re.search(r"listening at (\S+)", ANSI.sub("", out))
+        if m:
+            self.address = m.group(1)
+        self.follow(replay=True)
+        try:
+            self.send("list")
+        except Error:
+            pass
+
+    RE_LIST = re.compile(r"There are \d+ of a max(?: of)? \d+ players online:\s*(.*)$")
+
+    def on_line(self, line):
+        m = self.RE_LIST.search(line)
+        if m:
+            names = [n.strip() for n in m.group(1).split(",") if n.strip()]
+            self.players = {n: self.players.get(n, _now()) for n in names}
+        super().on_line(line)
+
+    def send(self, text):
+        text = str(text or "").strip().lstrip("/")
+        if not text:
+            return
+        if self.state not in ("running", "starting", "stopping"):
+            raise Error("The server isn't running.")
+        self.remote.run(f"tmux send-keys -t {self.session} -l -- {_q(text)} && tmux send-keys -t {self.session} Enter")
+
+    def stop(self, wait=False, why=""):
+        if self.state not in ("running", "starting"):
+            return
+        self.add_log(why or "Stopping the server (saving the world first)...", "info")
+        try:
+            self.send("stop")
+        except Error as e:
+            self.add_log(str(e), "warn")
+            return
+        self.state = "stopping"
+        self.stop_tunnel()
+
+    def kill(self):
+        self.remote.run(f"tmux kill-session -t {self.session} 2>/dev/null; tmux kill-session -t {self.session}-bore 2>/dev/null; true")
+
+    def _on_ready(self):
+        self.sync_players()
+        self.add_log("Ready! It keeps running even when your PC is off.", "ok")
+        if self.conf["settings"].get("share"):
+            self.start_tunnel()
+
+    def start_tunnel(self):
+        want = int(self.conf.get("borePort") or 0)
+        r = self.remote
+        port = self.conf.get("port", 25565)
+        for attempt in (want, 0) if want else (0,):
+            try:
+                out = r.run(f"cd {self.rdir} && tmux kill-session -t {self.session}-bore 2>/dev/null; : > bore.log; "
+                            f"tmux new-session -d -s {self.session}-bore {_q(f'$HOME/vaulthub/_tools/bore local {port} --to {BORE_HOST} --port {attempt} 2>&1 | tee bore.log')}; "
+                            "for i in $(seq 1 30); do grep -ao 'listening at [^ ]*' bore.log && break; sleep 0.5; done; true", timeout=40)
+            except Error as e:
+                self.tunnel_note = str(e)
+                return
+            m = re.search(r"listening at (\S+)", ANSI.sub("", out))
+            if m:
+                self.address, self.tunnel_note = m.group(1), ""
+                self.conf["borePort"] = int(self.address.rsplit(":", 1)[1])
+                self.save()
+                self.add_log(f"Friends anywhere join at {self.address}", "ok")
+                return
+        self.tunnel_note = "The free address isn't working right now. Try again in a bit."
+
+    def stop_tunnel(self):
+        self.address = ""
+        try:
+            self.remote.run(f"tmux kill-session -t {self.session}-bore 2>/dev/null; true", timeout=20)
+        except Error:
+            pass
+
+    def tick(self):
+        if self.state == "running":
+            try:
+                out = self.remote.run(f"ps -eo rss,args | grep -F -- '-Dvaulthub={self.id}' | grep -v grep | awk '{{s+=$1}} END {{print s+0}}'", timeout=20)
+                self.mem_mb = int(out.strip() or 0) // 1024
+            except (Error, ValueError):
+                pass
+            s = self.conf["settings"]
+            hours = int(s.get("backupHours") or 0)
+            since = float(self.conf.get("lastBackup") or 0) or self.ready_at
+            if hours and not self.backing_up and _now() - since > hours * 3600:
+                try:
+                    self.backup("auto")
+                except Error:
+                    pass
+
+    def delete_files(self):
+        try:
+            self.kill()
+            self.remote.run(f"rm -rf {self.rdir}")
+        except Error:
+            pass
+
+
+# The setup script that runs on the Oracle server (bash). "@@step N text" lines move the progress bar.
+REMOTE_SETUP = r"""
+set -e
+D="$HOME/{dir}"; T="$HOME/vaulthub/_tools"; mkdir -p "$D" "$T"
+A=$(uname -m); JA=x64; BA=x86_64; [ "$A" = aarch64 ] && JA=aarch64 && BA=aarch64
+J="$T/java-{major}"
+if [ ! -x "$J/bin/java" ]; then
+  echo "@@step 10 Getting Java {major}"
+  JURL=$(printf %s {java} | sed "s#{{major}}#{major}#; s#windows#linux#; s#/x64/#/$JA/#")
+  curl -fsSL -A {ua} -o "$T/java.tgz" "$(echo "$JURL" | sed 's#{{image}}#jre#')" || curl -fsSL -A {ua} -o "$T/java.tgz" "$(echo "$JURL" | sed 's#{{image}}#jdk#')"
+  rm -rf "$J.new"; mkdir -p "$J.new"; tar xzf "$T/java.tgz" -C "$J.new" --strip-components=1; rm -f "$T/java.tgz"
+  rm -rf "$J"; mv "$J.new" "$J"
+fi
+if [ ! -x "$T/bore" ]; then
+  echo "@@step 35 Getting the free address tool"
+  BURL=$(printf %s {bore} | sed "s#{{arch}}#$BA#")
+  curl -fsSL -o "$T/bore.tgz" "$BURL" && tar xzf "$T/bore.tgz" -C "$T" && rm -f "$T/bore.tgz" && chmod +x "$T/bore" || echo "(no free address tool)"
+fi
+echo "@@step 50 Getting the server"
+cd "$D"
+if [ -n "{forge}" ]; then
+  curl -fsSL -A {ua} -o forge-installer.jar {url}
+  echo "@@step 70 Setting up Forge (takes a minute)"
+  "$J/bin/java" -jar forge-installer.jar --installServer > forge-install.log 2>&1 || {{ tail -n 20 forge-install.log; exit 1; }}
+  rm -f forge-installer.jar forge-installer.jar.log
+else
+  curl -fsSL -A {ua} -o server.jar.part {url} && mv server.jar.part server.jar
+fi
+[ -n "{content}" ] && mkdir -p "{content}"
+# The firewall on Oracle's Ubuntu: let Minecraft in (for joining by the server's own address).
+sudo -n iptables -C INPUT -p tcp --dport 25565 -j ACCEPT 2>/dev/null || sudo -n iptables -I INPUT 6 -p tcp --dport 25565 -j ACCEPT 2>/dev/null || true
+sudo -n netfilter-persistent save >/dev/null 2>&1 || true
+echo "@@step 97 Almost done"
+"""
+
+
 # ---------------------------------------------------------------- all servers
+
+def _make(folder):
+    try:
+        with open(os.path.join(folder, "server.json"), encoding="utf-8") as f:
+            where = json.load(f).get("where")
+    except (OSError, ValueError):
+        where = None
+    return OracleServer(folder) if where == "oracle" else Server(folder)
+
 
 class Servers:
     def __init__(self):
@@ -1027,7 +1590,10 @@ class Servers:
         for d in sorted(os.listdir(ROOT)):
             if d.startswith("_") or not os.path.isfile(os.path.join(ROOT, d, "server.json")):
                 continue
-            s = Server(os.path.join(ROOT, d))
+            s = _make(os.path.join(ROOT, d))
+            if isinstance(s, OracleServer) and s.conf.get("installed"):
+                threading.Thread(target=s.attach, daemon=True).start()
+                self.ensure_ticker()
             if not s.conf.get("installed"):
                 s.state = "error"
                 s.error = "Setting up didn't finish. Press Try again."
@@ -1066,13 +1632,26 @@ class Servers:
             raise Error("You need to agree to Minecraft's EULA to run a server.")
         if mc not in versions_for(kind):
             raise Error(f"{kind.title()} doesn't have Minecraft {mc}.")
+        where = "oracle" if data.get("where") == "oracle" else "pc"
+        if where == "oracle" and not oracle_host().get("ip"):
+            raise Error("Connect your free Oracle server first.")
         sid = uuid.uuid4().hex[:10]
         folder = os.path.join(ROOT, sid)
         os.makedirs(folder)
-        taken = {s.conf.get("port") for s in self.servers.values()}
-        s = Server(folder)
-        s.conf.update({"name": name, "kind": kind, "mc": mc, "made": _now(), "eula": True,
-                       "port": free_port(25565, taken), "installed": False})
+        with open(os.path.join(folder, "server.json"), "w", encoding="utf-8") as f:
+            json.dump({"where": where}, f)
+        s = _make(folder)
+        if where == "oracle":
+            # Each server on the Oracle machine gets its own port there (friends mostly use the free address).
+            taken = {o.conf.get("port") for o in self.servers.values() if o.conf.get("where") == "oracle"}
+            port = next(p for p in range(25565, 25700) if p not in taken)
+            host = oracle_host()
+            s.conf["settings"]["memoryGb"] = max(2, min(9, (int(host.get("memMb") or 12000) // 1024) - 3))
+        else:
+            taken = {o.conf.get("port") for o in self.servers.values() if o.conf.get("where") != "oracle"}
+            port = free_port(25565, taken)
+        s.conf.update({"name": name, "kind": kind, "mc": mc, "made": _now(), "eula": True, "where": where,
+                       "port": port, "installed": False})
         settings_in = data.get("settings") or {}
         if isinstance(settings_in, dict):
             s.conf["settings"].update({k: v for k, v in settings_in.items() if k in DEFAULTS})
@@ -1102,14 +1681,23 @@ class Servers:
 
     def delete(self, sid):
         s = self.get(sid)
-        if s.proc:
+        if s.proc or s.state in ("running", "starting", "stopping", "setup"):
             raise Error("Stop the server first.")
+        if isinstance(s, OracleServer):
+            s.delete_files()
         with self.lock:
             self.servers.pop(s.id, None)
         shutil.rmtree(s.folder, ignore_errors=True)
 
     def stop_all(self):
-        """When VaultHub closes: every server saves and stops."""
+        """When VaultHub closes: every server on this PC saves and stops. (The ones on Oracle keep going.)"""
+        for s in self.servers.values():
+            if isinstance(s, OracleServer) and s.follower:
+                s.follower, f = None, s.follower
+                try:
+                    f.kill()
+                except OSError:
+                    pass
         running = [s for s in self.servers.values() if s.proc]
         for s in running:
             s.stop()

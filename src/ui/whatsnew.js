@@ -2,6 +2,13 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.14.0", items: [
+    "New Servers page: make your own Minecraft server in a few clicks. Pick Vanilla, Fabric or Forge for mods, or Paper for plugins, and VaultHub gets everything it needs.",
+    "Run it on this PC, or on a free Oracle server that stays on even when your PC is off.",
+    "Friends get a free address to join, with no router setup. Start, stop, type commands and see who's online, all from the page.",
+    "Add mods and plugins from Modrinth with one click, and make a modpack your friends can open in one go.",
+    "Change game mode, difficulty, who can join and more. Your world is backed up by itself, and you can go back to any backup.",
+  ] },
   { version: "3.13.1", items: [
     "Games should feel smooth again with VaultHub open. The Clips recorder now keeps the picture on your graphics card instead of copying every frame back and forth, which could make games stutter even with good FPS.",
     "The screenshot bar now always opens on your main screen.",
