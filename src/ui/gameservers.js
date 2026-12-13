@@ -1,10 +1,10 @@
 // (3.14.0) The Servers page (gameservers.js; servers.js is Chat's servers): your own Minecraft server for you and your friends, made in a few clicks.
-// The server runs on this PC; friends join through a free address (bore.pub) or, on the same Wi-Fi, this
+// The server runs on this PC; friends join through a free address (playit.gg) or, on the same Wi-Fi, this
 // PC's own address. Mods and plugins come from Modrinth. See gameservers.py.
 // Uses $, api() from app.js, callToast() from callplus.js, recSure() from games.js.
 
 const GS = { view: "list", list: [], lan: "", id: "", tab: "console", srv: null, log: [], since: 0, timer: 0, busy: false,
-  form: null, versions: {}, oracle: null, oracleBusy: false, mods: [], modQuery: "", modBusy: "", updates: null, stick: true };
+  form: null, versions: {}, mods: [], modQuery: "", modBusy: "", updates: null, stick: true };
 
 const gsIcon = (p, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const GS_I = {
@@ -54,7 +54,7 @@ function gsPill(s) {
   const extra = st === "running" && s.uptime ? ` · ${gsAgo(s.uptime)}` : st === "setup" && s.setup && s.setup.progress ? ` · ${s.setup.progress}%` : "";
   return `<span class="gs-pill"><span class="gs-dot${dot}"></span>${GS_STATE[st] || st}${extra}</span>`;
 }
-const gsWhat = (s) => `Minecraft ${gsEsc(s.mc)} · ${GS_KIND[s.kind] || ""}${s.mods ? ` · ${s.mods} ${s.kind === "paper" ? "plugins" : "mods"}` : ""}`;
+const gsWhat = (s) => `Minecraft ${gsEsc(s.mc)} · ${GS_KIND[s.kind] || ""}${s.mods ? ` · ${s.mods} ${s.kind === "paper" ? "plugin" : "mod"}${s.mods === 1 ? "" : "s"}` : ""}`;
 const gsAddr = (a, title = "Copy") => (a ? `<span class="gs-addr">${gsEsc(a)}<button type="button" data-copy="${gsEsc(a)}" title="${title}">${GS_I.copy}</button></span>` : "");
 
 // ---------------------------------------------------------------- the list
@@ -71,7 +71,7 @@ function gsDrawList() {
   const rows = GS.list.map((s) => `
     <div class="gs-card gs-srv" data-open="${s.id}">
       <div class="gs-ico">${GS_I.cube}</div>
-      <div class="t"><b>${gsEsc(s.name)}</b><small>${gsPill(s)}${s.state === "running" ? `<span>${s.players.length} of ${s.maxPlayers} playing</span>` : ""}<span>${gsWhat(s)}</span>${s.where === "oracle" ? "<span>Free server</span>" : ""}</small></div>
+      <div class="t"><b>${gsEsc(s.name)}</b><small>${gsPill(s)}${s.state === "running" ? `<span>${s.players.length} of ${s.maxPlayers} playing</span>` : ""}<span>${gsWhat(s)}</span></small></div>
       ${s.state === "running" ? gsAddr(s.address) : ""}
       ${s.state === "stopped" ? `<button type="button" class="gs-btn go" data-start="${s.id}">${GS_I.play}Start</button>` : `<button type="button" class="gs-btn" data-open="${s.id}">Open</button>`}
     </div>`).join("");
@@ -91,33 +91,11 @@ async function gsVersions(kind) {
 
 async function gsOpenNew() {
   GS.view = "new";
-  GS.form = GS.form || { name: "", kind: "vanilla", mc: "", where: "pc", me: loadPref("gsMe") || "", eula: false };
+  GS.form = GS.form || { name: "", kind: "vanilla", mc: "", me: loadPref("gsMe") || "", eula: false };
   gsDrawNew();
-  const [v, o] = await Promise.all([gsVersions(GS.form.kind), gsCall("oracle")]);
-  if (o.ok) GS.oracle = o;
+  const v = await gsVersions(GS.form.kind);
   if (!GS.form.mc || !v.includes(GS.form.mc)) GS.form.mc = v[0] || "";
   if (GS.view === "new") gsDrawNew();
-}
-
-// The free Oracle server: made once by you in Oracle's website, then VaultHub does the rest over SSH.
-function gsOracleBox() {
-  const o = GS.oracle || {}, h = o.host || {};
-  if (h.ip) {
-    return `<div class="gs-card gs-oracle"><div class="gs-orow"><span class="gs-dot"></span><b>Connected to your free server</b><span class="gs-muted">${gsEsc(h.ip)}${h.cores ? ` · ${gsEsc(h.cores)} cores` : ""}${h.memMb ? ` · ${Math.round(h.memMb / 1024)} GB` : ""}</span>
-      <button type="button" class="gs-link" data-oracle-change>Change</button></div></div>`;
-  }
-  const key = o.key || "Loading...";
-  return `<div class="gs-card gs-oracle"><b>Set up your free Oracle server (once)</b>
-    <ol class="gs-guide">
-      <li>Make a free account at <a href="https://signup.cloud.oracle.com" target="_blank" rel="noopener">signup.cloud.oracle.com</a>. Pick a home region close to you, like Stockholm or Frankfurt. Oracle asks for a card to check you're real, but the free plan never charges it.</li>
-      <li>In Oracle, open <b>Compute &gt; Instances</b> and press <b>Create instance</b>.</li>
-      <li>Under Image and shape: pick <b>Ubuntu 24.04</b>, then shape <b>Ampere VM.Standard.A1.Flex</b> with <b>2 OCPUs</b> and <b>12 GB</b> memory (the free amount).</li>
-      <li>Under Add SSH keys, pick <b>Paste public keys</b> and paste this:
-        <div class="gs-key"><code>${gsEsc(key)}</code><button type="button" class="gs-btn" data-copy="${gsEsc(key)}">${GS_I.copy}Copy</button></div></li>
-      <li>Press <b>Create</b>. When it says Running, copy its <b>Public IP address</b> and paste it here:
-        <div class="gs-addp"><input class="gs-input" id="gsOracleIp" placeholder="Like 140.238.12.34" autocomplete="off"><button type="button" class="gs-btn go" data-oracle-connect ${GS.oracleBusy ? "disabled" : ""}>${GS.oracleBusy ? "Connecting..." : "Connect"}</button></div></li>
-    </ol>
-    <small class="gs-muted">If Oracle says it's out of capacity, try again in a while: free servers are popular.</small></div>`;
 }
 
 function gsDrawNew() {
@@ -133,12 +111,6 @@ function gsDrawNew() {
       ${seg("kind", [["vanilla", "Vanilla"], ["fabric", "Fabric (mods)"], ["forge", "Forge (mods)"], ["paper", "Paper (plugins)"]])}
       <div class="gs-step">Minecraft version</div>
       <select class="gs-select" id="gsVer">${v ? v.map((x, i) => `<option value="${x}"${x === f.mc ? " selected" : ""}>${x}${i === 0 ? " (newest)" : ""}</option>`).join("") : "<option>Loading...</option>"}</select>
-      <div class="gs-step">Where it runs</div>
-      <div class="gs-opts">
-        <button type="button" class="gs-opt${f.where === "pc" ? " on" : ""}" data-where="pc">${GS_I.pc}<b>This PC</b><small>Free and easy. Runs while VaultHub is open. Put VaultHub on your laptop to run it there.</small></button>
-        <button type="button" class="gs-opt${f.where === "oracle" ? " on" : ""}" data-where="oracle">${GS_I.cloud}<b>Free server (Oracle)</b><small>Always on, even when your PC is off. Set up once with a free Oracle account.</small></button>
-      </div>
-      ${f.where === "oracle" ? gsOracleBox() : ""}
       <div class="gs-step">Your Minecraft name</div>
       <input class="gs-input" id="gsMe" maxlength="16" placeholder="So you can always join and use commands" value="${gsEsc(f.me)}">
       <label class="gs-check"><input type="checkbox" id="gsEula"${f.eula ? " checked" : ""}><span>I agree to <a href="https://aka.ms/MinecraftEULA" target="_blank" rel="noopener">Minecraft's EULA</a> (everyone who runs a server has to).</span></label>
@@ -159,8 +131,7 @@ async function gsMake(btn) {
   if (!f.eula) return gsToast("Tick the box to agree to Minecraft's EULA first.");
   if (f.me && !/^[A-Za-z0-9_]{2,16}$/.test(f.me)) return gsToast("That isn't a Minecraft name (2 to 16 letters, numbers or _).");
   btn.disabled = true;
-  if (f.where === "oracle" && !(GS.oracle && GS.oracle.host && GS.oracle.host.ip)) return gsToast("Connect your free Oracle server first (step 5).");
-  const res = await gsCall("create", { name: f.name, kind: f.kind, mc: f.mc, me: f.me, eula: true, where: f.where });
+  const res = await gsCall("create", { name: f.name, kind: f.kind, mc: f.mc, me: f.me, eula: true });
   btn.disabled = false;
   if (!res.ok) return gsToast(res.error);
   if (f.me) savePref("gsMe", f.me);
@@ -185,7 +156,7 @@ async function gsLoadServer(draw) {
   GS.log.push(...s.log); GS.log = GS.log.slice(-600);
   if (s.log.length) GS.since = s.log[s.log.length - 1][0];
   GS.srv = s;
-  const sig = (x) => x && JSON.stringify([x.state, x.players, x.address, x.tunnelNote, x.settings, x.allowed, x.ops, x.modList, x.backups, x.backingUp, x.knocked, x.setup, x.error, x.name, Math.floor(x.uptime / 60), Math.round(x.memMb / 100)]);
+  const sig = (x) => x && JSON.stringify([x.state, x.players, x.address, x.tunnelNote, x.playit, x.settings, x.allowed, x.ops, x.modList, x.backups, x.backingUp, x.knocked, x.setup, x.error, x.name, Math.floor(x.uptime / 60), Math.round(x.memMb / 100)]);
   if (draw || sig(old) !== sig(s)) gsDrawServer();
   else if (s.log.length) gsDrawLog();
 }
@@ -198,7 +169,7 @@ function gsDrawServer() {
   const tabs = [["console", "Console"], ...(s.kind !== "vanilla" ? [["mods", s.kind === "paper" ? "Plugins" : "Mods"]] : []), ["settings", "Settings"], ["backups", "Backups"]];
   if (!tabs.some((t) => t[0] === GS.tab)) GS.tab = "console";
   const running = s.state === "running", busy = ["starting", "stopping", "setup"].includes(s.state);
-  const sub = `${gsPill(s)}<span>${gsWhat(s)}</span><span>${s.where === "oracle" ? "Free server (Oracle)" : "This PC"}</span>`;
+  const sub = `${gsPill(s)}<span>${gsWhat(s)}</span>`;
   const btn = running || s.state === "starting" ? `<button type="button" class="gs-btn" data-stop>${GS_I.stop}Stop</button>`
     : s.state === "error" && !s.setup.step && s.error.startsWith("Setting up") ? `<button type="button" class="gs-btn go" data-retry>Try again</button>`
     : busy ? `<button type="button" class="gs-btn" disabled>${GS_STATE[s.state]}...</button>`
@@ -224,10 +195,9 @@ function gsDrawServer() {
 function gsConsole(s) {
   const running = s.state === "running";
   const join = running ? `<div class="gs-card"><p class="gs-cardh">Friends join with</p>
-      ${s.address ? `<div class="gs-join"><small>Anywhere</small>${gsAddr(s.address)}</div>` : `<div class="gs-join"><small>Anywhere</small><span class="gs-muted">${gsEsc(s.tunnelNote || (s.settings.share ? "Getting a free address..." : "Turned off in Settings"))}</span></div>
-        ${s.tunnelNote || !s.settings.share ? `<button type="button" class="gs-link gs-retry" data-share-retry>Try the free address again</button>` : ""}`}
+      ${s.address ? `<div class="gs-join"><small>Anywhere</small>${gsAddr(s.address)}</div>` : gsAnywhere(s)}
       ${s.lan ? `<div class="gs-join"><small>Same Wi-Fi only</small>${gsAddr(s.lan)}</div>` : ""}
-      <small class="gs-muted">In Minecraft: Multiplayer > Add Server, and paste the address.${s.where === "oracle" ? " It keeps running when your PC is off." : ""}</small></div>` : "";
+      <small class="gs-muted">In Minecraft: Multiplayer > Add Server, and paste the address.</small></div>` : "";
   const knock = (s.knocked || []).length ? `<div class="gs-card gs-knock"><p class="gs-cardh">Tried to join</p>
       ${s.knocked.map((n) => `<div class="gs-pl">${gsFace(n)}<span>${gsEsc(n)}</span><button type="button" class="gs-btn go" data-allow-name="${gsEsc(n)}">Let in</button></div>`).join("")}
       <small class="gs-muted">They're not on your Allowed players list yet.</small></div>` : "";
@@ -240,6 +210,19 @@ function gsConsole(s) {
   return `<div class="gs-row"><div class="gs-con"><div class="lines" id="gsLines"></div>
       <input id="gsCmd" placeholder="${running ? "Type a command, like time set day" : "Start the server to type commands"}" ${running ? "" : "disabled"} autocomplete="off" spellcheck="false"></div>
     <div class="gs-side">${knock}${join}${players}${stats}</div></div>`;
+}
+
+// The "Anywhere" address while there isn't one yet: set up playit.gg once, or say what's going on.
+function gsAnywhere(s) {
+  const p = s.playit || {};
+  const line = (text) => `<div class="gs-join"><small>Anywhere</small><span class="gs-muted">${gsEsc(text)}</span></div>`;
+  if (!s.settings.share) return line("Turned off in Settings") + `<button type="button" class="gs-link gs-retry" data-share-retry>Turn the free address on</button>`;
+  if (!p.ready && p.claimUrl) return line("Finish in your browser: sign in to playit.gg (or pick guest) and press Add agent / Approve.")
+    + `<button type="button" class="gs-link gs-retry" data-playit-setup>Open the playit.gg page again</button>`;
+  if (!p.ready) return `<div class="gs-join"><small>Anywhere</small><span class="gs-muted">${gsEsc(p.note || "Get a free address from playit.gg so friends anywhere can join. One time only, no card.")}</span></div>
+      <button type="button" class="gs-btn go gs-retry" data-playit-setup>Get a free address</button>`;
+  if (s.tunnelNote) return line(s.tunnelNote) + `<button type="button" class="gs-link gs-retry" data-share-retry>Try again</button>`;
+  return line("Getting the address from playit.gg...");
 }
 
 function gsDrawLog() {
@@ -257,10 +240,10 @@ function gsModsView(s) {
   const word = s.kind === "paper" ? "plugin" : "mod";
   const have = s.modList.map((m) => `<div class="gs-mod${m.off ? " off" : ""}">
       ${m.icon ? `<img src="${gsEsc(m.icon)}" alt="" loading="lazy">` : `<i class="gs-mico">${GS_I.cube}</i>`}
-      <div class="t"><b>${gsEsc(m.title)}</b><small>${gsEsc(m.version)}${m.dep ? " · needed by another mod" : ""}${m.client === "required" && s.kind !== "paper" ? " · friends need it too" : ""}</small></div>
-      ${GS.updates && GS.updates.some((u) => u.project === m.project) ? `<button type="button" class="gs-link" data-mod-update="${m.project}">Update</button>` : ""}
-      <span class="gs-sw${m.off ? "" : " on"}" data-mod-toggle="${m.project}" role="switch" aria-checked="${!m.off}" tabindex="0"></span>
-      <button type="button" class="gs-x" data-mod-remove="${m.project}" title="Remove">${GS_I.x}</button></div>`).join("");
+      <div class="t"><b>${gsEsc(m.title)}</b><small>${m.own ? "Your own file" : gsEsc(m.version)}${m.dep ? " · needed by another mod" : ""}${m.client === "required" && s.kind !== "paper" ? " · friends need it too" : ""}</small></div>
+      ${GS.updates && GS.updates.some((u) => u.project === m.project) ? `<button type="button" class="gs-link" data-mod-update="${gsEsc(m.project)}">Update</button>` : ""}
+      <span class="gs-sw${m.off ? "" : " on"}" data-mod-toggle="${gsEsc(m.project)}" role="switch" aria-checked="${!m.off}" tabindex="0"></span>
+      <button type="button" class="gs-x" data-mod-remove="${gsEsc(m.project)}" title="Remove">${GS_I.x}</button></div>`).join("");
   const found = GS.mods.map((m) => `<div class="gs-mod">
       ${m.icon ? `<img src="${gsEsc(m.icon)}" alt="" loading="lazy">` : `<i class="gs-mico">${GS_I.cube}</i>`}
       <div class="t"><b>${gsEsc(m.title)}</b><small>${gsEsc(m.about)}</small><small>${gsNum(m.downloads)} downloads${m.author ? " · by " + gsEsc(m.author) : ""}</small></div>
@@ -272,6 +255,7 @@ function gsModsView(s) {
       <div class="gs-mods">${found || `<small class="gs-muted">Loading popular ${word}s...</small>`}</div></div>
     <div class="gs-side wide"><div class="gs-card"><p class="gs-cardh">On this server <span class="gs-muted">${s.modList.length}</span></p>
       <div class="gs-mods">${have || `<small class="gs-muted">No ${word}s yet. Add some from the list.</small>`}</div>
+      <div class="gs-drop" data-mod-pick>${GS_I.folder}<span>Have ${word} files? Drag .jar files here, or <u>pick them</u>.</span></div>
       ${s.modList.length ? `<div class="gs-cardfoot"><button type="button" class="gs-link" data-mod-check>Check for updates</button>${s.kind !== "paper" ? `<button type="button" class="gs-link" data-modpack>Make a modpack for friends</button>` : ""}</div>` : ""}
       </div></div></div>`;
 }
@@ -303,12 +287,12 @@ function gsSettingsView(s) {
       ${row("Only friends can join", "Only the people on the list can get in.", sw("whitelist"))}
       ${row("PvP", "Players can hurt each other.", sw("pvp"))}
       ${row("Max players", "", seg("maxPlayers", [[5, "5"], [10, "10"], [20, "20"], [50, "50"]]))}
-      ${row("Memory", s.where === "oracle" ? "How much of the free server's memory Minecraft can use." : "How much of your PC's memory the server can use.", seg("memoryGb", s.where === "oracle" ? [[4, "4 GB"], [6, "6 GB"], [8, "8 GB"], [9, "9 GB"]] : [[2, "2 GB"], [4, "4 GB"], [6, "6 GB"], [8, "8 GB"]]))}
-      ${row("Free address for friends", "Lets friends anywhere join, with no router setup.", sw("share"))}
-      ${s.where === "oracle" ? "" : row("Stop when nobody plays", "Turns off after 30 minutes with nobody on.", sw("autoStop"))}
-      ${s.where === "oracle" ? "" : row("Server files", "Worlds, mods and settings, if you want to look.", `<button type="button" class="gs-btn" data-folder>${GS_I.folder}Open folder</button>`)}
+      ${row("Memory", "How much of your PC's memory the server can use.", seg("memoryGb", [[2, "2 GB"], [4, "4 GB"], [6, "6 GB"], [8, "8 GB"]]))}
+      ${row("Free address for friends", "Lets friends anywhere join, with no router setup (from playit.gg).", sw("share"))}
+      ${row("Stop when nobody plays", "Turns off after 30 minutes with nobody on.", sw("autoStop"))}
+      ${row("Server files", "Worlds, mods and settings, if you want to look.", `<button type="button" class="gs-btn" data-folder>${GS_I.folder}Open folder</button>`)}
       ${row("Delete server", "Removes the server, its world and its backups.", `<button type="button" class="gs-btn danger" data-delete>Delete</button>`)}
-      <small class="gs-muted gs-pad">Some changes need a restart to work. ${s.where === "oracle" ? "This server keeps running when VaultHub is closed." : "Closing VaultHub stops your servers safely."}</small>
+      <small class="gs-muted gs-pad">Some changes need a restart to work. Closing VaultHub stops your servers safely.</small>
     </div>
     <div class="gs-side"><div class="gs-card"><p class="gs-cardh">Allowed players</p>
       <div class="gs-addp"><input class="gs-input small" id="gsAddName" maxlength="16" placeholder="Minecraft name"><button type="button" class="gs-btn" data-allow>Add</button></div>
@@ -328,7 +312,7 @@ function gsBackupsView(s) {
       ${list && !stopped ? `<small class="gs-muted gs-pad">To go back to a backup, stop the server first.</small>` : ""}</div>
     <div class="gs-side"><div class="gs-card"><p class="gs-cardh">Back up by itself</p>
       <span class="gs-seg wrap" data-set="backupHours">${[[0, "Off"], [1, "Every hour"], [6, "Every 6 hours"], [24, "Every day"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${every === v ? "on" : ""}">${l}</button>`).join("")}</span>
-      <small class="gs-muted gs-pad">Only while the server runs${s.where === "oracle" ? " and VaultHub is open" : ""}. The newest 10 are kept.</small></div></div></div>`;
+      <small class="gs-muted gs-pad">Only while the server runs. The newest 10 are kept.</small></div></div></div>`;
 }
 
 // ---------------------------------------------------------------- clicks
@@ -382,20 +366,17 @@ document.addEventListener("click", async (e) => {
     return;
   }
   if (t("#gsMake")) return gsMake(t("#gsMake"));
-  if ((b = t("[data-where]"))) {
-    gsKeepForm(); GS.form.where = b.dataset.where; gsDrawNew();
-    if (GS.form.where === "oracle" && !GS.oracle) { const o = await gsCall("oracle"); if (o.ok) { GS.oracle = o; gsDrawNew(); } else gsToast(o.error); }
-    return;
+  if (t("[data-playit-setup]")) {
+    const res = await gsCall("playit-setup");
+    if (!res.ok) return gsToast(res.error);
+    if (GS.srv) GS.srv.playit = res.playit;
+    return gsDrawServer();
   }
-  if (t("[data-oracle-change]")) { gsKeepForm(); GS.oracle.host = {}; return gsDrawNew(); }
-  if (t("[data-oracle-connect]")) {
-    const ip = $("gsOracleIp").value.trim();
-    if (!ip) return $("gsOracleIp").focus();
-    gsKeepForm(); GS.oracleBusy = true; gsDrawNew();
-    const res = await gsCall("oracle-connect", { ip });
-    GS.oracleBusy = false;
-    if (res.ok) { GS.oracle.host = res.host; gsToast("Connected! VaultHub can use your free server now."); } else gsToast(res.error);
-    return gsDrawNew();
+  if (t("[data-mod-pick]")) {
+    const input = document.createElement("input");
+    input.type = "file"; input.multiple = true; input.accept = ".jar";
+    input.onchange = () => gsAddModFiles([...input.files]);
+    return input.click();
   }
   if ((b = t(".gs-tabs [data-tab]"))) {
     GS.tab = b.dataset.tab; GS.stick = true;
@@ -496,3 +477,31 @@ function serversTabChanged(tab) {
 }
 
 if (!$("serversTab").hidden) serversTabChanged("servers");
+
+// ---- your own mod files (dragged in, or picked)
+
+async function gsAddModFiles(files) {
+  const s = GS.srv;
+  if (!s) return;
+  const jars = files.filter((f) => /\.jar$/i.test(f.name));
+  if (!jars.length) return gsToast(`Mods and plugins are .jar files. ${files.length === 1 ? "That one isn't." : "None of those are."}`);
+  let added = 0;
+  for (const f of jars) {
+    gsToast(`Adding ${f.name}...`);
+    const res = await fetch("/api/gs-mod-file", { method: "POST", body: f,
+      headers: { "X-File-Name": encodeURIComponent(f.name), "X-Server-Id": s.id } }).then((r) => r.json()).catch(() => null);
+    if (!res || !res.ok) gsToast((res && res.error) || `Couldn't add ${f.name}.`);
+    else added++;
+  }
+  if (added) gsToast(added === 1 ? "Added! It's on the server now." : `Added ${added} files to the server.`);
+  if (GS.tab !== "mods") GS.tab = "mods";
+  gsLoadServer(true);
+}
+
+// (images.js asks this first when files are dropped anywhere in VaultHub.)
+function gsTakesDrop(files) {
+  if ($("serversTab").hidden) return false;
+  if (GS.view !== "server" || !GS.srv) { gsToast("Open a server first, then drop its mod files."); return true; }
+  gsAddModFiles([...files]);
+  return true;
+}

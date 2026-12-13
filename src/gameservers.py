@@ -2,8 +2,8 @@
 
 Everything runs on this PC (put VaultHub on your laptop to run it there). VaultHub fetches what a server
 needs by itself, the first time: Java (Eclipse Temurin, from Adoptium) and the server itself (Mojang's
-own, Fabric, Forge or Paper). Friends join through a free address from bore.pub (no account, no card, no
-router setup), and on the same Wi-Fi through this PC's own address.
+own, Fabric, Forge or Paper). Friends join through a free address from playit.gg (no card, no router
+setup), and on the same Wi-Fi through this PC's own address.
 
 Each server is a folder in DATA_DIR/Servers/<id>, with server.json (VaultHub's notes about it) next to the
 server's own files. Mods and plugins come from Modrinth.
@@ -19,6 +19,7 @@ import socket
 import subprocess
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
@@ -40,8 +41,6 @@ PAPER = "https://fill.papermc.io/v3/projects/paper"
 FORGE_PROMOS = "https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json"
 FORGE_MAVEN = "https://maven.minecraftforge.net/net/minecraftforge/forge"
 JAVA = "https://api.adoptium.net/v3/binary/latest/{major}/ga/windows/x64/{image}/hotspot/normal/eclipse"
-BORE = "https://github.com/ekzhang/bore/releases/download/v0.6.0/bore-v0.6.0-x86_64-pc-windows-msvc.zip"
-BORE_HOST = "bore.pub"
 DEFAULTS = {"gamemode": "survival", "difficulty": "normal", "whitelist": True, "pvp": True, "maxPlayers": 10,
             "motd": "", "memoryGb": 4, "autoStop": True, "backupHours": 6, "keepBackups": 10, "share": True}
 LOG_LINES = 600
@@ -196,22 +195,6 @@ def java_exe(major, step=None):
         return exe
 
 
-def bore_exe():
-    exe = os.path.join(TOOLS, "bore.exe")
-    with _tool_lock:
-        if os.path.isfile(exe):
-            return exe
-        zpath = os.path.join(TOOLS, "bore.zip")
-        download(BORE, zpath)
-        with zipfile.ZipFile(zpath) as z:
-            name = next(n for n in z.namelist() if n.lower().endswith("bore.exe"))
-            with z.open(name) as src, open(exe + ".part", "wb") as dst:
-                shutil.copyfileobj(src, dst)
-        os.replace(exe + ".part", exe)
-        os.remove(zpath)
-        return exe
-
-
 def lan_ip():
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -313,7 +296,6 @@ class Server:
             "uptime": int(_now() - self.ready_at) if self.state == "running" and self.ready_at else 0,
             "mods": len([m for m in c["mods"] if not m.get("off")]), "made": c.get("made", 0),
             "lastBackup": c.get("lastBackup", 0), "memMb": self.mem_mb, "memoryGb": c["settings"]["memoryGb"],
-            "where": c.get("where", "pc"),
         }
 
     def detail(self, since=0):
@@ -328,6 +310,7 @@ class Server:
         out["backingUp"] = self.backing_up
         allowed = {n.lower() for n in self.conf["allowed"]}
         out["knocked"] = [n for n, at in self.knocked.items() if n.lower() not in allowed and _now() - at < 3600]
+        out["playit"] = PLAYIT.status()
         return out
 
     # ---- setting it up (the first time)
@@ -587,103 +570,40 @@ class Server:
             threading.Thread(target=guard, daemon=True).start()
         self.stop_tunnel()
 
-    # ---- the address for friends (bore.pub)
+    # ---- the address for friends (playit.gg, see Playit below)
 
     def retry_tunnel(self):
         if self.state != "running":
             raise Error("Start the server first.")
-        self.stop_tunnel()
         self.tunnel_note = ""
         self.conf["settings"]["share"] = True
         self.save()
         threading.Thread(target=self.start_tunnel, daemon=True).start()
 
     def start_tunnel(self):
-        if FAKE_JAVA:
+        if FAKE_JAVA and not os.environ.get("VH_PLAYIT_API"):
             return
+        if not PLAYIT.secret():
+            self.tunnel_note = ""  # (the page offers "Set up free address")
+            return
+        self.tunnel = True
+        self.add_log("Getting the address for friends from playit.gg...", "info")
         try:
-            self._start_tunnel()
+            got = PLAYIT.address_for(self)
         except Exception as e:  # noqa: BLE001 (say what went wrong instead of "Getting a free address..." for ever)
-            self.tunnel_note = "The free address didn't work. Press Try again."
+            self.tunnel = None
+            self.tunnel_note = str(e) if isinstance(e, Error) else "The free address didn't work. Press Try again."
             self.add_log(f"Free address: {e}", "warn")
-
-    def _start_tunnel(self):
-        self.add_log("Getting a free address for friends...", "info")
-        try:
-            exe = bore_exe()
-        except Error as e:
-            self.tunnel_note = "The free address didn't work: " + str(e)
             return
-        want = int(self.conf.get("borePort") or 0)
-        for attempt in (want, 0) if want else (0,):
-            proc = subprocess.Popen([exe, "local", str(self.conf.get("port", 25565)), "--local-host", "127.0.0.1", "--to", BORE_HOST, "--port", str(attempt)],
-                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-                                    errors="replace", creationflags=NO_WINDOW)
-            got = self._wait_tunnel(proc)
-            if got:
-                with self.lock:
-                    if self.state != "running":
-                        proc.kill()
-                        return
-                    self.tunnel, self.address, self.tunnel_note = proc, got, ""
-                    self.conf["borePort"] = int(got.rsplit(":", 1)[1])
-                    self.save()
-                self.add_log(f"Friends anywhere join at {got}", "ok")
-                threading.Thread(target=self._watch_tunnel, args=(proc,), daemon=True).start()
+        with self.lock:
+            if self.state != "running" or not got:
                 return
-            proc.kill()
-        self.tunnel_note = "The free address isn't working right now. Friends on your Wi-Fi can still join."
-        try:
-            with open(os.path.join(TOOLS, "bore.log"), encoding="utf-8") as f:
-                last = [ANSI.sub("", x).strip() for x in f.read().splitlines()[-4:] if x.strip() and not x.startswith("---")]
-            if last:
-                self.add_log("Free address: " + last[-1][-200:], "warn")
-        except OSError:
-            pass
-
-    def _wait_tunnel(self, proc):
-        found = {}
-
-        def read():
-            with open(os.path.join(TOOLS, "bore.log"), "a", encoding="utf-8") as log:  # (to see why, if it fails)
-                log.write(f"--- {time.strftime('%Y-%m-%d %H:%M:%S')} {self.conf.get('name', '')}\n")
-                for line in proc.stdout:
-                    log.write(line)
-                    log.flush()
-                    m = re.search(r"listening at ([\w.\-]+:\d+)", ANSI.sub("", line))
-                    if m:
-                        found["a"] = m.group(1)
-                        return
-        t = threading.Thread(target=read, daemon=True)
-        t.start()
-        t.join(15)
-        return found.get("a", "")
-
-    def _watch_tunnel(self, proc):
-        try:
-            with open(os.path.join(TOOLS, "bore.log"), "a", encoding="utf-8") as log:
-                for line in proc.stdout:  # (also keeps the pipe from filling up)
-                    log.write(line)
-                    log.flush()
-        except OSError:
-            for _ in proc.stdout:
-                pass
-        proc.wait()
-        if self.tunnel is proc:
-            self.tunnel, self.address = None, ""
-            if self.state == "running":
-                self.add_log("The free address dropped. Getting it back...", "warn")
-                time.sleep(5)
-                if self.state == "running":
-                    self.start_tunnel()
+            self.address, self.tunnel_note = got, ""
+        self.add_log(f"Friends anywhere join at {got}", "ok")
 
     def stop_tunnel(self):
-        proc, self.tunnel, self.address = self.tunnel, None, ""
-        if proc:
-            try:
-                proc.kill()
-            except OSError:
-                pass
+        self.tunnel, self.address = None, ""
+        PLAYIT.done_with(self)
 
     # ---- players
 
@@ -947,6 +867,48 @@ class Server:
                     pass
         return added
 
+    def add_mod_file(self, name, stream, length):
+        """(Dragged in) a mod or plugin file you already have. Returns its name."""
+        kind = self.conf.get("kind")
+        if kind == "vanilla":
+            stream.read(length)
+            raise Error("A plain Minecraft server can't use mods. Make a Fabric, Forge or Paper server for those.")
+        fname = re.sub(r'[\\/:*?"<>|]', "_", os.path.basename(str(name or "")))[:120]
+        if not fname.lower().endswith(".jar"):
+            stream.read(length)
+            raise Error(f"{fname or 'That file'} isn't a mod. Mods and plugins are .jar files.")
+        if length <= 0 or length > 500_000_000:
+            stream.read(max(0, length))
+            raise Error("That file is empty or too big.")
+        os.makedirs(self.content_dir, exist_ok=True)
+        path = os.path.join(self.content_dir, fname)
+        with open(path + ".part", "wb") as f:
+            left = length
+            while left > 0:
+                chunk = stream.read(min(1 << 20, left))
+                if not chunk:
+                    break
+                f.write(chunk)
+                left -= len(chunk)
+        if left > 0:
+            os.remove(path + ".part")
+            raise Error("The file didn't arrive in one piece. Try again.")
+        title, client = _jar_info(path + ".part", fname)
+        if not title:
+            os.remove(path + ".part")
+            raise Error(f"{fname} doesn't look like a mod or plugin.")
+        os.replace(path + ".part", path)
+        with self.lock:
+            key = "file:" + fname.lower()
+            self.conf["mods"] = [m for m in self.conf["mods"] if m["project"] != key]
+            self.conf["mods"].append({"project": key, "title": title, "icon": "", "version": "", "versionId": "",
+                                      "file": fname, "url": "", "sha1": file_sha1(path), "sha512": "",
+                                      "size": length, "client": client, "own": True})
+            self.save()
+        if self.state in ("running", "starting"):
+            self.add_log(f"Added {title}. Restart the server to use it.", "info")
+        return title
+
     def fetch_mod(self, url, fname):
         os.makedirs(self.content_dir, exist_ok=True)
         download(url, os.path.join(self.content_dir, fname), limit=500_000_000)
@@ -990,6 +952,8 @@ class Server:
         """The mods that have a newer version for this server."""
         out = []
         for m in self.conf["mods"]:
+            if m.get("own"):
+                continue
             try:
                 v = self._best_version(m["project"])
             except Error:
@@ -1015,14 +979,17 @@ class Server:
         kind = self.conf["kind"]
         if kind not in ("fabric", "forge"):
             raise Error("Only Fabric and Forge servers need a modpack. Paper plugins work without one.")
-        files = []
+        files, own = [], []
         for m in self.conf["mods"]:
+            if m.get("own") and not m.get("off") and m.get("client") != "unsupported":
+                own.append(m["file"])  # (dragged-in files go inside the pack itself)
+                continue
             if m.get("off") or m.get("client") == "unsupported" or not m.get("sha512"):
                 continue
             files.append({"path": f"mods/{m['file']}", "hashes": {"sha1": m["sha1"], "sha512": m["sha512"]},
                           "env": {"client": "optional" if m.get("client") == "optional" else "required", "server": "unsupported"},
                           "downloads": [m["url"]], "fileSize": int(m.get("size") or 0)})
-        if not files:
+        if not files and not own:
             raise Error("None of this server's mods are needed in your friends' games.")
         deps = {"minecraft": self.conf["mc"]}
         deps["fabric-loader" if kind == "fabric" else "forge"] = self.conf.get("loaderVersion", "")
@@ -1034,6 +1001,10 @@ class Server:
         path = os.path.join(dest_dir, f"{safe} modpack.mrpack")
         with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
             z.writestr("modrinth.index.json", json.dumps(index, indent=1))
+            for fname in own:
+                src = os.path.join(self.content_dir, fname)
+                if os.path.isfile(src):
+                    z.write(src, f"overrides/mods/{fname}")
         return path
 
     # ---- every minute or so
@@ -1052,6 +1023,31 @@ class Server:
                     self.backup("auto")
                 except Error:
                     pass
+
+
+def _jar_info(path, fname):
+    """A dropped .jar's name, and whether friends need it too: (title, "required"/"unsupported"), or ("", "")
+    if it isn't a mod or plugin at all."""
+    stem = re.sub(r"[-_ ]?(mc)?\d[\w.+-]*$", "", fname[:-4]) or fname[:-4]
+    try:
+        with zipfile.ZipFile(path) as z:
+            names = set(z.namelist())
+            if "fabric.mod.json" in names:
+                info = json.loads(z.read("fabric.mod.json").decode("utf-8", "replace"), strict=False)
+                return info.get("name") or stem, "unsupported" if info.get("environment") == "server" else "required"
+            if "quilt.mod.json" in names:
+                return stem, "required"
+            if "META-INF/mods.toml" in names or "META-INF/neoforge.mods.toml" in names:
+                text = z.read("META-INF/mods.toml" if "META-INF/mods.toml" in names else "META-INF/neoforge.mods.toml").decode("utf-8", "replace")
+                m = re.search(r'displayName\s*=\s*"([^"]+)"', text)
+                return (m.group(1) if m else stem), "required"
+            for meta in ("plugin.yml", "paper-plugin.yml"):
+                if meta in names:
+                    m = re.search(r"^name:\s*['\"]?([^'\"\n]+)", z.read(meta).decode("utf-8", "replace"), re.M)
+                    return (m.group(1).strip() if m else stem), "unsupported"
+            return stem, "required"  # (an older kind of mod: let it in)
+    except (zipfile.BadZipFile, OSError, ValueError, KeyError):
+        return "", ""
 
 
 def _memory_mb(pid):
@@ -1073,554 +1069,249 @@ def _memory_mb(pid):
         return 0
 
 
-# ---------------------------------------------------------------- a free server on Oracle Cloud
+# ---------------------------------------------------------------- the address for friends (playit.gg)
+#
+# playit.gg gives a free address that reaches this PC (no router setup, no card). VaultHub uses playit's
+# own signed program (playitd) from its GitHub releases, and talks to api.playit.gg the same way playit's
+# own app does. The first time, you approve VaultHub once on playit.gg (sign in, or carry on as a guest);
+# after that every server gets its own address, which stays the same.
 
-ORACLE_FILE = os.path.join(ROOT, "_oracle.json")
-ORACLE_KEY = os.path.join(ROOT, "_oracle_key")
-BORE_LINUX = "https://github.com/ekzhang/bore/releases/download/v0.6.0/bore-v0.6.0-{arch}-unknown-linux-musl.tar.gz"
+PLAYIT_VERSION = "v2.1.0"
+PLAYIT_EXE = f"https://github.com/playit-cloud/playit-agent/releases/download/{PLAYIT_VERSION}/playitd-windows-x86_64-signed.exe"
+PLAYIT_API = os.environ.get("VH_PLAYIT_API", "https://api.playit.gg")  # (tests point this at a stand-in)
+PLAYIT_DIR = os.path.join(TOOLS, "playit")
+PLAYIT_PIPE = r"\\.\pipe\vaulthub-playit"
 
-
-def _ssh_tool(name):
-    if os.name == "nt":
-        path = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "OpenSSH", name + ".exe")
-        if os.path.isfile(path):
-            return path
-    found = shutil.which(name)
-    if not found:
-        raise Error("Windows' SSH tool is missing. Turn on \"OpenSSH Client\" in Settings > System > Optional features.")
-    return found
-
-
-def oracle_key():
-    """VaultHub's own key for the Oracle server (made once). Returns the public half, to paste into Oracle."""
-    if not os.path.isfile(ORACLE_KEY):
-        os.makedirs(ROOT, exist_ok=True)
-        r = subprocess.run([_ssh_tool("ssh-keygen"), "-t", "ed25519", "-N", "", "-C", "vaulthub", "-f", ORACLE_KEY],
-                           capture_output=True, text=True, creationflags=NO_WINDOW)
-        if r.returncode != 0:
-            raise Error("Couldn't make a key for the server.")
-        if os.name == "nt":  # (Windows' ssh only uses a key that just you can read)
-            user = os.environ.get("USERNAME", "")
-            subprocess.run(["icacls", ORACLE_KEY, "/inheritance:r", "/grant:r", f"{user}:F"], capture_output=True,
-                           creationflags=NO_WINDOW)
-    with open(ORACLE_KEY + ".pub", encoding="utf-8") as f:
-        return f.read().strip()
+PLAYIT_ERRORS = {
+    "RequiresVerifiedAccount": "playit.gg wants a verified account for this. Make a free account on playit.gg (or verify your email), then press Try again.",
+    "AgentOverLimit": "Your free playit.gg account has used all its addresses. Delete an old one on playit.gg, then press Try again.",
+    "AgentVersionTooOld": "playit.gg needs a newer version of its program. Update VaultHub, then try again.",
+    "UserRejected": "You said no on playit.gg. Press Set up again if you'd like the free address.",
+    "CodeExpired": "The playit.gg link ran out. Press Set up again.",
+}
 
 
-def oracle_host():
-    try:
-        with open(ORACLE_FILE, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return {}
-
-
-class Remote:
-    """Commands on the Oracle server, over SSH (Windows' own ssh.exe)."""
-
-    def __init__(self, host):
-        self.ip, self.user = host.get("ip", ""), host.get("user", "ubuntu")
-        self.port = int(host.get("port") or 22)
-
-    def args(self, *extra):
-        known = os.path.join(ROOT, "_known_hosts")
-        return [_ssh_tool("ssh"), "-i", ORACLE_KEY, "-p", str(self.port), "-o", "BatchMode=yes",
-                "-o", "StrictHostKeyChecking=accept-new", "-o", f"UserKnownHostsFile={known}",
-                "-o", "ConnectTimeout=12", "-o", "ServerAliveInterval=20", "-o", "LogLevel=ERROR",
-                *extra, f"{self.user}@{self.ip}"]
-
-    def run(self, cmd, data=None, timeout=60, check=True):
-        try:
-            r = subprocess.run(self.args() + [cmd], input=data, capture_output=True, text=True, encoding="utf-8",
-                               errors="replace", timeout=timeout, creationflags=NO_WINDOW)
-        except subprocess.TimeoutExpired as e:
-            raise Error("The free server took too long to answer.") from e
-        if r.returncode == 255:
-            raise Error("Couldn't reach your free server. Is it running in Oracle? " + (r.stderr.strip().splitlines() or [""])[-1][:160])
-        if check and r.returncode != 0:
-            raise Error((r.stderr or r.stdout).strip()[-300:] or "A command on the free server failed.")
-        return r.stdout
-
-    def stream(self, cmd):
-        return subprocess.Popen(self.args() + [cmd], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                                text=True, encoding="utf-8", errors="replace", creationflags=NO_WINDOW)
-
-
-def oracle_connect(ip, user="ubuntu"):
-    """Check VaultHub can get in to the Oracle server, then remember it."""
-    ip = str(ip or "").strip()
-    user = str(user or "ubuntu").strip() or "ubuntu"
-    port = 22
-    m = re.fullmatch(r"(.+):(\d+)", ip)
-    if m and "." in m.group(1):
-        ip, port = m.group(1), int(m.group(2))
-    if not re.fullmatch(r"[A-Za-z0-9.\-]{3,253}", ip):
-        raise Error("Paste the server's Public IP address (it looks like 140.238.12.34).")
-    if not re.fullmatch(r"[a-z_][a-z0-9_\-]{0,31}", user):
-        raise Error("That user name doesn't look right. On Ubuntu it's \"ubuntu\".")
-    oracle_key()
-    r = Remote({"ip": ip, "user": user, "port": port})
-    out = r.run("uname -m; nproc; free -m | awk '/Mem:/{print $2}'; command -v tmux >/dev/null && echo tmux-ok", timeout=40)
-    lines = out.split()
-    if "tmux-ok" not in lines:
-        r.run("sudo -n apt-get update -qq && sudo -n DEBIAN_FRONTEND=noninteractive apt-get install -y -qq tmux curl", timeout=600)
-    info = {"ip": ip, "user": user, "port": port, "arch": lines[0] if lines else "", "cores": lines[1] if len(lines) > 1 else "",
-            "memMb": int(lines[2]) if len(lines) > 2 and lines[2].isdigit() else 0, "connected": _now()}
-    with open(ORACLE_FILE, "w", encoding="utf-8") as f:
-        json.dump(info, f)
-    return info
-
-
-def _q(text):
-    return "'" + str(text).replace("'", "'\"'\"'") + "'"
-
-
-class OracleServer(Server):
-    """A server that runs on the free Oracle machine. It keeps running when this PC is off: VaultHub only
-    steers it (in a tmux session there, over SSH) and shows what it says."""
-
-    def __init__(self, folder):
-        super().__init__(folder)
-        self.follower = None
-        self.attached = False
+class Playit:
+    def __init__(self):
+        self.lock = threading.RLock()
+        self.proc = None
+        self.users = set()  # ids of servers that want their address on
+        self.claim = None  # {"code", "url"} while you approve VaultHub on playit.gg
+        self.note = ""
+        self.on_ready = None  # (Servers sets this: gets the addresses once you approved)
 
     @property
-    def remote(self):
-        host = oracle_host()
-        if not host.get("ip"):
-            raise Error("Connect your free Oracle server first.")
-        return Remote(host)
+    def secret_path(self):
+        return os.path.join(PLAYIT_DIR, "playit.toml")
 
-    @property
-    def rdir(self):
-        return f"vaulthub/{self.id}"
-
-    @property
-    def session(self):
-        return f"vh-{self.id}"
-
-    @property
-    def rcontent(self):
-        return f"{self.rdir}/{'plugins' if self.conf.get('kind') == 'paper' else 'mods'}"
-
-    def summary(self):
-        out = super().summary()
-        host = oracle_host()
-        out["lan"] = ""
-        out["host"] = host.get("ip", "")
-        return out
-
-    # ---- setting it up
-
-    def install(self):
-        kind, mc = self.conf["kind"], self.conf["mc"]
+    def secret(self):
         try:
-            self.state, self.error = "setup", ""
-            self._step("Connecting to your free server", 3)
-            r = self.remote
-            major = java_major(mc)
-            self.conf["java"] = major
-            if kind == "vanilla":
-                url = (_mc_info(mc).get("downloads") or {}).get("server", {}).get("url")
-            elif kind == "fabric":
-                loader = next(x["version"] for x in get_json(f"{FABRIC}/versions/loader") if x.get("stable"))
-                inst = next(x["version"] for x in get_json(f"{FABRIC}/versions/installer") if x.get("stable"))
-                url = f"{FABRIC}/versions/loader/{mc}/{loader}/{inst}/server/jar"
-                self.conf["loaderVersion"] = loader
-            elif kind == "paper":
-                builds = get_json(f"{PAPER}/versions/{mc}/builds")
-                build = next((b for b in builds if b.get("channel") == "STABLE"), builds[0] if builds else None)
-                url = build and ((build.get("downloads") or {}).get("server:default") or {}).get("url")
-                self.conf["loaderVersion"] = str((build or {}).get("id", ""))
-            else:
-                promos = get_json(FORGE_PROMOS).get("promos", {})
-                fv = promos.get(f"{mc}-recommended") or promos.get(f"{mc}-latest")
-                if not fv:
-                    raise Error(f"Forge has no version for {mc}.")
-                url = f"{FORGE_MAVEN}/{mc}-{fv}/forge-{mc}-{fv}-installer.jar"
-                self.conf["loaderVersion"] = fv
-            if not url:
-                raise Error(f"There's no server download for {mc}.")
-            script = REMOTE_SETUP.format(dir=self.rdir, major=major, url=_q(url), ua=_q(UA), forge="1" if kind == "forge" else "",
-                                         java=_q(JAVA), bore=_q(BORE_LINUX), content="plugins" if kind == "paper" else "mods" if kind != "vanilla" else "")
-            proc = subprocess.Popen(r.args() + ["bash -s"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                    text=True, encoding="utf-8", errors="replace", creationflags=NO_WINDOW)
-            proc.stdin.write(script)
-            proc.stdin.close()
-            last = []
-            for line in proc.stdout:
-                line = line.rstrip()
-                m = re.match(r"@@step (\d+) (.*)", line)
-                if m:
-                    self._step(m.group(2), int(m.group(1)))
-                elif line:
-                    last = (last + [line])[-12:]
-            if proc.wait() != 0:
-                for line in last:
-                    self.add_log(line, "warn")
-                raise Error("Setting up on the free server didn't finish. See the console for what it said.")
-            self.write_properties()
-            self.conf["installed"] = True
-            self.save()
-            self.state = "stopped"
-            self._step("", 0)
-            self.add_log("Server is set up on your free Oracle server. Press Start to play.", "ok")
-        except Error as e:
-            self.state, self.error = "error", str(e)
-            self.add_log(str(e), "warn")
-        except Exception as e:  # noqa: BLE001
-            self.state, self.error = "error", "Setting up the server didn't work. Try again."
-            self.add_log(f"Setup failed: {e}", "warn")
+            with open(self.secret_path, encoding="utf-8") as f:
+                m = re.search(r'secret_key\s*=\s*"([^"]+)"', f.read())
+                return m.group(1).strip() if m else ""
+        except OSError:
+            return ""
 
-    # ---- files there
+    def status(self):
+        return {"ready": bool(self.secret()), "claimUrl": (self.claim or {}).get("url", ""), "note": self.note}
 
-    def write_properties(self):
-        r = self.remote
-        existing = r.run(f"cat {self.rdir}/server.properties 2>/dev/null || true")
-        r.run(f"cat > {self.rdir}/server.properties", data=self.properties_text(existing))
+    # ---- api.playit.gg
 
-    def fetch_mod(self, url, fname):
-        self.remote.run(f"mkdir -p {self.rcontent} && curl -fsSL -A {_q(UA)} -o {self.rcontent}/{_q(fname)} {_q(url)}", timeout=300)
-
-    def content_move(self, src, dst):
-        self.remote.run(f"cd {self.rcontent} && [ -f {_q(src)} ] && mv -f {_q(src)} {_q(dst)} || true")
-
-    def content_remove(self, name):
-        self.remote.run(f"rm -f {self.rcontent}/{_q(name)}")
-
-    def world_dirs(self):
-        out = self.remote.run(f"cd {self.rdir} && L=$(grep -s '^level-name=' server.properties | cut -d= -f2); L=${{L:-world}}; "
-                              "for d in \"$L\" \"${L}_nether\" \"${L}_the_end\"; do [ -d \"$d\" ] && echo \"$d\"; done; true")
-        return [x for x in out.splitlines() if x.strip()]
-
-    def backups(self):
+    def call(self, path, body, auth=True):
+        head = {"Content-Type": "application/json", "User-Agent": UA}
+        if auth:
+            key = self.secret()
+            if not key:
+                raise Error("Set up the free address first.")
+            head["Authorization"] = "Agent-Key " + key
+        req = urllib.request.Request(PLAYIT_API + path, data=json.dumps(body).encode(), headers=head, method="POST")
         try:
-            out = self.remote.run(f"cd {self.rdir}/_backups 2>/dev/null && stat -c '%n|%s|%Y' *.tar.gz 2>/dev/null; true", timeout=20)
-        except Error:
-            return []
-        rows = []
-        for line in out.splitlines():
-            parts = line.rsplit("|", 2)
-            if len(parts) == 3 and parts[1].isdigit():
-                rows.append({"file": parts[0], "size": int(parts[1]), "at": float(parts[2])})
-        return sorted(rows, key=lambda b: b["file"], reverse=True)
-
-    def backup(self, why="manual"):
-        worlds = self.world_dirs()
-        if not worlds:
-            raise Error("There's no world to back up yet. Start the server once first.")
-        with self.lock:
-            if self.backing_up:
-                raise Error("A backup is already being made.")
-            self.backing_up = True
-        running = self.state == "running"
-        try:
-            if running:
-                self.send("save-off")
-                self.send("save-all flush")
-                time.sleep(3)
-            name = time.strftime("%Y-%m-%d %H-%M-%S") + ".tar.gz"
-            keep = int(self.conf["settings"].get("keepBackups") or 10)
-            self.remote.run(f"cd {self.rdir} && mkdir -p _backups && tar czf {_q('_backups/' + name + '.part')} --exclude=session.lock "
-                            + " ".join(_q(w) for w in worlds) + f" && mv {_q('_backups/' + name + '.part')} {_q('_backups/' + name)}"
-                            + f" && ls -1t _backups/*.tar.gz | tail -n +{keep + 1} | xargs -r rm -f", timeout=900)
-            self.conf["lastBackup"] = _now()
-            self.save()
-            self.add_log("Backed up the world (kept on the free server).", "ok")
-            return name
-        finally:
-            if running:
-                try:
-                    self.send("save-on")
-                except Error:
-                    pass
-            self.backing_up = False
-
-    def restore(self, fname):
-        if self.state not in ("stopped", "error"):
-            raise Error("Stop the server before you go back to a backup.")
-        name = os.path.basename(str(fname or ""))
-        if not name.endswith(".tar.gz"):
-            raise Error("That backup is gone.")
-        if self.world_dirs():
-            self.backup("before-restore")
-        worlds = " ".join(_q(w) for w in self.world_dirs())
-        self.remote.run(f"cd {self.rdir} && [ -f {_q('_backups/' + name)} ] && rm -rf {worlds or 'world'} && tar xzf {_q('_backups/' + name)}", timeout=900)
-        self.add_log(f"Went back to the backup from {name[:-7]}.", "ok")
-
-    def delete_backup(self, fname):
-        name = os.path.basename(str(fname or ""))
-        if name.endswith(".tar.gz"):
-            self.remote.run(f"rm -f {self.rdir}/_backups/{_q(name)}")
-
-    def sync_players(self):
-        r = self.remote
-        try:
-            raw = r.run(f"cd {self.rdir}; echo '@@W'; cat whitelist.json 2>/dev/null; echo; echo '@@O'; cat ops.json 2>/dev/null; true")
-        except Error:
-            return
-        part = {"W": "", "O": ""}
-        cur = None
-        for line in raw.splitlines():
-            if line in ("@@W", "@@O"):
-                cur = line[2]
-            elif cur:
-                part[cur] += line
-        def names(text):
+            with urllib.request.urlopen(req, timeout=20) as r:
+                out = json.loads(r.read().decode("utf-8", "replace"))
+        except urllib.error.HTTPError as e:
             try:
-                return {p.get("name", "").lower() for p in json.loads(text or "[]")}
+                out = json.loads(e.read().decode("utf-8", "replace"))
             except ValueError:
-                return set()
-        have_w, have_o = names(part["W"]), names(part["O"])
-        want_w = {n.lower(): n for n in self.conf["allowed"]}
-        want_o = {n.lower(): n for n in self.conf["ops"]}
-        cmds = [f"whitelist add {n}" for low, n in want_w.items() if low not in have_w]
-        cmds += [f"whitelist remove {low}" for low in have_w - set(want_w)]
-        cmds += [f"op {n}" for low, n in want_o.items() if low not in have_o]
-        cmds += [f"deop {low}" for low in have_o - set(want_o)]
-        cmds += ["whitelist on" if self.conf["settings"]["whitelist"] else "whitelist off", "whitelist reload"]
-        for c in cmds:
-            try:
-                self.send(c)
-            except Error:
-                pass
+                raise Error(f"playit.gg answered {e.code}. Try again in a bit.") from None
+        except (OSError, ValueError) as e:
+            raise Error("Couldn't reach playit.gg. Check your internet.") from e
+        status, data = out.get("status"), out.get("data")
+        if status == "success":
+            return data
+        if status == "fail":
+            name = data if isinstance(data, str) else json.dumps(data)
+            raise Error(PLAYIT_ERRORS.get(name, f"playit.gg said: {name}"))
+        if isinstance(data, dict) and data.get("type") == "auth":
+            raise Error("playit.gg doesn't know this PC anymore. Press Set up again.")
+        raise Error(f"playit.gg had a problem: {json.dumps(data)[:200]}")
 
-    # ---- running it there
+    # ---- approving VaultHub on playit.gg (once)
 
-    def command_line(self):
-        mem = max(1, min(32, int(self.conf["settings"]["memoryGb"])))
-        java = f"$HOME/vaulthub/_tools/java-{self.conf.get('java') or 21}/bin/java"
-        args = [java, f"-Xmx{mem}G", f"-Xms{min(mem, 1)}G", f"-Dvaulthub={self.id}"]
-        if self.conf["kind"] == "forge":
-            fv = self.conf.get("loaderVersion", "")
-            return args + [f"@libraries/net/minecraftforge/forge/{self.conf['mc']}-{fv}/unix_args.txt", "nogui"]
-        return args + ["-jar", "server.jar", "nogui"]
-
-    def start(self, taken_ports=()):
+    def start_claim(self, open_link=True):
+        if self.secret():
+            return self.status()
         with self.lock:
-            if self.state in ("starting", "running", "stopping", "setup"):
-                return
-            if not self.conf.get("installed"):
-                raise Error("This server isn't set up yet.")
-            if not self.conf.get("eula"):
-                raise Error("Agree to Minecraft's EULA first.")
-            self.state, self.error = "starting", ""
-        try:
-            r = self.remote
-            self.write_properties()
-            run = " ".join(self.command_line())
-            inner = f"cd ~/{self.rdir} && {{ {run}; echo \"@@VH-EXIT $?\"; }} 2>&1 | tee -a console.log"
-            r.run(f"cd {self.rdir} && printf 'eula=true\\n' > eula.txt && : > console.log && "
-                  f"tmux kill-session -t {self.session} 2>/dev/null; "
-                  f"tmux new-session -d -s {self.session} {_q('bash -c ' + _q(inner))}")
-        except Error:
-            self.state = "stopped"
-            raise
-        self.players, self.empty_since, self.started, self.ready_at = {}, 0, _now(), 0
-        self.add_log("Starting the server on your free Oracle server...", "info")
-        self.follow()
+            if not self.claim:
+                code = os.urandom(5).hex()
+                self.claim = {"code": code, "url": f"https://playit.gg/claim/{code}"}
+                self.note = ""
+                threading.Thread(target=self._claim_loop, args=(code,), daemon=True).start()
+            url = self.claim["url"]
+        if open_link:
+            try:
+                import webbrowser
+                webbrowser.open(url)
+            except Exception:  # noqa: BLE001 (the page shows the link too)
+                pass
+        return self.status()
 
-    def follow(self, replay=False):
-        """Read the server's console (from the free server) as it comes."""
-        if self.follower and self.follower.poll() is None:
-            return
+    def _claim_loop(self, code):
+        give_up = time.time() + 20 * 60
         try:
-            proc = self.remote.stream(f"tail -n +1 -F {self.rdir}/console.log 2>/dev/null")
-        except Error:
-            return
-        self.follower = proc
-        threading.Thread(target=self._follow_read, args=(proc, replay), daemon=True).start()
+            while time.time() < give_up:
+                try:
+                    step = self.call("/claim/setup", {"code": code, "agent_type": "self-managed",
+                                                      "version": f"VaultHub {version.VERSION}"}, auth=False)
+                except Error as e:
+                    if "said" in str(e) or "link ran out" in str(e) or "said no" in str(e):
+                        self.note = str(e)
+                        return
+                    time.sleep(3)
+                    continue
+                if step == "UserRejected":
+                    self.note = PLAYIT_ERRORS["UserRejected"]
+                    return
+                if step == "UserAccepted":
+                    key = self.call("/claim/exchange", {"code": code}, auth=False)["secret_key"]
+                    os.makedirs(PLAYIT_DIR, exist_ok=True)
+                    with open(self.secret_path + ".tmp", "w", encoding="utf-8") as f:
+                        f.write(f'secret_key = "{key}"\n')
+                    os.replace(self.secret_path + ".tmp", self.secret_path)
+                    self.note = ""
+                    if self.on_ready:
+                        self.on_ready()
+                    return
+                time.sleep(2)
+            self.note = PLAYIT_ERRORS["CodeExpired"]
+        except Error as e:
+            self.note = str(e)
+        finally:
+            with self.lock:
+                if self.claim and self.claim["code"] == code:
+                    self.claim = None
 
-    def _follow_read(self, proc, replay):
-        quiet_until = _now() + 3 if replay else 0
-        for raw in proc.stdout:
-            line = ANSI.sub("", raw.rstrip("\r\n"))
-            if not line:
-                continue
-            if line.startswith("@@VH-EXIT"):
-                code = line.split()[-1]
-                with self.lock:
-                    stopping = self.state == "stopping"
-                    self.state = "stopped" if stopping or code == "0" else "error"
-                    if self.state == "error":
-                        self.error = "The server stopped by itself. See the console for why."
-                    self.players, self.ready_at, self.mem_mb = {}, 0, 0
-                self.add_log("Server stopped." if self.state == "stopped" else self.error, "info" if self.state == "stopped" else "warn")
-                self.stop_tunnel()
-                break
-            if replay and _now() < quiet_until and self.state == "running":
-                self.add_log(self._short(line), "")  # (old lines, after VaultHub opened again)
-                continue
-            self.on_line(line)
+    def reset(self):
+        """playit.gg forgot this PC (or you want another account): set up again."""
+        self.stop()
         try:
-            proc.kill()
+            os.remove(self.secret_path)
         except OSError:
             pass
-        if self.follower is proc:
-            self.follower = None
-            if self.state in ("starting", "running", "stopping"):
-                time.sleep(5)  # the connection dropped: the server itself keeps going there
-                self.attach()
 
-    def attach(self):
-        """After VaultHub opens (or the connection drops): is the server running there? Then follow it."""
-        try:
-            out = self.remote.run(f"tmux has-session -t {self.session} 2>/dev/null && echo up; "
-                                  f"tmux has-session -t {self.session}-bore 2>/dev/null && grep -ao 'listening at [^ ]*' {self.rdir}/bore.log | tail -1; true",
-                                  timeout=30)
-        except Error as e:
-            self.tunnel_note = str(e)
-            return
-        if "up" not in out.split("\n")[0]:
-            if self.state in ("starting", "running", "stopping"):
-                self.state = "stopped"
-            return
-        if self.state not in ("running", "starting"):
-            self.state, self.ready_at = "running", self.ready_at or _now()
-        m = re.search(r"listening at (\S+)", ANSI.sub("", out))
-        if m:
-            self.address = m.group(1)
-        self.follow(replay=True)
-        try:
-            self.send("list")
-        except Error:
-            pass
+    # ---- playit's program
 
-    RE_LIST = re.compile(r"There are \d+ of a max(?: of)? \d+ players online:\s*(.*)$")
+    def exe(self):
+        path = os.path.join(PLAYIT_DIR, f"playitd-{PLAYIT_VERSION}.exe")
+        with _tool_lock:
+            if not os.path.isfile(path):
+                os.makedirs(PLAYIT_DIR, exist_ok=True)
+                download(PLAYIT_EXE, path)
+            return path
 
-    def on_line(self, line):
-        m = self.RE_LIST.search(line)
-        if m:
-            names = [n.strip() for n in m.group(1).split(",") if n.strip()]
-            self.players = {n: self.players.get(n, _now()) for n in names}
-        super().on_line(line)
+    def running(self):
+        return bool(self.proc and self.proc.poll() is None)
 
-    def send(self, text):
-        text = str(text or "").strip().lstrip("/")
-        if not text:
-            return
-        if self.state not in ("running", "starting", "stopping"):
-            raise Error("The server isn't running.")
-        self.remote.run(f"tmux send-keys -t {self.session} -l -- {_q(text)} && tmux send-keys -t {self.session} Enter")
-
-    def stop(self, wait=False, why=""):
-        if self.state not in ("running", "starting"):
-            return
-        self.add_log(why or "Stopping the server (saving the world first)...", "info")
-        try:
-            self.send("stop")
-        except Error as e:
-            self.add_log(str(e), "warn")
-            return
-        self.state = "stopping"
-        self.stop_tunnel()
-
-    def kill(self):
-        self.remote.run(f"tmux kill-session -t {self.session} 2>/dev/null; tmux kill-session -t {self.session}-bore 2>/dev/null; true")
-
-    def _on_ready(self):
-        self.sync_players()
-        self.add_log("Ready! It keeps running even when your PC is off.", "ok")
-        if self.conf["settings"].get("share"):
-            self.start_tunnel()
-
-    def start_tunnel(self):
-        want = int(self.conf.get("borePort") or 0)
-        r = self.remote
-        port = self.conf.get("port", 25565)
-        for attempt in (want, 0) if want else (0,):
-            try:
-                out = r.run(f"cd {self.rdir} && tmux kill-session -t {self.session}-bore 2>/dev/null; : > bore.log; "
-                            f"tmux new-session -d -s {self.session}-bore {_q(f'$HOME/vaulthub/_tools/bore local {port} --local-host 127.0.0.1 --to {BORE_HOST} --port {attempt} 2>&1 | tee bore.log')}; "
-                            "for i in $(seq 1 30); do grep -ao 'listening at [^ ]*' bore.log && break; sleep 0.5; done; true", timeout=40)
-            except Error as e:
-                self.tunnel_note = str(e)
+    def ensure_running(self):
+        with self.lock:
+            if self.running():
                 return
-            m = re.search(r"listening at (\S+)", ANSI.sub("", out))
-            if m:
-                self.address, self.tunnel_note = m.group(1), ""
-                self.conf["borePort"] = int(self.address.rsplit(":", 1)[1])
-                self.save()
-                self.add_log(f"Friends anywhere join at {self.address}", "ok")
-                return
-        self.tunnel_note = "The free address isn't working right now. Try again in a bit."
+            exe = self.exe() if not os.environ.get("VH_PLAYIT_FAKE_EXE") else os.environ["VH_PLAYIT_FAKE_EXE"]
+            log = os.path.join(PLAYIT_DIR, "playitd.log")
+            self.proc = subprocess.Popen([exe, "--secret-path", self.secret_path, "--log-path", log, "--socket-path", PLAYIT_PIPE],
+                                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                         creationflags=NO_WINDOW)
 
-    def stop_tunnel(self):
-        self.address = ""
-        try:
-            self.remote.run(f"tmux kill-session -t {self.session}-bore 2>/dev/null; true", timeout=20)
-        except Error:
-            pass
-
-    def tick(self):
-        if self.state == "running":
+    def stop(self):
+        with self.lock:
+            proc, self.proc = self.proc, None
+            self.users.clear()
+        if proc:
             try:
-                out = self.remote.run(f"ps -eo rss,args | grep -F -- '-Dvaulthub={self.id}' | grep -v grep | awk '{{s+=$1}} END {{print s+0}}'", timeout=20)
-                self.mem_mb = int(out.strip() or 0) // 1024
-            except (Error, ValueError):
+                proc.kill()
+            except OSError:
                 pass
-            s = self.conf["settings"]
-            hours = int(s.get("backupHours") or 0)
-            since = float(self.conf.get("lastBackup") or 0) or self.ready_at
-            if hours and not self.backing_up and _now() - since > hours * 3600:
-                try:
-                    self.backup("auto")
-                except Error:
-                    pass
 
-    def delete_files(self):
+    def keep_alive(self):
+        """(Every 30 s) playit's program brings its own connection back; this brings the program back."""
+        if self.users and not self.running() and self.secret():
+            try:
+                self.ensure_running()
+            except Exception:  # noqa: BLE001
+                pass
+
+    # ---- one address per server
+
+    def address_for(self, server):
+        port = int(server.conf.get("port", 25565))
+        data = self.call("/v1/agents/rundata", {})
+        agent_id = data["agent_id"]
+        tid = server.conf.get("playitTunnel")
+        known = {t.get("id") for t in data.get("tunnels", []) + data.get("pending", [])}
+        if not tid or tid not in known:
+            name = re.sub(r"[^a-z0-9-]", "", f"vaulthub-{server.conf.get('name', '')}".lower().replace(" ", "-"))[:30] or "vaulthub"
+            tid = self.call("/v1/tunnels/create", {
+                "name": name,
+                "ports": {"type": "tunnel-type", "details": "minecraft-java"},
+                "origin": {"type": "agent", "data": {"agent_id": agent_id, "config": {"fields": [
+                    {"name": "local_ip", "value": "127.0.0.1"}, {"name": "local_port", "value": str(port)}]}}},
+                "enabled": True, "alloc": None, "firewall_id": None,
+            })["id"]
+            server.conf["playitTunnel"] = tid
+            server.save()
+        with self.lock:
+            self.users.add(server.id)
+        self.ensure_running()
+        give_up = time.time() + 90
+        while time.time() < give_up:
+            for t in data.get("tunnels", []):
+                if t.get("id") == tid:
+                    if t.get("disabled_reason"):
+                        raise Error(PLAYIT_ERRORS.get(t["disabled_reason"], f"playit.gg turned this address off ({t['disabled_reason']})."))
+                    if t.get("display_address"):
+                        return t["display_address"]
+            if server.state != "running":
+                return ""
+            time.sleep(3)
+            data = self.call("/v1/agents/rundata", {})
+        raise Error("playit.gg is still making the address. Press Try again in a minute.")
+
+    def done_with(self, server):
+        with self.lock:
+            self.users.discard(server.id)
+            idle = not self.users
+        if idle:
+            self.stop()
+
+    def forget(self, tid):
+        """A server was deleted: take its address off playit.gg too."""
+        if tid and self.secret():
+            threading.Thread(target=lambda: self._try(lambda: self.call("/tunnels/delete", {"tunnel_id": tid})), daemon=True).start()
+
+    @staticmethod
+    def _try(fn):
         try:
-            self.kill()
-            self.remote.run(f"rm -rf {self.rdir}")
-        except Error:
+            fn()
+        except Exception:  # noqa: BLE001
             pass
 
 
-# The setup script that runs on the Oracle server (bash). "@@step N text" lines move the progress bar.
-REMOTE_SETUP = r"""
-set -e
-D="$HOME/{dir}"; T="$HOME/vaulthub/_tools"; mkdir -p "$D" "$T"
-A=$(uname -m); JA=x64; BA=x86_64; [ "$A" = aarch64 ] && JA=aarch64 && BA=aarch64
-J="$T/java-{major}"
-if [ ! -x "$J/bin/java" ]; then
-  echo "@@step 10 Getting Java {major}"
-  JURL=$(printf %s {java} | sed "s#{{major}}#{major}#; s#windows#linux#; s#/x64/#/$JA/#")
-  curl -fsSL -A {ua} -o "$T/java.tgz" "$(echo "$JURL" | sed 's#{{image}}#jre#')" || curl -fsSL -A {ua} -o "$T/java.tgz" "$(echo "$JURL" | sed 's#{{image}}#jdk#')"
-  rm -rf "$J.new"; mkdir -p "$J.new"; tar xzf "$T/java.tgz" -C "$J.new" --strip-components=1; rm -f "$T/java.tgz"
-  rm -rf "$J"; mv "$J.new" "$J"
-fi
-if [ ! -x "$T/bore" ]; then
-  echo "@@step 35 Getting the free address tool"
-  BURL=$(printf %s {bore} | sed "s#{{arch}}#$BA#")
-  curl -fsSL -o "$T/bore.tgz" "$BURL" && tar xzf "$T/bore.tgz" -C "$T" && rm -f "$T/bore.tgz" && chmod +x "$T/bore" || echo "(no free address tool)"
-fi
-echo "@@step 50 Getting the server"
-cd "$D"
-if [ -n "{forge}" ]; then
-  curl -fsSL -A {ua} -o forge-installer.jar {url}
-  echo "@@step 70 Setting up Forge (takes a minute)"
-  "$J/bin/java" -jar forge-installer.jar --installServer > forge-install.log 2>&1 || {{ tail -n 20 forge-install.log; exit 1; }}
-  rm -f forge-installer.jar forge-installer.jar.log
-else
-  curl -fsSL -A {ua} -o server.jar.part {url} && mv server.jar.part server.jar
-fi
-[ -n "{content}" ] && mkdir -p "{content}"
-# The firewall on Oracle's Ubuntu: let Minecraft in (for joining by the server's own address).
-sudo -n iptables -C INPUT -p tcp --dport 25565 -j ACCEPT 2>/dev/null || sudo -n iptables -I INPUT 6 -p tcp --dport 25565 -j ACCEPT 2>/dev/null || true
-sudo -n netfilter-persistent save >/dev/null 2>&1 || true
-echo "@@step 97 Almost done"
-"""
+PLAYIT = Playit()
 
 
 # ---------------------------------------------------------------- all servers
 
 def _make(folder):
-    try:
-        with open(os.path.join(folder, "server.json"), encoding="utf-8") as f:
-            where = json.load(f).get("where")
-    except (OSError, ValueError):
-        where = None
-    return OracleServer(folder) if where == "oracle" else Server(folder)
+    return Server(folder)
 
 
 class Servers:
@@ -1628,14 +1319,12 @@ class Servers:
         self.lock = threading.Lock()
         self.servers = {}
         self.ticker = None
+        PLAYIT.on_ready = self.playit_ready
         os.makedirs(ROOT, exist_ok=True)
         for d in sorted(os.listdir(ROOT)):
             if d.startswith("_") or not os.path.isfile(os.path.join(ROOT, d, "server.json")):
                 continue
             s = _make(os.path.join(ROOT, d))
-            if isinstance(s, OracleServer) and s.conf.get("installed"):
-                threading.Thread(target=s.attach, daemon=True).start()
-                self.ensure_ticker()
             if not s.conf.get("installed"):
                 s.state = "error"
                 s.error = "Setting up didn't finish. Press Try again."
@@ -1649,6 +1338,7 @@ class Servers:
                     s.tick()
                 except Exception:  # noqa: BLE001 (one server's trouble shouldn't stop the others)
                     pass
+            PLAYIT.keep_alive()
 
     def ensure_ticker(self):
         if not self.ticker:
@@ -1674,25 +1364,13 @@ class Servers:
             raise Error("You need to agree to Minecraft's EULA to run a server.")
         if mc not in versions_for(kind):
             raise Error(f"{kind.title()} doesn't have Minecraft {mc}.")
-        where = "oracle" if data.get("where") == "oracle" else "pc"
-        if where == "oracle" and not oracle_host().get("ip"):
-            raise Error("Connect your free Oracle server first.")
         sid = uuid.uuid4().hex[:10]
         folder = os.path.join(ROOT, sid)
         os.makedirs(folder)
-        with open(os.path.join(folder, "server.json"), "w", encoding="utf-8") as f:
-            json.dump({"where": where}, f)
         s = _make(folder)
-        if where == "oracle":
-            # Each server on the Oracle machine gets its own port there (friends mostly use the free address).
-            taken = {o.conf.get("port") for o in self.servers.values() if o.conf.get("where") == "oracle"}
-            port = next(p for p in range(25565, 25700) if p not in taken)
-            host = oracle_host()
-            s.conf["settings"]["memoryGb"] = max(2, min(9, (int(host.get("memMb") or 12000) // 1024) - 3))
-        else:
-            taken = {o.conf.get("port") for o in self.servers.values() if o.conf.get("where") != "oracle"}
-            port = free_port(25565, taken)
-        s.conf.update({"name": name, "kind": kind, "mc": mc, "made": _now(), "eula": True, "where": where,
+        taken = {o.conf.get("port") for o in self.servers.values()}
+        port = free_port(25565, taken)
+        s.conf.update({"name": name, "kind": kind, "mc": mc, "made": _now(), "eula": True,
                        "port": port, "installed": False})
         settings_in = data.get("settings") or {}
         if isinstance(settings_in, dict):
@@ -1725,21 +1403,13 @@ class Servers:
         s = self.get(sid)
         if s.proc or s.state in ("running", "starting", "stopping", "setup"):
             raise Error("Stop the server first.")
-        if isinstance(s, OracleServer):
-            s.delete_files()
+        PLAYIT.forget(s.conf.get("playitTunnel"))
         with self.lock:
             self.servers.pop(s.id, None)
         shutil.rmtree(s.folder, ignore_errors=True)
 
     def stop_all(self):
-        """When VaultHub closes: every server on this PC saves and stops. (The ones on Oracle keep going.)"""
-        for s in self.servers.values():
-            if isinstance(s, OracleServer) and s.follower:
-                s.follower, f = None, s.follower
-                try:
-                    f.kill()
-                except OSError:
-                    pass
+        """When VaultHub closes: every server saves and stops."""
         running = [s for s in self.servers.values() if s.proc]
         for s in running:
             s.stop()
@@ -1752,6 +1422,13 @@ class Servers:
                 except subprocess.TimeoutExpired:
                     proc.kill()
             s.stop_tunnel()
+        PLAYIT.stop()
+
+    def playit_ready(self):
+        """You approved VaultHub on playit.gg: every running server that shares gets its address."""
+        for s in list(self.servers.values()):
+            if s.state == "running" and s.conf["settings"].get("share") and not s.address:
+                threading.Thread(target=s.start_tunnel, daemon=True).start()
 
     def any_running(self):
         return any(s.proc for s in self.servers.values())

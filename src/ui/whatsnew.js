@@ -4,9 +4,8 @@
 const CHANGES = [
   { version: "3.14.0", items: [
     "New Servers page: make your own Minecraft server in a few clicks. Pick Vanilla, Fabric or Forge for mods, or Paper for plugins, and VaultHub gets everything it needs.",
-    "Run it on this PC, or on a free Oracle server that stays on even when your PC is off.",
-    "Friends get a free address to join, with no router setup. Start, stop, type commands and see who's online, all from the page.",
-    "Add mods and plugins from Modrinth with one click, and make a modpack your friends can open in one go.",
+    "Friends anywhere join with a free address from playit.gg (set up once, no card, no router setup). Start, stop, type commands and see who's online, all from the page.",
+    "Add mods and plugins from Modrinth with one click, or drag in your own .jar files. Then make a modpack your friends can open in one go.",
     "Change game mode, difficulty, who can join and more. Your world is backed up by itself, and you can go back to any backup.",
   ] },
   { version: "3.13.1", items: [

@@ -151,6 +151,7 @@ window.addEventListener("drop", (e) => {
   if (typeof copyTakesDrop === "function" && copyTakesDrop(files)) return;
   if (typeof pjTakesDrop === "function" && pjTakesDrop(files)) return;
   if (typeof rtTakesDrop === "function" && rtTakesDrop(files)) return;
+  if (typeof gsTakesDrop === "function" && gsTakesDrop(files)) return;
   const isPicture = (f) => f.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|bmp|tiff?|ico)$/i.test(f.name);
   // A whole folder: its videos and songs go to the Files tab (or its pictures to Images, if that's all it has).
   const inFolders = typeof droppedFolders === "function" && droppedFolders(e.dataTransfer);

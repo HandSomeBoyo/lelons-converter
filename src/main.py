@@ -1872,10 +1872,11 @@ class Handler(BaseHTTPRequestHandler):
                 result = {"servers": gs.list(), "lan": gameservers.lan_ip()}
             elif action == "versions":
                 result = {"versions": gameservers.versions_for(data.get("kind"))}
-            elif action == "oracle":  # the free Oracle server: VaultHub's key to paste there, and the one connected
-                result = {"key": gameservers.oracle_key(), "host": gameservers.oracle_host()}
-            elif action == "oracle-connect":
-                result = {"host": gameservers.oracle_connect(data.get("ip"), data.get("user"))}
+            elif action == "playit-setup":  # the free address for friends: approve VaultHub on playit.gg (once)
+                result = {"playit": gameservers.PLAYIT.start_claim(open_link=not data.get("quiet"))}
+            elif action == "playit-reset":
+                gameservers.PLAYIT.reset()
+                result = {"playit": gameservers.PLAYIT.status()}
             elif action == "create":
                 result = {"server": gs.create(data)}
             elif action == "get":
@@ -2499,6 +2500,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": False, "error": str(e)})
             except OSError:
                 return self.send_json({"ok": False, "error": "Couldn't open this file."})
+        if self.path == "/api/gs-mod-file":  # (3.14.0) a mod or plugin file dragged onto a server; the body is the file
+            try:
+                s = gameservers.servers().get(self.headers.get("X-Server-Id") or "")
+            except gameservers.Error as e:
+                self.rfile.read(length)
+                return self.send_json({"ok": False, "error": str(e)})
+            try:
+                return self.send_json({"ok": True, "title": s.add_mod_file(
+                    urllib.parse.unquote(self.headers.get("X-File-Name") or ""), self.rfile, length)})
+            except gameservers.Error as e:
+                return self.send_json({"ok": False, "error": str(e)})
+            except OSError:
+                return self.send_json({"ok": False, "error": "Couldn't save that file."})
         if self.path == "/api/live-ov-file":  # (3.0) your own sound or picture for a stream alert; the body is the file
             import streamoverlay
             try:
