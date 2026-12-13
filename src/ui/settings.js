@@ -227,7 +227,7 @@ async function refreshPage() {
     const hooks = { docs: "docsTabChanged", boards: "boardsTabChanged", projects: "pjTabChanged", games: "gamesTabChanged", povs: "povsTabChanged",
       clips: "clipsTabChanged", channel: "channelTabChanged", comments: "commentsTabChanged", copyright: "openCopyright", remote: "remoteTabChanged",
       live: "liveTabChanged", lvboard: "liveTabChanged", lvalerts: "liveTabChanged", lvinput: "liveTabChanged", lvstats: "liveTabChanged", lvtwitch: "liveTabChanged",
-      audio: "audioTabChanged", auobs: "audioTabChanged", audev: "audioTabChanged" };
+      audio: "audioTabChanged", auobs: "audioTabChanged", audev: "audioTabChanged", servers: "serversTabChanged" };
     const fn = hooks[page] && window[hooks[page]];
     if (typeof fn === "function") { try { work.push(Promise.resolve(fn(page))); } catch (e) { /* the page draws again next time */ } }
   }

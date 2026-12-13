@@ -70,6 +70,7 @@ import linkpreview  # noqa: E402
 import media  # noqa: E402
 import names  # noqa: E402
 import settings  # noqa: E402
+import gameservers  # noqa: E402
 import sharepick  # noqa: E402
 import sfx  # noqa: E402
 import waveform  # noqa: E402
@@ -1862,6 +1863,81 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": False, "error": "Something about that wasn't right. Try again."})
         self.send_json({"ok": True, **result})
 
+    def handle_servers(self, action, data):
+        """(3.14.0) The Servers page (ui/gameservers.js): your own Minecraft servers, see gameservers.py and ui/gameservers.js."""
+        try:
+            gs = gameservers.servers()
+            sid = data.get("id")
+            if action == "list":
+                result = {"servers": gs.list(), "lan": gameservers.lan_ip()}
+            elif action == "versions":
+                result = {"versions": gameservers.versions_for(data.get("kind"))}
+            elif action == "create":
+                result = {"server": gs.create(data)}
+            elif action == "get":
+                result = {"server": gs.get(sid).detail(float(data.get("since") or 0))}
+            elif action == "retry":
+                gs.retry_setup(sid)
+                result = {}
+            elif action == "start":
+                gs.start(sid)
+                result = {}
+            elif action == "stop":
+                gs.get(sid).stop()
+                result = {}
+            elif action == "send":
+                gs.get(sid).send(data.get("text"))
+                result = {}
+            elif action == "settings":
+                gs.get(sid).set_settings(data.get("settings") or {})
+                result = {}
+            elif action == "player":
+                gs.get(sid).set_player(data.get("name"), data.get("allowed"), data.get("op"))
+                result = {}
+            elif action == "kick":
+                gs.get(sid).kick(str(data.get("name") or ""))
+                result = {}
+            elif action == "backup":
+                result = {"file": gs.get(sid).backup()}
+            elif action == "restore":
+                gs.get(sid).restore(data.get("file"))
+                result = {}
+            elif action == "backup-delete":
+                gs.get(sid).delete_backup(data.get("file"))
+                result = {}
+            elif action == "mods-search":
+                result = {"mods": gs.get(sid).search_mods(data.get("query"), data.get("offset"))}
+            elif action == "mod-add":
+                result = {"added": gs.get(sid).install_mod(str(data.get("project") or ""))}
+            elif action == "mod-toggle":
+                gs.get(sid).toggle_mod(str(data.get("project") or ""), bool(data.get("on")))
+                result = {}
+            elif action == "mod-remove":
+                gs.get(sid).remove_mod(str(data.get("project") or ""))
+                result = {}
+            elif action == "mod-updates":
+                result = {"updates": gs.get(sid).check_updates()}
+            elif action == "mod-update":
+                gs.get(sid).update_mod(str(data.get("project") or ""))
+                result = {}
+            elif action == "modpack":
+                path = gs.get(sid).modpack(os.path.join(os.path.expanduser("~"), "Downloads"))
+                show_in_folder(path)
+                result = {"path": path}
+            elif action == "open-folder":
+                open_folder(gs.get(sid).folder)
+                result = {}
+            elif action == "delete":
+                gs.delete(sid)
+                result = {}
+            else:
+                return self.send_json({"ok": False, "error": "Unknown action."})
+        except gameservers.Error as e:
+            return self.send_json({"ok": False, "error": str(e)})
+        except (TypeError, ValueError):
+            return self.send_json({"ok": False, "error": "Something about that wasn't right. Try again."})
+        self.send_json({"ok": True, **result})
+
     def handle_clips(self, action, data):
         """(3.4.0) The Clips page (ui/clips.js) and its "Clipped!" pop-up (ui/clip-popup.js), see replays.py."""
         cid = str(data.get("id") or "")
@@ -2799,6 +2875,8 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_povs(self.path[len("/api/pov-"):], data)
         elif self.path.startswith("/api/snip-"):
             self.handle_snip(self.path[len("/api/snip-"):], data)
+        elif self.path.startswith("/api/gs-"):
+            self.handle_servers(self.path[len("/api/gs-"):], data)
         elif self.path.startswith("/api/clips-"):
             self.handle_clips(self.path[len("/api/clips-"):], data)
         elif self.path.startswith("/api/audio-"):
@@ -3428,6 +3506,7 @@ def main():
     appwindow.close()
     sfx.presence.bye()  # not "online" any more
     windows.stop_helpers()  # ffmpeg can keep running after the app if it isn't told to stop
+    gameservers.shut_down()  # (3.14.0) game servers save their worlds and stop
     clean_up()
     if state.installer:
         updater.run_installer(state.installer)
