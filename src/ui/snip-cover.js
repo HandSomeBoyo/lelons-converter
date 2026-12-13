@@ -33,8 +33,9 @@ function show(r, kind) {  // r in photo pixels
 }
 
 function placeBar() {
-  const m = info && info.mouse, s = k();
-  const scr = m ? screenAt(m[0], m[1]) : screenAt(0, 0);
+  // (3.13.1) always on the main monitor (it used to follow the mouse, so it could open on a 2nd screen)
+  const main = info && info.main, s = k();
+  const scr = main ? screenAt(main[0] + 1, main[1] + 1) : screenAt(0, 0);
   const bar = $("bar");
   bar.style.left = (scr[0] + scr[2] / 2) / s + "px";
   bar.style.top = scr[1] / s + 18 + "px";
