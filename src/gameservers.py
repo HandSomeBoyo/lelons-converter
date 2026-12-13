@@ -810,6 +810,8 @@ class Server:
         q = urllib.parse.urlencode({"query": str(query or "")[:100], "limit": 20, "offset": int(offset or 0),
                                     "index": "relevance" if query else "downloads", "facets": json.dumps(facets)})
         data = get_json(f"{MODRINTH}/search?{q}")
+        if ptype == "mod":  # (Modrinth's filter can let "only in your own game" mods through, like Sodium or Iris)
+            data["hits"] = [h for h in data.get("hits", []) if h.get("server_side") != "unsupported"]
         have = {m["project"] for m in self.conf["mods"]}
         return [{"id": h["project_id"], "slug": h.get("slug"), "title": h.get("title"), "about": h.get("description", ""),
                  "icon": h.get("icon_url") or "", "downloads": h.get("downloads", 0), "client": h.get("client_side", ""),
@@ -843,7 +845,7 @@ class Server:
             raise Error(f"There's no version of that for {self.conf['kind'].title()} {self.conf['mc']}.")
         info = get_json(f"{MODRINTH}/project/{urllib.parse.quote(project)}")
         if info.get("server_side") == "unsupported" and self.conf["kind"] != "paper":
-            raise Error(f"{info.get('title', 'That mod')} only works in your own game, not on a server.")
+            raise Error(f"{info.get('title', 'That mod')} only goes in your own game (it changes graphics or controls), so a server can't use it. Add it in your Minecraft launcher instead.")
         files = ver.get("files") or []
         f = next((x for x in files if x.get("primary")), files[0] if files else None)
         if not f:
