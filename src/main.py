@@ -1900,6 +1900,13 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "remote-leave":
                 gsshare.remote_leave(str(sid or ""))
                 result = {}
+            elif action == "world-download":  # (the owner's PC: into Downloads)
+                path = gs.get(sid).download_world(os.path.join(os.path.expanduser("~"), "Downloads"))
+                show_in_folder(path)
+                result = {"path": path}
+            elif action == "world-use":  # one of your own singleplayer worlds
+                gs.get(sid).use_singleplayer(data.get("folder"))
+                result = {}
             elif action == "modpack":
                 path = gs.get(sid).modpack(os.path.join(os.path.expanduser("~"), "Downloads"))
                 show_in_folder(path)
@@ -2472,14 +2479,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": False, "error": str(e)})
             except OSError:
                 return self.send_json({"ok": False, "error": "Couldn't open this file."})
-        if self.path in ("/api/gs-mod-file", "/api/gs-pack-file"):  # (3.14.0) a mod/plugin or resource pack file for a server; the body is the file
+        if self.path in ("/api/gs-mod-file", "/api/gs-pack-file", "/api/gs-world-file"):  # (3.14.0) a mod/plugin or resource pack file for a server; the body is the file
             try:
                 s = gameservers.servers().get(self.headers.get("X-Server-Id") or "")
             except gameservers.Error as e:
                 self.rfile.read(length)
                 return self.send_json({"ok": False, "error": str(e)})
             try:
-                add = s.add_pack_file if self.path == "/api/gs-pack-file" else s.add_mod_file
+                add = {"/api/gs-pack-file": s.add_pack_file, "/api/gs-world-file": s.add_world_file}.get(self.path, s.add_mod_file)
                 return self.send_json({"ok": True, "title": add(
                     urllib.parse.unquote(self.headers.get("X-File-Name") or ""), self.rfile, length)})
             except gameservers.Error as e:

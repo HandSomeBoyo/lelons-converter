@@ -97,6 +97,8 @@ def _run(task, s):
                 said = f": /{str(data.get('text') or '').lstrip('/')}" if action == "send" else ""
                 s.add_log(f"{who} (manager) {_WORDS.get(action, action)}{said}", "info")
             result = gameservers.do_action(gameservers.servers(), action, s.id, data)
+            if action == "world":
+                result["world"].pop("singleplayer", None)  # (the owner's own worlds stay private)
             if action == "config-read" and len(result.get("text", "")) > 60000:
                 raise gameservers.Error("That file is too big to open from another PC.")
             ok = True

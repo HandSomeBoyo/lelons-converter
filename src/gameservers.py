@@ -330,6 +330,7 @@ class Server:
         out["knocked"] = [n for n, at in self.knocked.items() if n.lower() not in allowed and _now() - at < 3600]
         out["playit"] = PLAYIT.status()
         pack = self.conf.get("pack")
+        out["map"] = {"on": bool(self.map_mod()), "port": self.conf.get("mapPort", 0)}
         out["pack"] = dict(pack, ready=bool(not pack.get("own") or self.conf.get("packUrl")), note=self.pack_note) if pack else None
         return out
 
@@ -421,6 +422,10 @@ class Server:
             "motd": (s.get("motd") or self.conf.get("name", "A VaultHub server"))[:59],
             "online-mode": "true",
         }
+        w = self.conf.get("world") or {}
+        if w.get("type"):  # (only matters when the world is made)
+            wanted["level-seed"] = w.get("seed", "")
+            wanted["level-type"] = "minecraft:" + w["type"]
         pack = self.conf.get("pack") or {}
         url = pack.get("url", "")
         if pack.get("own"):  # (the address of this PC's little pack server, once playit.gg gave it one)
@@ -483,6 +488,8 @@ class Server:
             with open(os.path.join(self.folder, "eula.txt"), "w", encoding="utf-8") as f:
                 f.write("# Agreed in VaultHub (https://aka.ms/MinecraftEULA)\neula=true\n")
             self.write_properties()
+            if self.map_mod():
+                self.fix_map_config()
             if (self.conf.get("pack") or {}).get("own"):
                 self.host_pack()
             args = self.command_line()
@@ -581,6 +588,7 @@ class Server:
             kind = "warn"
         m = self.RE_JOIN.search(line)
         if m:
+            self.conf.setdefault("seen", {})[m.group(1)] = _now()
             fresh = m.group(1) not in self.players
             self.players[m.group(1)] = _now()
             self.empty_since = 0
@@ -593,6 +601,8 @@ class Server:
         m = self.RE_LEFT.search(line)
         if m:
             self.players.pop(m.group(1), None)
+            self.conf.setdefault("seen", {})[m.group(1)] = _now()
+            self.save()
             if not self.players:
                 self.empty_since = _now()
             kind = "left"
@@ -620,6 +630,8 @@ class Server:
 
     def _on_ready(self):
         self.sync_players()
+        if self.map_mod() and self.fix_map_config(made_now=True):
+            self.send("bluemap reload")
         self.add_log(f"Ready! On this Wi-Fi, friends join at {lan_ip()}:{self.conf.get('port', 25565)}", "ok")
         if self.conf["settings"].get("share"):
             self.start_tunnel()
@@ -967,6 +979,226 @@ class Server:
                     pass
         return added
 
+    # ---- a live map of the world (BlueMap: a free mod/plugin with its own little web page, shown in the Map tab)
+
+    MAP = "bluemap"
+
+    def map_mod(self):
+        return next((m for m in self.conf["mods"] if (m.get("modId") or "").lower() == self.MAP
+                     or (m.get("title") or "").lower() == "bluemap"), None)
+
+    @property
+    def map_dir(self):
+        return os.path.join(self.folder, "plugins", "BlueMap") if self.conf["kind"] == "paper" else os.path.join(self.folder, "config", "bluemap")
+
+    def set_map(self, on):
+        if self.conf["kind"] == "vanilla":
+            raise Error("The map needs a Fabric, Forge or Paper server (Vanilla can't have mods).")
+        m = self.map_mod()
+        if on and not m:
+            try:
+                self.install_mod(self.MAP)
+            except Error as e:
+                raise Error(f"BlueMap isn't out for {self.conf['kind'].title()} {self.conf['mc']} yet. ({e})") from None
+            if not self.conf.get("mapPort"):
+                self.conf["mapPort"] = free_port(8100, {self.conf.get("port"), self.conf.get("packPort")})
+                self.save()
+            self.fix_map_config()
+        elif not on and m:
+            self.remove_mod(m["project"])
+
+    def fix_map_config(self, made_now=False):
+        """BlueMap may download the game's textures (it asks first) and uses this server's own map port.
+        Returns True when a file changed (then "bluemap reload" makes it read them again)."""
+        if not self.conf.get("mapPort"):
+            self.conf["mapPort"] = free_port(8100, {self.conf.get("port"), self.conf.get("packPort")})
+            self.save()
+        changed = False
+        for name, fix in (("core.conf", lambda t: re.sub(r"(?m)^(\s*accept-download\s*:\s*)false\b", r"\1true", t)),
+                          ("webserver.conf", lambda t: re.sub(r"(?m)^(\s*port\s*:\s*)\d+", rf"\g<1>{self.conf['mapPort']}", t))):
+            path = os.path.join(self.map_dir, name)
+            if not os.path.isfile(path):
+                continue  # (BlueMap writes them the first time it runs; they're fixed right after)
+            try:
+                with open(path, encoding="utf-8") as f:
+                    old = f.read()
+                new = fix(old)
+                if new != old:
+                    with open(path, "w", encoding="utf-8") as f:
+                        f.write(new)
+                    changed = True
+            except OSError:
+                pass
+        if changed and made_now:
+            self.add_log("The map is set up. It draws your world in the background (the first time takes a while).", "info")
+        return changed
+
+    # ---- players: who has played here, and their numbers (from the world's own stats files)
+
+    def player_stats(self):
+        worlds = self.world_dirs()
+        names = {}
+        try:
+            with open(os.path.join(self.folder, "usercache.json"), encoding="utf-8") as f:
+                names = {u.get("uuid", ""): u.get("name", "") for u in json.load(f)}
+        except (OSError, ValueError, TypeError, AttributeError):
+            pass
+        out = {}
+        stats_dir = os.path.join(self.folder, worlds[0], "stats") if worlds else ""
+        for f in (os.listdir(stats_dir) if stats_dir and os.path.isdir(stats_dir) else []):
+            if not f.endswith(".json"):
+                continue
+            uid = f[:-5]
+            try:
+                with open(os.path.join(stats_dir, f), encoding="utf-8") as fh:
+                    st = (json.load(fh).get("stats") or {})
+            except (OSError, ValueError):
+                continue
+            c = st.get("minecraft:custom") or {}
+            walked = sum(c.get(f"minecraft:{k}", 0) for k in ("walk_one_cm", "sprint_one_cm", "crouch_one_cm", "swim_one_cm",
+                                                               "walk_on_water_one_cm", "walk_under_water_one_cm"))
+            name = names.get(uid) or uid[:8]
+            out[name.lower()] = {"name": name, "playMin": round(c.get("minecraft:play_time", c.get("minecraft:play_one_minute", 0)) / 20 / 60),
+                                 "deaths": c.get("minecraft:deaths", 0), "mobs": c.get("minecraft:mob_kills", 0),
+                                 "walkedKm": round(walked / 100000, 1)}
+        seen = self.conf.get("seen") or {}
+        for n, at in seen.items():
+            out.setdefault(n.lower(), {"name": n, "playMin": 0, "deaths": 0, "mobs": 0, "walkedKm": 0})
+        for p in out.values():
+            p["seen"] = next((at for n, at in seen.items() if n.lower() == p["name"].lower()), 0)
+            p["online"] = any(n.lower() == p["name"].lower() for n in self.players)
+        return {"players": sorted(out.values(), key=lambda p: (not p["online"], -p["playMin"], -p["seen"])),
+                "days": dict(self.conf.get("days") or {})}
+
+    # ---- the world: download it, use another one, or start fresh
+
+    def world_info(self):
+        worlds = self.world_dirs()
+        info = {"name": worlds[0] if worlds else "", "size": sum(_dir_size(os.path.join(self.folder, w)) for w in worlds),
+                "seed": "", "made": 0, "singleplayer": _singleplayer_worlds()}
+        if worlds:
+            level = os.path.join(self.folder, worlds[0], "level.dat")
+            info["seed"] = _level_seed(level)
+            try:
+                info["made"] = os.path.getctime(os.path.join(self.folder, worlds[0]))
+            except OSError:
+                pass
+        return info
+
+    def download_world(self, dest_dir):
+        worlds = self.world_dirs()
+        if not worlds:
+            raise Error("There's no world yet. Start the server once first.")
+        if self.state == "running":
+            self.send("save-all flush")
+            time.sleep(3)
+        os.makedirs(dest_dir, exist_ok=True)
+        base = re.sub(r'[\\/:*?"<>|]', "_", self.conf.get("name", "Server"))[:40] or "Server"
+        path = os.path.join(dest_dir, f"{base} world.zip")
+        n = 2
+        while os.path.exists(path):
+            path = os.path.join(dest_dir, f"{base} world ({n}).zip")
+            n += 1
+        main = worlds[0]
+        with zipfile.ZipFile(path + ".part", "w", zipfile.ZIP_DEFLATED, compresslevel=5) as z:
+            # (laid out like a singleplayer world: open the zip into .minecraft/saves and play it)
+            for w in worlds:
+                inner = {main: "", main + "_nether": "DIM-1", main + "_the_end": "DIM1"}.get(w, w)
+                root = os.path.join(self.folder, w)
+                if w != main and os.path.isdir(os.path.join(root, inner)):
+                    root = os.path.join(root, inner)  # (Paper keeps the nether in world_nether/DIM-1)
+                for dirpath, _dirs, files in os.walk(root):
+                    for f in files:
+                        if f == "session.lock":
+                            continue
+                        full = os.path.join(dirpath, f)
+                        rel = os.path.relpath(full, root)
+                        try:
+                            z.write(full, os.path.join(base, inner, rel) if inner else os.path.join(base, rel))
+                        except OSError:
+                            pass
+        os.replace(path + ".part", path)
+        return path
+
+    def _replace_world(self, src_dir, why):
+        """Put the world in src_dir (a folder with level.dat) in place of this server's world."""
+        if self.state not in ("stopped", "error"):
+            raise Error("Stop the server first.")
+        if not os.path.isfile(os.path.join(src_dir, "level.dat")):
+            raise Error("That isn't a Minecraft world (it has no level.dat).")
+        if self.world_dirs():
+            self.backup(why)
+        level = self.world_dirs()[0] if self.world_dirs() else "world"
+        for w in self.world_dirs():
+            shutil.rmtree(os.path.join(self.folder, w), ignore_errors=True)
+        shutil.copytree(src_dir, os.path.join(self.folder, level), ignore=shutil.ignore_patterns("session.lock"))
+        for k in ("seed", "type"):
+            self.conf.get("world", {}).pop(k, None)
+        self.save()
+
+    def use_singleplayer(self, folder_name):
+        saves = _saves_dir()
+        src = os.path.join(saves, os.path.basename(str(folder_name or "")))
+        if not saves or not os.path.isdir(src):
+            raise Error("That world is gone.")
+        self._replace_world(src, "before-new-world")
+        self.add_log(f"Now using your world \"{os.path.basename(src)}\". The old one is in Backups.", "ok")
+
+    def add_world_file(self, name, stream, length):
+        if not str(name or "").lower().endswith(".zip"):
+            raise Error("Worlds come as .zip files. Zip the world folder first, or pick one of your singleplayer worlds.")
+        if self.state not in ("stopped", "error"):
+            stream.read(length)
+            raise Error("Stop the server first.")
+        tmp = os.path.join(self.folder, "_upload")
+        shutil.rmtree(tmp, ignore_errors=True)
+        os.makedirs(tmp)
+        try:
+            zpath = os.path.join(tmp, "world.zip")
+            left = length
+            with open(zpath, "wb") as out:
+                while left > 0:
+                    chunk = stream.read(min(1 << 20, left))
+                    if not chunk:
+                        break
+                    out.write(chunk)
+                    left -= len(chunk)
+            try:
+                with zipfile.ZipFile(zpath) as z:
+                    root = os.path.realpath(os.path.join(tmp, "x"))
+                    for member in z.namelist():
+                        if not os.path.realpath(os.path.join(root, member)).startswith(root + os.sep) and member.strip("/"):
+                            raise Error("That zip looks broken.")
+                    z.extractall(root)
+            except zipfile.BadZipFile:
+                raise Error("That .zip file is broken.") from None
+            found = None
+            for dirpath, _dirs, files in os.walk(os.path.join(tmp, "x")):
+                if "level.dat" in files:
+                    found = dirpath
+                    break
+            if not found:
+                raise Error("There's no Minecraft world in that zip (no level.dat).")
+            self._replace_world(found, "before-new-world")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        self.add_log(f"Now using the world from {name}. The old one is in Backups.", "ok")
+        return name
+
+    def new_world(self, seed, kind):
+        if self.state not in ("stopped", "error"):
+            raise Error("Stop the server first.")
+        if kind not in ("normal", "flat", "large_biomes", "amplified"):
+            raise Error("Pick a world type.")
+        if self.world_dirs():
+            self.backup("before-new-world")
+        for w in self.world_dirs():
+            shutil.rmtree(os.path.join(self.folder, w), ignore_errors=True)
+        self.conf["world"] = {"seed": str(seed or "").strip()[:60], "type": kind}
+        self.save()
+        self.write_properties()
+        self.add_log("Made room for a new world. It's made the next time you start the server. The old one is in Backups.", "ok")
+
     # ---- a resource pack: players get it when they join (from Modrinth, or your own .zip)
 
     def search_packs(self, query, offset=0):
@@ -1300,6 +1532,17 @@ class Server:
             except Error:
                 pass
         self.stats["peak"] = max(self.stats.get("peak", 0), len(self.players))
+        if self.players:  # (the Players tab's "this week": minutes played per day, by everyone together)
+            days = self.conf.setdefault("days", {})
+            today = time.strftime("%Y-%m-%d")
+            days[today] = days.get(today, 0) + 10 * len(self.players)
+            for d in sorted(days)[:-14]:
+                days.pop(d, None)
+            seen = self.conf.setdefault("seen", {})
+            for name in self.players:
+                seen[name] = _now()
+            if int(_now()) % 60 < 10:
+                self.save()
         h = self.stats.setdefault("history", [])
         h.append([int(_now()), len(self.players), self.stats.get("cpu"), self.mem_mb, self.stats.get("tps")])
         del h[:-90]  # (15 minutes)
@@ -1365,6 +1608,40 @@ def _jar_info(path, fname):
             return stem, "required", ""  # (an older kind of mod: let it in)
     except (zipfile.BadZipFile, OSError, ValueError, KeyError):
         return "", "", ""
+
+
+def _saves_dir():
+    base = os.environ.get("APPDATA") or os.path.expanduser("~")
+    path = os.path.join(base, ".minecraft", "saves")
+    return path if os.path.isdir(path) else ""
+
+
+def _singleplayer_worlds():
+    """Your own Minecraft worlds (the launcher's saves folder), newest played first."""
+    saves = _saves_dir()
+    out = []
+    for d in (os.listdir(saves) if saves else []):
+        level = os.path.join(saves, d, "level.dat")
+        if os.path.isfile(level):
+            out.append({"folder": d, "played": os.path.getmtime(level)})
+    return sorted(out, key=lambda w: -w["played"])[:12]
+
+
+def _level_seed(path):
+    """The world's seed, read from level.dat (gzipped NBT: the long called "seed", or "RandomSeed" in old worlds)."""
+    import gzip
+    import struct
+    try:
+        with gzip.open(path) as f:
+            data = f.read(4_000_000)
+    except (OSError, EOFError):
+        return ""
+    for name in (b"seed", b"RandomSeed"):
+        tag = b"\x04" + struct.pack(">H", len(name)) + name
+        i = data.find(tag)
+        if i >= 0 and i + len(tag) + 8 <= len(data):
+            return str(struct.unpack(">q", data[i + len(tag):i + len(tag) + 8])[0])
+    return ""
 
 
 def _dir_size(path):
@@ -1905,7 +2182,7 @@ class Servers:
 
 MANAGER_ACTIONS = {"get", "start", "stop", "send", "settings", "player", "share-retry", "kick", "backup", "restore",
                    "backup-delete", "mods-search", "mod-add", "mod-configs", "config-read", "config-save", "mod-toggle",
-                   "mod-remove", "mod-updates", "mod-update", "packs-search", "pack-set", "pack-remove"}
+                   "mod-remove", "mod-updates", "mod-update", "map", "players", "world", "world-new", "packs-search", "pack-set", "pack-remove"}
 
 
 def do_action(gs, action, sid, data):
@@ -1936,7 +2213,10 @@ def do_action(gs, action, sid, data):
     elif action == "mods-search":
         return {"mods": s.search_mods(data.get("query"), data.get("offset"))}
     elif action == "mod-add":
-        return {"added": s.install_mod(str(data.get("project") or ""))}
+        added = s.install_mod(str(data.get("project") or ""))
+        # (mods that every player needs in their own game too, or they can't join)
+        need = [m["title"] for m in s.conf["mods"] if m["title"] in added and m.get("client") == "required" and s.conf["kind"] != "paper"]
+        return {"added": added, "clientNeeded": need}
     elif action == "mod-configs":
         return {"files": s.mod_configs(str(data.get("project") or ""))}
     elif action == "config-read":
@@ -1951,6 +2231,16 @@ def do_action(gs, action, sid, data):
         return {"updates": s.check_updates()}
     elif action == "mod-update":
         s.update_mod(str(data.get("project") or ""))
+    elif action == "players":
+        return s.player_stats()
+    elif action == "world":
+        return {"world": s.world_info()}
+    elif action == "world-use":
+        s.use_singleplayer(data.get("folder"))
+    elif action == "world-new":
+        s.new_world(data.get("seed"), data.get("type"))
+    elif action == "map":
+        s.set_map(bool(data.get("on")))
     elif action == "packs-search":
         return {"packs": s.search_packs(data.get("query"), data.get("offset"))}
     elif action == "pack-set":

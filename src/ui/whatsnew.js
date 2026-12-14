@@ -10,6 +10,7 @@ const CHANGES = [
     "Change game mode, difficulty, who can join and more. Your world is backed up by itself, and you can go back to any backup.",
     "Add friends as managers: they can start, stop and change your server from their own VaultHub while your PC is on.",
     "A small pop-up tells you when a friend joins your server, even over a game. And give your server a resource pack that players get when they join.",
+    "New Players, Map and World tabs: see everyone's play time and stats, a live 3D map of your world (BlueMap), and download your world, use one of your own, or start a new one.",
   ] },
   { version: "3.13.1", items: [
     "Games should feel smooth again with VaultHub open. The Clips recorder now keeps the picture on your graphics card instead of copying every frame back and forth, which could make games stutter even with good FPS.",
