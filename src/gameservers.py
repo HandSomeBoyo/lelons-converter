@@ -9,6 +9,7 @@ Each server is a folder in DATA_DIR/Servers/<id>, with server.json (VaultHub's n
 server's own files. Mods and plugins come from Modrinth.
 """
 
+import base64
 import hashlib
 import io
 import json
@@ -239,6 +240,7 @@ class Server:
         self.state = "stopped"  # setup / stopped / starting / running / stopping / error
         self.setup = {"step": "", "progress": 0}
         self.error = ""
+        self.crash = None  # {"why", "fix", "mod"?}: the plain-words reason the server stopped by itself
         self.started = 0
         self.ready_at = 0
         self.players = {}  # name -> joined at
@@ -299,13 +301,14 @@ class Server:
         c = self.conf
         return {
             "id": self.id, "name": c.get("name", "Server"), "kind": c.get("kind"), "mc": c.get("mc"),
-            "loaderVersion": c.get("loaderVersion", ""), "state": self.state, "error": self.error,
+            "loaderVersion": c.get("loaderVersion", ""), "state": self.state, "error": self.error, "crash": self.crash,
             "setup": dict(self.setup), "players": sorted(self.players), "maxPlayers": c["settings"]["maxPlayers"],
             "address": self.address, "lan": f"{lan_ip()}:{c.get('port', 25565)}" if lan_ip() else "",
             "tunnelNote": self.tunnel_note, "port": c.get("port", 25565),
             "uptime": int(_now() - self.ready_at) if self.state == "running" and self.ready_at else 0,
             "mods": len([m for m in c["mods"] if not m.get("off")]), "made": c.get("made", 0),
             "lastBackup": c.get("lastBackup", 0), "memMb": self.mem_mb, "memoryGb": c["settings"]["memoryGb"],
+            "icon": self.icon_url(),
         }
 
     def detail(self, since=0):
@@ -493,7 +496,7 @@ class Server:
             if (self.conf.get("pack") or {}).get("own"):
                 self.host_pack()
             args = self.command_line()
-            self.state, self.error = "starting", ""
+            self.state, self.error, self.crash = "starting", "", None
             self.players, self.empty_since, self.started, self.ready_at = {}, 0, _now(), 0
             self.loaded, self.mod_trouble, self._cpu_last, self._no_tps = set(), {}, None, False
             self.stats = {"history": [], "peak": 0, "worldMb": self.stats.get("worldMb")}
@@ -517,9 +520,135 @@ class Server:
                 self.state = "error" if crashed and code not in (0, None) else "stopped"
                 if self.state == "error":
                     self.error = "The server stopped by itself. See the console for why."
+                    try:
+                        self.crash = self.why_crashed()
+                    except Exception:  # noqa: BLE001 (working out why must never break the stop)
+                        self.crash = None
                 self.players, self.ready_at, self.mem_mb = {}, 0, 0
         self.add_log("Server stopped." if self.state == "stopped" else self.error, "info" if self.state == "stopped" else "warn")
         self.stop_tunnel()
+
+    # ---- the server's picture (server-icon.png, 64x64, shown in Minecraft's server list)
+
+    def icon_url(self):
+        path = os.path.join(self.folder, "server-icon.png")
+        try:
+            st = os.stat(path)
+        except OSError:
+            return ""
+        if getattr(self, "_icon_at", None) != st.st_mtime:
+            try:
+                with open(path, "rb") as f:
+                    raw = f.read(24577)
+                self._icon = "data:image/png;base64," + base64.b64encode(raw).decode() if len(raw) <= 24576 else ""
+            except OSError:
+                self._icon = ""
+            self._icon_at = st.st_mtime
+        return self._icon
+
+    def set_icon(self, png):
+        """png: base64 of a 64x64 PNG (the page resizes the picture), or "" to remove it."""
+        path = os.path.join(self.folder, "server-icon.png")
+        if not png:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+            return
+        if png.startswith("data:"):
+            png = png.split(",", 1)[-1]
+        try:
+            raw = base64.b64decode(png, validate=True)
+        except ValueError:
+            raise Error("That picture didn't work. Try another one.") from None
+        # Minecraft only takes a 64x64 PNG
+        if len(raw) > 24576 or raw[:8] != b"\x89PNG\r\n\x1a\n" or raw[16:24] != (64).to_bytes(4, "big") * 2:
+            raise Error("That picture didn't work. Try another one.")
+        tmp = path + ".tmp"
+        with open(tmp, "wb") as f:
+            f.write(raw)
+        os.replace(tmp, path)
+
+    # ---- why it crashed, in plain words
+
+    def _mod_by_id(self, mod_id):
+        k = re.sub(r"[^a-z0-9]", "", (mod_id or "").lower())
+        if len(k) < 3:
+            return None
+        for m in self.conf.get("mods", []):
+            for name in (m.get("modId"), m.get("title"), m.get("project")):
+                if re.sub(r"[^a-z0-9]", "", (name or "").lower()) == k:
+                    return m
+        return None
+
+    def _crash_report(self):
+        """The newest crash report written since this start, or ""."""
+        folder = os.path.join(self.folder, "crash-reports")
+        try:
+            files = [os.path.join(folder, f) for f in os.listdir(folder) if f.endswith(".txt")]
+        except OSError:
+            return ""
+        files = [f for f in files if os.path.getmtime(f) >= self.started - 5]
+        if not files:
+            return ""
+        try:
+            with open(max(files, key=os.path.getmtime), encoding="utf-8", errors="replace") as f:
+                return f.read(200000)
+        except OSError:
+            return ""
+
+    def why_crashed(self):
+        lines = "\n".join(str(x[1]) for x in self.log[-250:])
+        report = self._crash_report()
+        text = lines + "\n" + report
+
+        def out(why, fix, mod=None):
+            res = {"why": why, "fix": fix}
+            if mod and not mod.get("off"):
+                res["mod"] = {"project": mod["project"], "title": mod.get("title") or mod["project"]}
+            return res
+
+        if re.search(r"FAILED TO BIND TO PORT|Address already in use|BindException", text, re.I):
+            return out("Another program is already using this server's port.",
+                       "Stop your other server (or close the program using it), then press Start again.")
+        if "OutOfMemoryError" in text:
+            return out("The server ran out of memory.", "Give it more memory in Settings, or remove some big mods.")
+        if "UnsupportedClassVersionError" in text or "has been compiled by a more recent version of the Java" in text:
+            return out("A mod or the server needs a newer Java.", "Press Start again. If it happens again, a mod may be made for another Minecraft version.")
+        m = re.search(r"Mod '(.+?)' \(([a-z0-9_\-]+)\)[^\n]*?requires[^\n]*", text)
+        if m or "Incompatible mods found" in text or "Mod resolution encountered an incompatible mod set" in text:
+            mod = self._mod_by_id(m.group(2)) if m else None
+            name = m.group(1) if m else "A mod"
+            req = m.group(0).split("requires", 1)[1] if m else ""
+            if re.search(r"\bminecraft\b", req, re.I):
+                return out(f"{name} is made for another Minecraft version.",
+                           "Turn it off, or look for a version made for this Minecraft in the Mods tab.", mod)
+            need = re.search(r"of (?:mod )?'?([^',(]+?)'?\s*(?:\([a-z0-9_\-]+\))?\s*,", req)
+            if need:
+                dep = need.group(1).strip()
+                dep = {"fabric-api": "Fabric API", "fabric": "Fabric API", "cloth-config": "Cloth Config", "architectury": "Architectury API"}.get(
+                    dep.lower(), dep if " " in dep or any(ch.isupper() for ch in dep) else dep.replace("-", " ").replace("_", " ").title())
+                return out(f"{name} needs {dep}, which isn't on the server.",
+                           f"Add {dep} from the Mods tab, or turn {name} off.", mod)
+            return out(f"{name} can't run on this server.", "Turn it off and press Start again.", mod)
+        m = re.search(r"Suspected Mods?:\s*\n?\s*([^\n(]+?)\s*\(([a-z0-9_\-]+)\)", report)
+        if m and m.group(2) not in ("minecraft", "java", "fabricloader"):
+            return out(f"{m.group(1).strip()} made the server crash.", "Turn it off and press Start again, or look for an update in the Mods tab.",
+                       self._mod_by_id(m.group(2)))
+        m = re.search(r"Mixin apply for mod ([a-z0-9_\-]+) failed", text) or re.search(r"from mod ([a-z0-9_\-]+)[^\n]*failed", text)
+        if m:
+            mod = self._mod_by_id(m.group(1))
+            return out(f"{mod['title'] if mod else m.group(1)} made the server crash.",
+                       "Turn it off and press Start again. It may not fit this Minecraft version.", mod)
+        if re.search(r"Failed to load level|level\.dat|Exception reading .*\.mca|Failed to read level", text, re.I):
+            return out("The world couldn't load. It may be damaged.", "Go to Backups and restore the newest backup.")
+        if "SocketException" in text and "Invalid argument" in text:
+            return out("Windows stopped the server from using the network.", "Close VaultHub, open it again from the Start menu, then press Start.")
+        if "agree to the EULA" in text:
+            return out("Minecraft's rules (EULA) weren't accepted.", "Press Start again. VaultHub accepts them for you.")
+        if report:
+            return out("The server crashed. Minecraft wrote a crash report.", "Press Start again. If it keeps crashing, turn off the newest mod you added.")
+        return None
 
     # The lines Minecraft (and Fabric, Forge, Paper) write, that matter here
     RE_DONE = re.compile(r"Done \(\d+[.,]\d+s\)!")
@@ -2182,7 +2311,8 @@ class Servers:
 
 MANAGER_ACTIONS = {"get", "start", "stop", "send", "settings", "player", "share-retry", "kick", "backup", "restore",
                    "backup-delete", "mods-search", "mod-add", "mod-configs", "config-read", "config-save", "mod-toggle",
-                   "mod-remove", "mod-updates", "mod-update", "map", "players", "world", "world-new", "packs-search", "pack-set", "pack-remove"}
+                   "mod-remove", "mod-updates", "mod-update", "map", "players", "world", "world-new", "packs-search", "pack-set", "pack-remove",
+                   "icon-set", "icon-remove"}
 
 
 def do_action(gs, action, sid, data):
@@ -2247,6 +2377,10 @@ def do_action(gs, action, sid, data):
         return {"title": s.set_pack(str(data.get("project") or ""))}
     elif action == "pack-remove":
         s.remove_pack()
+    elif action == "icon-set":
+        s.set_icon(str(data.get("png") or ""))
+    elif action == "icon-remove":
+        s.set_icon("")
     else:
         raise Error("Unknown action.")
     return {}

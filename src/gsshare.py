@@ -43,6 +43,7 @@ def _rpc(what, **args):
 def _status(s, watched):
     out = s.summary()
     out.pop("lan", None)  # (your home address stays at home)
+    out.pop("icon", None)  # (the picture goes only with the open server, below)
     if watched:
         d = s.detail()
         for k in ("lan", "playit", "managers"):
@@ -50,6 +51,7 @@ def _status(s, watched):
         d["log"] = d["log"][-DETAIL_LOG:]
         d["backups"] = d["backups"][:10]
         out["detail"] = d
+        out.pop("icon", None)
         import json
         while len(json.dumps(out)) > MAX_STATUS and d["log"]:
             del d["log"][: max(10, len(d["log"]) // 3)]
@@ -117,7 +119,8 @@ _WORDS = {"start": "started the server", "stop": "stopped the server", "send": "
           "player": "changed the players list", "kick": "kicked someone", "backup": "made a backup",
           "restore": "went back to a backup", "backup-delete": "deleted a backup", "mod-add": "added a mod",
           "mod-toggle": "turned a mod on or off", "mod-remove": "removed a mod", "mod-update": "updated a mod",
-          "config-save": "changed a mod's settings", "share-retry": "asked for the address again"}
+          "config-save": "changed a mod's settings", "share-retry": "asked for the address again",
+          "icon-set": "changed the server picture", "icon-remove": "removed the server picture"}
 
 
 def _loop():

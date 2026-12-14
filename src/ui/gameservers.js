@@ -89,11 +89,60 @@ async function gsLoadShared() {
   if (GS.view === "list") gsDrawList();
 }
 
+// Why the server stopped by itself, in plain words, with what to do about it
+function gsCrashCard(s) {
+  const c = s.crash;
+  if (!c || !c.why) return s.error ? `<div class="gs-note bad">${gsEsc(s.error)}</div>` : "";
+  return `<div class="gs-card gs-crash"><div class="t"><b>${gsEsc(c.why)}</b><span>${gsEsc(c.fix)}</span></div>
+    <div class="gs-crash-btns">${c.mod ? `<button type="button" class="gs-btn" data-crash-off="${gsEsc(c.mod.project)}">Turn off ${gsEsc(c.mod.title)}</button>` : ""}
+      <button type="button" class="gs-btn go" data-start="${s.id}">${GS_I.play}Start again</button></div></div>`;
+}
+
+// The server's own picture (if it has one), else the cube
+function gsSrvIcon(s) {
+  return s.icon && s.icon.startsWith("data:image/png;base64,") ? `<div class="gs-ico pic"><img src="${s.icon}" alt=""></div>` : `<div class="gs-ico">${GS_I.cube}</div>`;
+}
+
+// Any picture -> a 64x64 PNG (cropped to a square from the middle), which is what Minecraft wants
+function gsPickIcon() {
+  const inp = document.createElement("input");
+  inp.type = "file"; inp.accept = "image/png,image/jpeg,image/gif,image/webp,image/bmp";
+  inp.onchange = () => {
+    const f = inp.files && inp.files[0];
+    if (!f) return;
+    const img = new Image(), url = URL.createObjectURL(f);
+    img.onload = async () => {
+      URL.revokeObjectURL(url);
+      const c = document.createElement("canvas"); c.width = c.height = 64;
+      const x = c.getContext("2d"), side = Math.min(img.width, img.height);
+      x.imageSmoothingEnabled = side > 64;
+      x.imageSmoothingQuality = "high";
+      x.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 64, 64);
+      const res = await gsDo("icon-set", { png: c.toDataURL("image/png") });
+      if (res) gsToast(GS.srv && GS.srv.state === "running" ? "Saved. Friends see it after the next restart." : "Saved. Friends see it in their server list.");
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); gsToast("That picture didn't work. Try another one."); };
+    img.src = url;
+  };
+  inp.click();
+}
+
+// First time on the page: how it works, in 3 steps
+function gsFirstSteps() {
+  const steps = [
+    ["Make a server", "Press New server and pick Minecraft. Add mods if you like. VaultHub downloads everything it needs."],
+    ["Get a free address", "Start the server and press Get a free address. Sign in to playit.gg (guest is fine, no card). You only do this once."],
+    ["Send it to your friends", "They paste it in Minecraft under Multiplayer, Add Server. Your PC and VaultHub need to be on while they play."],
+  ];
+  return `<div class="gs-card gs-first"><b>How it works</b>
+    <ol>${steps.map(([h, p], i) => `<li><i>${i + 1}</i><div><b>${h}</b><span>${p}</span></div></li>`).join("")}</ol></div>`;
+}
+
 function gsDrawList() {
   const page = $("serversTab");
   const rows = GS.list.map((s) => `
     <div class="gs-card gs-srv" data-open="${s.id}">
-      <div class="gs-ico">${GS_I.cube}</div>
+      ${gsSrvIcon(s)}
       <div class="t"><b>${gsEsc(s.name)}</b><small>${gsPill(s)}${s.state === "running" ? `<span>${s.players.length} of ${s.maxPlayers} playing</span>` : ""}<span>${gsWhat(s)}</span></small></div>
       ${s.state === "running" ? gsAddr(s.address) : ""}
       ${s.state === "stopped" ? `<button type="button" class="gs-btn go" data-start="${s.id}">${GS_I.play}Start</button>` : `<button type="button" class="gs-btn" data-open="${s.id}">Open</button>`}
@@ -106,7 +155,7 @@ function gsDrawList() {
       <button type="button" class="gs-btn" data-open="${s.id}">Open</button>
     </div>`).join("");
   page.innerHTML = `<h1 class="headline">Game servers.<br><em>Your own server for you and your friends.</em></h1>
-    <div class="gs-list">${rows || `<div class="gs-empty"><b>No servers yet</b><span>Make a Minecraft server in a few clicks. VaultHub gets everything it needs, and gives your friends an address to join.</span></div>`}
+    <div class="gs-list">${rows || (shared ? "" : gsFirstSteps())}
     <button type="button" class="gs-new" id="gsNew">${GS_I.plus}New server</button>
     ${shared ? `<p class="gs-sub">Shared with you <span class="gs-muted">You're a manager</span></p>${shared}` : ""}</div>`;
 }
@@ -208,7 +257,7 @@ async function gsLoadServer(draw) {
   GS.log.push(...s.log); GS.log = GS.log.slice(-600);
   if (s.log.length) GS.since = s.log[s.log.length - 1][0];
   GS.srv = s;
-  const sig = (x) => x && JSON.stringify([x.map, x.pack, x.remote, x.managers, x.canShare, x.waiting, x.state, x.players, x.address, x.tunnelNote, x.playit, x.settings, x.allowed, x.ops, x.modList, x.backups, x.backingUp, x.knocked, x.setup, x.error, x.name, Math.floor(x.uptime / 60), Math.round(x.memMb / 100)]);
+  const sig = (x) => x && JSON.stringify([x.map, x.pack, x.remote, x.managers, x.canShare, x.waiting, x.state, x.players, x.address, x.tunnelNote, x.playit, x.settings, x.allowed, x.ops, x.modList, x.backups, x.backingUp, x.knocked, x.setup, x.error, x.crash, x.icon, x.name, Math.floor(x.uptime / 60), Math.round(x.memMb / 100)]);
   if (draw || sig(old) !== sig(s)) gsDrawServer();
   else if (s.log.length) gsDrawLog();
 }
@@ -227,7 +276,7 @@ function gsDrawServer() {
   const btn = running || s.state === "starting" ? `<button type="button" class="gs-btn" data-stop>${GS_I.stop}Stop</button>`
     : s.state === "error" && !s.setup.step && s.error.startsWith("Setting up") ? `<button type="button" class="gs-btn go" data-retry>Try again</button>`
     : busy ? `<button type="button" class="gs-btn" disabled>${GS_STATE[s.state]}...</button>`
-    : s.state === "offline" || s.waiting ? ""
+    : s.state === "offline" || s.waiting || (s.state === "error" && s.crash) ? ""
     : `<button type="button" class="gs-btn go" data-start="${s.id}">${GS_I.play}Start</button>`;
   let body = "";
   if (s.state === "offline") {
@@ -244,9 +293,9 @@ function gsDrawServer() {
   else if (GS.tab === "world") body = gsWorldView(s);
   else body = gsBackupsView(s);
   page.innerHTML = `
-    <div class="gs-head"><button type="button" class="gs-btn icon" data-back title="Back">${GS_I.back}</button><div class="gs-ico">${GS_I.cube}</div>
+    <div class="gs-head"><button type="button" class="gs-btn icon" data-back title="Back">${GS_I.back}</button>${gsSrvIcon(s)}
       <div class="t"><h2>${gsEsc(s.name)}</h2><small>${sub}</small></div>${running ? gsAddr(s.address) : ""}${btn}</div>
-    ${s.error && s.state === "error" ? `<div class="gs-note bad">${gsEsc(s.error)}</div>` : ""}
+    ${s.state === "error" ? gsCrashCard(s) : ""}
     ${s.state !== "setup" && s.state !== "offline" && !s.waiting ? `<div class="gs-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" class="${GS.tab === k ? "on" : ""}">${l}</button>`).join("")}</div>` : ""}
     ${body}`;
   if (GS.tab === "console") gsDrawLog();
@@ -357,7 +406,7 @@ function gsModWarn(names) {
   const list = names.length === 1 ? `<b>${gsEsc(names[0])}</b>` : names.map((n) => `<b>${gsEsc(n)}</b>`).join(", ");
   box.innerHTML = `<div class="gs-mbox small"><div class="gs-mhead"><b>Everyone needs this mod too</b><button type="button" class="gs-btn icon" data-cfg-close title="Close">${GS_I.x}</button></div>
     <p class="gs-pad">Added ${list}. Players need ${names.length === 1 ? "it" : "them"} in their own game too, or Minecraft won't let them join.</p>
-    <p class="gs-muted">Press <b>Make a modpack for friends</b> and open the file in the Modrinth app or Prism Launcher. It sets everything up. Or remove the mod if you only wanted it for yourself.</p>
+    <p class="gs-muted">Press <b>Make a modpack</b> and open the file in the Modrinth app or Prism Launcher. It sets everything up. Or remove the mod if you only wanted it for yourself.</p>
     <div class="gs-foot">${GS.srv && GS.srv.kind !== "paper" && !GS.remote ? `<button type="button" class="gs-btn" data-modpack>Make a modpack</button>` : ""}<button type="button" class="gs-btn go" data-cfg-close>OK</button></div></div>`;
 }
 
@@ -435,6 +484,7 @@ function gsSettingsView(s) {
       <button type="button" class="gs-x" data-unallow="${gsEsc(n)}" title="Remove">${GS_I.x}</button></div>`).join("");
   return `<div class="gs-row"><div class="gs-card gs-grow">
       ${row("Name", "", `<input class="gs-input small" id="gsRename" maxlength="40" value="${gsEsc(s.name)}">`)}
+      ${row("Server picture", "Shows next to your server in Minecraft's server list.", `<span class="gs-picrow">${s.icon ? `<img src="${s.icon}" alt="">` : ""}<button type="button" class="gs-btn" data-icon-pick>${s.icon ? "Change" : "Pick a picture"}</button>${s.icon ? `<button type="button" class="gs-link" data-icon-remove>Remove</button>` : ""}</span>`)}
       ${row("Game mode", "What new players start in.", seg("gamemode", [["survival", "Survival"], ["creative", "Creative"], ["adventure", "Adventure"]]))}
       ${row("Difficulty", "", seg("difficulty", [["peaceful", "Peaceful"], ["easy", "Easy"], ["normal", "Normal"], ["hard", "Hard"]]))}
       ${row("Only friends can join", "Only the people on the list can get in.", sw("whitelist"))}
@@ -826,6 +876,9 @@ document.addEventListener("click", async (e) => {
     else gsToast(res.added.length > 1 ? `Added ${res.added[0]}, plus ${res.added.length - 1} it needs.` : `Added ${res.added[0] || "it"}.`);
     return gsLoadServer(true);
   }
+  if (t("[data-icon-pick]")) return gsPickIcon();
+  if (t("[data-icon-remove]")) return gsDo("icon-remove", {}, "Picture removed.");
+  if ((b = t("[data-crash-off]"))) return gsDo("mod-toggle", { project: b.dataset.crashOff, on: false }, "Turned off. Press Start again.");
   if ((b = t("[data-mod-toggle]"))) return gsDo("mod-toggle", { project: b.dataset.modToggle, on: !b.classList.contains("on") });
   if ((b = t("[data-mod-remove]"))) return recSure(b, "Sure?", () => gsDo("mod-remove", { project: b.dataset.modRemove }));
   if ((b = t("[data-mod-update]"))) { b.textContent = "Updating..."; const r = await gsDo("mod-update", { project: b.dataset.modUpdate }, "Updated."); if (r && GS.updates) GS.updates = GS.updates.filter((u) => u.project !== b.dataset.modUpdate); return; }
@@ -842,7 +895,17 @@ document.addEventListener("click", async (e) => {
 
 document.addEventListener("keydown", async (e) => {
   const page = $("serversTab");
-  if (!page || page.hidden || e.key !== "Enter") return;
+  if (!page || page.hidden) return;
+  if (e.key === "Escape") {
+    const cfg = $("gsCfg");
+    if (cfg && cfg.firstElementChild) {
+      e.preventDefault(); e.stopPropagation();
+      if (GS.cfg && GS.cfg.dirty && !gsLeaveOk()) return;
+      GS.cfg = null; gsDrawConfig();
+    }
+    return;
+  }
+  if (e.key !== "Enter") return;
   if (e.target.id === "gsCmd" && e.target.value.trim()) {
     const text = e.target.value;
     e.target.value = "";

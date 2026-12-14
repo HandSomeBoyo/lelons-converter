@@ -10463,3 +10463,22 @@ html.lv-stage-editing .lv-board.lv-stage > [data-c] { opacity: .55; filter: satu
 .gs-stack .gs-cardh { margin-bottom: 2px; }
 .gs-stack .gs-wide { margin-top: 6px; }
 .gs-stack .gs-input { width: 100%; box-sizing: border-box; }
+
+/* Servers: first-time steps and crash help */
+.gs-first { display: block; padding: 18px 20px; }
+.gs-first > b { font: 600 15px var(--head); }
+.gs-first ol { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.gs-first li { display: flex; gap: 12px; align-items: flex-start; }
+.gs-first li i { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--panel2); display: grid; place-items: center; font: 600 12px var(--head); font-style: normal; }
+.gs-first li div { display: flex; flex-direction: column; gap: 2px; }
+.gs-first li b { font-size: 13.5px; font-weight: 600; }
+.gs-first li span { color: var(--muted); font-size: 13px; line-height: 1.5; max-width: 560px; }
+.gs-crash { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; border-left: 3px solid var(--red); }
+.gs-crash .t { flex: 1 1 260px; display: flex; flex-direction: column; gap: 3px; }
+.gs-crash .t b { font-size: 14px; font-weight: 600; }
+.gs-crash .t span { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.gs-crash-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.gs-ico.pic { padding: 0; overflow: hidden; background: var(--panel2); }
+.gs-ico.pic img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; display: block; }
+.gs-picrow { display: flex; align-items: center; gap: 10px; }
+.gs-picrow img { width: 40px; height: 40px; border-radius: 9px; image-rendering: pixelated; }

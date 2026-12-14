@@ -3,14 +3,11 @@
 
 const CHANGES = [
   { version: "3.14.0", items: [
-    "New Servers page: make your own Minecraft server in a few clicks. Pick Vanilla, Fabric or Forge for mods, or Paper for plugins, and VaultHub gets everything it needs.",
-    "Friends anywhere join with a free address from playit.gg (set up once, no card, no router setup). Start, stop, type commands and see who's online, all from the page.",
-    "Add mods and plugins from Modrinth with one click, or drag in your own .jar files. See if each one loaded, change its settings, and make a modpack your friends can open in one go.",
-    "See how your server is doing: lag (TPS), CPU, memory, players and world size, with little graphs.",
-    "Change game mode, difficulty, who can join and more. Your world is backed up by itself, and you can go back to any backup.",
-    "Add friends as managers: they can start, stop and change your server from their own VaultHub while your PC is on.",
-    "A small pop-up tells you when a friend joins your server, even over a game. And give your server a resource pack that players get when they join.",
-    "New Players, Map and World tabs: see everyone's play time and stats, a live 3D map of your world (BlueMap), and download your world, use one of your own, or start a new one.",
+    "New Servers page (beta): make your own Minecraft server in a few clicks, with Fabric, Forge or Paper for mods and plugins. A short guide shows you how.",
+    "Friends anywhere join with a free address from playit.gg (no card, no router setup). See who's online and get a pop-up when a friend joins.",
+    "Add mods from Modrinth or drag in your own, change their settings, and make a modpack for friends. If the server crashes, VaultHub tells you why in plain words.",
+    "Players, Map and World tabs: play time and stats, a live 3D map, and download or swap your world. Plus backups, a resource pack and your own server picture.",
+    "Add friends as managers so they can run your server from their own VaultHub while your PC is on.",
   ] },
   { version: "3.13.1", items: [
     "Games should feel smooth again with VaultHub open. The Clips recorder now keeps the picture on your graphics card instead of copying every frame back and forth, which could make games stutter even with good FPS.",
