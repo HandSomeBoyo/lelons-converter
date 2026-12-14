@@ -2,6 +2,11 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.15.0", items: [
+    "Servers is now Servers/Mods. The new Mods side gets mods from Thunderstore for games like R.E.P.O., Lethal Company and Valheim, with pictures, categories and one-click installs.",
+    "Share a mod pack with a code: friends type it and get the exact same mods, and everyone gets new mods before they play.",
+    "If the game closes right after starting, VaultHub offers to go back to the mods it last ran fine with.",
+  ] },
   { version: "3.14.0", items: [
     "New Servers page (beta): make your own Minecraft server in a few clicks, with Fabric, Forge or Paper for mods and plugins. A short guide shows you how.",
     "Friends anywhere join with a free address from playit.gg (no card, no router setup). See who's online and get a pop-up when a friend joins.",
