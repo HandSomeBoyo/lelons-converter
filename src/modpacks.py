@@ -142,13 +142,13 @@ def _fetch(url, timeout=60):
 def _slim(p):
     """One package from Thunderstore, cut down to what the page needs."""
     vs = p.get("versions") or []
-    if not vs or p.get("is_deprecated") or p.get("has_nsfw_content"):
+    if not vs:
         return None
     cats = [c for c in p.get("categories") or [] if isinstance(c, str)]
-    if "Modpacks" in cats:
-        return None
     v = vs[0]
-    return {"full": p.get("full_name", ""), "name": p.get("name", ""), "owner": p.get("owner", ""), "cats": cats,
+    # (old, adult and modpack entries stay in the list so mods that need them still install, but are hidden when browsing)
+    hide = bool(p.get("is_deprecated") or p.get("has_nsfw_content") or "Modpacks" in cats)
+    return {"hide": hide, "full": p.get("full_name", ""), "name": p.get("name", ""), "owner": p.get("owner", ""), "cats": cats,
             "rating": int(p.get("rating_score") or 0), "downloads": sum(int(x.get("downloads") or 0) for x in vs),
             "version": v.get("version_number", ""), "about": (v.get("description") or "")[:200], "icon": v.get("icon") or "",
             "deps": [d for d in v.get("dependencies") or [] if isinstance(d, str)][:60], "size": int(v.get("file_size") or 0),
@@ -175,7 +175,7 @@ def catalog(community, fresh=False):
         hit = _catalogs.get(community)
         if hit and not fresh and _now() - hit[0] < CATALOG_TTL:
             return hit[1], hit[2]
-        path = os.path.join(CACHE, community + ".json")
+        path = os.path.join(CACHE, community + ".v2.json")  # (v2: hidden entries kept)
         mods = None
         if not fresh:
             try:
@@ -209,6 +209,8 @@ def categories(community):
     mods, _ = catalog(community)
     count = {}
     for m in mods:
+        if m.get("hide"):
+            continue
         for c in m["cats"]:
             count[c] = count.get(c, 0) + 1
     return [c for c, n in sorted(count.items(), key=lambda x: -x[1]) if n >= 3 and c != "Libraries"][:14]
@@ -218,7 +220,7 @@ def search(gid, query="", cat="", sort="downloads", offset=0, limit=24):
     g = _game(gid)
     mods, _ = catalog(g["community"])
     q = (query or "").strip().lower()
-    rows = [m for m in mods if not m["name"].lower().startswith("bepinexpack")]
+    rows = [m for m in mods if not m.get("hide") and not m["name"].lower().startswith("bepinexpack")]
     if q:
         rows = [m for m in rows if q in m["name"].lower() or q in m["owner"].lower() or q in m["about"].lower()]
     if cat:
@@ -397,7 +399,11 @@ class Pack:
             return
         done.add(full)
         live = by.get(full)
-        if not live and full not in self.conf["mods"]:
+        if not live and full not in self.conf["mods"] and not version:
+            _, by2 = catalog(self.game["community"], fresh=True)  # (maybe it's newer than our saved list)
+            by.update(by2)
+            live = by.get(full)
+        if not live and full not in self.conf["mods"] and not version:
             raise Error(f"Couldn't find {full} on Thunderstore.")
         version = version or (live["version"] if live else self.conf["mods"][full]["version"])
         have = self.conf["mods"].get(full)
@@ -420,7 +426,7 @@ class Pack:
                 done.add(dfull)
                 continue
             # (a dependency is installed at the newest version, like other mod managers do)
-            self._install_one(dfull, "", True, by, done)
+            self._install_one(dfull, "" if dfull in by else dver, True, by, done)  # (not in the list: the version it asks for)
         if have and have["version"] == version and os.path.isdir(self.profile):
             if have.get("off") and not as_dep:
                 self.toggle(full, True)
