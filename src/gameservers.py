@@ -42,12 +42,14 @@ FORGE_PROMOS = "https://files.minecraftforge.net/net/minecraftforge/forge/promot
 FORGE_MAVEN = "https://maven.minecraftforge.net/net/minecraftforge/forge"
 JAVA = "https://api.adoptium.net/v3/binary/latest/{major}/ga/windows/x64/{image}/hotspot/normal/eclipse"
 DEFAULTS = {"gamemode": "survival", "difficulty": "normal", "whitelist": True, "pvp": True, "maxPlayers": 10,
-            "motd": "", "memoryGb": 4, "autoStop": True, "backupHours": 6, "keepBackups": 10, "share": True}
+            "motd": "", "memoryGb": 4, "autoStop": True, "backupHours": 6, "keepBackups": 10, "share": True,
+            "joinPopup": True, "packRequired": False}
 LOG_LINES = 600
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 EMPTY_STOP = 30 * 60  # "Stop when nobody plays": after this long with nobody on
 
 # For tests: a command that stands in for "java" (see tests), so no real Java or Minecraft is needed.
+on_join = None  # main.py: on_join(server name, player) shows the "joined your server" pop-up
 FAKE_JAVA = os.environ.get("VH_GS_FAKE_JAVA", "")
 
 
@@ -246,6 +248,7 @@ class Server:
         self.tunnel_note = ""
         self.mem_mb = 0
         self.backing_up = False
+        self.pack_note = ""
         self.stats = {}  # tps, mspt, cpu, peak, worldMb, history
         self.loaded = set()  # mod/plugin ids the server said it loaded, this run
         self.mod_trouble = {}  # mod id -> the last warning/error line about it
@@ -326,6 +329,8 @@ class Server:
         allowed = {n.lower() for n in self.conf["allowed"]}
         out["knocked"] = [n for n, at in self.knocked.items() if n.lower() not in allowed and _now() - at < 3600]
         out["playit"] = PLAYIT.status()
+        pack = self.conf.get("pack")
+        out["pack"] = dict(pack, ready=bool(not pack.get("own") or self.conf.get("packUrl")), note=self.pack_note) if pack else None
         return out
 
     # ---- setting it up (the first time)
@@ -416,6 +421,13 @@ class Server:
             "motd": (s.get("motd") or self.conf.get("name", "A VaultHub server"))[:59],
             "online-mode": "true",
         }
+        pack = self.conf.get("pack") or {}
+        url = pack.get("url", "")
+        if pack.get("own"):  # (the address of this PC's little pack server, once playit.gg gave it one)
+            url = self.conf.get("packUrl", "")
+            url = url if url.endswith("/" + urllib.parse.quote(pack.get("file", ""))) else ""
+        wanted.update({"resource-pack": url.replace(":", "\\:") if url else "", "resource-pack-sha1": pack.get("sha1", "") if url else "",
+                       "require-resource-pack": str(bool(url and s.get("packRequired"))).lower()})
         lines, seen = [], set()
         for line in (existing or "").splitlines():
             key = line.split("=", 1)[0].strip()
@@ -471,6 +483,8 @@ class Server:
             with open(os.path.join(self.folder, "eula.txt"), "w", encoding="utf-8") as f:
                 f.write("# Agreed in VaultHub (https://aka.ms/MinecraftEULA)\neula=true\n")
             self.write_properties()
+            if (self.conf.get("pack") or {}).get("own"):
+                self.host_pack()
             args = self.command_line()
             self.state, self.error = "starting", ""
             self.players, self.empty_since, self.started, self.ready_at = {}, 0, _now(), 0
@@ -567,9 +581,15 @@ class Server:
             kind = "warn"
         m = self.RE_JOIN.search(line)
         if m:
+            fresh = m.group(1) not in self.players
             self.players[m.group(1)] = _now()
             self.empty_since = 0
             kind = "join"
+            if fresh and on_join and self.conf["settings"].get("joinPopup") and not self.is_me(m.group(1)):
+                try:
+                    on_join(self.conf.get("name", "Server"), m.group(1))
+                except Exception:  # noqa: BLE001 (a pop-up never stops the server)
+                    pass
         m = self.RE_LEFT.search(line)
         if m:
             self.players.pop(m.group(1), None)
@@ -583,6 +603,11 @@ class Server:
             threading.Thread(target=self._on_ready, daemon=True).start()
             return
         self.add_log(self._short(line), kind)
+
+    def is_me(self, name):
+        """You, joining your own server (no pop-up for that)."""
+        me = self.conf.get("me") or (self.conf["ops"][0] if self.conf["ops"] else "")
+        return bool(me) and me.lower() == name.lower()
 
     @staticmethod
     def _short(line):
@@ -670,6 +695,7 @@ class Server:
 
     def stop_tunnel(self):
         self.tunnel, self.address = None, ""
+        _PackHost.stop(self.conf.get("packPort"))
         PLAYIT.done_with(self)
 
     # ---- players
@@ -730,7 +756,7 @@ class Server:
             s["gamemode"] = changes["gamemode"]
         if "difficulty" in changes and changes["difficulty"] in ("peaceful", "easy", "normal", "hard"):
             s["difficulty"] = changes["difficulty"]
-        for key in ("whitelist", "pvp", "autoStop", "share"):
+        for key in ("whitelist", "pvp", "autoStop", "share", "joinPopup", "packRequired"):
             if key in changes:
                 s[key] = bool(changes[key])
         if "maxPlayers" in changes:
@@ -911,6 +937,10 @@ class Server:
                 return []
             raise Error(f"There's no version of that for {self.conf['kind'].title()} {self.conf['mc']}.")
         info = get_json(f"{MODRINTH}/project/{urllib.parse.quote(project)}")
+        if info.get("id") and info["id"] != project:  # (asked by its name, like "automodpack": keep its id)
+            project = info["id"]
+            if any(m["project"] == project for m in self.conf["mods"]):
+                return []
         if info.get("server_side") == "unsupported" and self.conf["kind"] != "paper":
             raise Error(f"{info.get('title', 'That mod')} only goes in your own game (it changes graphics or controls), so a server can't use it. Add it in your Minecraft launcher instead.")
         files = ver.get("files") or []
@@ -936,6 +966,118 @@ class Server:
                 except Error:
                     pass
         return added
+
+    # ---- a resource pack: players get it when they join (from Modrinth, or your own .zip)
+
+    def search_packs(self, query, offset=0):
+        facets = [["project_type:resourcepack"], [f"versions:{self.conf['mc']}"]]
+        q = urllib.parse.urlencode({"query": str(query or "")[:100], "limit": 20, "offset": int(offset or 0),
+                                    "index": "relevance" if query else "downloads", "facets": json.dumps(facets)})
+        data = get_json(f"{MODRINTH}/search?{q}")
+        return [{"id": h["project_id"], "title": h.get("title"), "about": h.get("description", ""), "icon": h.get("icon_url") or "",
+                 "downloads": h.get("downloads", 0), "author": h.get("author", "")} for h in data.get("hits", [])]
+
+    def set_pack(self, project):
+        q = urllib.parse.urlencode({"game_versions": json.dumps([self.conf["mc"]])})
+        versions = get_json(f"{MODRINTH}/project/{urllib.parse.quote(project)}/version?{q}")
+        if not versions:
+            raise Error(f"That pack isn't made for Minecraft {self.conf['mc']}.")
+        ver = next((v for v in versions if v.get("version_type") == "release"), versions[0])
+        files = ver.get("files") or []
+        f = next((x for x in files if x.get("primary")), files[0] if files else None)
+        if not f or not (f.get("hashes") or {}).get("sha1"):
+            raise Error("That pack has no file to send.")
+        info = get_json(f"{MODRINTH}/project/{urllib.parse.quote(project)}")
+        self._drop_own_pack()
+        self.conf["pack"] = {"project": info.get("id", project), "title": info.get("title", f["filename"]), "icon": info.get("icon_url") or "",
+                             "url": f["url"], "sha1": f["hashes"]["sha1"], "size": f.get("size", 0), "own": False}
+        self.save()
+        return self.conf["pack"]["title"]
+
+    def add_pack_file(self, name, stream, length):
+        name = os.path.basename(str(name or "")).strip()
+        if not name.lower().endswith(".zip"):
+            raise Error("Resource packs are .zip files.")
+        if length > 250 * 1024 * 1024:
+            raise Error("That pack is too big. Minecraft takes packs up to 250 MB.")
+        fname = re.sub(r'[\\/:*?"<>|\s]+', "_", name)[:80]
+        folder = os.path.join(self.folder, "vaulthub-pack")
+        os.makedirs(folder, exist_ok=True)
+        tmp = os.path.join(folder, fname + ".part")
+        left = length
+        with open(tmp, "wb") as out:
+            while left > 0:
+                chunk = stream.read(min(1 << 20, left))
+                if not chunk:
+                    break
+                out.write(chunk)
+                left -= len(chunk)
+        try:
+            with zipfile.ZipFile(tmp) as z:
+                if not any(n.rstrip("/").split("/")[-1] == "pack.mcmeta" and n.count("/") <= 1 for n in z.namelist()):
+                    raise Error("That .zip isn't a resource pack (it has no pack.mcmeta).")
+        except zipfile.BadZipFile:
+            os.remove(tmp)
+            raise Error("That .zip file is broken.") from None
+        except Error:
+            os.remove(tmp)
+            raise
+        self._drop_own_pack()
+        os.replace(tmp, os.path.join(folder, fname))
+        if not self.conf.get("packPort"):
+            self.conf["packPort"] = free_port(25700, {self.conf.get("port")})
+        self.conf["pack"] = {"title": name[:-4], "file": fname, "sha1": file_sha1(os.path.join(folder, fname)),
+                             "size": length, "own": True, "icon": ""}
+        self.save()
+        threading.Thread(target=self.host_pack, daemon=True).start()
+        return self.conf["pack"]["title"]
+
+    def _drop_own_pack(self):
+        old = self.conf.get("pack") or {}
+        self.conf.pop("packUrl", None)
+        if old.get("own"):
+            try:
+                os.remove(os.path.join(self.folder, "vaulthub-pack", old["file"]))
+            except OSError:
+                pass
+
+    def remove_pack(self):
+        self._drop_own_pack()
+        _PackHost.stop(self.conf.get("packPort"))
+        self.conf.pop("pack", None)
+        self.save()
+
+    def host_pack(self):
+        """Your own pack file: a tiny web server on this PC, reached through playit.gg like the game."""
+        pack = self.conf.get("pack") or {}
+        path = os.path.join(self.folder, "vaulthub-pack", pack.get("file", ""))
+        if not pack.get("own") or not os.path.isfile(path):
+            return
+        port = int(self.conf.get("packPort") or 0)
+        try:
+            _PackHost.start(port, path)
+        except OSError:
+            self.add_log("The resource pack couldn't be shared (its port is busy).", "warn")
+            return
+        if not PLAYIT.secret():
+            self.pack_note = "Set up the free address first, so friends can get the pack."
+            return
+        try:
+            addr = PLAYIT.address_for(self, port, "tcp", "playitPackTunnel")
+        except Error as e:
+            self.pack_note = str(e)
+            return
+        finally:
+            if self.state not in ("running", "starting"):
+                PLAYIT.done_with(self)
+        if addr:
+            url = f"http://{addr}/{urllib.parse.quote(pack['file'])}"
+            if url != self.conf.get("packUrl"):
+                self.conf["packUrl"] = url
+                self.save()
+                if self.state in ("running", "starting"):
+                    self.add_log("The resource pack is ready. Restart the server so players get it.", "info")
+            self.pack_note = ""
 
     def add_mod_file(self, name, stream, length):
         """(Dragged in) a mod or plugin file you already have. Returns its name."""
@@ -1287,6 +1429,53 @@ def _memory_mb(pid):
 # own app does. The first time, you approve VaultHub once on playit.gg (sign in, or carry on as a guest);
 # after that every server gets its own address, which stays the same.
 
+class _PackHost:
+    """Little web servers that hand out one resource pack file each (by port)."""
+    hosts = {}
+    lock = threading.Lock()
+
+    @classmethod
+    def start(cls, port, path):
+        import http.server
+
+        with cls.lock:
+            h = cls.hosts.get(port)
+            if h:
+                h.pack_path = path
+                return
+            name = "/" + urllib.parse.quote(os.path.basename(path))
+
+            class Handler(http.server.BaseHTTPRequestHandler):
+                def do_GET(self):  # noqa: N802
+                    p = self.server.pack_path
+                    if self.path.split("?")[0] != "/" + urllib.parse.quote(os.path.basename(p)) or not os.path.isfile(p):
+                        self.send_error(404)
+                        return
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/zip")
+                    self.send_header("Content-Length", str(os.path.getsize(p)))
+                    self.end_headers()
+                    with open(p, "rb") as f:
+                        shutil.copyfileobj(f, self.wfile)
+
+                def log_message(self, *a):
+                    pass
+
+            h = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
+            h.daemon_threads = True
+            h.pack_path = path
+            _ = name
+            threading.Thread(target=h.serve_forever, daemon=True).start()
+            cls.hosts[port] = h
+
+    @classmethod
+    def stop(cls, port):
+        with cls.lock:
+            h = cls.hosts.pop(port, None)
+        if h:
+            threading.Thread(target=h.shutdown, daemon=True).start()
+
+
 PLAYIT_VERSION = "v2.1.0"
 PLAYIT_EXE = f"https://github.com/playit-cloud/playit-agent/releases/download/{PLAYIT_VERSION}/playitd-windows-x86_64-signed.exe"
 PLAYIT_API = os.environ.get("VH_PLAYIT_API", "https://api.playit.gg")  # (tests point this at a stand-in)
@@ -1493,11 +1682,12 @@ class Playit:
         out += [{"id": t.get("id"), "address": "", "type": None, "port": "", "disabled": None} for t in d.get("pending", [])]
         return d["agent_id"], out
 
-    def _create(self, agent_id, name, port):
+    def _create(self, agent_id, name, port, kind="minecraft-java"):
+        """kind: "minecraft-java" (the game) or "tcp" (a plain one, for the resource pack's little web server)."""
         try:
             return self.call("/v1/tunnels/create", {
                 "name": name,
-                "ports": {"type": "tunnel-type", "details": "minecraft-java"},
+                "ports": {"type": "tunnel-type", "details": kind} if kind != "tcp" else {"type": "port-type", "details": "tcp"},
                 "origin": {"type": "agent", "data": {"agent_id": agent_id, "config": {"fields": [
                     {"name": "local_ip", "value": "127.0.0.1"}, {"name": "local_port", "value": str(port)}]}}},
                 "enabled": True, "alloc": None, "firewall_id": None,
@@ -1506,34 +1696,38 @@ class Playit:
             first = e
         try:  # (the older way)
             return self.call("/tunnels/create", {
-                "name": name, "tunnel_type": "minecraft-java", "port_type": "tcp", "port_count": 1,
+                "name": name, "tunnel_type": kind if kind != "tcp" else None, "port_type": "tcp", "port_count": 1,
                 "origin": {"type": "agent", "data": {"agent_id": agent_id, "local_ip": "127.0.0.1", "local_port": port}},
                 "enabled": True, "alloc": None, "firewall_id": None, "proxy_protocol": None,
             })["id"]
         except Error as e:
             raise Error(f"{first} / {e}") from None
 
-    def address_for(self, server):
-        port = int(server.conf.get("port", 25565))
+    def address_for(self, server, port=None, kind="minecraft-java", key="playitTunnel"):
+        """The address friends use for this server (or, with kind "tcp", for its resource pack)."""
+        port = int(port or server.conf.get("port", 25565))
         with self.lock:
             self.users.add(server.id)
         self.ensure_running()
         agent_id, tunnels = self._rundata()
-        tid = server.conf.get("playitTunnel")
+        tid = server.conf.get(key)
         if not tid or tid not in {t["id"] for t in tunnels}:
             # One you made yourself on playit.gg (Minecraft Java, this server's port) counts too.
-            mine = next((t for t in tunnels if t["type"] == "minecraft-java" and t["port"] == str(port)), None)
+            mine = next((t for t in tunnels if t["type"] == kind and t["port"] == str(port)), None) if kind != "tcp" else None
             if mine:
                 tid = mine["id"]
             else:
-                name = re.sub(r"[^a-z0-9-]", "", f"vaulthub-{server.conf.get('name', '')}".lower().replace(" ", "-"))[:30] or "vaulthub"
+                name = re.sub(r"[^a-z0-9-]", "", f"vaulthub-{server.conf.get('name', '')}".lower().replace(" ", "-"))[:24] or "vaulthub"
                 try:
-                    tid = self._create(agent_id, name, port)
+                    tid = self._create(agent_id, name + ("-pack" if kind == "tcp" else ""), port, kind)
                 except Error as e:
                     server.add_log(f"playit.gg: {e}", "warn")
+                    if kind == "tcp":
+                        raise Error(f"VaultHub couldn't share the resource pack. On playit.gg, open your agent, press Add Tunnel, "
+                                    f"pick TCP and local port {port}.") from None
                     raise Error(f"VaultHub couldn't make the address by itself. On playit.gg, open your agent, press Add Tunnel, "
                                 f"pick Minecraft Java and local port {port}, then press Try again here.") from None
-            server.conf["playitTunnel"] = tid
+            server.conf[key] = tid
             server.save()
         give_up = time.time() + 90
         while time.time() < give_up:
@@ -1647,7 +1841,7 @@ class Servers:
             s.conf["settings"].update({k: v for k, v in settings_in.items() if k in DEFAULTS})
         me = str(data.get("me") or "").strip()
         if re.fullmatch(r"[A-Za-z0-9_]{2,16}", me):
-            s.conf["allowed"], s.conf["ops"] = [me], [me]
+            s.conf["allowed"], s.conf["ops"], s.conf["me"] = [me], [me], me
         s.save()
         with self.lock:
             self.servers[sid] = s
@@ -1674,6 +1868,8 @@ class Servers:
         if s.proc or s.state in ("running", "starting", "stopping", "setup"):
             raise Error("Stop the server first.")
         PLAYIT.forget(s.conf.get("playitTunnel"))
+        PLAYIT.forget(s.conf.get("playitPackTunnel"))
+        _PackHost.stop(s.conf.get("packPort"))
         with self.lock:
             self.servers.pop(s.id, None)
         shutil.rmtree(s.folder, ignore_errors=True)
@@ -1704,6 +1900,68 @@ class Servers:
         return any(s.proc for s in self.servers.values())
 
 
+# ---------------------------------------------------------------- what can be done to one server
+# (main.py's /api/gs-* and managers on other PCs, see gsshare.py, both come through here)
+
+MANAGER_ACTIONS = {"get", "start", "stop", "send", "settings", "player", "share-retry", "kick", "backup", "restore",
+                   "backup-delete", "mods-search", "mod-add", "mod-configs", "config-read", "config-save", "mod-toggle",
+                   "mod-remove", "mod-updates", "mod-update", "packs-search", "pack-set", "pack-remove"}
+
+
+def do_action(gs, action, sid, data):
+    """One thing done to one server. Returns what the page gets back (raises Error with a friendly message)."""
+    s = gs.get(sid)
+    if action == "get":
+        return {"server": s.detail(float(data.get("since") or 0))}
+    if action == "start":
+        gs.start(sid)
+    elif action == "stop":
+        s.stop()
+    elif action == "send":
+        s.send(data.get("text"))
+    elif action == "settings":
+        s.set_settings(data.get("settings") or {})
+    elif action == "player":
+        s.set_player(data.get("name"), data.get("allowed"), data.get("op"))
+    elif action == "share-retry":
+        s.retry_tunnel()
+    elif action == "kick":
+        s.kick(str(data.get("name") or ""))
+    elif action == "backup":
+        return {"file": s.backup()}
+    elif action == "restore":
+        s.restore(data.get("file"))
+    elif action == "backup-delete":
+        s.delete_backup(data.get("file"))
+    elif action == "mods-search":
+        return {"mods": s.search_mods(data.get("query"), data.get("offset"))}
+    elif action == "mod-add":
+        return {"added": s.install_mod(str(data.get("project") or ""))}
+    elif action == "mod-configs":
+        return {"files": s.mod_configs(str(data.get("project") or ""))}
+    elif action == "config-read":
+        return {"text": s.config_read(data.get("path"))}
+    elif action == "config-save":
+        s.config_write(data.get("path"), data.get("text", ""))
+    elif action == "mod-toggle":
+        s.toggle_mod(str(data.get("project") or ""), bool(data.get("on")))
+    elif action == "mod-remove":
+        s.remove_mod(str(data.get("project") or ""))
+    elif action == "mod-updates":
+        return {"updates": s.check_updates()}
+    elif action == "mod-update":
+        s.update_mod(str(data.get("project") or ""))
+    elif action == "packs-search":
+        return {"packs": s.search_packs(data.get("query"), data.get("offset"))}
+    elif action == "pack-set":
+        return {"title": s.set_pack(str(data.get("project") or ""))}
+    elif action == "pack-remove":
+        s.remove_pack()
+    else:
+        raise Error("Unknown action.")
+    return {}
+
+
 _servers = None
 _lock = threading.Lock()
 
@@ -1714,6 +1972,16 @@ def servers():
         if _servers is None:
             _servers = Servers()
         return _servers
+
+
+def has_servers():
+    """Any servers on this PC (without loading them)."""
+    if _servers is not None:
+        return bool(_servers.servers)
+    try:
+        return any(os.path.isfile(os.path.join(ROOT, d, "server.json")) for d in os.listdir(ROOT) if not d.startswith("_"))
+    except OSError:
+        return False
 
 
 def shut_down():

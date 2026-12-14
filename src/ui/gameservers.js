@@ -1,10 +1,14 @@
 // (3.14.0) The Servers page (gameservers.js; servers.js is Chat's servers): your own Minecraft server for you and your friends, made in a few clicks.
 // The server runs on this PC; friends join through a free address (playit.gg) or, on the same Wi-Fi, this
 // PC's own address. Mods and plugins come from Modrinth. See gameservers.py.
+// Managers: VaultHub friends you add can run your server from their own VaultHub, while your PC is on (gsshare.py).
 // Uses $, api() from app.js, callToast() from callplus.js, recSure() from games.js.
 
 const GS = { view: "list", list: [], lan: "", id: "", tab: "console", srv: null, log: [], since: 0, timer: 0, busy: false,
-  form: null, versions: {}, mods: [], modQuery: "", modBusy: "", updates: null, stick: true };
+  form: null, versions: {}, mods: [], modQuery: "", modBusy: "", updates: null, stick: true, shared: [], sharedAt: 0, remote: false, tick: 0,
+  packs: null, packQuery: "", packBusy: "", gameQuery: "" };
+// The games VaultHub can make servers for (the New server page lets you search them; more can come later).
+const GS_GAMES = [{ id: "minecraft", name: "Minecraft: Java Edition", about: "Vanilla, Fabric and Forge mods, or Paper plugins", tags: "minecraft java mc mods" }];
 
 const gsIcon = (p, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const GS_I = {
@@ -23,7 +27,7 @@ const GS_I = {
 };
 const gsEsc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const GS_KIND = { vanilla: "Vanilla", fabric: "Fabric", forge: "Forge", paper: "Paper" };
-const GS_STATE = { setup: "Setting up", stopped: "Stopped", starting: "Starting", running: "Running", stopping: "Stopping", error: "Needs a look" };
+const GS_STATE = { setup: "Setting up", stopped: "Stopped", starting: "Starting", running: "Running", stopping: "Stopping", error: "Needs a look", offline: "PC is off" };
 const gsToast = (t) => (typeof callToast === "function" ? callToast(t) : null);
 const gsColor = (name) => { let h = 0; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 45% 58%)`; };
 const gsFace = (name) => `<i class="gs-face" style="background:${gsColor(name)}">${gsEsc(String(name).slice(0, 1).toUpperCase())}</i>`;
@@ -45,17 +49,24 @@ function gsWhen(at) {
 const gsMb = (b) => (b > 1073741824 ? (b / 1073741824).toFixed(1) + " GB" : Math.max(0.1, b / 1048576).toFixed(1) + " MB");
 const gsNum = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(n));
 
+// A server a friend shared with you: the same actions go to their PC (through the database), see gsshare.py.
+const gsIsShared = (id) => !!id && GS.shared.some((x) => x.id === id);
 function gsCall(action, body = {}) {
-  return api("/api/gs-" + action, body).catch(() => ({ ok: false, error: "VaultHub didn't answer. Try again." }));
+  let path = action, send = body;
+  if (gsIsShared(body.id) && action !== "remote-leave") {
+    if (action === "get") path = "remote-get";
+    else { path = "remote-do"; send = { id: body.id, action, data: body }; }
+  }
+  return api("/api/gs-" + path, send).catch(() => ({ ok: false, error: "VaultHub didn't answer. Try again." }));
 }
 
 function gsPill(s) {
   const st = s.state;
-  const dot = st === "running" ? "" : st === "error" ? " bad" : st === "stopped" ? " off" : " wait";
+  const dot = st === "running" ? "" : st === "error" ? " bad" : st === "stopped" || st === "offline" ? " off" : " wait";
   const extra = st === "running" && s.uptime ? ` · ${gsAgo(s.uptime)}` : st === "setup" && s.setup && s.setup.progress ? ` · ${s.setup.progress}%` : "";
   return `<span class="gs-pill"><span class="gs-dot${dot}"></span>${GS_STATE[st] || st}${extra}</span>`;
 }
-const gsWhat = (s) => `Minecraft ${gsEsc(s.mc)} · ${GS_KIND[s.kind] || ""}${s.mods ? ` · ${s.mods} ${s.kind === "paper" ? "plugin" : "mod"}${s.mods === 1 ? "" : "s"}` : ""}`;
+const gsWhat = (s) => !s.mc ? "" : `Minecraft ${gsEsc(s.mc)} · ${GS_KIND[s.kind] || ""}${s.mods ? ` · ${s.mods} ${s.kind === "paper" ? "plugin" : "mod"}${s.mods === 1 ? "" : "s"}` : ""}`;
 const gsAddr = (a, title = "Copy") => (a ? `<span class="gs-addr"><span class="v" title="${gsEsc(a)}">${gsEsc(a)}</span><button type="button" data-copy="${gsEsc(a)}" title="${title}">${GS_I.copy}</button></span>` : "");
 
 // ---------------------------------------------------------------- the list
@@ -64,6 +75,15 @@ async function gsLoadList() {
   const res = await gsCall("list");
   if (!res.ok) return;
   GS.list = res.servers; GS.lan = res.lan;
+  if (GS.view === "list") gsDrawList();
+  if (Date.now() - GS.sharedAt > 6000) gsLoadShared();
+}
+
+async function gsLoadShared() {
+  GS.sharedAt = Date.now();
+  const res = await gsCall("remote-list");
+  if (!res.ok) return;
+  GS.shared = res.servers.map((x) => ({ ...(x.online ? x.status : {}), id: x.id, name: x.name, owner: x.owner, state: x.online ? (x.status.state || "stopped") : "offline" }));
   if (GS.view === "list") gsDrawList();
 }
 
@@ -76,9 +96,17 @@ function gsDrawList() {
       ${s.state === "running" ? gsAddr(s.address) : ""}
       ${s.state === "stopped" ? `<button type="button" class="gs-btn go" data-start="${s.id}">${GS_I.play}Start</button>` : `<button type="button" class="gs-btn" data-open="${s.id}">Open</button>`}
     </div>`).join("");
+  const shared = GS.shared.map((s) => `
+    <div class="gs-card gs-srv" data-open="${s.id}">
+      <div class="gs-ico">${gsFace(s.owner)}</div>
+      <div class="t"><b>${gsEsc(s.name)}</b><small>${gsPill(s)}<span>${gsEsc(s.owner)}'s server</span>${s.state === "running" ? `<span>${(s.players || []).length} of ${s.maxPlayers} playing</span>` : ""}</small></div>
+      ${s.state === "running" ? gsAddr(s.address) : ""}
+      <button type="button" class="gs-btn" data-open="${s.id}">Open</button>
+    </div>`).join("");
   page.innerHTML = `<h1 class="headline">Game servers.<br><em>Your own server for you and your friends.</em></h1>
     <div class="gs-list">${rows || `<div class="gs-empty"><b>No servers yet</b><span>Make a Minecraft server in a few clicks. VaultHub gets everything it needs, and gives your friends an address to join.</span></div>`}
-    <button type="button" class="gs-new" id="gsNew">${GS_I.plus}New server</button></div>`;
+    <button type="button" class="gs-new" id="gsNew">${GS_I.plus}New server</button>
+    ${shared ? `<p class="gs-sub">Shared with you <span class="gs-muted">You're a manager</span></p>${shared}` : ""}</div>`;
 }
 
 // ---------------------------------------------------------------- making a server
@@ -92,20 +120,41 @@ async function gsVersions(kind) {
 
 async function gsOpenNew() {
   GS.view = "new";
-  GS.form = GS.form || { name: "", kind: "vanilla", mc: "", me: loadPref("gsMe") || "", eula: false };
+  GS.form = GS.form || { game: "", name: "", kind: "vanilla", mc: "", me: loadPref("gsMe") || "", eula: false };
   gsDrawNew();
+  if (!GS.form.game) return;
   const v = await gsVersions(GS.form.kind);
   if (!GS.form.mc || !v.includes(GS.form.mc)) GS.form.mc = v[0] || "";
   if (GS.view === "new") gsDrawNew();
 }
 
+// Step 1: which game. Only Minecraft for now.
+function gsDrawGames() {
+  const q = GS.gameQuery.trim().toLowerCase(), typing = document.activeElement && document.activeElement.id === "gsGameSearch";
+  const games = GS_GAMES.filter((g) => !q || (g.name + " " + g.tags).toLowerCase().includes(q));
+  $("serversTab").innerHTML = `
+    <div class="gs-crumb"><button type="button" class="gs-btn icon" data-back title="Back">${GS_I.back}</button></div>
+    <h1 class="headline">New server.<br><em>Which game is it for?</em></h1>
+    <div class="gs-wiz gs-games">
+      <div class="gs-searchbox">${GS_I.search}<input id="gsGameSearch" placeholder="Search games" value="${gsEsc(GS.gameQuery)}" autocomplete="off"></div>
+      <div class="gs-gamegrid">${games.map((g) => `<button type="button" class="gs-game" data-game="${g.id}"><span class="gs-ico">${GS_I.cube}</span>
+          <span class="t"><b>${gsEsc(g.name)}</b><small>${gsEsc(g.about)}</small></span></button>`).join("")
+        || `<div class="gs-empty"><b>Not yet</b><span>VaultHub only makes Minecraft servers for now. More games can come later.</span></div>`}</div>
+      <small class="gs-muted">More games are coming later.</small>
+    </div>`;
+  const i = $("gsGameSearch");
+  if (typing) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+}
+
 function gsDrawNew() {
+  if (!GS.form.game) return gsDrawGames();
   const f = GS.form, v = GS.versions[f.kind];
   const seg = (key, opts) => `<span class="gs-seg" data-seg="${key}">${opts.map(([val, label]) => `<button type="button" data-v="${val}" class="${f[key] === val ? "on" : ""}">${label}</button>`).join("")}</span>`;
   $("serversTab").innerHTML = `
     <div class="gs-crumb"><button type="button" class="gs-btn icon" data-back title="Back">${GS_I.back}</button></div>
     <h1 class="headline">New server.<br><em>A few picks and you're playing.</em></h1>
     <div class="gs-wiz">
+      <div class="gs-picked"><span class="gs-ico">${GS_I.cube}</span><b>${gsEsc((GS_GAMES.find((g) => g.id === f.game) || {}).name || "")}</b><button type="button" class="gs-link" data-game-change>Change</button></div>
       <div class="gs-step">Name</div>
       <input class="gs-input" id="gsName" maxlength="40" placeholder="Like: Lelon SMP" value="${gsEsc(f.name)}">
       <div class="gs-step">Type</div>
@@ -143,8 +192,8 @@ async function gsMake(btn) {
 // ---------------------------------------------------------------- one server
 
 function gsOpenServer(id, tab) {
-  if (GS.id !== id) { GS.log = []; GS.since = 0; GS.srv = null; GS.mods = []; GS.updates = null; GS.modQuery = ""; }
-  GS.view = "server"; GS.id = id; GS.tab = tab || GS.tab || "console"; GS.stick = true;
+  if (GS.id !== id) { GS.log = []; GS.since = 0; GS.srv = null; GS.mods = []; GS.updates = null; GS.modQuery = ""; GS.packs = null; GS.packQuery = ""; }
+  GS.view = "server"; GS.id = id; GS.tab = tab || GS.tab || "console"; GS.stick = true; GS.remote = gsIsShared(id);
   gsLoadServer(true);
 }
 
@@ -157,7 +206,7 @@ async function gsLoadServer(draw) {
   GS.log.push(...s.log); GS.log = GS.log.slice(-600);
   if (s.log.length) GS.since = s.log[s.log.length - 1][0];
   GS.srv = s;
-  const sig = (x) => x && JSON.stringify([x.state, x.players, x.address, x.tunnelNote, x.playit, x.settings, x.allowed, x.ops, x.modList, x.backups, x.backingUp, x.knocked, x.setup, x.error, x.name, Math.floor(x.uptime / 60), Math.round(x.memMb / 100)]);
+  const sig = (x) => x && JSON.stringify([x.pack, x.remote, x.managers, x.canShare, x.waiting, x.state, x.players, x.address, x.tunnelNote, x.playit, x.settings, x.allowed, x.ops, x.modList, x.backups, x.backingUp, x.knocked, x.setup, x.error, x.name, Math.floor(x.uptime / 60), Math.round(x.memMb / 100)]);
   if (draw || sig(old) !== sig(s)) gsDrawServer();
   else if (s.log.length) gsDrawLog();
 }
@@ -170,13 +219,19 @@ function gsDrawServer() {
   const tabs = [["console", "Console"], ...(s.kind !== "vanilla" ? [["mods", s.kind === "paper" ? "Plugins" : "Mods"]] : []), ["settings", "Settings"], ["backups", "Backups"]];
   if (!tabs.some((t) => t[0] === GS.tab)) GS.tab = "console";
   const running = s.state === "running", busy = ["starting", "stopping", "setup"].includes(s.state);
-  const sub = `${gsPill(s)}<span>${gsWhat(s)}</span>`;
+  const rm = s.remote;
+  const sub = `${gsPill(s)}${rm ? `<span>${gsEsc(rm.owner)}'s server</span>` : ""}<span>${gsWhat(s)}</span>`;
   const btn = running || s.state === "starting" ? `<button type="button" class="gs-btn" data-stop>${GS_I.stop}Stop</button>`
     : s.state === "error" && !s.setup.step && s.error.startsWith("Setting up") ? `<button type="button" class="gs-btn go" data-retry>Try again</button>`
     : busy ? `<button type="button" class="gs-btn" disabled>${GS_STATE[s.state]}...</button>`
+    : s.state === "offline" || s.waiting ? ""
     : `<button type="button" class="gs-btn go" data-start="${s.id}">${GS_I.play}Start</button>`;
   let body = "";
-  if (s.state === "setup") {
+  if (s.state === "offline") {
+    body = `<div class="gs-card gs-setup"><b>${gsEsc(rm.owner)}'s PC or VaultHub is off</b><small>You can manage this server while their PC is on and VaultHub is open. This page updates by itself.</small></div>`;
+  } else if (s.waiting) {
+    body = `<div class="gs-card gs-setup"><b>Getting the server from ${gsEsc(rm.owner)}'s PC...</b><div class="gs-bar"><i class="wait" style="width:30%"></i></div><small>This takes a few seconds.</small></div>`;
+  } else if (s.state === "setup") {
     body = `<div class="gs-card gs-setup"><b>${gsEsc(s.setup.step || "Setting up")}...</b><div class="gs-bar"><i style="width:${s.setup.progress || 2}%"></i></div><small>This only happens once. You can leave this page; it keeps going.</small></div>`;
   } else if (GS.tab === "console") body = gsConsole(s);
   else if (GS.tab === "mods") body = gsModsView(s);
@@ -186,10 +241,10 @@ function gsDrawServer() {
     <div class="gs-head"><button type="button" class="gs-btn icon" data-back title="Back">${GS_I.back}</button><div class="gs-ico">${GS_I.cube}</div>
       <div class="t"><h2>${gsEsc(s.name)}</h2><small>${sub}</small></div>${running ? gsAddr(s.address) : ""}${btn}</div>
     ${s.error && s.state === "error" ? `<div class="gs-note bad">${gsEsc(s.error)}</div>` : ""}
-    ${s.state !== "setup" ? `<div class="gs-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" class="${GS.tab === k ? "on" : ""}">${l}</button>`).join("")}</div>` : ""}
+    ${s.state !== "setup" && s.state !== "offline" && !s.waiting ? `<div class="gs-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" class="${GS.tab === k ? "on" : ""}">${l}</button>`).join("")}</div>` : ""}
     ${body}`;
   if (GS.tab === "console") gsDrawLog();
-  if (keepSearch === "gsModSearch" && $("gsModSearch")) { const i = $("gsModSearch"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+  if (["gsModSearch", "gsPackSearch"].includes(keepSearch) && $(keepSearch)) { const i = $(keepSearch); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
   if (keepSearch === "gsCmd" && $("gsCmd")) $("gsCmd").focus();
 }
 
@@ -215,6 +270,7 @@ function gsConsole(s) {
 function gsAnywhere(s) {
   const p = s.playit || {};
   const line = (text) => `<div class="gs-join"><small>Anywhere</small><span class="gs-muted">${gsEsc(text)}</span></div>`;
+  if (s.remote) return line(s.settings.share ? s.tunnelNote || "Not ready yet. The owner's PC gets it from playit.gg." : "Turned off in Settings");
   if (!s.settings.share) return line("Turned off in Settings") + `<button type="button" class="gs-link gs-retry" data-share-retry>Turn the free address on</button>`;
   if (!p.ready && p.claimUrl) return line("Finish in your browser: sign in to playit.gg (or pick guest) and press Add agent / Approve.")
     + `<button type="button" class="gs-link gs-retry" data-playit-setup>Open the playit.gg page again</button>`;
@@ -282,8 +338,8 @@ function gsModsView(s) {
       <div class="gs-mods">${found || `<small class="gs-muted">Loading popular ${word}s...</small>`}</div></div>
     <div class="gs-side wide"><div class="gs-card"><p class="gs-cardh">On this server <span class="gs-muted">${s.modList.length}</span></p>
       <div class="gs-mods">${have || `<small class="gs-muted">No ${word}s yet. Add some from the list.</small>`}</div>
-      <div class="gs-drop" data-mod-pick>${GS_I.folder}<span>Have ${word} files? Drag .jar files here, or <u>pick them</u>.</span></div>
-      ${s.modList.length ? `<div class="gs-cardfoot"><button type="button" class="gs-link" data-mod-check>Check for updates</button>${s.kind !== "paper" ? `<button type="button" class="gs-link" data-modpack>Make a modpack for friends</button>` : ""}</div>` : ""}
+      ${s.remote ? "" : `<div class="gs-drop" data-mod-pick>${GS_I.folder}<span>Have ${word} files? Drag .jar files here, or <u>pick them</u>.</span></div>`}
+      ${s.modList.length ? `<div class="gs-cardfoot"><button type="button" class="gs-link" data-mod-check>Check for updates</button>${s.kind !== "paper" && !s.remote ? `<button type="button" class="gs-link" data-modpack>Make a modpack for friends</button>` : ""}</div>` : ""}
       </div></div></div>`;
 }
 
@@ -326,7 +382,7 @@ function gsDrawConfig() {
       <div class="gs-foot"><span class="gs-muted">${running ? "Changes work after you restart the server." : "Changes work the next time the server starts."} VaultHub keeps a copy of the old file.</span>
         <button type="button" class="gs-btn" data-cfg-close>Close</button><button type="button" class="gs-btn go" data-cfg-save>Save</button></div>`
       : `<p class="gs-muted gs-pad">${gsEsc(c.title)} doesn't have a settings file yet. Most mods make one the first time the server runs with them, so start the server once and look again.${GS.srv && GS.srv.kind !== "paper" ? " Some mods have no server settings at all." : ""}</p>
-      <div class="gs-foot"><button type="button" class="gs-btn" data-folder>${GS_I.folder}Open server folder</button><button type="button" class="gs-btn go" data-cfg-close>OK</button></div>`}</div>`;
+      <div class="gs-foot">${GS.remote ? "" : `<button type="button" class="gs-btn" data-folder>${GS_I.folder}Open server folder</button>`}<button type="button" class="gs-btn go" data-cfg-close>OK</button></div>`}</div>`;
   const ta = $("gsCfgText");
   if (ta) ta.addEventListener("input", () => { c.text = ta.value; c.dirty = true; });
 }
@@ -369,13 +425,72 @@ function gsSettingsView(s) {
       ${row("Memory", "How much of your PC's memory the server can use.", seg("memoryGb", [[2, "2 GB"], [4, "4 GB"], [6, "6 GB"], [8, "8 GB"]]))}
       ${row("Free address for friends", "Lets friends anywhere join, with no router setup (from playit.gg).", sw("share"))}
       ${row("Stop when nobody plays", "Turns off after 30 minutes with nobody on.", sw("autoStop"))}
+      ${s.remote ? row("Stop managing", `You won't see ${gsEsc(s.remote.owner)}'s server here any more.`, `<button type="button" class="gs-btn danger" data-leave>Leave</button>`) : `
+      ${row("Pop-up when friends join", "A small pop-up at the top of your screen, even over a game.", sw("joinPopup"))}
       ${row("Server files", "Worlds, mods and settings, if you want to look.", `<button type="button" class="gs-btn" data-folder>${GS_I.folder}Open folder</button>`)}
-      ${row("Delete server", "Removes the server, its world and its backups.", `<button type="button" class="gs-btn danger" data-delete>Delete</button>`)}
+      ${row("Delete server", "Removes the server, its world and its backups.", `<button type="button" class="gs-btn danger" data-delete>Delete</button>`)}`}
       <small class="gs-muted gs-pad">Some changes need a restart to work. Closing VaultHub stops your servers safely.</small>
     </div>
     <div class="gs-side"><div class="gs-card"><p class="gs-cardh">Allowed players</p>
       <div class="gs-addp"><input class="gs-input small" id="gsAddName" maxlength="16" placeholder="Minecraft name"><button type="button" class="gs-btn" data-allow>Add</button></div>
-      ${people || `<small class="gs-muted">Add your friends' Minecraft names so they can join.</small>`}</div></div></div>`;
+      ${people || `<small class="gs-muted">Add your friends' Minecraft names so they can join.</small>`}</div>
+      ${gsPackCard(s)}
+      ${s.remote ? "" : gsManagersCard(s)}</div></div>`;
+}
+
+// A resource pack players get when they join: one from Modrinth, or your own .zip.
+function gsPackCard(s) {
+  const p = s.pack;
+  const sw = `<span class="gs-sw${s.settings.packRequired ? " on" : ""}" data-toggle="packRequired" role="switch" aria-checked="${!!s.settings.packRequired}" tabindex="0"></span>`;
+  if (p) {
+    return `<div class="gs-card"><p class="gs-cardh">Resource pack</p>
+      <div class="gs-mod">${p.icon ? `<img src="${gsEsc(p.icon)}" alt="" loading="lazy">` : `<i class="gs-mico">${GS_I.cube}</i>`}
+        <div class="t"><b>${gsEsc(p.title)}</b><small>${p.own ? "Your own file" : "From Modrinth"} · ${gsMb(p.size || 0)}</small></div>
+        <button type="button" class="gs-x" data-pack-remove title="Remove">${GS_I.x}</button></div>
+      ${p.note ? `<div class="gs-note bad">${gsEsc(p.note)}</div>` : !p.ready ? `<small class="gs-muted">Getting it ready to share...</small>` : ""}
+      <div class="gs-hz"><div><b>Players must use it</b><small>Off: players can say no to it.</small></div>${sw}</div>
+      <small class="gs-muted">Players get it when they join.${s.state === "running" ? " Restart the server first." : ""}</small></div>`;
+  }
+  const found = (GS.packs || []).slice(0, 6).map((m) => `<div class="gs-mod">
+      ${m.icon ? `<img src="${gsEsc(m.icon)}" alt="" loading="lazy">` : `<i class="gs-mico">${GS_I.cube}</i>`}
+      <div class="t"><b>${gsEsc(m.title)}</b><small>${gsNum(m.downloads)} downloads</small></div>
+      <button type="button" class="gs-btn" data-pack-set="${m.id}" ${GS.packBusy ? "disabled" : ""}>${GS.packBusy === m.id ? "Adding..." : "Use"}</button></div>`).join("");
+  return `<div class="gs-card"><p class="gs-cardh">Resource pack</p>
+    <div class="gs-searchbox">${GS_I.search}<input id="gsPackSearch" placeholder="Search packs, like Faithful" value="${gsEsc(GS.packQuery)}" autocomplete="off"></div>
+    <div class="gs-mods">${GS.packs === null ? `<small class="gs-muted">Loading popular packs...</small>` : found || `<small class="gs-muted">No packs found for Minecraft ${gsEsc(s.mc)}.</small>`}</div>
+    ${s.remote ? "" : `<div class="gs-drop" data-pack-pick>${GS_I.folder}<span>Have your own? Drag a .zip here, or <u>pick it</u>.</span></div>`}
+    <small class="gs-muted">Players get it when they join.</small></div>`;
+}
+
+async function gsSearchPacks() {
+  const id = GS.id, q = GS.packQuery;
+  const res = await gsCall("packs-search", { id, query: q });
+  if (GS.id !== id || GS.packQuery !== q) return;
+  if (!res.ok) { GS.packs = []; return gsToast(res.error); }
+  GS.packs = res.packs;
+  if (GS.tab === "settings") gsDrawServer();
+}
+
+async function gsAddPackFile(file) {
+  if (!/\.zip$/i.test(file.name)) return gsToast("Resource packs are .zip files.");
+  gsToast(`Adding ${file.name}...`);
+  const res = await fetch("/api/gs-pack-file", { method: "POST", body: file,
+    headers: { "X-File-Name": encodeURIComponent(file.name), "X-Server-Id": GS.id } }).then((r) => r.json()).catch(() => null);
+  if (!res || !res.ok) return gsToast((res && res.error) || `Couldn't add ${file.name}.`);
+  gsToast("Added! Players get it when they join.");
+  GS.tab = "settings";
+  gsLoadServer(true);
+}
+
+// Friends who can run this server from their own VaultHub.
+function gsManagersCard(s) {
+  const list = (s.managers || []).map((n) => `<div class="gs-pl">${gsFace(n)}<span>${gsEsc(n)}</span>
+      <button type="button" class="gs-x" data-mgr-remove="${gsEsc(n)}" title="Remove">${GS_I.x}</button></div>`).join("");
+  return `<div class="gs-card"><p class="gs-cardh">Managers</p>
+    ${!s.canShare ? `<small class="gs-muted">Log in to VaultHub to let friends manage this server.</small>` : `
+    <div class="gs-addp"><input class="gs-input small" id="gsMgrName" maxlength="30" placeholder="VaultHub username"><button type="button" class="gs-btn" data-mgr-add>Add</button></div>
+    ${list}
+    <small class="gs-muted">${list ? "They" : "Friends you add"} can start, stop and change this server from their VaultHub, while your PC and VaultHub are on. Only you can delete it.</small>`}</div>`;
 }
 
 // ---- backups
@@ -430,9 +545,11 @@ document.addEventListener("click", async (e) => {
     GS.tab = "console"; GS.stick = true;
     return gsLoadServer(true);
   }
-  if (t("#gsNew")) return gsOpenNew();
+  if (t("#gsNew")) { GS.gameQuery = ""; return gsOpenNew(); }
+  if ((b = t("[data-game]"))) { gsKeepForm(); GS.form.game = b.dataset.game; return gsOpenNew(); }
+  if (t("[data-game-change]")) { gsKeepForm(); GS.form.game = ""; return gsDrawNew(); }
   if ((b = t("[data-open]"))) return gsOpenServer(b.dataset.open, "console");
-  if (t("[data-back]")) { GS.cfg = null; gsDrawConfig(); GS.view = "list"; GS.id = ""; gsDrawList(); return gsLoadList(); }
+  if (t("[data-back]")) { GS.cfg = null; gsDrawConfig(); GS.view = "list"; GS.id = ""; GS.remote = false; gsDrawList(); return gsLoadList(); }
   if ((b = t("[data-seg] button"))) {
     const key = b.parentElement.dataset.seg;
     GS.form[key] = b.dataset.v;
@@ -468,6 +585,20 @@ document.addEventListener("click", async (e) => {
     if (GS.srv) GS.srv.playit = res.playit;
     return gsDrawServer();
   }
+  if ((b = t("[data-pack-set]"))) {
+    GS.packBusy = b.dataset.packSet; gsDrawServer();
+    const res = await gsCall("pack-set", { id: GS.id, project: GS.packBusy });
+    GS.packBusy = "";
+    if (!res.ok) gsToast(res.error); else gsToast(`${res.title} is on. Players get it when they join.`);
+    return gsLoadServer(true);
+  }
+  if (t("[data-pack-remove]")) return gsDo("pack-remove");
+  if (t("[data-pack-pick]")) {
+    const input = document.createElement("input");
+    input.type = "file"; input.accept = ".zip";
+    input.onchange = () => input.files[0] && gsAddPackFile(input.files[0]);
+    return input.click();
+  }
   if (t("[data-mod-pick]")) {
     const input = document.createElement("input");
     input.type = "file"; input.multiple = true; input.accept = ".jar";
@@ -478,6 +609,7 @@ document.addEventListener("click", async (e) => {
     GS.tab = b.dataset.tab; GS.stick = true;
     gsDrawServer();
     if (GS.tab === "mods" && !GS.mods.length) gsSearchMods();
+    if (GS.tab === "settings" && GS.packs === null && !GS.srv.pack) gsSearchPacks();
     return;
   }
   if (t("[data-stop]")) return gsDo("stop");
@@ -498,6 +630,24 @@ document.addEventListener("click", async (e) => {
   if ((b = t("[data-unallow]"))) return gsDo("player", { name: b.dataset.unallow, allowed: false });
   if ((b = t("[data-op]"))) return gsDo("player", { name: b.dataset.op, op: !b.classList.contains("on") });
   if (t("[data-folder]")) return gsDo("open-folder");
+  if (t("[data-mgr-add]")) {
+    const name = $("gsMgrName").value.trim();
+    if (!name) return $("gsMgrName").focus();
+    const res = await gsCall("share-invite", { id: GS.id, name });
+    if (!res.ok) return gsToast(res.error);
+    GS.srv.managers = res.managers; gsDrawServer();
+    return gsToast(`${name} can manage this server now.`);
+  }
+  if ((b = t("[data-mgr-remove]"))) {
+    const res = await gsCall("share-remove", { id: GS.id, name: b.dataset.mgrRemove });
+    if (!res.ok) return gsToast(res.error);
+    GS.srv.managers = res.managers; return gsDrawServer();
+  }
+  if ((b = t("[data-leave]"))) return recSure(b, "Sure?", async () => {
+    const res = await gsCall("remote-leave", { id: GS.id });
+    if (!res.ok) return gsToast(res.error);
+    GS.shared = GS.shared.filter((x) => x.id !== GS.id); GS.view = "list"; GS.id = ""; GS.remote = false; gsDrawList(); gsLoadList();
+  });
   if ((b = t("[data-delete]"))) return recSure(b, "Sure? This deletes the world", async () => { if (await gsDo("delete")) { GS.view = "list"; GS.id = ""; gsLoadList(); } });
   if ((b = t("[data-backup]"))) { b.disabled = true; b.textContent = "Backing up..."; return gsDo("backup", {}, "Backed up your world."); }
   if ((b = t("[data-restore]"))) return recSure(b, "Sure?", () => gsDo("restore", { file: b.dataset.restore }, "Your world went back to that backup."));
@@ -535,11 +685,19 @@ document.addEventListener("keydown", async (e) => {
     if (!res.ok) gsToast(res.error);
     setTimeout(() => gsLoadServer(), 300);
   } else if (e.target.id === "gsAddName") page.querySelector("[data-allow]").click();
+  else if (e.target.id === "gsMgrName") page.querySelector("[data-mgr-add]").click();
   else if (e.target.id === "gsRename" && e.target.value.trim()) { e.target.blur(); }
   else if (e.target.classList.contains("gs-sw")) e.target.click();
 });
 
 document.addEventListener("input", (e) => {
+  if (e.target.id === "gsGameSearch") { GS.gameQuery = e.target.value; return gsDrawGames(); }
+  if (e.target.id === "gsPackSearch") {
+    GS.packQuery = e.target.value;
+    clearTimeout(gsSearchTimer);
+    gsSearchTimer = setTimeout(gsSearchPacks, 350);
+    return;
+  }
   if (e.target.id !== "gsModSearch") return;
   GS.modQuery = e.target.value;
   clearTimeout(gsSearchTimer);
@@ -567,7 +725,8 @@ function serversTabChanged(tab) {
   else { GS.view = "list"; gsDrawList(); gsLoadList(); }
   GS.timer = setInterval(() => {
     if ($("serversTab").hidden || document.hidden) return;
-    if (GS.view === "server") gsLoadServer();
+    GS.tick++;
+    if (GS.view === "server" && (!GS.remote || GS.tick % 2 === 0)) gsLoadServer();
     else if (GS.view === "list") gsLoadList();
   }, 1500);
 }
@@ -598,6 +757,9 @@ async function gsAddModFiles(files) {
 function gsTakesDrop(files) {
   if ($("serversTab").hidden) return false;
   if (GS.view !== "server" || !GS.srv) { gsToast("Open a server first, then drop its mod files."); return true; }
+  if (GS.remote) { gsToast("Only the server's owner can add files. Pick from the lists instead."); return true; }
+  const list = [...files];
+  if (list.length === 1 && /\.zip$/i.test(list[0].name)) { gsAddPackFile(list[0]); return true; }
   gsAddModFiles([...files]);
   return true;
 }

@@ -8,6 +8,8 @@ const CHANGES = [
     "Add mods and plugins from Modrinth with one click, or drag in your own .jar files. See if each one loaded, change its settings, and make a modpack your friends can open in one go.",
     "See how your server is doing: lag (TPS), CPU, memory, players and world size, with little graphs.",
     "Change game mode, difficulty, who can join and more. Your world is backed up by itself, and you can go back to any backup.",
+    "Add friends as managers: they can start, stop and change your server from their own VaultHub while your PC is on.",
+    "A small pop-up tells you when a friend joins your server, even over a game. And give your server a resource pack that players get when they join.",
   ] },
   { version: "3.13.1", items: [
     "Games should feel smooth again with VaultHub open. The Clips recorder now keeps the picture on your graphics card instead of copying every frame back and forth, which could make games stutter even with good FPS.",

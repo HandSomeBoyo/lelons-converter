@@ -10406,3 +10406,21 @@ html.lv-stage-editing .lv-board.lv-stage > [data-c] { opacity: .55; filter: satu
 .gs-cfgfiles button.on { color: var(--text); border-color: var(--accent); }
 #gsCfgText { flex: 1; min-height: 340px; resize: none; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font: 12.5px/1.55 ui-monospace, Consolas, monospace; outline: none; tab-size: 2; }
 #gsCfgText:focus { border-color: var(--accent); }
+
+/* (3.14.0) Servers: shared with you, managers, picking a game, resource pack */
+.gs-sub { font: 600 13px var(--head); color: var(--text); margin: 14px 2px 0; display: flex; gap: 10px; align-items: baseline; }
+.gs-sub .gs-muted { font-weight: 500; font-size: 12px; }
+.gs-ico .gs-face { width: 46px; height: 46px; border-radius: 13px; font-size: 19px; }
+.gs-bar i.wait { animation: gs-slide 1.4s ease-in-out infinite; }
+@keyframes gs-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(340%); } }
+.gs-games .gs-searchbox { max-width: 420px; margin-bottom: 14px; }
+.gs-gamegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.gs-game { display: flex; align-items: center; gap: 14px; text-align: left; padding: 16px; border-radius: var(--gs-r); border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; transition: border-color .15s, transform .15s; }
+.gs-game:hover { border-color: var(--accent); transform: translateY(-1px); }
+.gs-game .t { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.gs-game b { font: 600 15px var(--head); }
+.gs-game small { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.gs-picked { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--panel2); border-radius: 13px; margin-bottom: 6px; }
+.gs-picked .gs-ico { width: 34px; height: 34px; border-radius: 10px; }
+.gs-picked .gs-ico svg { width: 19px; height: 19px; }
+.gs-picked b { flex: 1; font: 600 14px var(--head); }

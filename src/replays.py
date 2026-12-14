@@ -32,7 +32,7 @@ KEEP_ON_EVERY = 20  # seconds between "is the clip recorder still on?" looks
 
 _lock = threading.Lock()
 _busy = threading.Lock()  # one clip at a time
-_last = {"at": 0, "ok": None, "text": "", "clip": None}  # the last press (the pop-up shows it)
+_last = {"at": 0, "ok": None, "text": "", "clip": None, "title": "", "icon": ""}  # the last press (the pop-up shows it)
 _watch = None
 popup = None  # main.py: popup(show) shows or hides the "Clipped!" pop-up window
 
@@ -324,8 +324,19 @@ def last():
     return dict(_last)
 
 
+def notice(title, text, icon=""):
+    """(3.14.0) The same pop-up, for something else (like "Alex joined your server"). False: no pop-up window."""
+    if not popup or _busy.locked():
+        return False
+    _last.update(at=time.time(), ok=True, text=text, clip=None, title=title, icon=icon)
+    try:
+        return popup(True) is not False
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _tell(ok, text, clip=None):
-    _last.update(at=time.time(), ok=ok, text=text, clip=clip)
+    _last.update(at=time.time(), ok=ok, text=text, clip=clip, title="", icon="")
     if popup:
         try:
             popup(True)
@@ -338,7 +349,7 @@ def clip_now():
     if not _busy.acquire(blocking=False):
         return
     try:
-        _last.update(at=time.time(), ok=None, text="Saving your clip...", clip=None)
+        _last.update(at=time.time(), ok=None, text="Saving your clip...", clip=None, title="", icon="")
         if popup:
             popup(True)
         try:

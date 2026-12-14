@@ -71,6 +71,7 @@ import media  # noqa: E402
 import names  # noqa: E402
 import settings  # noqa: E402
 import gameservers  # noqa: E402
+import gsshare  # noqa: E402
 import sharepick  # noqa: E402
 import sfx  # noqa: E402
 import waveform  # noqa: E402
@@ -1879,60 +1880,25 @@ class Handler(BaseHTTPRequestHandler):
                 result = {"playit": gameservers.PLAYIT.status()}
             elif action == "create":
                 result = {"server": gs.create(data)}
-            elif action == "get":
-                result = {"server": gs.get(sid).detail(float(data.get("since") or 0))}
             elif action == "retry":
                 gs.retry_setup(sid)
                 result = {}
-            elif action == "start":
-                gs.start(sid)
-                result = {}
-            elif action == "stop":
-                gs.get(sid).stop()
-                result = {}
-            elif action == "send":
-                gs.get(sid).send(data.get("text"))
-                result = {}
-            elif action == "settings":
-                gs.get(sid).set_settings(data.get("settings") or {})
-                result = {}
-            elif action == "player":
-                gs.get(sid).set_player(data.get("name"), data.get("allowed"), data.get("op"))
-                result = {}
-            elif action == "share-retry":
-                gs.get(sid).retry_tunnel()
-                result = {}
-            elif action == "kick":
-                gs.get(sid).kick(str(data.get("name") or ""))
-                result = {}
-            elif action == "backup":
-                result = {"file": gs.get(sid).backup()}
-            elif action == "restore":
-                gs.get(sid).restore(data.get("file"))
-                result = {}
-            elif action == "backup-delete":
-                gs.get(sid).delete_backup(data.get("file"))
-                result = {}
-            elif action == "mods-search":
-                result = {"mods": gs.get(sid).search_mods(data.get("query"), data.get("offset"))}
-            elif action == "mod-add":
-                result = {"added": gs.get(sid).install_mod(str(data.get("project") or ""))}
-            elif action == "mod-configs":
-                result = {"files": gs.get(sid).mod_configs(str(data.get("project") or ""))}
-            elif action == "config-read":
-                result = {"text": gs.get(sid).config_read(data.get("path"))}
-            elif action == "config-save":
-                gs.get(sid).config_write(data.get("path"), data.get("text", ""))
-            elif action == "mod-toggle":
-                gs.get(sid).toggle_mod(str(data.get("project") or ""), bool(data.get("on")))
-                result = {}
-            elif action == "mod-remove":
-                gs.get(sid).remove_mod(str(data.get("project") or ""))
-                result = {}
-            elif action == "mod-updates":
-                result = {"updates": gs.get(sid).check_updates()}
-            elif action == "mod-update":
-                gs.get(sid).update_mod(str(data.get("project") or ""))
+            elif action in gameservers.MANAGER_ACTIONS:
+                result = gameservers.do_action(gs, action, sid, data)
+                if action == "get":
+                    result["server"].update(gsshare.owner_info(gs.get(sid)))
+            elif action == "share-invite":  # managers: VaultHub friends who can run this server from their VaultHub
+                result = {"managers": gsshare.invite(gs.get(sid), str(data.get("name") or ""), True)}
+            elif action == "share-remove":
+                result = {"managers": gsshare.invite(gs.get(sid), str(data.get("name") or ""), False)}
+            elif action == "remote-list":  # servers your friends made you a manager of
+                result = {"servers": gsshare.remote_list()}
+            elif action == "remote-get":
+                result = {"server": gsshare.remote_get(str(sid or ""), float(data.get("since") or 0))}
+            elif action == "remote-do":
+                result = gsshare.remote_do(str(sid or ""), str(data.get("action") or ""), data.get("data") or {})
+            elif action == "remote-leave":
+                gsshare.remote_leave(str(sid or ""))
                 result = {}
             elif action == "modpack":
                 path = gs.get(sid).modpack(os.path.join(os.path.expanduser("~"), "Downloads"))
@@ -1946,7 +1912,7 @@ class Handler(BaseHTTPRequestHandler):
                 result = {}
             else:
                 return self.send_json({"ok": False, "error": "Unknown action."})
-        except gameservers.Error as e:
+        except (gameservers.Error, sfx.Error) as e:
             return self.send_json({"ok": False, "error": str(e)})
         except (TypeError, ValueError):
             return self.send_json({"ok": False, "error": "Something about that wasn't right. Try again."})
@@ -2506,14 +2472,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": False, "error": str(e)})
             except OSError:
                 return self.send_json({"ok": False, "error": "Couldn't open this file."})
-        if self.path == "/api/gs-mod-file":  # (3.14.0) a mod or plugin file dragged onto a server; the body is the file
+        if self.path in ("/api/gs-mod-file", "/api/gs-pack-file"):  # (3.14.0) a mod/plugin or resource pack file for a server; the body is the file
             try:
                 s = gameservers.servers().get(self.headers.get("X-Server-Id") or "")
             except gameservers.Error as e:
                 self.rfile.read(length)
                 return self.send_json({"ok": False, "error": str(e)})
             try:
-                return self.send_json({"ok": True, "title": s.add_mod_file(
+                add = s.add_pack_file if self.path == "/api/gs-pack-file" else s.add_mod_file
+                return self.send_json({"ok": True, "title": add(
                     urllib.parse.unquote(self.headers.get("X-File-Name") or ""), self.rfile, length)})
             except gameservers.Error as e:
                 return self.send_json({"ok": False, "error": str(e)})
@@ -3247,6 +3214,9 @@ def start_clip_popup(port):
     folder = os.path.join(settings.DATA_DIR, "webview")
     replays.popup = lambda show: appwindow.clip_popup(url, folder, WINDOW_ICON, show)
     replays.watch_start()
+    # (3.14.0) "Alex joined your server": the same pop-up, or a Windows notification if it can't show
+    gameservers.on_join = lambda server, who: replays.notice(f"{who} joined", server, "join") or \
+        appwindow.toast(f"{who} joined your server", server, key="servers")
     import cliprec  # (3.5.0) VaultHub's own clip recorder: starts when it's on and you have a clip key
     atexit.register(cliprec.stop_all)
     threading.Thread(target=cliprec.sync, daemon=True).start()
@@ -3469,6 +3439,7 @@ def main():
     srvwatch.start()  # auto-posts about your own videos and streams in your servers
     import phonelink
     phonelink.start(phone_link)  # (phone 1.6) links, games and OBS from your phone
+    gsshare.start()  # (3.14.0) managers: friends who run your game servers from their VaultHub
     # A hidden or minimized window still checks for calls every few seconds (Edge would slow it to once a minute).
     browser_args = ["--disable-background-timer-throttling", "--disable-features=IntensiveWakeUpThrottling"]
     browser_args += sharepick.browser_args()  # (calls: our own screen share picker picks for the engine)
