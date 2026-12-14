@@ -6,6 +6,7 @@ const CHANGES = [
     "Servers is now Servers/Mods. The new Mods side gets mods from Thunderstore for games like R.E.P.O., Lethal Company and Valheim, with pictures, categories and one-click installs.",
     "Share a mod pack with a code: friends type it and get the exact same mods, and everyone gets new mods before they play.",
     "If the game closes right after starting, VaultHub offers to go back to the mods it last ran fine with.",
+    "Update all mods in one click, see what changed, and undo it if something breaks.",
   ] },
   { version: "3.14.0", items: [
     "New Servers page (beta): make your own Minecraft server in a few clicks, with Fabric, Forge or Paper for mods and plugins. A short guide shows you how.",
