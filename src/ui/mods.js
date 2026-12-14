@@ -85,7 +85,7 @@ async function mpLoadPack() {
     MP.playAfter = false;
     if (!res.pack.error) mpPlay(true);
   }
-  const sig = (p) => p && JSON.stringify([p.busy, p.playing, p.error, p.crash, p.code, p.name, p.synced, p.modList, p.members, p.gameDir]);
+  const sig = (p) => p && JSON.stringify([p.busy, p.playing, p.error, p.crash, p.lastUpdate, p.code, p.name, p.synced, p.modList, p.members, p.gameDir]);
   if (MP.view === "pack" && sig(was) !== sig(res.pack)) mpDrawPack();
 }
 
@@ -112,6 +112,15 @@ function mpNotes(p) {
   if (p.crash && !p.busy) out += `<div class="gs-card gs-crash"><div class="t"><b>${gsEsc(g.name)} closed right after it started.</b>
       <span>A mod you added or updated may be broken. Go back to the mods it last ran fine with?</span></div>
       <div class="gs-crash-btns"><button type="button" class="gs-btn" data-mp-crash-ok>It's fine</button><button type="button" class="gs-btn go" data-mp-rollback>Go back</button></div></div>`;
+  if (p.lastUpdate && !p.busy && !p.crash) {
+    const ch = p.lastUpdate.changes;
+    out += `<div class="gs-card mp-updated"><div class="t"><b>Updated ${ch.length} mod${ch.length > 1 ? "s" : ""}</b>
+      <span>Play to try them. If something broke, undo puts the old versions back.</span></div>
+      <div class="mp-chlist">${ch.map((c) => `<div class="mp-ch"><span>${gsEsc(c.name.replace(/_/g, " "))}</span>
+        <small>${c.new ? `New, needed by another mod · ${gsEsc(c.to)}` : `${gsEsc(c.from)} → ${gsEsc(c.to)}`}</small>
+        <a class="gs-link" href="${gsEsc(c.link)}" target="_blank" rel="noopener">What's new</a></div>`).join("")}</div>
+      <div class="gs-crash-btns"><button type="button" class="gs-btn" data-mp-update-undo>Undo</button><button type="button" class="gs-btn go" data-mp-update-ok>Looks good</button></div></div>`;
+  }
   if (p.error && !p.busy) out += `<div class="gs-note bad">${gsEsc(p.error)}</div>`;
   if (!p.gameDir) out += `<div class="gs-note">${gsEsc(g.name)} isn't installed on this PC (Steam). You can still pick mods; install the game to play.</div>`;
   return out;
@@ -269,6 +278,8 @@ document.addEventListener("click", async (e) => {
   if ((b = t("[data-mp-toggle]"))) return mpDo("toggle", { full: b.dataset.mpToggle, on: !b.classList.contains("on") });
   if ((b = t("[data-mp-remove]"))) return mpDo("remove", { full: b.dataset.mpRemove });
   if (t("[data-mp-update-all]")) return mpDo("update-all", {});
+  if (t("[data-mp-update-undo]")) return mpDo("update-undo", {}, "Putting the old versions back.");
+  if (t("[data-mp-update-ok]")) return mpDo("update-ok", {});
   if (t("[data-mp-play]")) return mpPlay(false);
   if (t("[data-mp-share]")) {
     const res = await mpDo("share", {});

@@ -10563,6 +10563,16 @@ html.lv-stage-editing .lv-board.lv-stage > [data-c] { opacity: .55; filter: satu
 .gs-pl small { margin-left: auto; font-size: 12.5px; }
 .mp-ricon { position: relative; width: 40px; height: 40px; border-radius: 10px; overflow: hidden; flex: none; background: var(--panel2); }
 .mp-ricon .mp-iimg { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mp-updated { display: flex; flex-direction: column; gap: 12px; margin-bottom: 14px; border-left: 3px solid var(--accent); }
+.mp-updated .t { display: flex; flex-direction: column; gap: 3px; }
+.mp-updated .t b { font-size: 14px; font-weight: 600; }
+.mp-updated .t span { color: var(--muted); font-size: 13px; }
+.mp-chlist { display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow: auto; }
+.mp-ch { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.mp-ch span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-ch small { color: var(--muted); }
+.mp-ch .gs-link { font-size: 12px; text-decoration: none; }
+.mp-updated .gs-crash-btns { justify-content: flex-end; }
 .mp-upnote { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .mp-foot { display: flex; gap: 16px; margin-top: 12px; flex-wrap: wrap; }
 .mp-foot .gs-link { display: inline-flex; align-items: center; gap: 6px; }

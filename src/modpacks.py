@@ -319,6 +319,10 @@ class Pack:
                          "neededBy": needed_by.get(k, [])[:3],
                          "update": live["version"] if live and _vkey(live["version"]) > _vkey(m["version"]) else ""})
         out["modList"] = rows
+        up = self.conf.get("lastUpdate")
+        if up:
+            out["lastUpdate"] = {"at": up.get("at", 0), "changes": [dict(c, link=f"{TS}/c/{self.game['community']}/p/{c['full'].replace('-', '/', 1)}/changelog/")
+                                                                     for c in up.get("changes", [])]}
         out["members"] = self.conf.get("members", [])
         out["gameDir"] = bool(game_dir(self.game))
         return out
@@ -612,6 +616,36 @@ class Pack:
         finally:
             self.playing = None
 
+    def update_all(self, items):
+        """Update mods, remembering the pack from before so it can be undone, and what changed."""
+        before = self.wanted()
+        old = {k: m["version"] for k, m in self.conf["mods"].items()}
+        try:
+            self.install(items)
+        finally:
+            changes = []
+            for k, m in self.conf["mods"].items():
+                if m.get("loader") or old.get(k) == m["version"]:
+                    continue
+                changes.append({"full": k, "name": m.get("name", k), "from": old.get(k, ""), "to": m["version"], "new": k not in old})
+            if changes:
+                with self.lock:
+                    self.conf["lastUpdate"] = {"at": _now(), "before": before, "changes": changes[:60]}
+                    self.save()
+
+    def undo_update(self):
+        up = self.conf.get("lastUpdate")
+        if not up:
+            raise Error("There's no update to undo.")
+
+        def go():
+            self.apply(up["before"])
+            with self.lock:
+                self.conf.pop("lastUpdate", None)
+                self.conf.pop("crash", None)
+                self.save()
+        self.run("Putting the old versions back", go)
+
     def rollback(self):
         good = self.conf.get("lastGood")
         if not good:
@@ -621,6 +655,7 @@ class Pack:
             self.apply(good)
             with self.lock:
                 self.conf.pop("crash", None)
+                self.conf.pop("lastUpdate", None)
                 self.save()
         self.run("Going back to the pack that worked", go)
 
@@ -859,7 +894,17 @@ def do(action, data):
         items = [(k, by[k]["version"]) for k, m in p.conf["mods"].items() if k in by and _vkey(by[k]["version"]) > _vkey(m["version"])]
         if not items:
             return {"none": True}
-        p.run("Updating mods", lambda: p.install(items))
+        p.run("Updating mods", lambda: p.update_all(items))
+        return {}
+    if action == "update-undo":
+        p = ps.get(pid)
+        p.undo_update()
+        return {}
+    if action == "update-ok":
+        p = ps.get(pid)
+        with p.lock:
+            p.conf.pop("lastUpdate", None)
+            p.save()
         return {}
     if action == "remove":
         p = ps.get(pid)
