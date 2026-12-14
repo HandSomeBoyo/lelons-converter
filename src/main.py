@@ -2252,11 +2252,19 @@ class Handler(BaseHTTPRequestHandler):
         """(2.37.0) The Remote desktop: the Remote page, and the hidden sender page (ui/remote-host.html)."""
         try:
             if action == "info":
-                result = remote.info()
+                result = {**remote.info(), "startup": remote_startup_on()}
             elif action == "set":
-                result = remote.set_options(data)
+                if "startup" in data:  # (3.16) "Start VaultHub with Windows", the same switch as on the Audio page
+                    import audiomix
+                    audiomix.set_prefs({"startup": bool(data.pop("startup"))})
+                result = {**remote.set_options(data), "startup": remote_startup_on()}
                 if any(k in data for k in ("host",)):
                     start_remote_engine()
+            elif action == "wake":  # (3.16) one of your PCs couldn't reach this one: start the hidden sender fresh
+                if remote.info()["host"] and not remote._state["session"] and time.time() - REMOTE_WOKE[0] > 20:
+                    REMOTE_WOKE[0] = time.time()
+                    threading.Thread(target=start_remote_engine, kwargs={"fresh": True}, daemon=True).start()
+                result = {}
             elif action == "hello":  # every few seconds: this PC is here; the others and notes for it
                 if data.get("sender"):
                     remote._state["sender_seen"] = time.time()
@@ -3201,6 +3209,22 @@ def phone_link(url, fmt):
     quality = state.quality[fmt]
     queue.add(url[:2000], fmt, quality, quality_label(fmt, quality), save_folder({}, project.kind_for(fmt)), None, state.normalize)
     return "Downloading on your PC"
+
+
+REMOTE_WOKE = [0.0]
+
+
+def remote_startup_on():
+    """(3.16) True when VaultHub starts with Windows (its line in the registry's Run list is there)."""
+    if os.name != "nt":
+        return False
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run") as key:
+            winreg.QueryValueEx(key, "VaultHub")
+        return True
+    except OSError:
+        return False
 
 
 def remote_engine_watch():
