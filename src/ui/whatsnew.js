@@ -2,6 +2,12 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.16.0", items: [
+    "A fresh new Remote page. Each PC gets a card with a picture from the last time you used it, and This PC is now a small switch at the top.",
+    "Connecting shows each step as it happens. If a PC doesn't answer, it tells you why and has a Restart Remote on it button, which often fixes a PC that got stuck after VaultHub restarted.",
+    "While you control a PC, a slim bar floats at the top and slides away when you don't need it.",
+    "This PC's settings open in a side panel, with a new Start VaultHub with Windows switch so Remote is ready after a restart.",
+  ] },
   { version: "3.15.0", items: [
     "Servers is now Servers/Mods. The new Mods side gets mods from Thunderstore for games like R.E.P.O., Lethal Company and Valheim, with pictures, categories and one-click installs.",
     "Share a mod pack with a code: friends type it and get the exact same mods, and everyone gets new mods before they play.",
