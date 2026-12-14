@@ -136,6 +136,9 @@ FRIENDLY = {
     "nogs": "That server isn't shared with you any more.",
     "nogsuser": "There's no VaultHub account with that name. Check the spelling.",
     "gsmany": "A server can have up to 20 managers.",
+    "nomp": "There's no mod pack with that code. Check it and try again.",
+    "mpmany": "You can share up to 30 mod packs.",
+    "mpfull": "That mod pack is full (50 people).",
     "slow": "That's a lot of clicks. Wait a minute and try again.",
 }
 ROLES = {"owner": "Owner", "admin": "Admin", "viewer": "Viewer"}

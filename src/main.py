@@ -72,6 +72,7 @@ import names  # noqa: E402
 import settings  # noqa: E402
 import gameservers  # noqa: E402
 import gsshare  # noqa: E402
+import modpacks  # noqa: E402
 import sharepick  # noqa: E402
 import sfx  # noqa: E402
 import waveform  # noqa: E402
@@ -1864,6 +1865,18 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": False, "error": "Something about that wasn't right. Try again."})
         self.send_json({"ok": True, **result})
 
+    def handle_modpacks(self, action, data):
+        """(3.15.0) Servers/Mods > Mods: shared Thunderstore mod packs, see modpacks.py and ui/mods.js."""
+        try:
+            if action == "folder":
+                result = modpacks.do(action, data)
+                show_in_folder(result["folder"])
+            else:
+                result = modpacks.do(action, data)
+        except (gameservers.Error, sfx.Error) as e:
+            return self.send_json({"ok": False, "error": str(e)})
+        self.send_json({"ok": True, **result})
+
     def handle_servers(self, action, data):
         """(3.14.0) The Servers page (ui/gameservers.js): your own Minecraft servers, see gameservers.py and ui/gameservers.js."""
         try:
@@ -2878,6 +2891,8 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_snip(self.path[len("/api/snip-"):], data)
         elif self.path.startswith("/api/gs-"):
             self.handle_servers(self.path[len("/api/gs-"):], data)
+        elif self.path.startswith("/api/mp-"):
+            self.handle_modpacks(self.path[len("/api/mp-"):], data)
         elif self.path.startswith("/api/clips-"):
             self.handle_clips(self.path[len("/api/clips-"):], data)
         elif self.path.startswith("/api/audio-"):

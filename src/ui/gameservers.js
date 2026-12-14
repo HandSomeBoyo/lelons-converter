@@ -24,6 +24,7 @@ const GS_I = {
   x: gsIcon('<path d="M6 6l12 12M18 6 6 18"/>'),
   gear: gsIcon('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>', 1.7),
   map: gsIcon('<path d="M9 4 3.5 6.5v13L9 17l6 2.5 5.5-2.5v-13L15 6.5z"/><path d="M9 4v13M15 6.5v13"/>', 1.8),
+  check: gsIcon('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
   down: gsIcon('<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>'),
   search: gsIcon('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>'),
 };
@@ -154,7 +155,7 @@ function gsDrawList() {
       ${s.state === "running" ? gsAddr(s.address) : ""}
       <button type="button" class="gs-btn" data-open="${s.id}">Open</button>
     </div>`).join("");
-  page.innerHTML = `<h1 class="headline">Game servers.<br><em>Your own server for you and your friends.</em></h1>
+  page.innerHTML = `${typeof mpHead === "function" ? mpHead("Game servers.", "Your own server for you and your friends.") : ""}
     <div class="gs-list">${rows || (shared ? "" : gsFirstSteps())}
     <button type="button" class="gs-new" id="gsNew">${GS_I.plus}New server</button>
     ${shared ? `<p class="gs-sub">Shared with you <span class="gs-muted">You're a manager</span></p>${shared}` : ""}</div>`;
@@ -950,6 +951,17 @@ document.addEventListener("scroll", (e) => {
 function serversTabChanged(tab) {
   clearInterval(GS.timer);
   if (tab !== "servers") { GS.cfg = null; gsDrawConfig(); return; }
+  if (!GS.side) { try { GS.side = localStorage.getItem("vh.serversSide") || "servers"; } catch (e) { GS.side = "servers"; } }
+  if (GS.side === "mods" && typeof mpOpen === "function") {
+    GS.cfg = null; gsDrawConfig();
+    mpOpen();
+    GS.timer = setInterval(() => {
+      if ($("serversTab").hidden || document.hidden) return;
+      GS.tick++;
+      mpTick(GS.tick);
+    }, 1500);
+    return;
+  }
   if (GS.view === "server" && GS.id) gsLoadServer(true);
   else if (GS.view === "new") gsDrawNew();
   else { GS.view = "list"; gsDrawList(); gsLoadList(); }
