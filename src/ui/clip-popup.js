@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id);
 const ICON = {
   wait: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3.5a8.5 8.5 0 1 1-8.5 8.5"/></svg>',
   ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+  join: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5.5 19.5a6.5 6.5 0 0 1 13 0"/></svg>',
   bad: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 7.5v5.5M12 16.5h.01"/></svg>',
 };
 let shown = "", hideTimer = 0, pollTimer = 0;
@@ -23,8 +24,8 @@ function draw(l) {
   if (l.accent) document.documentElement.style.setProperty("--accent", l.accent);
   const box = $("cp");
   box.className = "cp " + kind;
-  $("cpIcon").innerHTML = ICON[kind];
-  $("cpTitle").textContent = kind === "wait" ? "Clipping..." : kind === "ok" ? "Clipped!" : "No clip this time";
+  $("cpIcon").innerHTML = ICON[l.icon] || ICON[kind];
+  $("cpTitle").textContent = l.title || (kind === "wait" ? "Clipping..." : kind === "ok" ? "Clipped!" : "No clip this time");
   $("cpSub").textContent = l.text || "";
   requestAnimationFrame(() => box.classList.add("on"));
   return kind;

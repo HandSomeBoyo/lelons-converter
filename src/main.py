@@ -70,6 +70,8 @@ import linkpreview  # noqa: E402
 import media  # noqa: E402
 import names  # noqa: E402
 import settings  # noqa: E402
+import gameservers  # noqa: E402
+import gsshare  # noqa: E402
 import sharepick  # noqa: E402
 import sfx  # noqa: E402
 import waveform  # noqa: E402
@@ -1862,6 +1864,67 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": False, "error": "Something about that wasn't right. Try again."})
         self.send_json({"ok": True, **result})
 
+    def handle_servers(self, action, data):
+        """(3.14.0) The Servers page (ui/gameservers.js): your own Minecraft servers, see gameservers.py and ui/gameservers.js."""
+        try:
+            gs = gameservers.servers()
+            sid = data.get("id")
+            if action == "list":
+                result = {"servers": gs.list(), "lan": gameservers.lan_ip()}
+            elif action == "versions":
+                result = {"versions": gameservers.versions_for(data.get("kind"))}
+            elif action == "playit-setup":  # the free address for friends: approve VaultHub on playit.gg (once)
+                result = {"playit": gameservers.PLAYIT.start_claim(open_link=not data.get("quiet"))}
+            elif action == "playit-reset":
+                gameservers.PLAYIT.reset()
+                result = {"playit": gameservers.PLAYIT.status()}
+            elif action == "create":
+                result = {"server": gs.create(data)}
+            elif action == "retry":
+                gs.retry_setup(sid)
+                result = {}
+            elif action in gameservers.MANAGER_ACTIONS:
+                result = gameservers.do_action(gs, action, sid, data)
+                if action == "get":
+                    result["server"].update(gsshare.owner_info(gs.get(sid)))
+            elif action == "share-invite":  # managers: VaultHub friends who can run this server from their VaultHub
+                result = {"managers": gsshare.invite(gs.get(sid), str(data.get("name") or ""), True)}
+            elif action == "share-remove":
+                result = {"managers": gsshare.invite(gs.get(sid), str(data.get("name") or ""), False)}
+            elif action == "remote-list":  # servers your friends made you a manager of
+                result = {"servers": gsshare.remote_list()}
+            elif action == "remote-get":
+                result = {"server": gsshare.remote_get(str(sid or ""), float(data.get("since") or 0))}
+            elif action == "remote-do":
+                result = gsshare.remote_do(str(sid or ""), str(data.get("action") or ""), data.get("data") or {})
+            elif action == "remote-leave":
+                gsshare.remote_leave(str(sid or ""))
+                result = {}
+            elif action == "world-download":  # (the owner's PC: into Downloads)
+                path = gs.get(sid).download_world(os.path.join(os.path.expanduser("~"), "Downloads"))
+                show_in_folder(path)
+                result = {"path": path}
+            elif action == "world-use":  # one of your own singleplayer worlds
+                gs.get(sid).use_singleplayer(data.get("folder"))
+                result = {}
+            elif action == "modpack":
+                path = gs.get(sid).modpack(os.path.join(os.path.expanduser("~"), "Downloads"))
+                show_in_folder(path)
+                result = {"path": path}
+            elif action == "open-folder":
+                open_folder(gs.get(sid).folder)
+                result = {}
+            elif action == "delete":
+                gs.delete(sid)
+                result = {}
+            else:
+                return self.send_json({"ok": False, "error": "Unknown action."})
+        except (gameservers.Error, sfx.Error) as e:
+            return self.send_json({"ok": False, "error": str(e)})
+        except (TypeError, ValueError):
+            return self.send_json({"ok": False, "error": "Something about that wasn't right. Try again."})
+        self.send_json({"ok": True, **result})
+
     def handle_clips(self, action, data):
         """(3.4.0) The Clips page (ui/clips.js) and its "Clipped!" pop-up (ui/clip-popup.js), see replays.py."""
         cid = str(data.get("id") or "")
@@ -2416,6 +2479,20 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": False, "error": str(e)})
             except OSError:
                 return self.send_json({"ok": False, "error": "Couldn't open this file."})
+        if self.path in ("/api/gs-mod-file", "/api/gs-pack-file", "/api/gs-world-file"):  # (3.14.0) a mod/plugin or resource pack file for a server; the body is the file
+            try:
+                s = gameservers.servers().get(self.headers.get("X-Server-Id") or "")
+            except gameservers.Error as e:
+                self.rfile.read(length)
+                return self.send_json({"ok": False, "error": str(e)})
+            try:
+                add = {"/api/gs-pack-file": s.add_pack_file, "/api/gs-world-file": s.add_world_file}.get(self.path, s.add_mod_file)
+                return self.send_json({"ok": True, "title": add(
+                    urllib.parse.unquote(self.headers.get("X-File-Name") or ""), self.rfile, length)})
+            except gameservers.Error as e:
+                return self.send_json({"ok": False, "error": str(e)})
+            except OSError:
+                return self.send_json({"ok": False, "error": "Couldn't save that file."})
         if self.path == "/api/live-ov-file":  # (3.0) your own sound or picture for a stream alert; the body is the file
             import streamoverlay
             try:
@@ -2799,6 +2876,8 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_povs(self.path[len("/api/pov-"):], data)
         elif self.path.startswith("/api/snip-"):
             self.handle_snip(self.path[len("/api/snip-"):], data)
+        elif self.path.startswith("/api/gs-"):
+            self.handle_servers(self.path[len("/api/gs-"):], data)
         elif self.path.startswith("/api/clips-"):
             self.handle_clips(self.path[len("/api/clips-"):], data)
         elif self.path.startswith("/api/audio-"):
@@ -3142,6 +3221,9 @@ def start_clip_popup(port):
     folder = os.path.join(settings.DATA_DIR, "webview")
     replays.popup = lambda show: appwindow.clip_popup(url, folder, WINDOW_ICON, show)
     replays.watch_start()
+    # (3.14.0) "Alex joined your server": the same pop-up, or a Windows notification if it can't show
+    gameservers.on_join = lambda server, who: replays.notice(f"{who} joined", server, "join") or \
+        appwindow.toast(f"{who} joined your server", server, key="servers")
     import cliprec  # (3.5.0) VaultHub's own clip recorder: starts when it's on and you have a clip key
     atexit.register(cliprec.stop_all)
     threading.Thread(target=cliprec.sync, daemon=True).start()
@@ -3364,6 +3446,7 @@ def main():
     srvwatch.start()  # auto-posts about your own videos and streams in your servers
     import phonelink
     phonelink.start(phone_link)  # (phone 1.6) links, games and OBS from your phone
+    gsshare.start()  # (3.14.0) managers: friends who run your game servers from their VaultHub
     # A hidden or minimized window still checks for calls every few seconds (Edge would slow it to once a minute).
     browser_args = ["--disable-background-timer-throttling", "--disable-features=IntensiveWakeUpThrottling"]
     browser_args += sharepick.browser_args()  # (calls: our own screen share picker picks for the engine)
@@ -3428,6 +3511,7 @@ def main():
     appwindow.close()
     sfx.presence.bye()  # not "online" any more
     windows.stop_helpers()  # ffmpeg can keep running after the app if it isn't told to stop
+    gameservers.shut_down()  # (3.14.0) game servers save their worlds and stop
     clean_up()
     if state.installer:
         updater.run_installer(state.installer)

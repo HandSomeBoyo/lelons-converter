@@ -132,6 +132,11 @@ FRIENDLY = {
     "no_invite": "You need an invite code to make an account. Ask the owner or an admin for one.",
     "bad_invite": "That invite code doesn't work. It may have run out. Ask for a new one.",
     "many_invites": "You have 30 codes that still work. Delete some first.",
+    # (3.14.0) game server managers
+    "nogs": "That server isn't shared with you any more.",
+    "nogsuser": "There's no VaultHub account with that name. Check the spelling.",
+    "gsmany": "A server can have up to 20 managers.",
+    "slow": "That's a lot of clicks. Wait a minute and try again.",
 }
 ROLES = {"owner": "Owner", "admin": "Admin", "viewer": "Viewer"}
 

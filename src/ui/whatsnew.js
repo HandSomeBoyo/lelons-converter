@@ -2,6 +2,13 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.14.0", items: [
+    "New Servers page (beta): make your own Minecraft server in a few clicks, with Fabric, Forge or Paper for mods and plugins. A short guide shows you how.",
+    "Friends anywhere join with a free address from playit.gg (no card, no router setup). See who's online and get a pop-up when a friend joins.",
+    "Add mods from Modrinth or drag in your own, change their settings, and make a modpack for friends. If the server crashes, VaultHub tells you why in plain words.",
+    "Players, Map and World tabs: play time and stats, a live 3D map, and download or swap your world. Plus backups, a resource pack and your own server picture.",
+    "Add friends as managers so they can run your server from their own VaultHub while your PC is on.",
+  ] },
   { version: "3.13.1", items: [
     "Games should feel smooth again with VaultHub open. The Clips recorder now keeps the picture on your graphics card instead of copying every frame back and forth, which could make games stutter even with good FPS.",
     "The screenshot bar now always opens on your main screen.",
