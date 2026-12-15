@@ -75,7 +75,7 @@ function gsPill(s) {
   const extra = st === "running" && s.uptime ? ` · ${gsAgo(s.uptime)}` : st === "setup" && s.setup && s.setup.progress ? ` · ${s.setup.progress}%` : "";
   return `<span class="gs-pill"><span class="gs-dot${dot}"></span>${GS_STATE[st] || st}${extra}</span>`;
 }
-const gsWhat = (s) => !s.mc ? "" : `Minecraft ${gsEsc(s.mc)} · ${GS_KIND[s.kind] || ""}${s.mods ? ` · ${s.mods} ${s.kind === "paper" ? "plugin" : "mod"}${s.mods === 1 ? "" : "s"}` : ""}`;
+const gsWhat = (s) => s.game === "ark" ? gsArkWhat(s) : !s.mc ? "" : `Minecraft ${gsEsc(s.mc)} · ${GS_KIND[s.kind] || ""}${s.mods ? ` · ${s.mods} ${s.kind === "paper" ? "plugin" : "mod"}${s.mods === 1 ? "" : "s"}` : ""}`;
 const gsAddr = (a, title = "Copy") => (a ? `<span class="gs-addr"><span class="v" title="${gsEsc(a)}">${gsEsc(a)}</span><button type="button" data-copy="${gsEsc(a)}" title="${title}">${GS_I.copy}</button></span>` : "");
 
 // ---------------------------------------------------------------- the list
@@ -117,7 +117,7 @@ function gsCrashCard(s) {
 
 // The server's own picture (if it has one), else the cube
 function gsSrvIcon(s) {
-  return s.icon && s.icon.startsWith("data:image/png;base64,") ? `<div class="gs-ico pic"><img src="${s.icon}" alt=""></div>` : `<div class="gs-ico">${GS_I.cube}</div>`;
+  return s.icon && s.icon.startsWith("data:image/png;base64,") ? `<div class="gs-ico pic"><img src="${s.icon}" alt=""></div>` : `<div class="gs-ico">${s.game === "ark" ? GS_I.ark : GS_I.cube}</div>`;
 }
 
 // Any picture -> a 64x64 PNG (cropped to a square from the middle), which is what Minecraft wants
@@ -147,9 +147,9 @@ function gsPickIcon() {
 // First time on the page: how it works, in 3 steps
 function gsFirstSteps() {
   const steps = [
-    ["Make a server", "Press New server and pick Minecraft. Add mods if you like. VaultHub downloads everything it needs."],
+    ["Make a server", "Press New server and pick a game: Minecraft or ARK. Add mods if you like. VaultHub downloads everything it needs."],
     ["Get a free address", "Start the server and press Get a free address. Sign in to playit.gg (guest is fine, no card). You only do this once."],
-    ["Send it to your friends", "They paste it in Minecraft under Multiplayer, Add Server. Your PC and VaultHub need to be on while they play."],
+    ["Send it to your friends", "They paste it in the game (Minecraft: Multiplayer > Add Server). Your PC and VaultHub need to be on while they play."],
   ];
   return `<div class="gs-card gs-first"><b>How it works</b>
     <ol>${steps.map(([h, p], i) => `<li><i>${i + 1}</i><div><b>${h}</b><span>${p}</span></div></li>`).join("")}</ol></div>`;
@@ -192,7 +192,7 @@ async function gsOpenNew() {
   GS.view = "new";
   GS.form = GS.form || { game: "", name: "", kind: "vanilla", mc: "", me: loadPref("gsMe") || "", eula: false, where: GS.oldHere ? "old" : "here" };
   gsDrawNew();
-  if (!GS.form.game) return;
+  if (GS.form.game !== "minecraft") return;
   const v = await gsVersions(GS.form.kind);
   if (!GS.form.mc || !v.includes(GS.form.mc)) GS.form.mc = v[0] || "";
   if (GS.view === "new") gsDrawNew();
@@ -207,9 +207,9 @@ function gsDrawGames() {
     <h1 class="headline">New server.<br><em>Which game is it for?</em></h1>
     <div class="gs-wiz gs-games">
       <div class="gs-searchbox">${GS_I.search}<input id="gsGameSearch" placeholder="Search games" value="${gsEsc(GS.gameQuery)}" autocomplete="off"></div>
-      <div class="gs-gamegrid">${games.map((g) => `<button type="button" class="gs-game" data-game="${g.id}"><span class="gs-ico">${GS_I.cube}</span>
+      <div class="gs-gamegrid">${games.map((g) => `<button type="button" class="gs-game" data-game="${g.id}"><span class="gs-ico">${GS_I[g.id] || GS_I.cube}</span>
           <span class="t"><b>${gsEsc(g.name)}</b><small>${gsEsc(g.about)}</small></span></button>`).join("")
-        || `<div class="gs-empty"><b>Not yet</b><span>VaultHub only makes Minecraft servers for now. More games can come later.</span></div>`}</div>
+        || `<div class="gs-empty"><b>Not yet</b><span>VaultHub makes Minecraft and ARK servers for now. More games can come later.</span></div>`}</div>
       <small class="gs-muted">More games are coming later.</small>
     </div>`;
   const i = $("gsGameSearch");
@@ -224,11 +224,11 @@ function gsDrawNew() {
     <div class="gs-crumb"><button type="button" class="gs-btn icon" data-back title="Back">${GS_I.back}</button></div>
     <h1 class="headline">New server.<br><em>A few picks and you're playing.</em></h1>
     <div class="gs-wiz">
-      <div class="gs-picked"><span class="gs-ico">${GS_I.cube}</span><b>${gsEsc((GS_GAMES.find((g) => g.id === f.game) || {}).name || "")}</b><button type="button" class="gs-link" data-game-change>Change</button></div>
+      <div class="gs-picked"><span class="gs-ico">${GS_I[f.game] || GS_I.cube}</span><b>${gsEsc((GS_GAMES.find((g) => g.id === f.game) || {}).name || "")}</b><button type="button" class="gs-link" data-game-change>Change</button></div>
       ${GS.oldHere ? `<div class="gs-step">Where it runs</div>
       ${seg("where", [["old", "Old PC"], ["here", "This PC"]])}
       <small class="gs-muted">${f.where === "old" ? `Runs on ${gsEsc(GS.oldPc || "your old PC")}, so this PC stays free for games. You run it from here.` : "Runs on this PC while it's on."}</small>` : ""}
-      <div class="gs-step">Name</div>
+      ${f.game === "ark" ? gsArkNewForm(f, seg) : `<div class="gs-step">Name</div>
       <input class="gs-input" id="gsName" maxlength="40" placeholder="Like: Lelon SMP" value="${gsEsc(f.name)}">
       <div class="gs-step">Type</div>
       ${seg("kind", [["vanilla", "Vanilla"], ["fabric", "Fabric (mods)"], ["forge", "Forge (mods)"], ["paper", "Paper (plugins)"]])}
@@ -236,8 +236,8 @@ function gsDrawNew() {
       <select class="gs-select" id="gsVer">${v ? v.map((x, i) => `<option value="${x}"${x === f.mc ? " selected" : ""}>${x}${i === 0 ? " (newest)" : ""}</option>`).join("") : "<option>Loading...</option>"}</select>
       <div class="gs-step">Your Minecraft name</div>
       <input class="gs-input" id="gsMe" maxlength="16" placeholder="So you can always join and use commands" value="${gsEsc(f.me)}">
-      <label class="gs-check"><input type="checkbox" id="gsEula"${f.eula ? " checked" : ""}><span>I agree to <a href="https://aka.ms/MinecraftEULA" target="_blank" rel="noopener">Minecraft's EULA</a> (everyone who runs a server has to).</span></label>
-      <div class="gs-foot"><span class="gs-muted">The first time takes a few minutes: VaultHub gets Java and the server.</span>
+      <label class="gs-check"><input type="checkbox" id="gsEula"${f.eula ? " checked" : ""}><span>I agree to <a href="https://aka.ms/MinecraftEULA" target="_blank" rel="noopener">Minecraft's EULA</a> (everyone who runs a server has to).</span></label>`}
+      <div class="gs-foot"><span class="gs-muted">${f.game === "ark" ? "You can leave this page while it downloads." : "The first time takes a few minutes: VaultHub gets Java and the server."}</span>
         <button type="button" class="gs-btn" data-back>Cancel</button><button type="button" class="gs-btn go" id="gsMake">Make server</button></div>
     </div>`;
 }
@@ -245,11 +245,23 @@ function gsDrawNew() {
 function gsKeepForm() {
   const f = GS.form;
   if (!f || !$("gsName")) return;
+  if (f.game === "ark") { f.name = $("gsName").value; return gsArkKeepForm(f); }
   f.name = $("gsName").value; f.me = $("gsMe").value; f.eula = $("gsEula").checked; if ($("gsVer").value) f.mc = $("gsVer").value;
 }
 
 async function gsMake(btn) {
   const f = GS.form;
+  if (f.game === "ark") {
+    f.name = $("gsName").value.trim(); gsArkKeepForm(f);
+    btn.disabled = true;
+    const onOld = GS.oldHere && f.where === "old";
+    const res = await gsCall("create", { game: "ark", name: f.name, map: f.map, password: f.password || "", where: onOld ? "old" : "" });
+    btn.disabled = false;
+    if (!res.ok) return gsToast(res.error);
+    if (onOld) GS.old.push(res.server);
+    GS.form = null;
+    return gsOpenServer(res.server.id);
+  }
   f.name = $("gsName").value.trim(); f.me = $("gsMe").value.trim(); f.eula = $("gsEula").checked; f.mc = $("gsVer").value;
   if (!f.eula) return gsToast("Tick the box to agree to Minecraft's EULA first.");
   if (f.me && !/^[A-Za-z0-9_]{2,16}$/.test(f.me)) return gsToast("That isn't a Minecraft name (2 to 16 letters, numbers or _).");
@@ -267,7 +279,7 @@ async function gsMake(btn) {
 // ---------------------------------------------------------------- one server
 
 function gsOpenServer(id, tab) {
-  if (GS.id !== id) { GS.players = null; GS.world = null; GS.log = []; GS.since = 0; GS.srv = null; GS.mods = []; GS.updates = null; GS.modQuery = ""; GS.packs = null; GS.packQuery = ""; }
+  if (GS.id !== id) { GS.players = null; GS.world = null; GS.log = []; GS.since = 0; GS.srv = null; GS.mods = []; GS.updates = null; GS.modQuery = ""; GS.packs = null; GS.packQuery = ""; GS.arkFound = null; GS.arkQuery = ""; }
   GS.view = "server"; GS.id = id; GS.tab = tab || GS.tab || "console"; GS.stick = true; GS.remote = gsIsShared(id);
   gsLoadServer(true);
 }
@@ -282,7 +294,7 @@ async function gsLoadServer(draw) {
   GS.log.push(...s.log); GS.log = GS.log.slice(-600);
   if (s.log.length) GS.since = s.log[s.log.length - 1][0];
   GS.srv = s;
-  const sig = (x) => x && JSON.stringify([x.map, x.pack, x.remote, x.managers, x.canShare, x.waiting, x.state, x.players, x.address, x.tunnelNote, x.playit, x.settings, x.allowed, x.ops, x.modList, x.backups, x.backingUp, x.knocked, x.setup, x.error, x.crash, x.icon, x.name, Math.floor(x.uptime / 60), Math.round(x.memMb / 100)]);
+  const sig = (x) => x && JSON.stringify([x.map, x.pack, x.remote, x.managers, x.canShare, x.waiting, x.state, x.players, x.address, x.tunnelNote, x.playit, x.settings, x.allowed, x.ops, x.modList, x.backups, x.backingUp, x.knocked, x.setup, x.error, x.crash, x.icon, x.name, x.arkMods, x.map, x.joinIp, Math.floor(x.uptime / 60), Math.round(x.memMb / 100)]);
   if (draw || sig(old) !== sig(s)) gsDrawServer();
   else if (s.log.length) gsDrawLog();
 }
@@ -292,14 +304,14 @@ function gsDrawServer() {
   if (!s) return;
   const page = $("serversTab");
   const keepSearch = document.activeElement && document.activeElement.id;
-  const tabs = [["console", "Console"], ...(s.kind !== "vanilla" ? [["mods", s.kind === "paper" ? "Plugins" : "Mods"]] : []), ["players", "Players"],
+  const tabs = gsIsArk(s) ? gsArkTabs() : [["console", "Console"], ...(s.kind !== "vanilla" ? [["mods", s.kind === "paper" ? "Plugins" : "Mods"]] : []), ["players", "Players"],
     ...(s.kind !== "vanilla" ? [["map", "Map"]] : []), ["world", "World"], ["settings", "Settings"], ["backups", "Backups"]];
   if (!tabs.some((t) => t[0] === GS.tab)) GS.tab = "console";
   const running = s.state === "running", busy = ["starting", "stopping", "setup"].includes(s.state);
   const rm = s.remote;
   const sub = `${gsPill(s)}${rm ? `<span>${gsEsc(rm.owner)}'s server</span>` : ""}<span>${gsWhat(s)}</span>`;
   const btn = running || s.state === "starting" ? `<button type="button" class="gs-btn" data-stop>${GS_I.stop}Stop</button>`
-    : s.state === "error" && !s.setup.step && s.error.startsWith("Setting up") ? `<button type="button" class="gs-btn go" data-retry>Try again</button>`
+    : s.state === "error" && !s.setup.step && (s.needsSetup || s.error.startsWith("Setting up")) ? `<button type="button" class="gs-btn go" data-retry>Try again</button>`
     : busy ? `<button type="button" class="gs-btn" disabled>${GS_STATE[s.state]}...</button>`
     : s.state === "offline" || s.waiting || (s.state === "error" && s.crash) ? ""
     : `<button type="button" class="gs-btn go" data-start="${s.id}">${GS_I.play}Start</button>`;
@@ -310,7 +322,8 @@ function gsDrawServer() {
     body = `<div class="gs-card gs-setup"><b>Getting the server from ${gsEsc(rm.owner)}'s PC...</b><div class="gs-bar"><i class="wait" style="width:30%"></i></div><small>This takes a few seconds.</small></div>`;
   } else if (s.state === "setup") {
     body = `<div class="gs-card gs-setup"><b>${gsEsc(s.setup.step || "Setting up")}...</b><div class="gs-bar"><i style="width:${s.setup.progress || 2}%"></i></div><small>This only happens once. You can leave this page; it keeps going.</small></div>`;
-  } else if (GS.tab === "console") body = gsConsole(s);
+  } else if (gsIsArk(s)) body = { console: gsArkConsole, mods: gsArkMods, settings: gsArkSettings }[GS.tab] ? { console: gsArkConsole, mods: gsArkMods, settings: gsArkSettings }[GS.tab](s) : gsBackupsView(s);
+  else if (GS.tab === "console") body = gsConsole(s);
   else if (GS.tab === "mods") body = gsModsView(s);
   else if (GS.tab === "settings") body = gsSettingsView(s);
   else if (GS.tab === "players") body = gsPlayersView(s);
@@ -324,7 +337,7 @@ function gsDrawServer() {
     ${s.state !== "setup" && s.state !== "offline" && !s.waiting ? `<div class="gs-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" class="${GS.tab === k ? "on" : ""}">${l}</button>`).join("")}</div>` : ""}
     ${body}`;
   if (GS.tab === "console") gsDrawLog();
-  if (["gsModSearch", "gsPackSearch", "gsSeed"].includes(keepSearch) && $(keepSearch)) { const i = $(keepSearch); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+  if (["gsModSearch", "gsPackSearch", "gsSeed", "gsArkSearch"].includes(keepSearch) && $(keepSearch)) { const i = $(keepSearch); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
   if (keepSearch === "gsCmd" && $("gsCmd")) $("gsCmd").focus();
 }
 
@@ -871,6 +884,7 @@ document.addEventListener("click", async (e) => {
   if ((b = t(".gs-tabs [data-tab]"))) {
     GS.tab = b.dataset.tab; GS.stick = true;
     gsDrawServer();
+    if (gsIsArk(GS.srv)) { if (GS.tab === "mods" && !GS.arkFound) gsArkSuggest(); return; }
     if (GS.tab === "mods" && !GS.mods.length) gsSearchMods();
     if (GS.tab === "settings" && GS.packs === null && !GS.srv.pack) gsSearchPacks();
     if (GS.tab === "players") gsLoadPlayers();
@@ -882,7 +896,7 @@ document.addEventListener("click", async (e) => {
   if (t("[data-retry]")) return gsDo("retry");
   if ((b = t("[data-kick]"))) return gsDo("kick", { name: b.dataset.kick });
   if ((b = t("[data-set] button"))) {
-    const key = b.parentElement.dataset.set, num = ["maxPlayers", "memoryGb", "backupHours"].includes(key);
+    const key = b.parentElement.dataset.set, num = ["maxPlayers", "memoryGb", "backupHours", "difficulty", "xp", "taming", "harvest"].includes(key);
     return gsSet({ [key]: num ? Number(b.dataset.v) : b.dataset.v });
   }
   if ((b = t("[data-toggle]"))) return gsSet({ [b.dataset.toggle]: !GS.srv.settings[b.dataset.toggle] });
