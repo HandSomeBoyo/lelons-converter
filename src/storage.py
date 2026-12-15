@@ -480,6 +480,10 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
     def do_PUT(self):
         path, q = self._query()
+        if path in ("/s/gs-file", "/s/gs-import"):  # (3.17.0) game servers on this PC, run from your main PC
+            if not self._gate():
+                return None
+            return self._gs_put(path, q)
         if path != "/s/file" or not self._gate():
             return None if path == "/s/file" else self._json({"ok": False}, 404)
         length = int(self.headers.get("Content-Length") or 0)
@@ -523,8 +527,33 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         _kinds_cache["at"] = 0
         self._json({"ok": True, "name": os.path.basename(target)})
 
+    def _gs_put(self, path, q):
+        length = int(self.headers.get("Content-Length") or 0)
+        try:
+            if path == "/s/gs-file":
+                name = urllib.parse.unquote(self.headers.get("X-File-Name") or "")
+                return self._json({"ok": True, "title": gs_add_file(q.get("kind", ""), q.get("id", ""), name, self.rfile, length)})
+            gs_import_file(q.get("p", ""), self.rfile, length, q.get("mtime"))
+            return self._json({"ok": True})
+        except Error as e:
+            self.close_connection = True
+            return self._json({"ok": False, "error": str(e)})
+        except OSError:
+            self.close_connection = True
+            return self._json({"ok": False, "error": "Couldn't save that file on the old PC."})
+
     def do_POST(self):
         path, _ = self._query()
+        if path == "/s/gs" and self._gate():
+            try:
+                data = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 4 * 1024 * 1024)) or b"{}")
+                return self._json({"ok": True, **gs_here(str(data.get("action") or ""), data.get("data") or {})})
+            except Error as e:
+                return self._json({"ok": False, "error": str(e)})
+            except (TypeError, ValueError):
+                return self._json({"ok": False, "error": "Something about that wasn't right. Try again."})
+        if path == "/s/gs":
+            return None
         if path != "/s/do" or not self._gate():
             return None if path == "/s/do" else self._json({"ok": False}, 404)
         try:
@@ -534,6 +563,111 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             self._json({"ok": False, "error": str(e)})
         except (ValueError, OSError):
             self._json({"ok": False, "error": "That didn't work. Try again."})
+
+
+# ---- (3.17.0) game servers on the old PC: the main PC's Servers page runs them through here
+
+GS_HERE_ACTIONS = {"list", "versions", "create", "retry", "delete", "playit-setup", "import-done"}
+
+
+def _gs_error(e):
+    return Error(str(e) or "That didn't work on the old PC.")
+
+
+def gs_here(action, data):
+    """(on the old PC) One Servers-page action, asked for by your main PC."""
+    import gameservers
+    gs = gameservers.servers()
+    sid = str(data.get("id") or "")
+    try:
+        if action == "list":
+            return {"servers": gs.list(), "lan": gameservers.lan_ip(), "playit": gameservers.PLAYIT.status(), "pc": pc_name()}
+        if action == "versions":
+            return {"versions": gameservers.versions_for(data.get("kind"))}
+        if action == "create":
+            return {"server": gs.create(data)}
+        if action == "retry":
+            gs.retry_setup(sid)
+            return {}
+        if action == "delete":
+            gs.delete(sid)
+            return {}
+        if action == "playit-setup":  # (the link is opened on the main PC, where you are)
+            return {"playit": gameservers.PLAYIT.start_claim(open_link=False)}
+        if action == "import-done":
+            return {"server": gs_import_done(sid, data.get("name"))}
+        if action in gameservers.MANAGER_ACTIONS:
+            return gameservers.do_action(gs, action, sid, data)
+    except gameservers.Error as e:
+        raise _gs_error(e) from None
+    raise Error("The old PC's VaultHub can't do that yet. Update it.")
+
+
+def gs_add_file(kind, sid, name, stream, length):
+    import gameservers
+    try:
+        s = gameservers.servers().get(sid)
+        add = {"pack": s.add_pack_file, "world": s.add_world_file}.get(kind, s.add_mod_file)
+        return add(name, stream, length)
+    except gameservers.Error as e:
+        raise _gs_error(e) from None
+
+
+def _incoming(sid):
+    import gameservers
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", sid or "") or sid.startswith("."):
+        raise Error("That server's name isn't right.")
+    return os.path.join(gameservers.ROOT, "_incoming-" + sid)
+
+
+def gs_import_file(rel, stream, length, mtime=None):
+    """(on the old PC) One file of a server being moved here. They wait in Servers/_incoming-<id> until all are in."""
+    sid, _, rest = str(rel or "").replace("\\", "/").partition("/")
+    path = _safe(_incoming(sid), rest)
+    if shutil.disk_usage(os.path.dirname(_incoming(sid))).free < length + 500 * 1024 * 1024:
+        raise Error("The old PC is full.")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    left = length
+    with open(path + ".vhpart", "wb") as f:
+        while left > 0:
+            chunk = stream.read(min(CHUNK, left))
+            if not chunk:
+                break
+            f.write(chunk)
+            left -= len(chunk)
+            HEALTH.count(len(chunk))
+    if left:
+        os.remove(path + ".vhpart")
+        raise Error("The move stopped. Try again.")
+    if mtime:
+        try:
+            os.utime(path + ".vhpart", (float(mtime), float(mtime)))
+        except (ValueError, OSError):
+            pass
+    os.replace(path + ".vhpart", path)
+
+
+def gs_import_done(sid, name=None):
+    """(on the old PC) Every file is in: the server joins this PC's list."""
+    import gameservers
+    gs = gameservers.servers()
+    src = _incoming(sid)
+    if not os.path.isfile(os.path.join(src, "server.json")):
+        raise Error("The move didn't finish. Try again.")
+    dest = os.path.join(gameservers.ROOT, sid)
+    if os.path.exists(dest) or sid in gs.servers:
+        dest = os.path.join(gameservers.ROOT, f"{sid}-{int(time.time())}")
+    with open(os.path.join(src, "server.json"), encoding="utf-8") as f:
+        conf = json.load(f)
+    for k in ("playitTunnel", "playitPackTunnel", "packPort", "address"):  # (this PC gets its own address from playit.gg)
+        conf.pop(k, None)
+    with open(os.path.join(src, "server.json"), "w", encoding="utf-8") as f:
+        json.dump(conf, f, indent=1)
+    os.replace(src, dest)
+    s = gameservers._make(dest)
+    with gs.lock:
+        gs.servers[s.id] = s
+    return s.summary()
 
 
 # ---- (3.17.0) previews: small pictures of photos and videos, made on the server and kept for next time
@@ -905,6 +1039,93 @@ def open_file(rel, rng=""):
         conn.close()
         raise Error("missing")
     return conn, r
+
+
+def gs(action, data=None, timeout=60):
+    """(main PC) A Servers-page action, done on the old PC."""
+    res = call("POST", "/s/gs", body={"action": action, "data": data or {}}, timeout=timeout)
+    if not res.get("ok"):
+        raise Error(res.get("error") or "The old PC didn't answer. Try again.")
+    res.pop("ok", None)
+    return res
+
+
+def _put(path, query, stream, length, name="", timeout=120):
+    t = _target()
+    conn = http.client.HTTPConnection(t["ip"], t["port"], timeout=timeout)
+    try:
+        conn.putrequest("PUT", path + "?" + urllib.parse.urlencode(query))
+        conn.putheader("X-VaultHub-Token", token())
+        conn.putheader("Content-Length", str(length))
+        if name:
+            conn.putheader("X-File-Name", urllib.parse.quote(name))
+        conn.endheaders()
+        left = length
+        while left > 0:
+            chunk = stream.read(min(CHUNK, left))
+            if not chunk:
+                break
+            conn.send(chunk)
+            left -= len(chunk)
+        res = json.loads(conn.getresponse().read() or b"{}")
+    except (OSError, ValueError):
+        _found["at"] = 0
+        raise Error("The old PC stopped answering. Try again.") from None
+    finally:
+        conn.close()
+    if not res.get("ok"):
+        raise Error(res.get("error") or "That didn't work on the old PC.")
+    return res
+
+
+def gs_file(kind, sid, name, stream, length):
+    """(main PC) A mod, resource pack or world file for a server on the old PC."""
+    return _put("/s/gs-file", {"kind": kind, "id": sid}, stream, length, name).get("title")
+
+
+MOVES = {}  # server id -> {"done", "total", "state": going/done/error, "error", "newId"}
+
+
+def gs_move(sid):
+    """(main PC) Moves one of this PC's game servers to the old PC: copies every file, then the old PC takes it.
+    This PC keeps its copy in Servers/_moved-<id> (out of the list), just in case."""
+    import gameservers
+    gs_list = gameservers.servers()
+    s = gs_list.get(sid)
+    if s.proc or s.state in ("running", "starting", "stopping", "setup"):
+        raise Error("Stop the server first.")
+    if (MOVES.get(sid) or {}).get("state") == "going":
+        return MOVES[sid]
+    _target()  # (the old PC has to be there)
+    files = []
+    for top, dirs, names in os.walk(s.folder):
+        for n in names:
+            full = os.path.join(top, n)
+            try:
+                files.append((full, os.path.getsize(full)))
+            except OSError:
+                pass
+    job = MOVES[sid] = {"done": 0, "total": sum(sz for _, sz in files) or 1, "state": "going", "error": "", "newId": ""}
+
+    def run():
+        try:
+            for full, size in files:
+                rel = os.path.relpath(full, s.folder).replace(os.sep, "/")
+                with open(full, "rb") as f:
+                    _put("/s/gs-import", {"p": f"{s.id}/{rel}", "mtime": int(os.path.getmtime(full))}, f, size, timeout=300)
+                job["done"] += size
+            moved = gs("import-done", {"id": s.id}).get("server") or {}
+            for k in ("playitTunnel", "playitPackTunnel"):
+                gameservers.PLAYIT.forget(s.conf.get(k))
+            with gs_list.lock:
+                gs_list.servers.pop(s.id, None)
+            os.replace(s.folder, os.path.join(gameservers.ROOT, f"_moved-{s.id}-{int(time.time())}"))
+            job.update(state="done", newId=moved.get("id", ""))
+        except (Error, OSError) as e:
+            job.update(state="error", error=str(e) if isinstance(e, Error) else "Couldn't read a file of the server. Try again.")
+
+    threading.Thread(target=run, daemon=True).start()
+    return job
 
 
 # ---- uploads and downloads, with progress for the page

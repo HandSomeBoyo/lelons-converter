@@ -6,6 +6,7 @@
 
 const GS = { view: "list", list: [], lan: "", id: "", tab: "console", srv: null, log: [], since: 0, timer: 0, busy: false,
   form: null, versions: {}, mods: [], modQuery: "", modBusy: "", updates: null, stick: true, shared: [], sharedAt: 0, remote: false, tick: 0,
+  old: [], oldHere: false, oldPc: "", oldAt: 0, move: null,
   packs: null, packQuery: "", packBusy: "", gameQuery: "", players: null, world: null, worldSeed: "", worldType: "normal" };
 // The games VaultHub can make servers for (the New server page lets you search them; more can come later).
 const GS_GAMES = [{ id: "minecraft", name: "Minecraft: Java Edition", about: "Vanilla, Fabric and Forge mods, or Paper plugins", tags: "minecraft java mc mods" }];
@@ -54,8 +55,13 @@ const gsNum = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? Math.ro
 
 // A server a friend shared with you: the same actions go to their PC (through the database), see gsshare.py.
 const gsIsShared = (id) => !!id && GS.shared.some((x) => x.id === id);
+// (3.17.0) A server on your old PC (the Storage server): the same actions go there, see storage.gs_here.
+const gsIsOld = (id) => !!id && GS.old.some((x) => x.id === id);
 function gsCall(action, body = {}) {
   let path = action, send = body;
+  if (action !== "old-move" && action !== "old-move-status" && (gsIsOld(body.id) || body.where === "old")) {
+    return api("/api/gs-old", { action, data: body }).catch(() => ({ ok: false, error: "VaultHub didn't answer. Try again." }));
+  }
   if (gsIsShared(body.id) && action !== "remote-leave") {
     if (action === "get") path = "remote-get";
     else { path = "remote-do"; send = { id: body.id, action, data: body }; }
@@ -80,6 +86,16 @@ async function gsLoadList() {
   GS.list = res.servers; GS.lan = res.lan;
   if (GS.view === "list") gsDrawList();
   if (Date.now() - GS.sharedAt > 6000) gsLoadShared();
+  if (Date.now() - GS.oldAt > 6000) gsLoadOld();
+}
+
+async function gsLoadOld() {
+  GS.oldAt = Date.now();
+  const res = await gsCall("old-list");
+  if (!res.ok) return;
+  const was = JSON.stringify([GS.oldHere, GS.old]);
+  GS.oldHere = !!res.here; GS.old = res.servers || []; GS.oldPc = res.pc || "";
+  if (GS.view === "list" && was !== JSON.stringify([GS.oldHere, GS.old])) gsDrawList();
 }
 
 async function gsLoadShared() {
@@ -141,13 +157,15 @@ function gsFirstSteps() {
 
 function gsDrawList() {
   const page = $("serversTab");
-  const rows = GS.list.map((s) => `
+  const row = (s) => `
     <div class="gs-card gs-srv" data-open="${s.id}">
       ${gsSrvIcon(s)}
       <div class="t"><b>${gsEsc(s.name)}</b><small>${gsPill(s)}${s.state === "running" ? `<span>${s.players.length} of ${s.maxPlayers} playing</span>` : ""}<span>${gsWhat(s)}</span></small></div>
       ${s.state === "running" ? gsAddr(s.address) : ""}
       ${s.state === "stopped" ? `<button type="button" class="gs-btn go" data-start="${s.id}">${GS_I.play}Start</button>` : `<button type="button" class="gs-btn" data-open="${s.id}">Open</button>`}
-    </div>`).join("");
+    </div>`;
+  const rows = GS.list.map(row).join("");
+  const old = GS.old.map(row).join("");
   const shared = GS.shared.map((s) => `
     <div class="gs-card gs-srv" data-open="${s.id}">
       <div class="gs-ico">${gsFace(s.owner)}</div>
@@ -156,7 +174,7 @@ function gsDrawList() {
       <button type="button" class="gs-btn" data-open="${s.id}">Open</button>
     </div>`).join("");
   page.innerHTML = `${typeof mpHead === "function" ? mpHead("Game servers.", "Your own server for you and your friends.") : ""}
-    <div class="gs-list">${rows || (shared ? "" : gsFirstSteps())}
+    <div class="gs-list">${old ? `<p class="gs-sub">On your old PC <span class="gs-muted">${gsEsc(GS.oldPc || "Storage server")}</span></p>${old}${rows ? `<p class="gs-sub">On this PC</p>` : ""}` : ""}${rows || (shared || old ? "" : gsFirstSteps())}
     <button type="button" class="gs-new" id="gsNew">${GS_I.plus}New server</button>
     ${shared ? `<p class="gs-sub">Shared with you <span class="gs-muted">You're a manager</span></p>${shared}` : ""}</div>`;
 }
@@ -172,7 +190,7 @@ async function gsVersions(kind) {
 
 async function gsOpenNew() {
   GS.view = "new";
-  GS.form = GS.form || { game: "", name: "", kind: "vanilla", mc: "", me: loadPref("gsMe") || "", eula: false };
+  GS.form = GS.form || { game: "", name: "", kind: "vanilla", mc: "", me: loadPref("gsMe") || "", eula: false, where: GS.oldHere ? "old" : "here" };
   gsDrawNew();
   if (!GS.form.game) return;
   const v = await gsVersions(GS.form.kind);
@@ -207,6 +225,9 @@ function gsDrawNew() {
     <h1 class="headline">New server.<br><em>A few picks and you're playing.</em></h1>
     <div class="gs-wiz">
       <div class="gs-picked"><span class="gs-ico">${GS_I.cube}</span><b>${gsEsc((GS_GAMES.find((g) => g.id === f.game) || {}).name || "")}</b><button type="button" class="gs-link" data-game-change>Change</button></div>
+      ${GS.oldHere ? `<div class="gs-step">Where it runs</div>
+      ${seg("where", [["old", "Old PC"], ["here", "This PC"]])}
+      <small class="gs-muted">${f.where === "old" ? `Runs on ${gsEsc(GS.oldPc || "your old PC")}, so this PC stays free for games. You run it from here.` : "Runs on this PC while it's on."}</small>` : ""}
       <div class="gs-step">Name</div>
       <input class="gs-input" id="gsName" maxlength="40" placeholder="Like: Lelon SMP" value="${gsEsc(f.name)}">
       <div class="gs-step">Type</div>
@@ -233,9 +254,11 @@ async function gsMake(btn) {
   if (!f.eula) return gsToast("Tick the box to agree to Minecraft's EULA first.");
   if (f.me && !/^[A-Za-z0-9_]{2,16}$/.test(f.me)) return gsToast("That isn't a Minecraft name (2 to 16 letters, numbers or _).");
   btn.disabled = true;
-  const res = await gsCall("create", { name: f.name, kind: f.kind, mc: f.mc, me: f.me, eula: true });
+  const onOld = GS.oldHere && f.where === "old";
+  const res = await gsCall("create", { name: f.name, kind: f.kind, mc: f.mc, me: f.me, eula: true, where: onOld ? "old" : "" });
   btn.disabled = false;
   if (!res.ok) return gsToast(res.error);
+  if (onOld) GS.old.push(res.server);
   if (f.me) savePref("gsMe", f.me);
   GS.form = null;
   gsOpenServer(res.server.id);
@@ -255,6 +278,7 @@ async function gsLoadServer(draw) {
   if (GS.view !== "server" || GS.id !== id) return;
   if (!res.ok) { GS.view = "list"; gsDrawList(); return gsToast(res.error); }
   const s = res.server, old = GS.srv;
+  s.onOld = gsIsOld(id);
   GS.log.push(...s.log); GS.log = GS.log.slice(-600);
   if (s.log.length) GS.since = s.log[s.log.length - 1][0];
   GS.srv = s;
@@ -395,7 +419,7 @@ function gsModsView(s) {
     <div class="gs-side wide"><div class="gs-card"><p class="gs-cardh">On this server <span class="gs-muted">${s.modList.length}</span></p>
       <div class="gs-mods">${have || `<small class="gs-muted">No ${word}s yet. Add some from the list.</small>`}</div>
       ${s.remote ? "" : `<div class="gs-drop" data-mod-pick>${GS_I.folder}<span>Have ${word} files? Drag .jar files here, or <u>pick them</u>.</span></div>`}
-      ${s.modList.length ? `<div class="gs-cardfoot"><button type="button" class="gs-link" data-mod-check>Check for updates</button>${s.kind !== "paper" && !s.remote ? `<button type="button" class="gs-link" data-modpack>Make a modpack for friends</button>` : ""}</div>` : ""}
+      ${s.modList.length ? `<div class="gs-cardfoot"><button type="button" class="gs-link" data-mod-check>Check for updates</button>${s.kind !== "paper" && !s.remote && !s.onOld ? `<button type="button" class="gs-link" data-modpack>Make a modpack for friends</button>` : ""}</div>` : ""}
       </div></div></div>`;
 }
 
@@ -408,7 +432,7 @@ function gsModWarn(names) {
   box.innerHTML = `<div class="gs-mbox small"><div class="gs-mhead"><b>Everyone needs this mod too</b><button type="button" class="gs-btn icon" data-cfg-close title="Close">${GS_I.x}</button></div>
     <p class="gs-pad">Added ${list}. Players need ${names.length === 1 ? "it" : "them"} in their own game too, or Minecraft won't let them join.</p>
     <p class="gs-muted">Press <b>Make a modpack</b> and open the file in the Modrinth app or Prism Launcher. It sets everything up. Or remove the mod if you only wanted it for yourself.</p>
-    <div class="gs-foot">${GS.srv && GS.srv.kind !== "paper" && !GS.remote ? `<button type="button" class="gs-btn" data-modpack>Make a modpack</button>` : ""}<button type="button" class="gs-btn go" data-cfg-close>OK</button></div></div>`;
+    <div class="gs-foot">${GS.srv && GS.srv.kind !== "paper" && !GS.remote && !GS.srv.onOld ? `<button type="button" class="gs-btn" data-modpack>Make a modpack</button>` : ""}<button type="button" class="gs-btn go" data-cfg-close>OK</button></div></div>`;
 }
 
 function gsModState(m) {
@@ -450,7 +474,7 @@ function gsDrawConfig() {
       <div class="gs-foot"><span class="gs-muted">${running ? "Changes work after you restart the server." : "Changes work the next time the server starts."} VaultHub keeps a copy of the old file.</span>
         <button type="button" class="gs-btn" data-cfg-close>Close</button><button type="button" class="gs-btn go" data-cfg-save>Save</button></div>`
       : `<p class="gs-muted gs-pad">${gsEsc(c.title)} doesn't have a settings file yet. Most mods make one the first time the server runs with them, so start the server once and look again.${GS.srv && GS.srv.kind !== "paper" ? " Some mods have no server settings at all." : ""}</p>
-      <div class="gs-foot">${GS.remote ? "" : `<button type="button" class="gs-btn" data-folder>${GS_I.folder}Open server folder</button>`}<button type="button" class="gs-btn go" data-cfg-close>OK</button></div>`}</div>`;
+      <div class="gs-foot">${GS.remote || (GS.srv && GS.srv.onOld) ? "" : `<button type="button" class="gs-btn" data-folder>${GS_I.folder}Open server folder</button>`}<button type="button" class="gs-btn go" data-cfg-close>OK</button></div>`}</div>`;
   const ta = $("gsCfgText");
   if (ta) ta.addEventListener("input", () => { c.text = ta.value; c.dirty = true; });
 }
@@ -496,7 +520,8 @@ function gsSettingsView(s) {
       ${row("Stop when nobody plays", "Turns off after 30 minutes with nobody on.", sw("autoStop"))}
       ${s.remote ? row("Stop managing", `You won't see ${gsEsc(s.remote.owner)}'s server here any more.`, `<button type="button" class="gs-btn danger" data-leave>Leave</button>`) : `
       ${row("Pop-up when friends join", "A small pop-up at the top of your screen, even over a game.", sw("joinPopup"))}
-      ${row("Server files", "Worlds, mods and settings, if you want to look.", `<button type="button" class="gs-btn" data-folder>${GS_I.folder}Open folder</button>`)}
+      ${s.onOld ? "" : row("Server files", "Worlds, mods and settings, if you want to look.", `<button type="button" class="gs-btn" data-folder>${GS_I.folder}Open folder</button>`)}
+      ${!s.onOld && GS.oldHere ? row("Move to your old PC", GS.move && GS.move.id === s.id && GS.move.state === "going" ? `Moving... ${Math.floor(GS.move.done / GS.move.total * 100)}%` : "Runs it there instead, so this PC stays free. Friends get a new address.", `<button type="button" class="gs-btn" data-move-old ${GS.move && GS.move.state === "going" ? "disabled" : ""}>${GS_I.up || ""}Move</button>`) : ""}
       ${row("Delete server", "Removes the server, its world and its backups.", `<button type="button" class="gs-btn danger" data-delete>Delete</button>`)}`}
       <small class="gs-muted gs-pad">Some changes need a restart to work. Closing VaultHub stops your servers safely.</small>
     </div>
@@ -504,7 +529,7 @@ function gsSettingsView(s) {
       <div class="gs-addp"><input class="gs-input small" id="gsAddName" maxlength="16" placeholder="Minecraft name"><button type="button" class="gs-btn" data-allow>Add</button></div>
       ${people || `<small class="gs-muted">Add your friends' Minecraft names so they can join.</small>`}</div>
       ${gsPackCard(s)}
-      ${s.remote ? "" : gsManagersCard(s)}</div></div>`;
+      ${s.remote || s.onOld ? "" : gsManagersCard(s)}</div></div>`;
 }
 
 // A resource pack players get when they join: one from Modrinth, or your own .zip.
@@ -544,7 +569,7 @@ async function gsAddPackFile(file) {
   if (!/\.zip$/i.test(file.name)) return gsToast("Resource packs are .zip files.");
   gsToast(`Adding ${file.name}...`);
   const res = await fetch("/api/gs-pack-file", { method: "POST", body: file,
-    headers: { "X-File-Name": encodeURIComponent(file.name), "X-Server-Id": GS.id } }).then((r) => r.json()).catch(() => null);
+    headers: { "X-File-Name": encodeURIComponent(file.name), "X-Server-Id": GS.id, ...(gsIsOld(GS.id) ? { "X-On-Old": "1" } : {}) } }).then((r) => r.json()).catch(() => null);
   if (!res || !res.ok) return gsToast((res && res.error) || `Couldn't add ${file.name}.`);
   gsToast("Added! Players get it when they join.");
   GS.tab = "settings";
@@ -632,8 +657,8 @@ function gsWorldView(s) {
   if (!w) return `<div class="gs-card"><small class="gs-muted">Loading the world...</small></div>`;
   const stopped = s.state === "stopped" || s.state === "error";
   const mine = w.name ? `<div class="gs-world"><i class="gs-wthumb"></i><div><b>${gsEsc(w.name)}</b><small>${gsMb(w.size)}${w.seed ? ` · Seed ${gsEsc(w.seed)}` : ""}${w.made ? ` · Made ${new Date(w.made * 1000).toLocaleDateString([], { day: "numeric", month: "short" })}` : ""}</small></div>
-      ${s.remote ? "" : `<button type="button" class="gs-btn" data-world-download>${GS_I.down}Download</button>`}</div>
-      <small class="gs-muted gs-pad">${s.remote ? "" : "Download it to play alone in singleplayer, or keep your own copy."}</small>`
+      ${s.remote || s.onOld ? "" : `<button type="button" class="gs-btn" data-world-download>${GS_I.down}Download</button>`}</div>
+      <small class="gs-muted gs-pad">${s.remote || s.onOld ? "" : "Download it to play alone in singleplayer, or keep your own copy."}</small>`
     : `<small class="gs-muted">There's no world yet. It's made the first time the server starts.</small>`;
   const sp = (w.singleplayer || []).map((x, i) => `<div class="gs-world small"><i class="gs-wthumb" style="background:${gsColor(x.folder)}"></i><div><b>${gsEsc(x.folder)}</b><small>Played ${gsWhen(x.played).replace(/^(Today|Yesterday)/, (m) => m.toLowerCase())}</small></div>
       <button type="button" class="gs-btn" data-world-use="${gsEsc(x.folder)}" ${stopped ? "" : 'disabled title="Stop the server first"'}>Use this</button></div>`).join("");
@@ -643,7 +668,7 @@ function gsWorldView(s) {
       <div class="gs-card"><p class="gs-cardh">This server's world</p>${mine}</div>
       ${s.remote ? "" : `<div class="gs-card"><p class="gs-cardh">Use another world</p>
         <div class="gs-drop" data-world-pick>${GS_I.folder}<span>Drag a world .zip here, like a map you downloaded, or <u>pick one</u>.</span></div>
-        ${sp ? `<p class="gs-sub">Your singleplayer worlds</p>${sp}` : ""}
+        ${sp && !s.onOld ? `<p class="gs-sub">Your singleplayer worlds</p>${sp}` : ""}
         <small class="gs-muted gs-pad">${stopped ? "The current world is backed up first, so you can always go back." : "Stop the server first to change the world."}</small></div>`}</div>
     <div class="gs-side"><div class="gs-card gs-stack"><p class="gs-cardh">Start a new world</p>
       <small class="gs-muted">Seed (optional)</small>
@@ -668,7 +693,7 @@ async function gsAddWorldFile(file) {
   if (!s || !["stopped", "error"].includes(s.state)) return gsToast("Stop the server first.");
   gsToast(`Adding ${file.name}... Big worlds take a moment.`);
   const res = await fetch("/api/gs-world-file", { method: "POST", body: file,
-    headers: { "X-File-Name": encodeURIComponent(file.name), "X-Server-Id": GS.id } }).then((r) => r.json()).catch(() => null);
+    headers: { "X-File-Name": encodeURIComponent(file.name), "X-Server-Id": GS.id, ...(gsIsOld(GS.id) ? { "X-On-Old": "1" } : {}) } }).then((r) => r.json()).catch(() => null);
   if (!res || !res.ok) return gsToast((res && res.error) || `Couldn't use ${file.name}.`);
   gsToast("Done! The server uses that world now. The old one is in Backups.");
   GS.world = null; gsLoadWorld(); gsLoadServer(true);
@@ -691,6 +716,29 @@ function gsBackupsView(s) {
 }
 
 // ---------------------------------------------------------------- clicks
+
+// (3.17.0) Move this PC's server to the old PC: every file is copied, then it runs there.
+async function gsMoveOld() {
+  const id = GS.id;
+  const res = await gsCall("old-move", { id });
+  if (!res.ok) return gsToast(res.error);
+  GS.move = { id, ...res.move };
+  gsDrawServer();
+  while (GS.move && GS.move.state === "going") {
+    await new Promise((r) => setTimeout(r, 1000));
+    const st = await gsCall("old-move-status", { id });
+    if (!st.ok || !st.move) break;
+    GS.move = { id, ...st.move };
+    if (GS.view === "server" && GS.id === id && GS.tab === "settings") gsDrawServer();
+  }
+  const m = GS.move;
+  GS.move = null;
+  if (!m || m.state !== "done") return gsToast((m && m.error) || "The move stopped. Try again.");
+  await gsLoadOld();
+  gsToast("Moved! It runs on your old PC now. This PC kept a copy, just in case.");
+  gsLoadList();
+  if (m.newId && gsIsOld(m.newId)) gsOpenServer(m.newId, "console"); else { GS.view = "list"; gsDrawList(); }
+}
 
 async function gsDo(action, body, okText) {
   const res = await gsCall(action, { id: GS.id, ...body });
@@ -734,6 +782,7 @@ document.addEventListener("click", async (e) => {
   if ((b = t("[data-seg] button"))) {
     const key = b.parentElement.dataset.seg;
     GS.form[key] = b.dataset.v;
+    if (key === "where") { gsKeepForm(); return gsDrawNew(); }
     if (key === "kind") {
       gsKeepForm();
       gsDrawNew();
@@ -761,7 +810,7 @@ document.addEventListener("click", async (e) => {
     return gsToast(GS.srv && GS.srv.state === "running" ? "Saved. Restart the server to use it." : "Saved.");
   }
   if (t("[data-playit-setup]")) {
-    const res = await gsCall("playit-setup");
+    const res = await gsCall("playit-setup", { id: GS.id });
     if (!res.ok) return gsToast(res.error);
     if (GS.srv) GS.srv.playit = res.playit;
     return gsDrawServer();
@@ -864,6 +913,7 @@ document.addEventListener("click", async (e) => {
     if (!res.ok) return gsToast(res.error);
     GS.shared = GS.shared.filter((x) => x.id !== GS.id); GS.view = "list"; GS.id = ""; GS.remote = false; gsDrawList(); gsLoadList();
   });
+  if ((b = t("[data-move-old]"))) return recSure(b, "Move it?", () => gsMoveOld());
   if ((b = t("[data-delete]"))) return recSure(b, "Sure? This deletes the world", async () => { if (await gsDo("delete")) { GS.view = "list"; GS.id = ""; gsLoadList(); } });
   if ((b = t("[data-backup]"))) { b.disabled = true; b.textContent = "Backing up..."; return gsDo("backup", {}, "Backed up your world."); }
   if ((b = t("[data-restore]"))) return recSure(b, "Sure?", () => gsDo("restore", { file: b.dataset.restore }, "Your world went back to that backup."));
@@ -987,7 +1037,7 @@ async function gsAddModFiles(files) {
   for (const f of jars) {
     gsToast(`Adding ${f.name}...`);
     const res = await fetch("/api/gs-mod-file", { method: "POST", body: f,
-      headers: { "X-File-Name": encodeURIComponent(f.name), "X-Server-Id": s.id } }).then((r) => r.json()).catch(() => null);
+      headers: { "X-File-Name": encodeURIComponent(f.name), "X-Server-Id": s.id, ...(gsIsOld(s.id) ? { "X-On-Old": "1" } : {}) } }).then((r) => r.json()).catch(() => null);
     if (!res || !res.ok) gsToast((res && res.error) || `Couldn't add ${f.name}.`);
     else added++;
   }

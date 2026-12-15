@@ -2001,6 +2001,33 @@ class Handler(BaseHTTPRequestHandler):
                 result = {"managers": gsshare.invite(gs.get(sid), str(data.get("name") or ""), True)}
             elif action == "share-remove":
                 result = {"managers": gsshare.invite(gs.get(sid), str(data.get("name") or ""), False)}
+            elif action == "old-list":  # (3.17.0) servers on your old PC (Storage), run from here
+                if not storage.is_owner():
+                    result = {"servers": [], "here": False}
+                else:
+                    try:
+                        result = {**storage.gs("list", timeout=8), "here": True}
+                    except storage.Error:
+                        result = {"servers": [], "here": False}
+            elif action == "old":
+                if not storage.is_owner():
+                    raise gameservers.Error("Only the owner can run servers on the old PC.")
+                what = str(data.get("action") or "")
+                try:
+                    result = storage.gs(what, data.get("data") or {})
+                except storage.Error as e:
+                    raise gameservers.Error("Your old PC didn't answer. Is it on, with VaultHub open?" if str(e) == "offline" else str(e)) from None
+                if what == "playit-setup" and (result.get("playit") or {}).get("claimUrl") and not (data.get("data") or {}).get("quiet"):
+                    webbrowser.open(result["playit"]["claimUrl"])  # (you approve the old PC on playit.gg from here)
+            elif action == "old-move":  # move one of this PC's servers to the old PC
+                if not storage.is_owner():
+                    raise gameservers.Error("Only the owner can do that.")
+                try:
+                    result = {"move": storage.gs_move(str(sid or ""))}
+                except storage.Error as e:
+                    raise gameservers.Error("Your old PC didn't answer. Is it on, with VaultHub open?" if str(e) == "offline" else str(e)) from None
+            elif action == "old-move-status":
+                result = {"move": storage.MOVES.get(str(sid or ""))}
             elif action == "remote-list":  # servers your friends made you a manager of
                 result = {"servers": gsshare.remote_list()}
             elif action == "remote-get":
@@ -2607,6 +2634,17 @@ class Handler(BaseHTTPRequestHandler):
             except storage.Error as e:
                 return self.send_json({"ok": False, "error": str(e)})
             return self.send_json({"ok": job["state"] == "done", "error": job["error"]})
+        if self.path in ("/api/gs-mod-file", "/api/gs-pack-file", "/api/gs-world-file") and self.headers.get("X-On-Old"):
+            # (3.17.0) the same, for a server on your old PC: passed straight on
+            kind = {"/api/gs-pack-file": "pack", "/api/gs-world-file": "world"}.get(self.path, "mod")
+            try:
+                if not storage.is_owner():
+                    raise storage.Error("Only the owner can do that.")
+                return self.send_json({"ok": True, "title": storage.gs_file(kind, self.headers.get("X-Server-Id") or "",
+                                                                             urllib.parse.unquote(self.headers.get("X-File-Name") or ""), self.rfile, length)})
+            except storage.Error as e:
+                self.close_connection = True
+                return self.send_json({"ok": False, "error": str(e)})
         if self.path in ("/api/gs-mod-file", "/api/gs-pack-file", "/api/gs-world-file"):  # (3.14.0) a mod/plugin or resource pack file for a server; the body is the file
             try:
                 s = gameservers.servers().get(self.headers.get("X-Server-Id") or "")
