@@ -7,6 +7,7 @@ const CHANGES = [
     "Browse, upload and download files, and see the server's processor, temperature, drives and power from the Console tab.",
     "Photos and videos show real pictures, and you can play a video or flip through photos straight from the server without downloading.",
     "Game servers can run on your old PC: pick Old PC when you make a new server, or move one you have from its Settings. You still run it from here.",
+    "A new Console: the old PC right now, the last 24 hours and what happened. Its Settings let you change sleep, the screen, the power plan, weekly restarts and more from here, wake it up, and get alerts when it's hot, full or offline.",
   ] },
   { version: "3.16.1", items: [
     "Remote: the screen size button in the bar works again.",

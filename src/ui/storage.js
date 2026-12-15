@@ -31,7 +31,7 @@ const stEsc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&"
 
 const st = {
   open: false, tab: "files", status: null, info: null, list: null, path: "", filter: "all", busy: false, error: "",
-  timer: 0, xferTimer: 0, renaming: "", making: false, loading: false,
+  timer: 0, xferTimer: 0, renaming: "", making: false, loading: false, csub: "overview", cpage: "power", pc: null, alerts: null,
 };
 
 function stIsOwner() { const u = typeof sfxUser === "function" && sfxUser(); return !!(u && u.isOwner); }
@@ -89,10 +89,12 @@ async function stRefresh(fresh) {
     if (stTarget()) {
       if (!st.list || fresh) await stLoadList(st.path);
       if (st.tab === "console" || !st.info || fresh) await stLoadInfo();
+      if (st.tab === "console" && (!st.pc || fresh)) await stLoadPc();
     }
     stTransfersLoop(res.transfers);
   } else st.error = res.error || "offline";
-  stDraw();
+  const typing = document.activeElement && $("storageTab").contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName);
+  if (!typing) stDraw();
   st.timer = setTimeout(() => stRefresh(false), st.tab === "console" ? 10000 : 20000);
 }
 
@@ -171,7 +173,7 @@ function stHero(target) {
 function stMain(target) {
   const head = `<div class="st-head"><h1 class="headline">Storage.<br><em>Your own server, from your old PC.</em></h1>${stTabs()}</div>`;
   const view = st.tab === "console" ? stConsole() : st.tab === "backups" ? stBackups() : stFiles();
-  return head + stHero(target) + view;
+  return head + (st.tab === "console" ? "" : stHero(target)) + view;
 }
 
 // ---- Files
@@ -293,35 +295,130 @@ function stSpark(series, color, max) {
   return `<svg class="st-spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="${line} L${w} ${h} L0 ${h}Z" fill="${color}" opacity=".12"/><path d="${line}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
 }
 
+// (3.17.0) The Console: Overview (the old PC right now, the last 24 hours, drives, what happened) and Settings
+// (the old PC's own settings, changed from here, in a list on the left).
+const ST_X = {
+  moon: stIc('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
+  upd: stIc('<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>'),
+  rocket: stIc('<path d="M5 15c-1.5 1.5-2 5-2 5s3.5-.5 5-2M9 11l4 4M14 4c3 0 6 3 6 6-2 4-6 7-8 8l-6-6c1-2 4-6 8-8z"/>'),
+  bell: stIc('<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/>'),
+  disk: stIc('<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/>'),
+  gauge: stIc('<path d="M12 14l4-4M4 18a9 9 0 1 1 16 0"/>'),
+  cube: stIc('<path d="M12 3 4 7.5v9L12 21l8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>'),
+  lock: stIc('<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>'),
+};
+const ST_EVENT_ICON = { up: "up", files: "trash", power: "restart", game: "cube", settings: "gauge" };
+const ST_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
 function stConsole() {
+  const tabs = `<div class="st-csub" role="tablist">${[["overview", "Overview"], ["settings", "Settings"]].map(([id, l]) => `<button type="button" role="tab" data-st-csub="${id}" aria-selected="${st.csub === id}" class="${st.csub === id ? "on" : ""}">${l}</button>`).join("")}</div>`;
+  return tabs + (st.csub === "settings" ? stSettings() : stOverview());
+}
+
+function stRingSvg(pct, color) {
+  const r = 26, c = 2 * Math.PI * r, p = Math.max(0, Math.min(1, pct || 0));
+  return `<svg class="st-gring" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--line2)" stroke-width="7"/><circle cx="32" cy="32" r="${r}" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(c * p).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 32 32)"/></svg>`;
+}
+
+function stDayChart(day) {
+  if (!day || day.length < 2) return `<div class="st-spark-empty">The last 24 hours fill in as the server runs.</div>`;
+  const w = 1000, h = 150, n = 96, end = Math.floor(Date.now() / 1000 / 900) * 900, start = end - (n - 1) * 900;
+  const byT = new Map(day.map((d) => [d[0], d]));
+  const slots = Array.from({ length: n }, (_, i) => byT.get(start + i * 900) || null);
+  const mxNet = Math.max(1, ...slots.map((d) => (d ? d[2] : 0)));
+  const bw = w / n;
+  const bars = slots.map((d, i) => d && d[2] > 0 ? `<rect x="${(i * bw + 1).toFixed(1)}" y="${(h - d[2] / mxNet * h * 0.9).toFixed(1)}" width="${(bw - 3).toFixed(1)}" height="${(d[2] / mxNet * h * 0.9).toFixed(1)}" rx="2" fill="#7aa7ff" opacity=".45"/>` : "").join("");
+  const pts = slots.map((d, i) => d ? `${(i * bw + bw / 2).toFixed(1)} ${(h - Math.min(100, d[1]) / 100 * h).toFixed(1)}` : null);
+  let line = "", pen = false;
+  pts.forEach((p) => { if (!p) { pen = false; return; } line += (pen ? " L" : " M") + p; pen = true; });
+  const t = (sec) => new Date(sec * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const axis = [0, 16, 32, 48, 64, 80].map((i) => `<span>${t(start + i * 900)}</span>`).join("") + "<span>Now</span>";
+  return `<svg class="st-day" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">${bars}<path d="${line}" fill="none" stroke="#ffcf3f" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg><div class="st-axis">${axis}</div>`;
+}
+
+function stOverview() {
   const i = st.info;
   if (!i) return `<div class="st-empty">Loading…</div>`;
   const last = (s) => s && s.length ? s[s.length - 1][1] : null;
   const cpu = last(i.cpu), net = last(i.net), temp = last(i.temp);
-  const mem = i.mem ? `${stSize(i.mem.used)} of ${stSize(i.mem.total)} memory in use` : "";
-  const tiles = [
-    ["Processor", cpu == null ? "…" : Math.round(cpu) + "%", mem, stSpark(i.cpu, "#ffcf3f", 100)],
-    ["Transfers", net == null ? "…" : net >= 0.05 ? net.toFixed(net < 10 ? 1 : 0) + " MB/s" : "Quiet", "files going to and from the server", stSpark(i.net, "#7aa7ff")],
-    ["Temperature", temp == null ? "Not shared" : Math.round(temp) + "°C", temp == null ? (i.tempKnown === false ? "This PC's Windows doesn't share it" : "Checking…") : temp > 80 ? "Hot. Check the fans and dust." : temp > 65 ? "Warm" : "Cool", stSpark(i.temp, "#5fd07a")],
-  ].map(([label, value, sub, graph]) => `<div class="st-card st-gc"><div class="st-row sb"><span class="st-mute">${label}</span><span class="st-mute small">last hour</span></div><div class="st-big">${value}</div><div class="st-mute small">${stEsc(sub)}</div>${graph}</div>`).join("");
-  const unhealthy = (i.disks || []).filter((d) => d.health && d.health !== "Healthy");
-  const healthLine = !(i.disks || []).length ? "" : unhealthy.length ? `<span class="st-pill bad">${stEsc(unhealthy[0].name)}: ${stEsc(unhealthy[0].health)}</span>` : `<span class="st-chip-line"><span class="st-dot"></span>All drives healthy</span>`;
+  const pc = st.pc || {};
+  const g = (ring, v, l) => `<div class="st-g">${ring}<div><b>${v}</b><span>${l}</span></div></div>`;
+  const memPct = i.mem ? i.mem.used / i.mem.total : 0;
+  const sleepChip = i.awake === false ? "Sleeps when idle" : "Never sleeps";
+  const next = pc.restartWeekly ? `<span class="st-chip2">Restarts ${ST_DAYS[pc.restartDay || 6]} ${stEsc(pc.restartAt || "05:00")}</span>` : "";
   const drives = (i.drives || []).map((d) => {
     const pct = d.total ? Math.round(d.used / d.total * 100) : 0;
     return `<div class="st-drive${d.storage ? " main" : ""}"><div class="st-row sb"><div class="st-slots"><i></i><i></i><i></i><i></i></div><span class="st-led${d.storage && (st.status.transfers || []).some((j) => j.state === "going") ? " busy" : ""}"></span></div>
       <b>${stEsc(d.label || "Local disk")} (${stEsc(d.drive)})</b><div class="st-mute small">${d.storage ? "Your storage is here" : stSize(d.total)}</div>
       <div class="st-bar-line"><i style="width:${Math.max(pct, 1.5)}%"></i></div><div class="st-row sb small"><span class="st-mute">${pct}% used</span><span>${stSize(d.total - d.used)} free</span></div></div>`;
   }).join("");
-  const days = (i.days || []).map((d) => {
-    const share = d.minutes / 1440;
-    return `<i class="${share >= 0.98 ? "full" : share > 0 ? "part" : ""}" title="${stEsc(d.day)}: ${share >= 0.98 ? "on all day" : share > 0 ? "on for " + Math.round(d.minutes / 60) + " h" : "off"}"></i>`;
-  }).join("");
-  return `<div class="st-gauges">${tiles}</div>
-    <div class="st-two"><div class="st-card"><div class="st-row sb st-card-head"><b>Drives</b>${healthLine}</div><div class="st-drives">${drives || `<div class="st-mute">No drives found.</div>`}</div></div>
-    <div class="st-card"><div class="st-row sb st-card-head"><b>Power</b><span class="st-mute small">${stUp(i.uptime || 0)}</span></div>
-      <div class="st-days">${days}</div><div class="st-mute small st-days-note">The last 30 days. Green is on all day.</div>
-      <div class="st-power"><button type="button" class="st-btn" data-st-act="restart">${ST_ICONS.restart}Restart</button><button type="button" class="st-btn red" data-st-act="shutdown">${ST_ICONS.power}Shut down</button></div>
-      <div class="st-mute small">Shutting down means you'll need to press its power button to get it back.</div></div></div>`;
+  const unhealthy = (i.disks || []).filter((d) => d.health && d.health !== "Healthy");
+  const healthLine = !(i.disks || []).length ? "" : unhealthy.length ? `<span class="st-pill bad">${stEsc(unhealthy[0].name)}: ${stEsc(unhealthy[0].health)}</span>` : `<span class="st-chip-line"><span class="st-dot"></span>All drives healthy</span>`;
+  const feed = (i.events || []).slice(0, 5).map(([t, kind, text]) => `<div><span class="ic">${ST_ICONS[ST_EVENT_ICON[kind]] || ST_X[ST_EVENT_ICON[kind]] || ST_ICONS.check}</span><span>${stEsc(text)}</span><small>${stWhen(t)}</small></div>`).join("");
+  return `<div class="st-ov">
+      <div class="st-card st-pcc">${stTower()}<div class="grow"><div class="st-mute">Your server</div><h2>${stEsc(i.name || "Old PC")}</h2>
+        <div class="st-chips"><span class="st-chip2"><i class="g"></i>Online, ${stUp(i.uptime || 0).replace(/^up /, "up ")}</span><span class="st-chip2"><i class="y"></i>${sleepChip}</span>${next}</div>
+        <div class="st-pacts"><button type="button" class="st-btn" data-st-act="restart">${ST_ICONS.restart}Restart</button><button type="button" class="st-btn" data-st-act="sleep">${ST_X.moon}Sleep</button><button type="button" class="st-btn red" data-st-act="shutdown">${ST_ICONS.power}Shut down</button></div></div></div>
+      <div class="st-card"><div class="st-row sb st-card-head"><b>Right now</b><span class="st-mute small">updates every few seconds</span></div><div class="st-gauges4">
+        ${g(stRingSvg(cpu / 100, "#ffcf3f"), cpu == null ? "…" : Math.round(cpu) + "%", "Processor")}
+        ${g(stRingSvg(memPct, "#c792ff"), i.mem ? stSize(i.mem.used) : "…", i.mem ? `of ${stSize(i.mem.total)} memory` : "Memory")}
+        ${g(stRingSvg(temp == null ? 0 : temp / 100, "#5fd07a"), temp == null ? "Not shared" : Math.round(temp) + "°C", temp == null ? (i.tempKnown === false ? "This PC's Windows doesn't share it" : "Temperature") : temp > 80 ? "Hot. Check the fans." : temp > 65 ? "Warm" : "Cool")}
+        ${g(stRingSvg(Math.min(1, (net || 0) / 110), "#7aa7ff"), net >= 0.05 ? net.toFixed(net < 10 ? 1 : 0) + " MB/s" : "Quiet", net >= 0.05 ? "Moving files" : "No files moving")}</div></div></div>
+    <div class="st-card st-wide"><div class="st-row sb st-card-head"><b>Last 24 hours</b><div class="st-legend"><span><i style="background:#ffcf3f"></i>Processor</span><span><i style="background:#7aa7ff"></i>Files moved</span></div></div>${stDayChart(i.day)}</div>
+    <div class="st-ov2"><div class="st-card"><div class="st-row sb st-card-head"><b>Drives</b>${healthLine}</div><div class="st-drives">${drives || `<div class="st-mute">No drives found.</div>`}</div></div>
+      <div class="st-card"><div class="st-row sb st-card-head"><b>What happened</b></div><div class="st-feed">${feed || `<div class="st-mute small">Nothing yet.</div>`}</div></div></div>`;
+}
+
+const ST_SET_PAGES = [["power", "moon", "Power and sleep"], ["restarts", "upd", "Restarts"], ["startup", "rocket", "When it turns on"], ["storage", "disk", "Storage"], ["alerts", "bell", "Alerts"], ["pc", "lock", "This PC"]];
+
+function stSettings() {
+  const nav = `<div class="st-snav">${ST_SET_PAGES.map(([id, ic, l]) => `<button type="button" data-st-cpage="${id}" class="${st.cpage === id ? "on" : ""}">${ST_X[ic]}${l}</button>`).join("")}</div>`;
+  const pc = st.pc;
+  if (!pc) return `<div class="st-sgrid">${nav}<div class="st-empty">Loading the old PC's settings…</div></div>`;
+  const seg = (key, opts) => `<span class="st-sseg">${opts.map(([v, l]) => `<button type="button" data-pc-set="${key}" data-v='${JSON.stringify(v)}' class="${pc[key] === v ? "on" : ""}">${l}</button>`).join("")}</span>`;
+  const sw = (key, on, attr = "data-pc-sw") => `<button type="button" role="switch" aria-checked="${!!on}" class="st-sw${on ? " on" : ""}" ${attr}="${key}"><i></i></button>`;
+  const row = (t, sub, ctl) => `<div class="st-srow"><div class="t"><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}</div>${ctl}</div>`;
+  const a = st.alerts || {};
+  const pages = {
+    power: row("Sleep", "When nobody's using it. Never is best for a server.", seg("sleep", [["never", "Never"], [60, "1 h"], [180, "3 h"]]))
+      + row("Turn the screen off", "Saves power, the PC keeps running", seg("screen", [[5, "5 min"], [15, "15 min"], [0, "Never"]]))
+      + row("Power plan", "", seg("plan", [["saver", "Saver"], ["balanced", "Balanced"], ["fast", "Fast"]])),
+    restarts: row("Restart once a week", "Keeps Windows fresh. It waits a minute first.", sw("restartWeekly", pc.restartWeekly))
+      + (pc.restartWeekly ? row("When", "", `<span class="st-row"><select class="st-sel" data-pc-input="restartDay">${ST_DAYS.map((d, n) => `<option value="${n}"${pc.restartDay === n ? " selected" : ""}>${d}</option>`).join("")}</select><input class="st-sel" type="time" value="${stEsc(pc.restartAt)}" data-pc-input="restartAt"></span>`) : "")
+      + row("Restart now", "Takes a couple of minutes", `<button type="button" class="st-btn sm" data-st-act="restart">${ST_ICONS.restart}Restart</button>`),
+    startup: row("Start VaultHub with Windows", "So Storage is back by itself after a restart or a power cut", sw("startup", pc.startup))
+      + row("Start game servers too", "Every server on the old PC starts when VaultHub does", sw("gsAutostart", pc.gsAutostart))
+      + row("Turn back on after a power cut", "That's a setting in the PC's BIOS, often called “Restore on AC power loss”. Set it to On once.", ""),
+    storage: row("Storage folder", stEsc((st.info && st.info.root) || ""), "")
+      + row("Deleted files", `Kept for 30 days in case you need them back. ${stSize(pc.binBytes || 0)} now.`, `<button type="button" class="st-btn sm" data-st-act="empty-bin" ${pc.binBytes ? "" : "disabled"}>Empty</button>`),
+    alerts: `<small class="st-mute st-snote">Shown on this PC, as Windows notifications.</small>`
+      + row("It gets hot", "Over 80°C", sw("hot", a.hot, "data-alert"))
+      + row("A drive has trouble", "", sw("drive", a.drive, "data-alert"))
+      + row("It goes offline", "For more than 10 minutes", sw("offline", a.offline, "data-alert"))
+      + row("It's almost full", "Under 20 GB left", sw("full", a.full, "data-alert")),
+    pc: row("Name", "What VaultHub calls it", `<span class="st-row"><input class="st-sel" id="stPcName" maxlength="40" value="${stEsc(pc.name)}"><button type="button" class="st-btn sm" data-st-act="pc-name">Save</button></span>`)
+      + row("Lock the screen", "Anyone sitting at the old PC needs your password", `<button type="button" class="st-btn sm" data-st-act="lock">${ST_X.lock}Lock now</button>`)
+      + row("Its VaultHub", `Version ${stEsc(pc.version)}`, "")
+      + row("Shut down", "You'll need to press its power button, or use Wake it up", `<button type="button" class="st-btn sm red" data-st-act="shutdown">${ST_ICONS.power}Shut down</button>`),
+  };
+  const title = (ST_SET_PAGES.find((p) => p[0] === st.cpage) || ST_SET_PAGES[0])[2];
+  const wake = st.cpage === "power" ? `<div class="st-card st-wake"><div class="t"><b>Asleep or off?</b><small class="st-mute">This PC can wake it over your home network. Works when both are at home, and its BIOS allows Wake-on-LAN.</small></div><button type="button" class="st-btn y" data-st-act="wake">${ST_ICONS.power}Wake it up</button></div>` : "";
+  return `<div class="st-sgrid">${nav}<div><div class="st-shead"><h2>${title}</h2><span class="st-mute">Changes go to the old PC right away.</span></div><div class="st-card st-slist">${pages[st.cpage] || pages.power}</div>${wake}</div></div>`;
+}
+
+async function stLoadPc() {
+  const res = await stPost("pc");
+  if (res.ok) { st.pc = res.pc; st.alerts = res.alerts; }
+  else callToast(stErr(res.error));
+}
+
+async function stPcSet(changes) {
+  Object.assign(st.pc, changes);
+  stDraw();
+  const res = await stPost("do", { what: "pc-set", pc: changes });
+  if (!res.ok) { callToast(stErr(res.error)); return stLoadPc().then(stDraw); }
+  st.pc = res.pc;
+  stDraw();
 }
 
 // ---- Backups (next step)
@@ -351,6 +448,7 @@ function stSetup() {
       <div class="st-how-line"><div class="st-flow"><b></b><b></b><b></b></div><span class="st-mute small">Tailscale, a private network for your own devices</span></div>
       <div class="st-how-pc">${stTower(true)}<b>Old PC</b></div></div>
       <div class="st-mute st-how-note">No router settings needed. Only your own devices can reach the server, and only while signed in to your VaultHub account.</div></div>
+    ${s.canWake ? `<div class="st-card st-wake"><div class="t"><b>Is your old PC asleep or off?</b><small class="st-mute">If it's at home, this PC can try to wake it up over your home network.</small></div><button type="button" class="st-btn y" data-st-act="wake">${ST_ICONS.power}Wake it up</button></div>` : ""}
     <div class="st-three">
       ${step(1, tsDone, "Get Tailscale on both PCs", "It's free. Install it on this PC and on the old PC, and sign in with the same account on both.", `<div class="st-row sb st-step-foot">${tsLine}${tsDone ? "" : `<button type="button" class="st-btn sm" data-st-act="get-tailscale">${ST_ICONS.link}Get Tailscale</button>`}</div>`)}
       ${step(2, false, "Turn on the old PC as a server", "On the old PC, install VaultHub, sign in to your account, open Storage and press “Use this PC as the server”.")}
@@ -410,6 +508,22 @@ function stWire(page) {
   page.onclick = async (e) => {
     const tab = e.target.closest("[data-st-tab]");
     if (tab) { st.tab = tab.dataset.stTab; stDraw(); if (st.tab === "console") { await stLoadInfo(); stDraw(); stRefresh(false); } return; }
+    const csub = e.target.closest("[data-st-csub]");
+    if (csub) { st.csub = csub.dataset.stCsub; stDraw(); if (st.csub === "settings" || !st.pc) { await stLoadPc(); stDraw(); } return; }
+    const cpage = e.target.closest("[data-st-cpage]");
+    if (cpage) { st.cpage = cpage.dataset.stCpage; return stDraw(); }
+    const pcSet = e.target.closest("[data-pc-set]");
+    if (pcSet) return stPcSet({ [pcSet.dataset.pcSet]: JSON.parse(pcSet.dataset.v) });
+    const pcSw = e.target.closest("[data-pc-sw]");
+    if (pcSw) return stPcSet({ [pcSw.dataset.pcSw]: !st.pc[pcSw.dataset.pcSw] });
+    const al = e.target.closest("[data-alert]");
+    if (al) {
+      const k = al.dataset.alert;
+      st.alerts = { ...st.alerts, [k]: !st.alerts[k] }; stDraw();
+      const res = await stPost("alerts", { alerts: { [k]: st.alerts[k] } });
+      if (res.ok) st.alerts = res.alerts;
+      return;
+    }
     const filter = e.target.closest("[data-st-filter]");
     if (filter) { st.filter = filter.dataset.stFilter; stDraw(); return; }
     const act = e.target.closest("[data-st-act]");
@@ -430,6 +544,12 @@ function stWire(page) {
   page.ondblclick = (e) => {
     const f = e.target.closest("[data-st-file]");
     if (f && !stCanView(f.dataset.stFile)) stAct("download", { dataset: { p: f.dataset.stFile, size: f.dataset.size } });
+  };
+  page.onchange = (e) => {
+    const inp = e.target.closest("[data-pc-input]");
+    if (!inp) return;
+    const k = inp.dataset.pcInput;
+    stPcSet({ [k]: k === "restartDay" ? Number(inp.value) : inp.value });
   };
   const keyed = (id, ok, no) => {
     const el = $(id);
@@ -501,6 +621,26 @@ async function stAct(what, el) {
   if (what === "cancel") { await stPost("cancel", { id: Number(d.id) }); return; }
   if (what === "clear") { await stPost("clear"); st.status.transfers = (st.status.transfers || []).filter((j) => j.state === "going"); return stDraw(); }
   if (what === "show") return stPost("show", { id: Number(d.id) });
+  if (what === "sleep" || what === "lock") {
+    return recSure(el, what === "sleep" ? "Put it to sleep?" : "Lock it?", async () => {
+      const res = await stPost("do", { what: "pc-do", how: what });
+      callToast(res.ok ? (what === "sleep" ? "Your server is going to sleep. Wake it from Console > Settings > Power and sleep." : "Locked.") : stErr(res.error));
+    });
+  }
+  if (what === "empty-bin") {
+    return recSure(el, "Empty it?", async () => {
+      const res = await stPost("do", { what: "pc-do", how: "empty-bin" });
+      if (!res.ok) return callToast(stErr(res.error));
+      callToast("Emptied."); await stLoadPc(); stDraw();
+    });
+  }
+  if (what === "wake") {
+    const res = await stPost("wake");
+    callToast(res.ok ? "Sent! If it can wake up this way, it's back in a minute or so." : stErr(res.error));
+    if (res.ok) setTimeout(() => stRefresh(true), 45000);
+    return;
+  }
+  if (what === "pc-name") return stPcSet({ name: ($("stPcName") || {}).value || "" });
   if (what === "restart" || what === "shutdown") {
     return recSure(el, what === "restart" ? "Restart it?" : "Shut it down?", async () => {
       const res = await stPost("do", { what: "power", how: what });

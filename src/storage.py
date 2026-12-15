@@ -72,7 +72,160 @@ def _save(**changes):
 
 
 def pc_name():
-    return (os.environ.get("COMPUTERNAME") or __import__("platform").node() or "This PC")[:60]
+    return (_load().get("pcName") or os.environ.get("COMPUTERNAME") or __import__("platform").node() or "This PC")[:60]
+
+
+# ---- (3.17.0) what happened on the server, for the Console's list
+
+def event(kind, text):
+    items = (_load().get("events") or [])[-39:]
+    items.append([int(time.time()), kind, str(text)[:120]])
+    _save(events=items)
+
+
+def events():
+    return list(reversed(_load().get("events") or []))[:12]
+
+
+# ---- (3.17.0) the old PC's own settings, changed from your main PC (Console > Settings)
+
+PC_DEFAULTS = {"sleep": "never", "screen": 5, "plan": "balanced", "restartWeekly": False, "restartDay": 6, "restartAt": "05:00",
+               "gsAutostart": False}
+PLANS = {"saver": "SCHEME_MAX", "balanced": "SCHEME_BALANCED", "fast": "SCHEME_MIN"}  # (Windows' own names, backwards as they are)
+
+
+def _startup_on():
+    if os.name != "nt":
+        return False
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run") as key:
+            winreg.QueryValueEx(key, "VaultHub")
+        return True
+    except OSError:
+        return False
+
+
+def pc_get():
+    data = _load()
+    out = {**PC_DEFAULTS, **(data.get("pc") or {})}
+    out["startup"] = _startup_on()
+    out["name"] = pc_name()
+    out["version"] = version.VERSION
+    try:
+        out["binBytes"] = _dir_bytes(os.path.join(SERVER.root, TRASH)) if SERVER.root else 0
+    except OSError:
+        out["binBytes"] = 0
+    return out
+
+
+def _dir_bytes(path):
+    total = 0
+    for top, _, names in os.walk(path):
+        for n in names:
+            try:
+                total += os.path.getsize(os.path.join(top, n))
+            except OSError:
+                pass
+    return total
+
+
+def _powercfg(*args):
+    if sys.platform == "win32":
+        subprocess.run(["powercfg", *args], capture_output=True, timeout=20, creationflags=NO_WINDOW)
+
+
+def pc_set(changes):
+    """Changes the old PC's settings: Windows' sleep / screen / power plan right away, the rest kept here."""
+    cur = {**PC_DEFAULTS, **(_load().get("pc") or {})}
+    told = []
+    if "sleep" in changes and changes["sleep"] in ("never", 60, 180):
+        cur["sleep"] = changes["sleep"]
+        mins = 0 if cur["sleep"] == "never" else cur["sleep"]
+        _powercfg("/change", "standby-timeout-ac", str(mins))
+        _powercfg("/change", "standby-timeout-dc", str(mins))
+        _keep_awake(cur["sleep"] == "never" and SERVER.settings()["on"])
+        told.append("Sleep: " + ("never" if not mins else f"after {mins // 60} h"))
+    if "screen" in changes and changes["screen"] in (5, 15, 0):
+        cur["screen"] = changes["screen"]
+        _powercfg("/change", "monitor-timeout-ac", str(cur["screen"]))
+        _powercfg("/change", "monitor-timeout-dc", str(cur["screen"]))
+        told.append("Screen off: " + (f"after {cur['screen']} min" if cur["screen"] else "never"))
+    if changes.get("plan") in PLANS:
+        cur["plan"] = changes["plan"]
+        _powercfg("/setactive", PLANS[cur["plan"]])
+        told.append("Power plan: " + cur["plan"])
+    if "restartWeekly" in changes:
+        cur["restartWeekly"] = bool(changes["restartWeekly"])
+    if changes.get("restartDay") in range(7):
+        cur["restartDay"] = int(changes["restartDay"])
+    if re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(changes.get("restartAt") or "")):
+        cur["restartAt"] = changes["restartAt"]
+    if "gsAutostart" in changes:
+        cur["gsAutostart"] = bool(changes["gsAutostart"])
+    if "startup" in changes:
+        try:
+            import audiomix
+            audiomix.set_prefs({"startup": bool(changes["startup"])})
+        except Exception:  # noqa: BLE001
+            raise Error("Couldn't change that on the old PC.") from None
+    if "name" in changes:
+        name = re.sub(r"[\x00-\x1f]", "", str(changes.get("name") or "")).strip()[:40]
+        _save(pcName=name)
+        told.append("Renamed to " + (name or pc_name()))
+    _save(pc=cur)
+    if told:
+        event("settings", ", ".join(told))
+    return pc_get()
+
+
+def pc_action(how):
+    if sys.platform != "win32":
+        raise Error("That only works on Windows.")
+    if how == "sleep":
+        event("power", "Went to sleep (asked from your other PC)")
+        _keep_awake(False)
+        threading.Timer(3, lambda: ctypes.windll.powrprof.SetSuspendState(False, False, False)).start()
+    elif how == "lock":
+        ctypes.windll.user32.LockWorkStation()
+        event("power", "Screen locked")
+    elif how == "empty-bin":
+        trash = os.path.join(SERVER.root, TRASH)
+        shutil.rmtree(trash, ignore_errors=True)
+        event("files", "Emptied the deleted files")
+    else:
+        raise Error("That didn't work.")
+
+
+def _weekly_restart_due():
+    c = {**PC_DEFAULTS, **(_load().get("pc") or {})}
+    if not c["restartWeekly"]:
+        return False
+    now = time.localtime()
+    hh, mm = (int(x) for x in c["restartAt"].split(":"))
+    if now.tm_wday != c["restartDay"] or (now.tm_hour, now.tm_min) < (hh, mm) or now.tm_hour * 60 + now.tm_min > hh * 60 + mm + 30:
+        return False
+    return time.time() - (_load().get("lastWeekly") or 0) > 20 * 3600
+
+
+def _autostart_game_servers():
+    if not {**PC_DEFAULTS, **(_load().get("pc") or {})}["gsAutostart"]:
+        return
+    try:
+        import gameservers
+        gs = gameservers.servers()
+        started = []
+        for s in list(gs.servers.values()):
+            if s.conf.get("installed") and not s.proc and s.state in ("stopped", "error"):
+                try:
+                    gs.start(s.id)
+                    started.append(s.conf.get("name") or "a server")
+                except Exception:  # noqa: BLE001
+                    pass
+        if started:
+            event("game", "Started " + ", ".join(started))
+    except Exception:  # noqa: BLE001
+        pass
 
 
 # ---- who you are
@@ -168,6 +321,8 @@ class Health:
         self.disks_at, self.disks_health = 0, {}
         self.temp_at, self.temp_now, self.temp_ok = 0, None, True
         self.thread = None
+        self.day = [list(b) for b in (_load().get("day") or [])]  # (3.17.0) [15-minute start, cpu sum, samples, MB moved], last 24 h
+        self.mac_at, self.mac = 0, ""
 
     def start(self):
         if not self.thread:
@@ -195,6 +350,7 @@ class Health:
                     idle, total = now[0][0] - prev[0][0], now[0][1] - prev[0][1]
                     self._add(self.cpu, round(100 * (1 - idle / total), 1) if total > 0 else 0)
                 self._add(self.net, round((now[1] - prev[1]) / max(0.1, now[2] - prev[2]) / 1e6, 2))
+                self._day(self.cpu[-1][1] if self.cpu else 0, (now[1] - prev[1]) / 1e6)
                 if time.time() - self.temp_at > 60:
                     self.temp_at = time.time()
                     self.temp_now = self._temperature()
@@ -204,6 +360,31 @@ class Health:
                 _uptime_tick()
             except Exception:
                 pass
+
+    def _day(self, cpu, mb):
+        slot = int(time.time() // 900 * 900)
+        if not self.day or self.day[-1][0] != slot:
+            if self.day:
+                _save(day=self.day[-96:])
+            self.day.append([slot, 0.0, 0, 0.0])
+            self.day = [b for b in self.day if b[0] > time.time() - 86400]
+        b = self.day[-1]
+        b[1] += cpu
+        b[2] += 1
+        b[3] += mb
+
+    def day_series(self):
+        return [[b[0], round(b[1] / b[2], 1) if b[2] else 0, round(b[3], 1)] for b in self.day if b[0] > time.time() - 86400]
+
+    def mac_address(self):
+        """The network card's address, so your main PC can wake this one up (Wake-on-LAN)."""
+        if time.time() - self.mac_at > 3600:
+            self.mac_at = time.time()
+            out = self._ps("Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | Sort-Object -Property MediaType |"
+                           " Select-Object -First 1 -ExpandProperty MacAddress")
+            mac = re.sub(r"[^0-9A-Fa-f]", "", out or "")
+            self.mac = mac if len(mac) == 12 else self.mac
+        return self.mac
 
     def _add(self, series, value):
         series.append((int(time.time()), value))
@@ -284,7 +465,8 @@ class Health:
         return {"name": pc_name(), "version": version.VERSION, "uptime": int(up), "mem": mem, "space": space,
                 "cpu": self.cpu[-60:], "net": self.net[-60:], "temp": self.temp[-60:], "tempKnown": self.temp_ok,
                 "drives": drives, "disks": self._health().get("list", []), "days": _uptime_days(),
-                "root": root, "kinds": _kinds(root)}
+                "root": root, "kinds": _kinds(root), "day": self.day_series(), "events": events(), "mac": self.mac_address(),
+                "awake": {**PC_DEFAULTS, **(_load().get("pc") or {})}["sleep"] == "never"}
 
 
 HEALTH = Health()
@@ -437,6 +619,8 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         try:
             if path == "/s/info":
                 return self._json({"ok": True, **HEALTH.snapshot(root)})
+            if path == "/s/pc":
+                return self._json({"ok": True, "pc": pc_get()})
             if path == "/s/list":
                 return self._json({"ok": True, **_list(root, q.get("p", ""))})
             if path == "/s/file":
@@ -525,6 +709,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             self.close_connection = True
             return self._json({"ok": False, "error": "The upload stopped. Try again."})
         _kinds_cache["at"] = 0
+        event("up", os.path.basename(target) + " was put on the server")
         self._json({"ok": True, "name": os.path.basename(target)})
 
     def _gs_put(self, path, q):
@@ -597,7 +782,10 @@ def gs_here(action, data):
         if action == "import-done":
             return {"server": gs_import_done(sid, data.get("name"))}
         if action in gameservers.MANAGER_ACTIONS:
-            return gameservers.do_action(gs, action, sid, data)
+            out = gameservers.do_action(gs, action, sid, data)
+            if action in ("start", "stop"):
+                event("game", f"{gs.get(sid).conf.get('name') or 'A server'} {'started' if action == 'start' else 'stopped'}")
+            return out
     except gameservers.Error as e:
         raise _gs_error(e) from None
     raise Error("The old PC's VaultHub can't do that yet. Update it.")
@@ -796,11 +984,18 @@ def _do(root, data):
             ctypes.windll.kernel32.SetFileAttributesW(trash, 0x2)  # hidden
         shutil.move(src, _free_name(os.path.join(trash, os.path.basename(src))))
         _kinds_cache["at"] = 0
+        event("files", f"Deleted {os.path.basename(src)}")
+        return {}
+    if what == "pc-set":
+        return {"pc": pc_set(data.get("pc") or {})}
+    if what == "pc-do":
+        pc_action(data.get("how"))
         return {}
     if what == "power":
         how = data.get("how")
         if how not in ("restart", "shutdown") or sys.platform != "win32":
             raise Error("That didn't work.")
+        event("power", ("Restart" if how == "restart" else "Shut down") + " (asked from your other PC)")
         subprocess.Popen(["shutdown", "/r" if how == "restart" else "/s", "/t", "15", "/c", "VaultHub: asked from your other PC"],
                          creationflags=NO_WINDOW)
         return {}
@@ -871,10 +1066,12 @@ class Server:
             return
         self.root = cfg["root"]
         HEALTH.start()
-        _keep_awake(True)
+        _keep_awake({**PC_DEFAULTS, **(_load().get("pc") or {})}["sleep"] == "never")
         if not self.watch:
             self.watch = threading.Thread(target=self._watch, daemon=True)
             self.watch.start()
+            event("power", "Server started")
+            threading.Timer(45, _autostart_game_servers).start()
         self._bind()
 
     def _bind(self):
@@ -902,6 +1099,10 @@ class Server:
                 try:
                     self._bind()
                     _empty_trash(self.root)
+                    if _weekly_restart_due() and sys.platform == "win32":
+                        _save(lastWeekly=time.time())
+                        event("power", "Weekly restart")
+                        subprocess.Popen(["shutdown", "/r", "/t", "60", "/c", "VaultHub: the weekly restart"], creationflags=NO_WINDOW)
                 except Exception:
                     pass
 
@@ -1126,6 +1327,88 @@ def gs_move(sid):
 
     threading.Thread(target=run, daemon=True).start()
     return job
+
+
+# ---- (3.17.0) on your main PC: remember how to wake the old PC, and tell you when something's wrong with it
+
+ALERT_DEFAULTS = {"hot": True, "drive": True, "offline": True, "full": False}
+
+
+def remember_info(info):
+    if info.get("ok") is not False and info.get("mac"):
+        if _load().get("wakeMac") != info["mac"]:
+            _save(wakeMac=info["mac"], wakeName=info.get("name") or "")
+    return info
+
+
+def wake():
+    """Wake-on-LAN: the 'magic packet' to the old PC's network card, sent around your home network."""
+    import socket
+    mac = _load().get("wakeMac") or ""
+    if len(mac) != 12:
+        raise Error("VaultHub hasn't seen the old PC's network card yet. Open Storage once while it's on.")
+    packet = b"\xff" * 6 + bytes.fromhex(mac) * 16
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        for port in (9, 7):
+            sock.sendto(packet, ("255.255.255.255", port))
+    return True
+
+
+def alerts_get():
+    return {**ALERT_DEFAULTS, **(_load().get("alerts") or {})}
+
+
+def alerts_set(changes):
+    cur = alerts_get()
+    for k in ALERT_DEFAULTS:
+        if k in changes:
+            cur[k] = bool(changes[k])
+    _save(alerts=cur)
+    return cur
+
+
+def watch_alerts(toast):
+    """Every minute, while you're the owner and have a storage server: a Windows notification when it gets hot,
+    a drive has trouble, it's almost full, or it's been gone for 10 minutes. Each one once, until it's fine again."""
+    time.sleep(90)
+    told, gone_since = set(), 0
+
+    def tell(key, on, title, text):
+        if on and key not in told:
+            told.add(key)
+            toast(title, text, key="storage")
+        elif not on:
+            told.discard(key)
+
+    while True:
+        try:
+            if is_owner() and not SERVER.settings()["on"] and _load().get("last"):
+                a = alerts_get()
+                try:
+                    found = servers()
+                    info = call("GET", "/s/info", target=found[0], timeout=10) if found else {"ok": False}
+                except Error:
+                    info = {"ok": False}
+                if info.get("ok") is False or not info.get("name"):
+                    gone_since = gone_since or time.time()
+                    tell("offline", a["offline"] and time.time() - gone_since > 600, "Your old PC is offline",
+                         "VaultHub can't reach your storage server. It may be off, asleep or without internet.")
+                else:
+                    gone_since = 0
+                    tell("offline", False, "", "")
+                    temp = (info.get("temp") or [[0, None]])[-1][1]
+                    tell("hot", a["hot"] and temp is not None and temp > 80, "Your old PC is hot",
+                         f"It's at {round(temp or 0)}°C. Check its fans and dust.")
+                    bad = [d for d in info.get("disks") or [] if d.get("health") and d["health"] != "Healthy"]
+                    tell("drive", a["drive"] and bool(bad), "A drive on your old PC has trouble",
+                         f"{bad[0]['name']}: {bad[0]['health']}. Copy what matters somewhere else soon." if bad else "")
+                    space = info.get("space") or {}
+                    tell("full", a["full"] and space.get("free") is not None and space["free"] < 20e9, "Your storage is almost full",
+                         "Less than 20 GB is left on your old PC.")
+        except Exception:  # noqa: BLE001 (never stop watching)
+            pass
+        time.sleep(60)
 
 
 # ---- uploads and downloads, with progress for the page

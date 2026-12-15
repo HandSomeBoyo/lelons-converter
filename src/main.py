@@ -1928,7 +1928,8 @@ class Handler(BaseHTTPRequestHandler):
                 ts = storage.tailscale(bool(data.get("fresh")))
                 found = storage.servers(bool(data.get("fresh")))
                 result = {"tailscale": {k: v for k, v in ts.items() if k != "peers"}, "server": storage.SERVER.status(),
-                          "servers": found, "transfers": storage.TRANSFERS.list(), "test": storage.TEST}
+                          "servers": found, "transfers": storage.TRANSFERS.list(), "test": storage.TEST,
+                          "canWake": not found and bool(storage._load().get("wakeMac"))}
             elif action == "server-on":
                 result = {"server": storage.SERVER.turn_on(str(data.get("root") or ""))}
             elif action == "server-off":
@@ -1938,11 +1939,17 @@ class Handler(BaseHTTPRequestHandler):
                                                    "Which folder should be your storage?")
                 result = {"root": folder or ""}
             elif action == "info":
-                result = storage.call("GET", "/s/info")
+                result = storage.remember_info(storage.call("GET", "/s/info"))
+            elif action == "pc":  # (3.17.0) the old PC's own settings, and the alerts this PC shows about it
+                result = {**storage.call("GET", "/s/pc"), "alerts": storage.alerts_get()}
+            elif action == "alerts":
+                result = {"alerts": storage.alerts_set(data.get("alerts") or {})}
+            elif action == "wake":  # Wake-on-LAN, over your home network
+                result = {"sent": storage.wake()}
             elif action == "list":
                 result = storage.call("GET", "/s/list", {"p": str(data.get("p") or "")})
             elif action == "do":
-                result = storage.call("POST", "/s/do", body={k: data.get(k) for k in ("what", "p", "name", "how")})
+                result = storage.call("POST", "/s/do", body={k: data.get(k) for k in ("what", "p", "name", "how", "pc")})
             elif action == "upload":
                 paths = folder_picker.pick_files("Pick files to put on your storage", [("All files", "*.*")])
                 storage.TRANSFERS.upload_files(str(data.get("p") or ""), paths)
@@ -3412,6 +3419,7 @@ def start_clip_popup(port):
     atexit.register(cliprec.stop_all)
     threading.Thread(target=cliprec.sync, daemon=True).start()
     threading.Thread(target=storage.SERVER.start, daemon=True).start()  # (3.17.0) this PC as your storage server, when it's on
+    threading.Thread(target=storage.watch_alerts, args=(appwindow.toast,), daemon=True).start()  # (and alerts about your old PC)
 
 
 def start_snip(port):
