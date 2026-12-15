@@ -2,6 +2,9 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.18.5", items: [
+    "ARK servers: the Map setting now shows the map your server really uses (it always showed The Island before).",
+  ] },
   { version: "3.18.4", items: [
     "ARK servers: fixed friends getting \"Unable to query server info\". VaultHub now gives ARK a second free playit.gg address for Steam's server info and makes the port numbers match.",
     "ARK servers: new Join from this PC button, plus a line friends can paste into Windows+R to join.",
