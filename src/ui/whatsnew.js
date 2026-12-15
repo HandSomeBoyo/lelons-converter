@@ -2,6 +2,9 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.18.1", items: [
+    "ARK servers: fixed setup getting stuck in a loop with \"Missing configuration\" from Steam, and the progress bar no longer jumps backwards.",
+  ] },
   { version: "3.18.0", items: [
     "Game servers: make your own ARK: Survival Evolved server. Pick ARK under New server, choose a map, and VaultHub downloads the free server from Steam for you.",
     "Add ARK mods by searching right in VaultHub (most popular first), then turn them on or off and change their order. Friends get the mods when they join.",
