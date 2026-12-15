@@ -2425,7 +2425,7 @@ class Servers:
 MANAGER_ACTIONS = {"get", "start", "stop", "send", "settings", "player", "share-retry", "kick", "backup", "restore",
                    "backup-delete", "mods-search", "mod-add", "mod-configs", "config-read", "config-save", "mod-toggle",
                    "mod-remove", "mod-updates", "mod-update", "map", "players", "world", "world-new", "packs-search", "pack-set", "pack-remove",
-                   "icon-set", "icon-remove", "ark-mod-add", "ark-mod-move", "ark-mods-suggested", "ark-update"}
+                   "icon-set", "icon-remove", "ark-mod-add", "ark-mod-move", "ark-mods-suggested", "ark-update", "ark-mods-search"}
 
 
 def do_action(gs, action, sid, data):
@@ -2500,6 +2500,10 @@ def do_action(gs, action, sid, data):
         s.move_mod(str(data.get("project") or ""), int(data.get("step") or 1))
     elif action == "ark-update":
         s.update_game()
+    elif action == "ark-mods-search":
+        import arkserver
+        have = {m["id"] for m in s.conf.get("arkMods", [])}
+        return {"mods": [dict(m, added=m["id"] in have) for m in arkserver.search_workshop(data.get("query"), data.get("page"))]}
     elif action == "ark-mods-suggested":
         return {"mods": s.suggested()}
     else:

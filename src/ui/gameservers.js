@@ -279,7 +279,7 @@ async function gsMake(btn) {
 // ---------------------------------------------------------------- one server
 
 function gsOpenServer(id, tab) {
-  if (GS.id !== id) { GS.players = null; GS.world = null; GS.log = []; GS.since = 0; GS.srv = null; GS.mods = []; GS.updates = null; GS.modQuery = ""; GS.packs = null; GS.packQuery = ""; GS.arkSuggest = null; }
+  if (GS.id !== id) { GS.players = null; GS.world = null; GS.log = []; GS.since = 0; GS.srv = null; GS.mods = []; GS.updates = null; GS.modQuery = ""; GS.packs = null; GS.packQuery = ""; GS.arkFound = null; GS.arkQuery = ""; }
   GS.view = "server"; GS.id = id; GS.tab = tab || GS.tab || "console"; GS.stick = true; GS.remote = gsIsShared(id);
   gsLoadServer(true);
 }
@@ -337,7 +337,7 @@ function gsDrawServer() {
     ${s.state !== "setup" && s.state !== "offline" && !s.waiting ? `<div class="gs-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" class="${GS.tab === k ? "on" : ""}">${l}</button>`).join("")}</div>` : ""}
     ${body}`;
   if (GS.tab === "console") gsDrawLog();
-  if (["gsModSearch", "gsPackSearch", "gsSeed"].includes(keepSearch) && $(keepSearch)) { const i = $(keepSearch); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+  if (["gsModSearch", "gsPackSearch", "gsSeed", "gsArkSearch"].includes(keepSearch) && $(keepSearch)) { const i = $(keepSearch); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
   if (keepSearch === "gsCmd" && $("gsCmd")) $("gsCmd").focus();
 }
 
@@ -884,7 +884,7 @@ document.addEventListener("click", async (e) => {
   if ((b = t(".gs-tabs [data-tab]"))) {
     GS.tab = b.dataset.tab; GS.stick = true;
     gsDrawServer();
-    if (gsIsArk(GS.srv)) { if (GS.tab === "mods" && !GS.arkSuggest) gsArkSuggest(); return; }
+    if (gsIsArk(GS.srv)) { if (GS.tab === "mods" && !GS.arkFound) gsArkSuggest(); return; }
     if (GS.tab === "mods" && !GS.mods.length) gsSearchMods();
     if (GS.tab === "settings" && GS.packs === null && !GS.srv.pack) gsSearchPacks();
     if (GS.tab === "players") gsLoadPlayers();

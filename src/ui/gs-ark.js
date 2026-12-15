@@ -75,34 +75,45 @@ function gsArkMods(s) {
       <button type="button" class="gs-x" data-ark-down="${m.id}" title="Load later" ${i === n - 1 ? "disabled" : ""}>${gsIcon('<path d="M6 9l6 6 6-6"/>')}</button>
       <span class="gs-sw${m.off ? "" : " on"}" data-mod-toggle="${m.id}" role="switch" aria-checked="${!m.off}" tabindex="0"></span>
       <button type="button" class="gs-x" data-mod-remove="${m.id}" title="Remove">${GS_I.x}</button></div>`).join("");
-  const sug = (GS.arkSuggest || []).map((m) => `<div class="gs-mod">
+  const found = (GS.arkFound || []).map((m) => `<div class="gs-mod">
       ${m.icon ? `<img src="${gsEsc(m.icon)}" alt="" loading="lazy">` : `<i class="gs-mico">${GS_I.ark}</i>`}
-      <div class="t"><b>${gsEsc(m.title)}</b><small>${gsNum(m.subs)} players use it</small></div>
-      <button type="button" class="gs-btn" data-ark-add="${m.id}" ${GS.modBusy ? "disabled" : ""}>${GS.modBusy === m.id ? "Adding..." : "Add"}</button></div>`).join("");
+      <div class="t"><b>${gsEsc(m.title)}</b>${m.about ? `<small>${gsEsc(m.about)}</small>` : ""}<small>${gsNum(m.subs)} players use it</small></div>
+      ${list.some((x) => x.id === m.id) ? `<span class="gs-muted">Added</span>` : `<button type="button" class="gs-btn" data-ark-add="${m.id}" ${GS.modBusy ? "disabled" : ""}>${GS.modBusy === m.id ? "Adding..." : "Add"}</button>`}</div>`).join("");
   const restart = s.state === "running" && list.some((m) => m.next) ? `<div class="gs-note">Restart the server to use the mod changes.</div>` : "";
   return `${restart}<div class="gs-row">
-    <div class="gs-card gs-grow"><p class="gs-cardh">Add a mod <span class="gs-muted">from the Steam Workshop</span></p>
-      <div class="gs-addp"><input class="gs-input" id="gsArkLink" placeholder="Paste a Workshop link, like steamcommunity.com/sharedfiles/filedetails/?id=731604991" autocomplete="off"><button type="button" class="gs-btn go" data-ark-add-link ${GS.modBusy ? "disabled" : ""}>${GS.modBusy === "link" ? "Adding..." : "Add"}</button></div>
-      <small class="gs-muted gs-pad">Find mods on the <a href="https://steamcommunity.com/app/346110/workshop/" target="_blank" rel="noopener">ARK Workshop</a>, then copy the page's link (right-click the page > Copy Page URL in Steam). The server downloads them when it starts, and friends' games get them when they join.</small>
-      ${sug ? `<p class="gs-sub">Popular</p><div class="gs-mods">${sug}</div>` : ""}</div>
+    <div class="gs-card gs-grow"><p class="gs-cardh">Find mods <span class="gs-muted">from the Steam Workshop</span></p>
+      <div class="gs-searchbox">${GS_I.search}<input id="gsArkSearch" placeholder="Search mods, like Structures Plus or Dino Storage" value="${gsEsc(GS.arkQuery || "")}" autocomplete="off"></div>
+      <div class="gs-mods">${GS.arkFound === null || GS.arkFound === undefined ? `<small class="gs-muted">Loading popular mods...</small>`
+        : found || `<small class="gs-muted">${GS.arkError ? gsEsc(GS.arkError) : "No mods found. Try other words."}</small>`}</div>
+      <p class="gs-sub">Or paste a Workshop link</p>
+      <div class="gs-addp"><input class="gs-input" id="gsArkLink" placeholder="steamcommunity.com/sharedfiles/filedetails/?id=..." autocomplete="off"><button type="button" class="gs-btn" data-ark-add-link ${GS.modBusy ? "disabled" : ""}>${GS.modBusy === "link" ? "Adding..." : "Add"}</button></div>
+      <small class="gs-muted gs-pad">The server downloads mods when it starts, and friends' games get them when they join.</small></div>
     <div class="gs-side wide"><div class="gs-card"><p class="gs-cardh">On this server <span class="gs-muted">${n}</span></p>
       <div class="gs-mods">${have || `<small class="gs-muted">No mods yet. Paste a Workshop link to add one.</small>`}</div>
       ${n > 1 ? `<small class="gs-muted gs-pad">If two mods change the same thing, the one higher up wins.</small>` : ""}</div></div></div>`;
 }
 
 async function gsArkSuggest() {
-  const id = GS.id, res = await gsCall("ark-mods-suggested", { id });
-  if (GS.id !== id || !res.ok) return;
-  GS.arkSuggest = res.mods;
+  const id = GS.id, q = GS.arkQuery || "", res = await gsCall("ark-mods-search", { id, query: q });
+  if (GS.id !== id || (GS.arkQuery || "") !== q) return;
+  GS.arkFound = res.ok ? res.mods : [];
+  GS.arkError = res.ok ? "" : res.error;
   if (GS.tab === "mods") gsDrawServer();
 }
+let gsArkTimer = 0;
+document.addEventListener("input", (e) => {
+  if (e.target.id !== "gsArkSearch") return;
+  GS.arkQuery = e.target.value;
+  clearTimeout(gsArkTimer);
+  gsArkTimer = setTimeout(gsArkSuggest, 400);
+});
 
 async function gsArkAdd(text, busy) {
   GS.modBusy = busy; gsDrawServer();
   const res = await gsCall("ark-mod-add", { id: GS.id, text });
   GS.modBusy = "";
   if (!res.ok) gsToast(res.error);
-  else { gsToast(`Added ${res.title}.`); GS.arkSuggest = (GS.arkSuggest || []).filter((m) => m.id !== text); }
+  else gsToast(`Added ${res.title}.`);
   return gsLoadServer(true);
 }
 

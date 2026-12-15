@@ -99,8 +99,43 @@ def workshop_info(ids):
             continue
         out[str(it["publishedfileid"])] = {"title": it.get("title") or "Mod", "icon": it.get("preview_url") or "",
                                            "size": int(it.get("file_size") or 0), "updated": int(it.get("time_updated") or 0),
-                                           "subs": int(it.get("lifetime_subscriptions") or it.get("subscriptions") or 0)}
+                                           "subs": int(it.get("lifetime_subscriptions") or it.get("subscriptions") or 0),
+                                           "about": _about(it.get("description") or "")}
     return out
+
+
+WORKSHOP_BROWSE = "https://steamcommunity.com/workshop/browse/"
+
+
+def search_workshop(query, page=1):
+    """ARK mods on the Steam Workshop, best match first (or most popular with no words).
+    Steam's search needs a key VaultHub doesn't have, so this reads the Workshop's own page for the ids in
+    order, then gets each mod's title and picture from Steam's open details call."""
+    query = str(query or "").strip()[:80]
+    page = max(1, min(20, int(page or 1)))
+
+    def load():
+        args = {"appid": GAME_ID, "section": "readytouseitems", "p": str(page), "numperpage": "30"}
+        args.update({"searchtext": query, "browsesort": "textsearch", "actualsort": "textsearch"} if query
+                    else {"browsesort": "totaluniquesubscribers", "actualsort": "totaluniquesubscribers"})
+        url = WORKSHOP_BROWSE + "?" + urllib.parse.urlencode(args)
+        try:
+            with urllib.request.urlopen(g._req(url, accept="text/html"), timeout=20, context=g._ctx()) as r:
+                html = r.read(3_000_000).decode("utf-8", "replace")
+        except OSError as e:
+            raise g.Error("Couldn't reach the Steam Workshop. Check your connection and try again.") from e
+        ids = list(dict.fromkeys(re.findall(r"filedetails/\?id=(\d{4,20})", html)))[:30]
+        info = workshop_info(ids)
+        return [dict(info[i], id=i) for i in ids if i in info]
+    return g._cached(f"ark-ws:{query.lower()}:{page}", load, ttl=1800)
+
+
+def _about(text):
+    """The first plain words of a Workshop description (no [b]tags[/b], links or mod-id lines)."""
+    text = re.sub(r"\[[^\]]{0,40}\]", " ", text)
+    text = re.sub(r"https?://\S+|mod id:?\s*\d+", " ", text, flags=re.I)
+    text = re.sub(r"\s+", " ", text).strip(" -:|")
+    return text[:120].rsplit(" ", 1)[0] + "..." if len(text) > 120 else text
 
 
 def mod_id(text):
