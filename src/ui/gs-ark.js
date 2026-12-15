@@ -36,16 +36,13 @@ const gsArkWhat = (s) => `ARK · ${gsEsc(s.mapName || "")}${s.mods ? ` · ${s.mo
 const gsArkTabs = () => [["console", "Console"], ["mods", "Mods"], ["settings", "Settings"], ["backups", "Backups"]];
 
 function gsArkJoin(s) {
-  const steps = `<ol class="gs-steps">
-      <li>In Steam: <b>View > Game Servers > Favorites</b>, press <b>+</b> and paste the address.</li>
-      <li>In ARK: <b>Join ARK</b>, set the filter to <b>Favorites</b>, and join.</li></ol>`;
   return `<div class="gs-card"><p class="gs-cardh">Friends join with</p>
-      ${s.address ? `<div class="gs-join"><small>Anywhere</small>${gsAddr(s.address)}</div>`
-        : s.settings.share && (s.playit || {}).ready && !s.tunnelNote && !s.remote ? `<div class="gs-join"><small>Anywhere</small><span class="gs-muted">Ready. Stop and start the server to get the address (ARK picks its ports when it starts).</span></div>`
+      ${s.address ? `<div class="gs-join"><small>Anywhere</small>${gsAddr(s.joinIp ? "open " + s.joinIp : s.address)}</div>
+        <small class="gs-muted">In ARK, press <b>Tab</b>, paste this and press Enter.</small>`
+        : s.settings.share && (s.playit || {}).ready && !s.tunnelNote && !s.remote ? `<div class="gs-join"><small>Anywhere</small><span class="gs-muted">Stop and start the server to get the address.</span></div>`
         : gsAnywhere(s)}
-      ${s.lan ? `<div class="gs-join"><small>Same Wi-Fi only</small>${gsAddr(s.lan)}</div>` : ""}
-      ${steps}
-      ${s.joinIp ? `<small class="gs-muted">Or press Tab in ARK and type <b>open ${gsEsc(s.joinIp)}</b></small>` : ""}
+      ${s.lan ? `<div class="gs-join"><small>Same Wi-Fi only</small>${gsAddr(s.lan)}</div>
+        <small class="gs-muted">In Steam: View > Game Servers > Favorites, press + and paste it. Then in ARK: Join ARK, filter Favorites.</small>` : ""}
       ${s.settings.password ? `<small class="gs-muted">Password: <b>${gsEsc(s.settings.password)}</b></small>` : ""}</div>`;
 }
 

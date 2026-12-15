@@ -2,6 +2,9 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.18.3", items: [
+    "ARK servers: the free playit.gg address now works on free accounts (it uses UDP, which is all ARK needs). Friends join by pressing Tab in ARK and pasting the open command VaultHub shows.",
+  ] },
   { version: "3.18.2", items: [
     "ARK servers: fixed the server staying on \"Starting\" for ever. VaultHub now also checks if ARK answers, and reads its log properly.",
     "ARK servers: no more empty black window while the server runs.",

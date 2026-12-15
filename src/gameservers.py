@@ -2154,26 +2154,27 @@ class Playit:
             if addr and t.get("tunnel_type") != "minecraft-java":
                 addr += f":{(t.get('port') or {}).get('from', '')}"
             out.append({"id": t.get("id"), "address": addr, "type": t.get("tunnel_type"), "port": str(t.get("local_port") or ""),
-                        "disabled": t.get("disabled")})
+                        "disabled": t.get("disabled"), "ptype": t.get("proto")})
         out += [{"id": t.get("id"), "address": "", "type": None, "port": "", "disabled": None} for t in d.get("pending", [])]
         return d["agent_id"], out
 
     def _create(self, agent_id, name, port, kind="minecraft-java"):
         """kind: "minecraft-java" (the game), "tcp" (a plain one, for the resource pack's little web server) or
         (3.18.0) "ark": three TCP+UDP ports in a row with no local port, so the server uses the same numbers."""
-        if kind == "ark":
+        if kind == "ark":  # (3.18.3) one UDP port (free on playit.gg; TCP+UDP needs Premium) to the game port
             first = None
-            origin = {"type": "agent", "data": {"agent_id": agent_id, "config": {"fields": [{"name": "local_ip", "value": "127.0.0.1"}]}}}
-            for ports in ({"type": "custom-both", "details": 3}, {"type": "custom-both", "details": {"count": 3}},
-                          {"type": "port-type", "details": "both"}):
+            origin = {"type": "agent", "data": {"agent_id": agent_id, "config": {"fields": [
+                {"name": "local_ip", "value": "127.0.0.1"}, {"name": "local_port", "value": str(port)}]}}}
+            for ports in ({"type": "custom-udp", "details": 1}, {"type": "port-type", "details": "udp"}):
                 try:
-                    return self.call("/v1/tunnels/create", {"name": name, "ports": ports, "origin": origin, "enabled": True})["id"]
+                    return self.call("/v1/tunnels/create", {"name": name, "ports": ports, "origin": origin, "enabled": True,
+                                                            "alloc": None, "firewall_id": None})["id"]
                 except Error as e:
                     first = first or e
             try:
                 return self.call("/tunnels/create", {
-                    "name": name, "description": "ARK server (VaultHub)", "tunnel_type": None, "port_type": "both", "port_count": 3,
-                    "origin": {"type": "agent", "data": {"agent_id": agent_id, "local_ip": "127.0.0.1", "local_port": None}},
+                    "name": name, "tunnel_type": None, "port_type": "udp", "port_count": 1,
+                    "origin": {"type": "agent", "data": {"agent_id": agent_id, "local_ip": "127.0.0.1", "local_port": port}},
                     "enabled": True, "alloc": None, "firewall_id": None, "proxy_protocol": None,
                 })["id"]
             except Error as e:
@@ -2208,9 +2209,8 @@ class Playit:
         if not tid or tid not in {t["id"] for t in tunnels}:
             # One you made yourself on playit.gg (Minecraft Java, this server's port) counts too.
             mine = next((t for t in tunnels if t["type"] == kind and t["port"] == str(port)), None) if kind == "minecraft-java" else None
-            if kind == "ark":  # (3.18.2) one you made yourself on playit.gg: Custom, TCP+UDP (or UDP), 3 ports, no local port
-                mine = next((t for t in tunnels if not t["type"] and t.get("count", 0) >= 3 and t.get("ptype") in ("both", "udp")
-                             and not t["port"]), None)
+            if kind == "ark":  # one you made yourself on playit.gg: UDP, this server's game port
+                mine = next((t for t in tunnels if not t["type"] and t.get("ptype") in ("udp", "both") and t["port"] == str(port)), None)
             if mine:
                 tid = mine["id"]
             else:
@@ -2220,8 +2220,8 @@ class Playit:
                 except Error as e:
                     server.add_log(f"playit.gg: {e}", "warn")
                     if kind == "ark":
-                        raise Error("VaultHub couldn't make the address by itself. On playit.gg, open your agent and press Add Tunnel: "
-                                    "pick Custom, port type TCP+UDP, port count 3, leave the local port empty. Then press Stop and Start here.") from None
+                        raise Error(f"VaultHub couldn't make the address by itself. On playit.gg, open your agent and press Add Tunnel: "
+                                    "pick Other software, UDP (the free one), and type port {port}. Then press Stop and Start here.") from None
                     if kind == "tcp":
                         raise Error(f"VaultHub couldn't share the resource pack. On playit.gg, open your agent, press Add Tunnel, "
                                     f"pick TCP and local port {port}.") from None
