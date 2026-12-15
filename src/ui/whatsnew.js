@@ -2,6 +2,9 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.17.2", items: [
+    "Game servers: fixed \"a secure connection couldn't be made\" on PCs that are missing some web certificates, like a freshly set up old PC.",
+  ] },
   { version: "3.17.1", items: [
     "Game servers: downloads that drop (like Java the first time a server starts on a new PC) now carry on where they stopped instead of failing.",
   ] },

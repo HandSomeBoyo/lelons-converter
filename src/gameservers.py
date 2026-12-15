@@ -60,13 +60,32 @@ class Error(Exception):
 
 # ---------------------------------------------------------------- the internet
 
+_ssl_ctx = None
+
+
+def _ctx():
+    """(3.17.1) Windows' own certificates plus the ones VaultHub ships (certifi): a PC that never opened a browser
+    can be missing the certificate a download site uses, and then every secure connection fails."""
+    global _ssl_ctx
+    if _ssl_ctx is None:
+        import ssl
+        ctx = ssl.create_default_context()
+        try:
+            import certifi
+            ctx.load_verify_locations(certifi.where())
+        except (ImportError, OSError, ssl.SSLError):
+            pass
+        _ssl_ctx = ctx
+    return _ssl_ctx
+
+
 def _req(url, data=None, accept="application/json"):
     return urllib.request.Request(url, data=data, headers={"User-Agent": UA, "Accept": accept})
 
 
 def get_json(url, timeout=20):
     try:
-        with urllib.request.urlopen(_req(url), timeout=timeout) as r:
+        with urllib.request.urlopen(_req(url), timeout=timeout, context=_ctx()) as r:
             return json.loads(r.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         if e.code == 404:
@@ -90,7 +109,7 @@ def download(url, path, step=None, limit=2_000_000_000):
             if got:
                 req.add_header("Range", f"bytes={got}-")
             try:
-                with urllib.request.urlopen(req, timeout=60) as r:
+                with urllib.request.urlopen(req, timeout=60, context=_ctx()) as r:
                     if got and r.status != 206:  # (this server can't pick up halfway: start over)
                         got = 0
                     if not got:
@@ -149,7 +168,7 @@ def _why(e):
     if "getaddrinfo" in text or "name or service" in text or "11001" in text:
         return "no internet, or the address couldn't be found"
     if "ssl" in text or "certificate" in text:
-        return "a secure connection couldn't be made"
+        return "a secure connection couldn't be made: is this PC's clock right?"
     if "reset" in text or "10054" in text or "aborted" in text or "10053" in text:
         return "the connection was cut"
     if "refused" in text:
@@ -1982,7 +2001,7 @@ class Playit:
             head["Authorization"] = "Agent-Key " + key
         req = urllib.request.Request(PLAYIT_API + path, data=json.dumps(body).encode(), headers=head, method="POST")
         try:
-            with urllib.request.urlopen(req, timeout=20) as r:
+            with urllib.request.urlopen(req, timeout=20, context=_ctx()) as r:
                 out = json.loads(r.read().decode("utf-8", "replace"))
         except urllib.error.HTTPError as e:
             try:
