@@ -1,0 +1,899 @@
+// (3.17.0) Storage: your old PC as your own storage server (storage.py). Only the owner account sees it.
+// Setup (Tailscale on both PCs, "use this PC as your server"), then Files, Console and Backups.
+
+const stIc = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ST_ICONS = {
+  folder: stIc('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
+  chart: stIc('<path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/>'),
+  shield: stIc('<path d="M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6z"/><path d="m9 12 2 2 4-4"/>'),
+  up: stIc('<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>'),
+  down: stIc('<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>'),
+  pc: stIc('<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 7h6M9 10h6"/><circle cx="12" cy="16" r="1"/>'),
+  mon: stIc('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'),
+  video: stIc('<rect x="3" y="5" width="14" height="14" rx="2"/><path d="m17 10 4-2v8l-4-2"/>'),
+  photo: stIc('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>'),
+  music: stIc('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'),
+  zip: stIc('<path d="M6 3h8l4 4v14H6z"/><path d="M11 7h2M11 10h2M11 13h2"/>'),
+  file: stIc('<path d="M6 3h8l4 4v14H6z"/>'),
+  pen: stIc('<path d="M4 20h4L19 9l-4-4L4 16z"/>'),
+  trash: stIc('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),
+  plus: stIc('<path d="M12 5v14M5 12h14"/>'),
+  power: stIc('<path d="M12 3v8M7 6a7 7 0 1 0 10 0"/>'),
+  restart: stIc('<path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/>'),
+  check: stIc('<path d="m5 12 5 5L20 7"/>'),
+  x: stIc('<path d="M6 6l12 12M18 6 6 18"/>'),
+  back: stIc('<path d="m15 5-7 7 7 7"/>'),
+  next: stIc('<path d="m9 5 7 7-7 7"/>'),
+  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>',
+  link: stIc('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
+};
+const stEsc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+const st = {
+  open: false, tab: "files", status: null, info: null, list: null, path: "", filter: "all", busy: false, error: "",
+  timer: 0, xferTimer: 0, renaming: "", making: false, loading: false, csub: "overview", cpage: "power", pc: null, alerts: null,
+  here: false, htab: "home", gs: { list: null, id: "", log: [], since: 0, srv: null, busy: "" },
+};
+// (3.17.0) On the old PC itself (it is the server), Storage is its own home screen: see stHereMain.
+const stHerePost = (what, body) => stPost("here", { ...(body || {}), here: what });
+const stDoPc = (body) => st.here ? stHerePost("do", body) : stPost("do", body);
+
+function stIsOwner() { const u = typeof sfxUser === "function" && sfxUser(); return !!(u && u.isOwner); }
+
+function stSideButton() {
+  const b = $("storageSideBtn");
+  if (b) b.hidden = !stIsOwner();
+  if (!stIsOwner() && st.open && typeof showTab === "function") showTab("home");
+}
+
+function storageAccountChanged() { stSideButton(); if (st.open && stIsOwner()) stRefresh(true); }
+
+function storageTabChanged(tab) {
+  const was = st.open;
+  st.open = tab === "storage";
+  if (st.open && !was) stRefresh(true);
+  if (!st.open) { clearTimeout(st.timer); stViewClose(); }
+}
+
+async function stPost(action, body) {
+  try { return await api("/api/st-" + action, body || {}); } catch (e) { return { ok: false, error: "offline" }; }
+}
+
+// ---- numbers in plain words
+function stSize(n) {
+  n = Number(n) || 0;
+  if (n >= 1e12) return (n / 1e12).toFixed(n >= 1e13 ? 0 : 1) + " TB";
+  if (n >= 1e9) return (n / 1e9).toFixed(n >= 1e11 ? 0 : 1) + " GB";
+  if (n >= 1e6) return Math.round(n / 1e6) + " MB";
+  if (n >= 1e3) return Math.round(n / 1e3) + " KB";
+  return n + " bytes";
+}
+function stWhen(t) {
+  const d = new Date(t * 1000), now = new Date();
+  const days = Math.floor((new Date(now.toDateString()) - new Date(d.toDateString())) / 864e5);
+  const hm = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  if (days === 0) return "Today, " + hm;
+  if (days === 1) return "Yesterday";
+  if (days < 7) return days + " days ago";
+  return d.toLocaleDateString([], { day: "numeric", month: "short" });
+}
+function stUp(sec) {
+  const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600);
+  return d ? `up ${d} day${d === 1 ? "" : "s"}` : h ? `up ${h} h` : "just started";
+}
+
+// ---- loading
+async function stRefresh(fresh) {
+  clearTimeout(st.timer);
+  if (!st.open || !stIsOwner()) return;
+  const res = await stPost("status", { fresh: !!fresh });
+  if (res.ok) {
+    st.status = res;
+    st.error = "";
+    st.here = !!(res.server && res.server.on);
+    if (st.here) {
+      await stLoadInfo();
+      if (st.htab === "settings" && (!st.pc || fresh)) await stLoadPc();
+      if (st.htab !== "settings") await stGsLoad();
+    } else if (stTarget()) {
+      if (!st.list || fresh) await stLoadList(st.path);
+      if (st.tab === "console" || !st.info || fresh) await stLoadInfo();
+      if (st.tab === "console" && (!st.pc || fresh)) await stLoadPc();
+      if (st.tab === "gs") await stGsLoad();
+    }
+    stTransfersLoop(res.transfers);
+  } else st.error = res.error || "offline";
+  const typing = document.activeElement && $("storageTab").contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName);
+  if (!typing) stDraw();
+  else if (document.activeElement.id === "stGsCmd" && $("stGsLog")) {  // (typing a command: only the log moves)
+    const box = $("stGsLog"), html = stGsConsole().match(/<div class="sh-log" id="stGsLog">([\s\S]*?)<\/div>\s*<div class="sh-cmd">/);
+    if (html) { box.innerHTML = html[1]; box.scrollTop = box.scrollHeight; }
+  }
+  const quick = st.here || st.tab === "console" || st.tab === "gs";
+  const gsOpen = st.gs.id && (st.here ? st.htab === "gs" : st.tab === "gs");
+  st.timer = setTimeout(() => stRefresh(false), gsOpen ? 3000 : quick ? 10000 : 20000);
+}
+
+function stTarget() { return st.status && st.status.servers && st.status.servers[0]; }
+
+async function stLoadList(path) {
+  st.loading = true;
+  const res = await stPost("list", { p: path });
+  st.loading = false;
+  if (res.ok) { st.list = res; st.path = res.path; }
+  else if (res.error === "offline") st.status.servers = [];
+  else if (res.error) { callToast(res.error); if (path) return stLoadList(""); }
+}
+
+async function stLoadInfo() {
+  const res = st.here ? await stHerePost("info") : await stPost("info");
+  if (res.ok) st.info = res;
+}
+
+// ---- drawing
+function stDraw() {
+  const page = $("storageTab");
+  if (!page || !st.open) return;
+  const s = st.status;
+  if (!s) { page.innerHTML = `<div class="st-page"><h1 class="headline">Storage.<br><em>Your own server, from your old PC.</em></h1><div class="st-empty">Looking for your server…</div></div>`; return; }
+  const target = stTarget();
+  let body;
+  if (s.server && s.server.on) body = stHereMain();
+  else if (target) body = stMain(target);
+  else body = stSetup();
+  page.innerHTML = `<div class="st-page">${body}</div>${stTransfersHtml()}`;
+  stWire(page);
+}
+
+function stTabs() {
+  const tabs = [["files", "Files", ST_ICONS.folder], ["console", "Console", ST_ICONS.chart], ["gs", "Game servers", ST_X.cube], ["backups", "Backups", ST_ICONS.shield]];
+  return `<div class="st-seg" role="tablist">${tabs.map(([id, label, ic]) => `<button type="button" role="tab" data-st-tab="${id}" aria-selected="${st.tab === id}" class="${st.tab === id ? "on" : ""}">${ic}${label}</button>`).join("")}</div>`;
+}
+
+function stTower(small) {
+  return `<div class="st-tower${small ? " small" : ""}" aria-hidden="true"><div class="f"><div class="bay"><i class="a"></i></div><div class="bay"><i></i></div><div class="bay"><i></i></div><div class="grl"></div></div><div class="s"></div></div>`;
+}
+
+function stRing(space, kinds) {
+  const r = 34, c = 2 * Math.PI * r;
+  const total = (space && space.total) || 1;
+  const k = kinds || {};
+  const seg = [[k.video || 0, "var(--accent)"], [k.photo || 0, "#c38bff"], [Math.max(0, (space ? space.used : 0) - (k.video || 0) - (k.photo || 0)), "#7aa7ff"]];
+  let at = 0;
+  const arcs = seg.filter(([v]) => v > 0).map(([v, col]) => {
+    const part = Math.min(1, v / total);
+    const el = `<circle cx="42" cy="42" r="${r}" stroke="${col}" stroke-width="9" stroke-dasharray="${Math.max(0, part * c - 2)} ${c}" stroke-dashoffset="${-at * c}"/>`;
+    at += part;
+    return el;
+  }).join("");
+  return `<svg class="st-ring" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="${r}" stroke="var(--panel2)" stroke-width="9"/>${arcs}</svg>`;
+}
+
+function stHero(target) {
+  const i = st.info || {};
+  const sp = i.space;
+  const k = i.kinds || {};
+  const direct = target.direct !== false;
+  const going = (st.status.transfers || []).filter((j) => j.state === "going");
+  const speed = going.length ? going.reduce((a, j) => a + j.speed, 0) : 0;
+  return `<div class="st-hero">
+    <div class="st-hero-pc">${stTower()}<div><div class="st-mute">Your server</div><div class="st-big">${stEsc(i.name || target.name)}</div>
+      <div class="st-row"><span class="st-pill ok"><span class="st-dot"></span>Online</span>${i.uptime ? `<span class="st-mute">${stUp(i.uptime)}</span>` : ""}</div></div></div>
+    <div class="st-hero-space">${stRing(sp, k)}<div>${sp ? `<div class="st-big">${stSize(sp.free)} <span class="st-unit">free</span></div><div class="st-mute">${stSize(sp.used)} used of ${stSize(sp.total)}</div>` : `<div class="st-big">…</div>`}
+      <div class="st-keys"><span><i style="background:var(--accent)"></i>Videos</span><span><i style="background:#c38bff"></i>Photos</span><span><i style="background:#7aa7ff"></i>Other</span></div></div></div>
+    <div class="st-vl"></div>
+    <div class="st-hero-link"><div class="st-row"><span class="st-node">${ST_ICONS.mon}</span><div class="st-flow${going.length ? " busy" : ""}"><b></b><b></b><b></b></div><span class="st-node acc">${ST_ICONS.pc}</span></div>
+      <div class="st-row sb"><span class="st-mute">${direct ? "Direct connection" : "Through Tailscale's relay"}</span><b>${speed ? stSize(speed) + "/s" : "Ready"}</b></div></div>
+  </div>`;
+}
+
+function stMain(target) {
+  const head = `<div class="st-head"><h1 class="headline">Storage.<br><em>Your own server, from your old PC.</em></h1>${stTabs()}</div>`;
+  const view = st.tab === "console" ? stConsole() : st.tab === "gs" ? stGsTab() : st.tab === "backups" ? stBackups() : stFiles();
+  return head + (st.tab === "gs" || (st.tab === "console" && st.csub === "settings") ? "" : stHero(target)) + view;
+}
+
+// ---- Files
+const ST_FILTERS = [["all", "All"], ["video", "Videos"], ["photo", "Photos"], ["music", "Music"], ["other", "Other"]];
+
+function stFiles() {
+  const l = st.list;
+  const crumbs = ["Storage", ...(st.path ? st.path.split("/") : [])];
+  const crumbHtml = crumbs.map((c, n) => n === crumbs.length - 1 ? `<b>${stEsc(c)}</b>` : `<button type="button" class="st-crumb" data-st-go="${stEsc(crumbs.slice(1, n + 1).join("/"))}">${stEsc(c)}</button><span class="st-mute">/</span>`).join("");
+  const items = (l ? l.items : []).filter((it) => it.dir || st.filter === "all" || (st.filter === "other" ? !["video", "photo", "music"].includes(it.kind) : it.kind === st.filter));
+  const tiles = items.map(stTile).join("");
+  const making = st.making ? `<div class="st-tile st-new"><div class="st-thumb folder">${ST_ICONS.folder}</div><div class="st-meta"><input class="st-name-in" id="stNewName" value="New folder" maxlength="120" aria-label="Folder name"><div class="st-row"><button type="button" class="st-mini y" data-st-act="mkdir-ok">Make</button><button type="button" class="st-mini" data-st-act="mkdir-no">Cancel</button></div></div></div>` : "";
+  const empty = !items.length && !st.making ? `<div class="st-empty">${l ? (st.filter === "all" ? "Nothing here yet. Drop files on this page, or press Upload." : "Nothing of that kind in this folder.") : "Loading…"}</div>` : "";
+  return `<div class="st-bar"><div class="st-crumbs">${st.path ? `<button type="button" class="st-crumb back" data-st-go="${stEsc(st.path.split("/").slice(0, -1).join("/"))}" title="Back">${ST_ICONS.back}</button>` : ""}${crumbHtml}</div>
+      <div class="st-row"><button type="button" class="st-btn" data-st-act="mkdir">${ST_ICONS.folder}New folder</button><button type="button" class="st-btn y" data-st-act="upload">${ST_ICONS.up}Upload</button></div></div>
+    <div class="st-pills" role="group" aria-label="Show">${ST_FILTERS.map(([id, label]) => `<button type="button" class="st-chip${st.filter === id ? " on" : ""}" data-st-filter="${id}">${label}</button>`).join("")}</div>
+    <div class="st-grid">${making}${tiles}</div>${empty}
+    <div class="st-drop" id="stDrop" hidden><div>${ST_ICONS.up}<b>Drop to put it on your server</b><span class="st-mute">into ${stEsc(st.path || "Storage")}</span></div></div>`;
+}
+
+function stTile(it) {
+  const rel = (st.path ? st.path + "/" : "") + it.name;
+  const renaming = st.renaming === rel;
+  const name = renaming ? `<input class="st-name-in" id="stRenameIn" value="${stEsc(it.name)}" maxlength="120" aria-label="New name">` : `<div class="st-name" title="${stEsc(it.name)}">${stEsc(it.name)}</div>`;
+  const sub = it.dir ? `${it.count || 0} item${it.count === 1 ? "" : "s"}` : `${stSize(it.size)} · ${stWhen(it.mtime)}`;
+  const actions = renaming ? `<div class="st-row"><button type="button" class="st-mini y" data-st-act="rename-ok" data-p="${stEsc(rel)}">Save</button><button type="button" class="st-mini" data-st-act="rename-no">Cancel</button></div>`
+    : `<div class="st-acts">${it.dir ? "" : `<button type="button" class="st-ico" data-st-act="download" data-p="${stEsc(rel)}" data-size="${it.size}" title="Download">${ST_ICONS.down}</button>`}<button type="button" class="st-ico" data-st-act="rename" data-p="${stEsc(rel)}" title="Rename">${ST_ICONS.pen}</button><button type="button" class="st-ico danger" data-st-act="delete" data-p="${stEsc(rel)}" title="Delete">${ST_ICONS.trash}</button></div>`;
+  const pic = stHasThumb(it) ? `<img class="st-img" src="/st-thumb?p=${encodeURIComponent(rel)}&v=${it.mtime}-${it.size}" alt="" loading="lazy" decoding="async">` : "";
+  const play = it.kind === "video" ? `<span class="st-play">${ST_ICONS.play}</span>` : "";
+  const thumb = it.dir ? `<div class="st-thumb folder"><span class="st-back-card"></span>${ST_ICONS.folder}</div>` : `<div class="st-thumb ${it.kind}">${ST_ICONS[it.kind] || ST_ICONS.file}${pic}${play}<span class="st-ext">${stEsc((it.name.split(".").pop() || "").slice(0, 5))}</span></div>`;
+  return `<div class="st-tile${it.dir ? " dir" : ""}" ${it.dir && !renaming ? `data-st-go="${stEsc(rel)}"` : !renaming ? `data-st-file="${stEsc(rel)}" data-size="${it.size}"` : ""}>${thumb}<div class="st-meta">${name}${renaming ? "" : `<div class="st-mute small">${sub}</div>`}${actions}</div></div>`;
+}
+
+// ---- (3.17.0) previews: real pictures in the grid, and a viewer that plays straight from the old PC
+const ST_NO_THUMB = ["heic", "heif", "raw", "dng"];
+function stExt(name) { return (name.split(".").pop() || "").toLowerCase(); }
+function stHasThumb(it) { return (it.kind === "video" || it.kind === "photo") && !ST_NO_THUMB.includes(stExt(it.name)); }
+function stItemOf(rel) { return ((st.list && st.list.items) || []).find((it) => (st.path ? st.path + "/" : "") + it.name === rel); }
+function stCanView(rel) {
+  const it = stItemOf(rel);
+  return !!it && !it.dir && (it.kind === "video" || it.kind === "music" || (it.kind === "photo" && !ST_NO_THUMB.includes(stExt(it.name)) && stExt(it.name) !== "tif" && stExt(it.name) !== "tiff"));
+}
+function stViewList() {
+  return ((st.list && st.list.items) || []).filter((it) => !it.dir && (st.filter === "all" || it.kind === st.filter))
+    .map((it) => (st.path ? st.path + "/" : "") + it.name).filter(stCanView);
+}
+
+function stView(rel) {
+  const it = stItemOf(rel);
+  if (!it) return;
+  let box = $("stViewer");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "stViewer";
+    box.className = "st-viewer";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    document.body.appendChild(box);
+    box.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-sv]");
+      if (b) return stViewAct(b.dataset.sv);
+      if (e.target === box || e.target.classList.contains("st-v-stage")) stViewClose();
+    });
+    document.addEventListener("keydown", stViewKey, true);
+  }
+  const list = stViewList(), n = list.indexOf(rel);
+  const src = `/st-file?p=${encodeURIComponent(rel)}`;
+  const media = it.kind === "video" ? `<video class="st-v-media" src="${src}" controls autoplay playsinline></video>`
+    : it.kind === "music" ? `<div class="st-v-music"><div class="st-thumb music">${ST_ICONS.music}</div><b>${stEsc(it.name)}</b><audio src="${src}" controls autoplay></audio></div>`
+    : `<img class="st-v-media" src="${src}" alt="${stEsc(it.name)}">`;
+  box.dataset.rel = rel;
+  box.innerHTML = `<div class="st-v-top"><div class="st-v-title"><b title="${stEsc(it.name)}">${stEsc(it.name)}</b><span class="st-mute small">${stSize(it.size)} · ${stWhen(it.mtime)}${list.length > 1 ? ` · ${n + 1} of ${list.length}` : ""}</span></div>
+      <div class="st-row"><button type="button" class="st-btn" data-sv="download">${ST_ICONS.down}Download</button><button type="button" class="st-ico big" data-sv="close" title="Close (Esc)">${ST_ICONS.x}</button></div></div>
+    <div class="st-v-stage"><div class="st-v-wait">Loading from your server…</div>${media}
+      <div class="st-v-fail" hidden><b>This one can't play here.</b><span class="st-mute">Its format isn't one the app can play. Download it to watch it on this PC.</span><button type="button" class="st-btn y" data-sv="download">${ST_ICONS.down}Download</button></div></div>
+    ${list.length > 1 ? `<button type="button" class="st-v-nav prev" data-sv="prev" title="Previous (←)">${ST_ICONS.back}</button><button type="button" class="st-v-nav next" data-sv="next" title="Next (→)">${ST_ICONS.next}</button>` : ""}`;
+  box.hidden = false;
+  const m = box.querySelector("video, audio, img");
+  const ready = () => box.classList.add("ready");
+  box.classList.remove("ready");
+  m.addEventListener(m.tagName === "IMG" ? "load" : "loadeddata", ready);
+  if (m.tagName === "AUDIO") ready();
+  m.addEventListener("error", () => { ready(); box.querySelector(".st-v-fail").hidden = false; if (m.tagName !== "AUDIO") m.hidden = true; });
+  box.querySelector("[data-sv=close]").focus({ preventScroll: true });
+}
+
+function stViewAct(what) {
+  const box = $("stViewer");
+  if (!box || box.hidden) return;
+  const rel = box.dataset.rel;
+  if (what === "close") return stViewClose();
+  if (what === "download") { const it = stItemOf(rel); return stAct("download", { dataset: { p: rel, size: it ? it.size : 0 } }); }
+  const list = stViewList(), n = list.indexOf(rel);
+  if (list.length > 1) stView(list[(n + (what === "next" ? 1 : -1) + list.length) % list.length]);
+}
+
+function stViewKey(e) {
+  const box = $("stViewer");
+  if (!box || box.hidden) return;
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); stViewClose(); }
+  else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && !(e.target.closest && e.target.closest("video, audio"))) { e.preventDefault(); stViewAct(e.key === "ArrowRight" ? "next" : "prev"); }
+}
+
+function stViewClose() {
+  const box = $("stViewer");
+  if (!box) return;
+  box.querySelectorAll("video, audio").forEach((m) => { m.pause(); m.removeAttribute("src"); m.load(); });
+  box.innerHTML = "";
+  box.hidden = true;
+}
+
+// ---- Console
+function stSpark(series, color, max) {
+  const d = (series || []).map((p) => p[1]);
+  if (d.length < 2) return `<div class="st-spark-empty">The graph fills in over the next minutes.</div>`;
+  const w = 300, h = 60, mx = max || Math.max(1, ...d) * 1.15;
+  const pts = d.map((v, n) => [n * w / (d.length - 1), h - Math.min(v, mx) / mx * h]);
+  const line = "M" + pts.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L");
+  return `<svg class="st-spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="${line} L${w} ${h} L0 ${h}Z" fill="${color}" opacity=".12"/><path d="${line}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+// (3.17.0) The Console: Overview (the old PC right now, the last 24 hours, drives, what happened) and Settings
+// (the old PC's own settings, changed from here, in a list on the left).
+const ST_X = {
+  moon: stIc('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
+  upd: stIc('<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>'),
+  rocket: stIc('<path d="M5 15c-1.5 1.5-2 5-2 5s3.5-.5 5-2M9 11l4 4M14 4c3 0 6 3 6 6-2 4-6 7-8 8l-6-6c1-2 4-6 8-8z"/>'),
+  bell: stIc('<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/>'),
+  disk: stIc('<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/>'),
+  gauge: stIc('<path d="M12 14l4-4M4 18a9 9 0 1 1 16 0"/>'),
+  cube: stIc('<path d="M12 3 4 7.5v9L12 21l8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>'),
+  lock: stIc('<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>'),
+};
+const ST_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+function stConsole() {
+  const tabs = `<div class="st-csub" role="tablist">${[["overview", "Console"], ["settings", "Settings"]].map(([id, l]) => `<button type="button" role="tab" data-st-csub="${id}" aria-selected="${st.csub === id}" class="${st.csub === id ? "on" : ""}">${l}</button>`).join("")}</div>`;
+  return tabs + (st.csub === "settings" ? stSettings() : stConsoleView());
+}
+
+function stConsoleView() {
+  const i = st.info;
+  if (!i) return `<div class="st-empty">Loading…</div>`;
+  const last = (s) => s && s.length ? s[s.length - 1][1] : null;
+  const cpu = last(i.cpu), net = last(i.net), temp = last(i.temp);
+  const mem = i.mem ? `${stSize(i.mem.used)} of ${stSize(i.mem.total)} memory in use` : "";
+  const tiles = [
+    ["Processor", cpu == null ? "…" : Math.round(cpu) + "%", mem, stSpark(i.cpu, "#ffcf3f", 100)],
+    ["Transfers", net == null ? "…" : net >= 0.05 ? net.toFixed(net < 10 ? 1 : 0) + " MB/s" : "Quiet", "files going to and from the server", stSpark(i.net, "#7aa7ff")],
+    ["Temperature", temp == null ? "Not shared" : Math.round(temp) + "°C", temp == null ? (i.tempKnown === false ? "This PC's Windows doesn't share it" : "Checking…") : temp > 80 ? "Hot. Check the fans and dust." : temp > 65 ? "Warm" : "Cool", stSpark(i.temp, "#5fd07a")],
+  ].map(([label, value, sub, graph]) => `<div class="st-card st-gc"><div class="st-row sb"><span class="st-mute">${label}</span><span class="st-mute small">last hour</span></div><div class="st-big">${value}</div><div class="st-mute small">${stEsc(sub)}</div>${graph}</div>`).join("");
+  const unhealthy = (i.disks || []).filter((d) => d.health && d.health !== "Healthy");
+  const healthLine = !(i.disks || []).length ? "" : unhealthy.length ? `<span class="st-pill bad">${stEsc(unhealthy[0].name)}: ${stEsc(unhealthy[0].health)}</span>` : `<span class="st-chip-line"><span class="st-dot"></span>All drives healthy</span>`;
+  const drives = (i.drives || []).map((d) => {
+    const pct = d.total ? Math.round(d.used / d.total * 100) : 0;
+    return `<div class="st-drive${d.storage ? " main" : ""}"><div class="st-row sb"><div class="st-slots"><i></i><i></i><i></i><i></i></div><span class="st-led${d.storage && (st.status.transfers || []).some((j) => j.state === "going") ? " busy" : ""}"></span></div>
+      <b>${stEsc(d.label || "Local disk")} (${stEsc(d.drive)})</b><div class="st-mute small">${d.storage ? "Your storage is here" : stSize(d.total)}</div>
+      <div class="st-bar-line"><i style="width:${Math.max(pct, 1.5)}%"></i></div><div class="st-row sb small"><span class="st-mute">${pct}% used</span><span>${stSize(d.total - d.used)} free</span></div></div>`;
+  }).join("");
+  const days = (i.days || []).map((d) => {
+    const share = d.minutes / 1440;
+    return `<i class="${share >= 0.98 ? "full" : share > 0 ? "part" : ""}" title="${stEsc(d.day)}: ${share >= 0.98 ? "on all day" : share > 0 ? "on for " + Math.round(d.minutes / 60) + " h" : "off"}"></i>`;
+  }).join("");
+  return `<div class="st-gauges">${tiles}</div>
+    <div class="st-two"><div class="st-card"><div class="st-row sb st-card-head"><b>Drives</b>${healthLine}</div><div class="st-drives">${drives || `<div class="st-mute">No drives found.</div>`}</div></div>
+    <div class="st-card"><div class="st-row sb st-card-head"><b>Power</b><span class="st-mute small">${stUp(i.uptime || 0)}</span></div>
+      <div class="st-days">${days}</div><div class="st-mute small st-days-note">The last 30 days. Green is on all day.</div>
+      <div class="st-power"><button type="button" class="st-btn" data-st-act="restart">${ST_ICONS.restart}Restart</button><button type="button" class="st-btn red" data-st-act="shutdown">${ST_ICONS.power}Shut down</button></div>
+      <div class="st-mute small">Shutting down means you'll need to press its power button to get it back.</div></div></div>`;
+}
+
+const ST_SET_PAGES = [["power", "moon", "Power and sleep"], ["restarts", "upd", "Restarts"], ["startup", "rocket", "When it turns on"], ["storage", "disk", "Storage"], ["alerts", "bell", "Alerts"], ["pc", "lock", "This PC"]];
+
+function stSettings() {
+  const pagesList = st.here ? ST_SET_PAGES.filter((p) => p[0] !== "alerts") : ST_SET_PAGES;
+  if (st.here && st.cpage === "alerts") st.cpage = "power";
+  const nav = `<div class="st-snav">${pagesList.map(([id, ic, l]) => `<button type="button" data-st-cpage="${id}" class="${st.cpage === id ? "on" : ""}">${ST_X[ic]}${l}</button>`).join("")}</div>`;
+  const pc = st.pc;
+  if (!pc) return `<div class="st-sgrid">${nav}<div class="st-empty">Loading the old PC's settings…</div></div>`;
+  const seg = (key, opts) => `<span class="st-sseg">${opts.map(([v, l]) => `<button type="button" data-pc-set="${key}" data-v='${JSON.stringify(v)}' class="${pc[key] === v ? "on" : ""}">${l}</button>`).join("")}</span>`;
+  const sw = (key, on, attr = "data-pc-sw") => `<button type="button" role="switch" aria-checked="${!!on}" class="st-sw${on ? " on" : ""}" ${attr}="${key}"><i></i></button>`;
+  const row = (t, sub, ctl) => `<div class="st-srow"><div class="t"><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}</div>${ctl}</div>`;
+  const a = st.alerts || {};
+  const pages = {
+    power: row("Sleep", "When nobody's using it. Never is best for a server.", seg("sleep", [["never", "Never"], [60, "1 h"], [180, "3 h"]]))
+      + row("Turn the screen off", "Saves power, the PC keeps running", seg("screen", [[5, "5 min"], [15, "15 min"], [0, "Never"]]))
+      + row("Power plan", "", seg("plan", [["saver", "Saver"], ["balanced", "Balanced"], ["fast", "Fast"]])),
+    restarts: row("Restart once a week", "Keeps Windows fresh. It waits a minute first.", sw("restartWeekly", pc.restartWeekly))
+      + (pc.restartWeekly ? row("When", "", `<span class="st-row"><select class="st-sel" data-pc-input="restartDay">${ST_DAYS.map((d, n) => `<option value="${n}"${pc.restartDay === n ? " selected" : ""}>${d}</option>`).join("")}</select><input class="st-sel" type="time" value="${stEsc(pc.restartAt)}" data-pc-input="restartAt"></span>`) : "")
+      + row("Restart now", "Takes a couple of minutes", `<button type="button" class="st-btn sm" data-st-act="restart">${ST_ICONS.restart}Restart</button>`),
+    startup: row("Start VaultHub with Windows", "So Storage is back by itself after a restart or a power cut", sw("startup", pc.startup))
+      + row("Start game servers too", "Every server on the old PC starts when VaultHub does", sw("gsAutostart", pc.gsAutostart))
+      + row("Turn back on after a power cut", "That's a setting in the PC's BIOS, often called “Restore on AC power loss”. Set it to On once.", ""),
+    storage: row("Storage folder", stEsc((st.info && st.info.root) || ""), "")
+      + row("Deleted files", `Kept for 30 days in case you need them back. ${stSize(pc.binBytes || 0)} now.`, `<button type="button" class="st-btn sm" data-st-act="empty-bin" ${pc.binBytes ? "" : "disabled"}>Empty</button>`),
+    alerts: `<small class="st-mute st-snote">Shown on this PC, as Windows notifications.</small>`
+      + row("It gets hot", "Over 80°C", sw("hot", a.hot, "data-alert"))
+      + row("A drive has trouble", "", sw("drive", a.drive, "data-alert"))
+      + row("It goes offline", "For more than 10 minutes", sw("offline", a.offline, "data-alert"))
+      + row("It's almost full", "Under 20 GB left", sw("full", a.full, "data-alert")),
+    pc: row("Name", "What VaultHub calls it", `<span class="st-row"><input class="st-sel" id="stPcName" maxlength="40" value="${stEsc(pc.name)}"><button type="button" class="st-btn sm" data-st-act="pc-name">Save</button></span>`)
+      + row("Lock the screen", "Anyone sitting at the old PC needs your password", `<button type="button" class="st-btn sm" data-st-act="lock">${ST_X.lock}Lock now</button>`)
+      + row("Its VaultHub", `Version ${stEsc(pc.version)}`, "")
+      + row("Shut down", "You'll need to press its power button, or use Wake it up", `<button type="button" class="st-btn sm red" data-st-act="shutdown">${ST_ICONS.power}Shut down</button>`),
+  };
+  const title = (ST_SET_PAGES.find((p) => p[0] === st.cpage) || ST_SET_PAGES[0])[2];
+  const wake = st.cpage === "power" && !st.here ? `<div class="st-card st-wake"><div class="t"><b>Asleep or off?</b><small class="st-mute">This PC can wake it over your home network. Works when both are at home, and its BIOS allows Wake-on-LAN.</small></div><button type="button" class="st-btn y" data-st-act="wake">${ST_ICONS.power}Wake it up</button></div>` : "";
+  return `<div class="st-sgrid">${nav}<div><div class="st-shead"><h2>${title}</h2><span class="st-mute">${st.here ? "Changes are saved right away." : "Changes go to the old PC right away."}</span></div><div class="st-card st-slist">${pages[st.cpage] || pages.power}</div>${wake}</div></div>`;
+}
+
+async function stLoadPc() {
+  const res = st.here ? await stHerePost("pc") : await stPost("pc");
+  if (res.ok) { st.pc = res.pc; st.alerts = res.alerts; }
+  else callToast(stErr(res.error));
+}
+
+async function stPcSet(changes) {
+  Object.assign(st.pc, changes);
+  stDraw();
+  const res = await stDoPc({ what: "pc-set", pc: changes });
+  if (!res.ok) { callToast(stErr(res.error)); return stLoadPc().then(stDraw); }
+  st.pc = res.pc;
+  stDraw();
+}
+
+// ---- (3.17.0) The old PC itself: Storage is its own home screen (Home, Game servers, Settings)
+const ST_H = {
+  home: stIc('<path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/>'),
+  gear: stIc('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>'),
+  phone: stIc('<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>'),
+  play: stIc('<path d="M7 5v14l11-7z"/>'),
+  stop: stIc('<rect x="6" y="6" width="12" height="12" rx="2"/>'),
+  term: stIc('<path d="m5 8 4 4-4 4M12 17h7"/>'),
+};
+const ST_HTABS = [["home", "Home", ST_H.home], ["gs", "Game servers", ST_X.cube], ["settings", "Settings", ST_H.gear]];
+
+function stHereTabs() {
+  return `<div class="sh-tabs" role="tablist">${ST_HTABS.map(([id, l, ic]) => `<button type="button" role="tab" data-st-htab="${id}" aria-selected="${st.htab === id}" class="${st.htab === id ? "on" : ""}">${ic}${l}</button>`).join("")}</div>`;
+}
+
+function stHereMain() {
+  const head = `<div class="st-head"><h1 class="headline">Storage.<br><em>This PC is your server.</em></h1>${stHereTabs()}</div>`;
+  if (st.htab === "settings") return head + stSettings();
+  if (st.htab === "gs") return head + stGsTab();
+  return head + stHereHome();
+}
+
+function stAgo(t) {
+  const s = Date.now() / 1000 - t;
+  if (s < 90) return "Now";
+  if (s < 3600) return Math.round(s / 60) + " min ago";
+  if (s < 86400) return Math.round(s / 3600) + " h ago";
+  return stWhen(t);
+}
+
+function stHereHome() {
+  const i = st.info, srv = st.status.server || {};
+  if (!i) return `<div class="st-empty">Loading…</div>`;
+  const last = (s) => s && s.length ? s[s.length - 1][1] : null;
+  const cpu = last(i.cpu), net = last(i.net), temp = last(i.temp);
+  const running = srv.running;
+  const who = (i.clients || []).map((c) => {
+    const ic = /ios|iphone|android/i.test(c.os) ? ST_H.phone : ST_ICONS.mon;
+    const ago = stAgo(c.at);
+    return `<div class="sh-dev"><span class="ic">${ic}</span><div><b>${stEsc(c.name)}</b><small>${stEsc(c.what)}</small></div><span class="live${ago === "Now" ? "" : " off"}">${ago}</span></div>`;
+  }).join("") || `<div class="st-mute small">Nobody yet. Open Storage on your main PC and it shows up here.</div>`;
+  const status = running ? `${stEsc(i.name || srv.name || "This PC")} is online` : "Not running yet";
+  const lead = running ? "Your main PC can reach it from anywhere, through Tailscale. Keep VaultHub open here, it can sit in the tray."
+    : srv.error === "tailscale" ? "Waiting for Tailscale. Install it and sign in on this PC." : srv.error === "port" ? "Something else on this PC is using VaultHub's storage port. Restart the PC." : "Starting…";
+  const stat = (label, value, sub, graph) => `<div class="sh-stat"><div class="row"><span>${label}</span><span>last hour</span></div><b>${value}</b><small>${stEsc(sub)}</small>${graph}</div>`;
+  const memPct = i.mem ? i.mem.used / i.mem.total * 100 : 0;
+  const gsList = (st.gs.list || []).slice(0, 3).map((s) => stGsCard(s)).join("")
+    || `<div class="st-mute small">No game servers here yet. Make one in Servers/Mods, or move one here from your main PC.</div>`;
+  const sp = i.space, k = i.kinds || {};
+  const unhealthy = (i.disks || []).filter((d) => d.health && d.health !== "Healthy");
+  const health = !(i.disks || []).length ? "" : unhealthy.length ? `<span class="st-pill bad">${stEsc(unhealthy[0].name)}: ${stEsc(unhealthy[0].health)}</span>` : `<span class="st-chip-line"><span class="st-dot"></span>Drives healthy</span>`;
+  const key = (col, l, v) => `<span><i style="background:${col}"></i>${l}<em>${stSize(v)}</em></span>`;
+  const other = sp ? Math.max(0, sp.used - (k.video || 0) - (k.photo || 0)) : 0;
+  return `<div class="sh-hero">${stTower()}
+      <div><div class="st-mute">Serving your files and games</div><h2>${status}</h2><div class="lead">${lead}</div>
+        <div class="sh-chips"><span class="sh-chip${running ? "" : " y"}"><i></i>${running ? stUp(i.uptime || 0).replace(/^up /, "Up for ").replace(/^just/, "Just") : "Not running"}</span><span class="sh-chip y"><i></i>${i.awake === false ? "Sleeps when idle" : "Never sleeps"}</span><span class="sh-chip">${ST_ICONS.folder}${stEsc(i.root || srv.root || "")}</span></div>
+        <div class="st-row"><button type="button" class="st-btn" data-st-act="open-folder">${ST_ICONS.folder}Open the folder</button><button type="button" class="st-btn" data-st-htab="settings">${ST_H.gear}Settings</button></div></div>
+      <div class="sh-who"><b class="h">Using it</b>${who}</div></div>
+    <div class="sh-stats">
+      ${stat("Processor", cpu == null ? "…" : Math.round(cpu) + "%", "", stSpark(i.cpu, "#ffcf3f", 100))}
+      ${stat("Memory", i.mem ? stSize(i.mem.used) : "…", i.mem ? "of " + stSize(i.mem.total) : "", `<div class="sh-bar"><i style="width:${memPct.toFixed(1)}%"></i></div>`)}
+      ${stat("Temperature", temp == null ? "Not shared" : Math.round(temp) + "°C", temp == null ? (i.tempKnown === false ? "This PC's Windows doesn't share it" : "Checking…") : temp > 80 ? "Hot. Check the fans and dust." : temp > 65 ? "Warm" : "Cool", stSpark(i.temp, "#5fd07a"))}
+      ${stat("Transfers", net == null ? "…" : net >= 0.05 ? net.toFixed(net < 10 ? 1 : 0) + " MB/s" : "Quiet", "files going to and from here", stSpark(i.net, "#7aa7ff"))}</div>
+    <div class="sh-two"><div class="sh-card"><div class="sh-head"><b>Game servers here</b>${(st.gs.list || []).length ? `<button type="button" class="st-link" data-st-htab="gs">See all</button>` : ""}</div>${gsList}</div>
+      <div class="sh-card"><div class="sh-head"><b>Storage</b>${health}</div>
+        <div class="sh-ring">${stRing(sp, k)}<div>${sp ? `<b>${stSize(sp.free)}</b> <span class="st-mute">free of ${stSize(sp.total)}</span>` : "<b>…</b>"}
+          <div class="sh-keys">${key("var(--accent)", "Videos", k.video || 0)}${key("#c38bff", "Photos", k.photo || 0)}${key("#7aa7ff", "Other", other)}</div></div></div></div></div>
+    <div class="sh-foot"><span>Want to stop sharing from this PC? Your files stay where they are.</span><button type="button" class="st-btn" data-st-act="server-off">Stop the server</button></div>`;
+}
+
+// ---- Game servers (on the old PC): both PCs. The main PC goes through /api/gs-old, the old PC runs its own.
+function stGsCall(action, data) {
+  const body = data || {};
+  if (st.here) return api("/api/gs-" + action, body).catch(() => ({ ok: false, error: "VaultHub didn't answer. Try again." }));
+  return api("/api/gs-old", { action, data: body }).catch(() => ({ ok: false, error: "VaultHub didn't answer. Try again." }));
+}
+
+async function stGsLoad() {
+  const g = st.gs;
+  const res = await stGsCall("list");
+  if (res.ok) g.list = res.servers || [];
+  else if (!g.list) g.list = [];
+  if (!g.id && g.list.length) g.id = (g.list.find((s) => s.state === "running") || g.list[0]).id;
+  if (g.id && !g.list.some((s) => s.id === g.id)) { g.id = ""; g.srv = null; }
+  const onTab = st.here ? st.htab === "gs" : st.tab === "gs";
+  if (g.id && onTab) {
+    const one = await stGsCall("get", { id: g.id, since: g.since });
+    if (one.ok && one.server.id === g.id) {
+      const s = one.server;
+      g.log.push(...(s.log || [])); g.log = g.log.slice(-400);
+      if ((s.log || []).length) g.since = s.log[s.log.length - 1][0];
+      g.srv = s;
+    }
+  }
+}
+
+function stGsPick(id) {
+  const g = st.gs;
+  if (g.id === id) return;
+  g.id = id; g.log = []; g.since = 0; g.srv = null;
+}
+
+function stGsIcon(s, off) {
+  return `<span class="gi${off ? " off" : ""}">${s.icon ? `<img src="${stEsc(s.icon)}" alt="">` : ST_X.cube}</span>`;
+}
+
+function stGsPill(s) {
+  const on = s.state === "running", bad = s.state === "error", off = s.state === "stopped" || s.state === "offline";
+  return `<span class="sh-pill${on ? "" : bad ? " bad" : off ? " off" : " wait"}"><i></i>${(typeof GS_STATE !== "undefined" && GS_STATE[s.state]) || s.state}</span>`;
+}
+
+function stGsWhat(s) {
+  return s.mc ? `${(typeof GS_KIND !== "undefined" && GS_KIND[s.kind]) || ""} ${stEsc(s.mc)}`.trim() : "";
+}
+
+function stGsCard(s) {
+  const on = s.state === "running", off = s.state === "stopped" || s.state === "error";
+  const btn = on ? `<button type="button" class="st-btn" data-st-gs-open="${stEsc(s.id)}">${ST_H.term}Console</button>`
+    : off ? `<button type="button" class="st-btn y" data-st-gs="start" data-id="${stEsc(s.id)}">${ST_H.play}Start</button>` : "<span></span>";
+  return `<div class="sh-gs">${stGsIcon(s, !on)}<div><b>${stEsc(s.name)}</b><small>${stGsPill(s)}${on ? `${(s.players || []).length} of ${s.maxPlayers} playing` : ""}<span>${stGsWhat(s)}</span></small></div>
+    ${on && s.address ? `<span class="sh-addr">${stEsc(s.address)}</span>` : "<span></span>"}${btn}</div>`;
+}
+
+function stGsTab() {
+  const g = st.gs;
+  if (!g.list) return `<div class="st-empty">Loading…</div>`;
+  const rows = g.list.map((s) => {
+    const on = s.state === "running", off = s.state === "stopped" || s.state === "error";
+    const sub = on ? `${(s.players || []).length} of ${s.maxPlayers} playing` : (typeof GS_STATE !== "undefined" && GS_STATE[s.state]) || s.state;
+    const right = on ? stGsPill(s) : off ? `<button type="button" class="st-btn sm y" data-st-gs="start" data-id="${stEsc(s.id)}">${ST_H.play}Start</button>` : stGsPill(s);
+    return `<div class="sh-gsrow${g.id === s.id ? " on" : ""}" role="button" tabindex="0" data-st-gs-open="${stEsc(s.id)}">${stGsIcon(s, !on)}<div><b>${stEsc(s.name)}</b><small>${stEsc(sub)}</small></div>${right}</div>`;
+  }).join("");
+  const add = `<button type="button" class="sh-new" data-st-act="gs-new">${ST_ICONS.plus}${st.here ? "New server here" : "New server on the old PC"}</button>`;
+  return `<div class="sh-gsl"><div>${rows}${add}</div>${g.list.length ? stGsConsole() : `<div class="sh-con sh-empty">No game servers here yet. Make a new one, or move one from your main PC in Servers/Mods > your server > Settings.</div>`}</div>`;
+}
+
+function stGsConsole() {
+  const g = st.gs, s = g.srv;
+  if (!s) return `<div class="sh-con sh-empty">Loading…</div>`;
+  const on = s.state === "running", off = s.state === "stopped" || s.state === "error";
+  const at = (t) => new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const lines = g.log.map(([t, text, kind]) => `<div class="${kind ? "k-" + kind : ""}"><span class="t">${at(t)}</span>${stEsc(text)}</div>`).join("")
+    || `<div class="st-mute">The server's messages show up here.</div>`;
+  const colors = ["#ffcf3f", "#7aa7ff", "#ff7ab8", "#5fd07a", "#c792ff", "#ff9f5a"];
+  const players = (s.players || []).map((p, n) => `<span><i style="background:${colors[n % colors.length]}"></i>${stEsc(p)}</span>`).join("");
+  const up = s.uptime ? (s.uptime < 3600 ? Math.round(s.uptime / 60) + " min" : (s.uptime / 3600).toFixed(1) + " h") : "-";
+  const back = s.lastBackup ? stWhen(s.lastBackup).replace("Today, ", "") : "Never";
+  const busy = g.busy;
+  const power = on ? `<button type="button" class="st-btn red" data-st-gs="stop" data-id="${stEsc(s.id)}"${busy ? " disabled" : ""}>${ST_H.stop}Stop</button>`
+    : off ? `<button type="button" class="st-btn y" data-st-gs="start" data-id="${stEsc(s.id)}"${busy ? " disabled" : ""}>${ST_H.play}Start</button>` : stGsPill(s);
+  const more = [["mods", s.kind === "paper" ? "Plugins" : "Mods"], ["players", "Players"], ["world", "World"], ["backups", "Backups"], ["settings", "Settings"]]
+    .filter(([id]) => id !== "mods" || s.kind !== "vanilla")
+    .map(([id, l]) => `<button type="button" class="st-btn" data-st-gs-more="${id}">${l}</button>`).join("");
+  return `<div class="sh-con"><div class="sh-con-top"><div><h3>${stEsc(s.name)}</h3><span class="st-mute small">${stGsWhat(s)}${s.mods ? `, ${s.mods} ${s.kind === "paper" ? "plugins" : "mods"}` : ""}${st.here ? "" : ", on your old PC"}</span></div>
+      <div class="r">${s.address ? `<span class="sh-addr">${stEsc(s.address)}</span>` : ""}${power}</div></div>
+    <div class="sh-mini"><div><span>Players</span><b>${(s.players || []).length} of ${s.maxPlayers}</b></div><div><span>Memory</span><b>${s.memMb ? (s.memMb / 1024).toFixed(1) + " GB" : "-"}</b></div><div><span>Up for</span><b>${up}</b></div><div><span>Last backup</span><b>${stEsc(back)}</b></div></div>
+    <div class="sh-log" id="stGsLog">${lines}</div>
+    <div class="sh-cmd"><input id="stGsCmd" placeholder="${on ? "Type a command, like /time set day" : "Start the server to type commands"}" autocomplete="off" spellcheck="false"${on ? "" : " disabled"}><button type="button" class="st-btn y" data-st-act="gs-send"${on ? "" : " disabled"}>Send</button></div>
+    ${players ? `<div class="sh-players">${players}</div>` : ""}
+    <div class="st-row" style="margin-top:14px;gap:8px;flex-wrap:wrap">${more}</div></div>`;
+}
+
+async function stGsDo(action, id) {
+  const g = st.gs;
+  g.busy = action; stDraw();
+  const res = await stGsCall(action, { id });
+  g.busy = "";
+  if (!res.ok) callToast(res.error || "That didn't work.");
+  else callToast(action === "start" ? "Starting. It takes a minute." : "Stopping.");
+  await stGsLoad(); stDraw();
+}
+
+async function stGsSend() {
+  const box = $("stGsCmd"), text = box && box.value.trim();
+  if (!text) return;
+  box.value = "";
+  const res = await stGsCall("send", { id: st.gs.id, text });
+  if (!res.ok) return callToast(res.error || "That didn't work.");
+  setTimeout(async () => { await stGsLoad(); stDraw(); const b = $("stGsCmd"); if (b) b.focus(); }, 500);
+}
+
+// The full server page (mods, players, world...) lives in Servers/Mods: open it there.
+async function stGsOpenFull(id, tab) {
+  GS.side = "servers";
+  try { localStorage.setItem("vh.serversSide", "servers"); } catch (e) { /* (private mode) */ }
+  if (!st.here && typeof gsLoadOld === "function") await gsLoadOld();
+  showTab("servers");
+  if (id) gsOpenServer(id, tab);
+  else if (typeof gsOpenNew === "function") gsOpenNew();
+}
+
+// ---- Backups (next step)
+function stBackups() {
+  const card = (ic, title, text) => `<div class="st-card st-soon"><div class="st-node acc">${ic}</div><b>${title}</b><div class="st-mute small">${text}</div><span class="st-pill">Coming next</span></div>`;
+  return `<div class="st-three">${card(ST_ICONS.mon, "This PC, every night", "Your Documents, Desktop and recordings copied to the server at night, with 30 days of older versions.")}
+    ${card(ST_ICONS.photo, "iPhone photos", "New photos saved to the server when your phone is on home Wi-Fi, through the VaultHub phone app.")}
+    ${card(ST_ICONS.restart, "Get a file back", "Pick a day and copy back anything you lost or changed by mistake.")}</div>`;
+}
+
+// ---- Setup (no server found yet)
+function stSetup() {
+  const s = st.status;
+  const ts = s.tailscale || {};
+  const srv = s.server || {};
+  const tsLine = s.test ? `<span class="st-pill ok">Test mode</span>` : !ts.installed ? `<span class="st-pill">Not installed</span>` : !ts.running ? `<span class="st-pill warn">Installed, not signed in</span>` : `<span class="st-pill ok">On, as ${stEsc(ts.name)}</span>`;
+  const tsDone = s.test || (ts.installed && ts.running);
+  const step = (n, done, title, text, extra) => `<div class="st-card st-step${done ? " done" : ""}"><div class="st-num">${done ? ST_ICONS.check : n}</div><b>${title}</b><div class="st-mute small">${text}</div>${extra || ""}</div>`;
+  const thisPc = srv.on
+    ? `<div class="st-card st-self"><div class="st-row">${stTower(true)}<div class="grow"><b>This PC is your storage server</b><div class="st-mute small">${srv.running ? `Sharing ${stEsc(srv.root)}. Keep VaultHub open here, it can sit in the tray.` : srv.error === "tailscale" ? "Waiting for Tailscale. Install it and sign in on this PC." : srv.error === "port" ? "Something else on this PC is using VaultHub's storage port. Restart the PC." : "Starting…"}</div></div>
+        <span class="st-pill ${srv.running ? "ok" : "warn"}">${srv.running ? "Running" : "Not running"}</span><button type="button" class="st-btn" data-st-act="server-off">Stop</button></div></div>`
+    : `<div class="st-card st-self"><div class="st-row">${stTower(true)}<div class="grow"><b>Is this the old PC?</b><div class="st-mute small">Make it your storage server. Your files go in this folder: <span class="st-path">${stEsc(srv.root || srv.suggest || "")}</span> <button type="button" class="st-link" data-st-act="pick-root">Change</button></div></div>
+        <button type="button" class="st-btn y" data-st-act="server-on"${tsDone ? "" : " disabled title=\"Set up Tailscale on this PC first\""}>Use this PC as the server</button></div></div>`;
+  return `<div class="st-head"><h1 class="headline">Storage.<br><em>Turn your old PC into your own private storage.</em></h1></div>
+    <div class="st-hero st-how"><div class="st-how-row">
+      <div class="st-how-pc"><span class="st-node big">${ST_ICONS.mon}</span><b>This PC</b></div>
+      <div class="st-how-line"><div class="st-flow"><b></b><b></b><b></b></div><span class="st-mute small">Tailscale, a private network for your own devices</span></div>
+      <div class="st-how-pc">${stTower(true)}<b>Old PC</b></div></div>
+      <div class="st-mute st-how-note">No router settings needed. Only your own devices can reach the server, and only while signed in to your VaultHub account.</div></div>
+    ${s.canWake ? `<div class="st-card st-wake"><div class="t"><b>Is your old PC asleep or off?</b><small class="st-mute">If it's at home, this PC can try to wake it up over your home network.</small></div><button type="button" class="st-btn y" data-st-act="wake">${ST_ICONS.power}Wake it up</button></div>` : ""}
+    <div class="st-three">
+      ${step(1, tsDone, "Get Tailscale on both PCs", "It's free. Install it on this PC and on the old PC, and sign in with the same account on both.", `<div class="st-row sb st-step-foot">${tsLine}${tsDone ? "" : `<button type="button" class="st-btn sm" data-st-act="get-tailscale">${ST_ICONS.link}Get Tailscale</button>`}</div>`)}
+      ${step(2, false, "Turn on the old PC as a server", "On the old PC, install VaultHub, sign in to your account, open Storage and press “Use this PC as the server”.")}
+      ${step(3, false, "That's it", "This page finds the old PC by itself and shows your files here.", `<div class="st-row st-step-foot"><button type="button" class="st-btn sm" data-st-act="look">Look again</button></div>`)}
+    </div>${thisPc}`;
+}
+
+// ---- transfers (bottom right)
+function stTransfersHtml() {
+  const jobs = (st.status && st.status.transfers) || [];
+  if (!jobs.length) return "";
+  const rows = jobs.slice(-4).reverse().map((j) => {
+    const pct = j.total ? Math.min(100, Math.round(j.done / j.total * 100)) : 0;
+    const left = j.speed && j.total ? Math.max(0, (j.total - j.done) / j.speed) : 0;
+    const sub = j.state === "going" ? `${stSize(j.done)} of ${stSize(j.total)} · ${stSize(j.speed)}/s${left > 5 ? ` · ${left > 90 ? Math.round(left / 60) + " min" : Math.round(left) + " s"} left` : ""}`
+      : j.state === "done" ? (j.kind === "down" ? "Saved in Downloads" : "On your server") : j.state === "cancelled" ? "Stopped" : j.error || "Didn't work";
+    const btn = j.state === "going" ? `<button type="button" class="st-ico" data-st-act="cancel" data-id="${j.id}" title="Stop">${ST_ICONS.x}</button>`
+      : j.state === "done" && j.kind === "down" ? `<button type="button" class="st-mini" data-st-act="show" data-id="${j.id}">Show</button>` : "";
+    return `<div class="st-x ${j.state}"><span class="st-x-ic">${j.kind === "up" ? ST_ICONS.up : ST_ICONS.down}</span><div class="grow"><div class="st-row sb"><b class="st-x-name">${stEsc(j.name)}</b><span class="st-mute small">${j.state === "going" ? pct + "%" : ""}</span></div>
+      ${j.state === "going" ? `<div class="st-bar-line"><i style="width:${pct}%"></i></div>` : ""}<div class="st-mute small${j.state === "failed" ? " st-red" : ""}">${stEsc(sub)}</div></div>${btn}</div>`;
+  }).join("");
+  const anyGoing = jobs.some((j) => j.state === "going");
+  return `<div class="st-xfers">${rows}${anyGoing ? "" : `<button type="button" class="st-link st-x-clear" data-st-act="clear">Clear</button>`}</div>`;
+}
+
+function stTransfersLoop(jobs) {
+  clearTimeout(st.xferTimer);
+  if (!(jobs || []).some((j) => j.state === "going")) return;
+  st.xferTimer = setTimeout(async () => {
+    const res = await stPost("transfers");
+    if (!res.ok || !st.status) return;
+    const wasGoing = (st.status.transfers || []).filter((j) => j.state === "going").length;
+    st.status.transfers = res.transfers;
+    const nowGoing = res.transfers.filter((j) => j.state === "going").length;
+    if (nowGoing < wasGoing && res.transfers.some((j) => j.kind === "up")) { await stLoadList(st.path); }
+    stDrawKeep();
+    stTransfersLoop(res.transfers);
+  }, 900);
+}
+
+// Draws again without losing a name being typed.
+function stDrawKeep() {
+  const input = document.activeElement && document.activeElement.classList.contains("st-name-in") ? document.activeElement : null;
+  if (input) {
+    const box = document.querySelector(".st-xfers");
+    const html = stTransfersHtml();
+    if (box) box.outerHTML = html || "<span></span>";
+    else if (html) $("storageTab").insertAdjacentHTML("beforeend", html);
+    stWire($("storageTab"));
+    return;
+  }
+  stDraw();
+}
+
+// ---- clicks
+function stWire(page) {
+  page.onclick = async (e) => {
+    const htab = e.target.closest("[data-st-htab]");
+    if (htab) {
+      st.htab = htab.dataset.stHtab; stDraw();
+      if (st.htab === "settings") await stLoadPc(); else await stGsLoad();
+      stDraw(); return stRefresh(false);
+    }
+    const gsBtn = e.target.closest("[data-st-gs]");
+    if (gsBtn) { e.stopPropagation(); return stGsDo(gsBtn.dataset.stGs, gsBtn.dataset.id); }
+    const gsOpen = e.target.closest("[data-st-gs-open]");
+    if (gsOpen) {
+      stGsPick(gsOpen.dataset.stGsOpen);
+      if (st.here) st.htab = "gs"; else st.tab = "gs";
+      stDraw(); await stGsLoad(); stDraw(); return stRefresh(false);
+    }
+    const gsMore = e.target.closest("[data-st-gs-more]");
+    if (gsMore) return stGsOpenFull(st.gs.id, gsMore.dataset.stGsMore);
+    const tab = e.target.closest("[data-st-tab]");
+    if (tab) {
+      st.tab = tab.dataset.stTab; stDraw();
+      if (st.tab === "console") { await stLoadInfo(); stDraw(); stRefresh(false); }
+      if (st.tab === "gs") { await stGsLoad(); stDraw(); stRefresh(false); }
+      return;
+    }
+    const csub = e.target.closest("[data-st-csub]");
+    if (csub) { st.csub = csub.dataset.stCsub; stDraw(); if (st.csub === "settings" || !st.pc) { await stLoadPc(); stDraw(); } return; }
+    const cpage = e.target.closest("[data-st-cpage]");
+    if (cpage) { st.cpage = cpage.dataset.stCpage; return stDraw(); }
+    const pcSet = e.target.closest("[data-pc-set]");
+    if (pcSet) return stPcSet({ [pcSet.dataset.pcSet]: JSON.parse(pcSet.dataset.v) });
+    const pcSw = e.target.closest("[data-pc-sw]");
+    if (pcSw) return stPcSet({ [pcSw.dataset.pcSw]: !st.pc[pcSw.dataset.pcSw] });
+    const al = e.target.closest("[data-alert]");
+    if (al) {
+      const k = al.dataset.alert;
+      st.alerts = { ...st.alerts, [k]: !st.alerts[k] }; stDraw();
+      const res = await stPost("alerts", { alerts: { [k]: st.alerts[k] } });
+      if (res.ok) st.alerts = res.alerts;
+      return;
+    }
+    const filter = e.target.closest("[data-st-filter]");
+    if (filter) { st.filter = filter.dataset.stFilter; stDraw(); return; }
+    const act = e.target.closest("[data-st-act]");
+    if (act) { e.stopPropagation(); return stAct(act.dataset.stAct, act); }
+    const go = e.target.closest("[data-st-go]");
+    if (go && !e.target.closest("input")) { st.path = go.dataset.stGo; st.renaming = ""; st.making = false; await stLoadList(st.path); stDraw(); return; }
+  };
+  if (!page.dataset.stImgs) {  // (once: pictures that fail fall back to the icon, the rest fade in)
+    page.dataset.stImgs = "1";
+    page.addEventListener("error", (e) => { if (e.target.classList && e.target.classList.contains("st-img")) e.target.remove(); }, true);
+    page.addEventListener("load", (e) => { if (e.target.classList && e.target.classList.contains("st-img")) e.target.classList.add("in"); }, true);
+  }
+  page.onclick = ((first) => async (e) => {
+    const f = !e.target.closest("[data-st-act], input") && e.target.closest("[data-st-file]");
+    if (f && stCanView(f.dataset.stFile)) return stView(f.dataset.stFile);
+    return first(e);
+  })(page.onclick);
+  page.ondblclick = (e) => {
+    const f = e.target.closest("[data-st-file]");
+    if (f && !stCanView(f.dataset.stFile)) stAct("download", { dataset: { p: f.dataset.stFile, size: f.dataset.size } });
+  };
+  page.onchange = (e) => {
+    const inp = e.target.closest("[data-pc-input]");
+    if (!inp) return;
+    const k = inp.dataset.pcInput;
+    stPcSet({ [k]: k === "restartDay" ? Number(inp.value) : inp.value });
+  };
+  const keyed = (id, ok, no) => {
+    const el = $(id);
+    if (!el) return;
+    el.focus();
+    el.select();
+    el.onkeydown = (e) => { if (e.key === "Enter") ok(); if (e.key === "Escape") no(); };
+  };
+  const cmd = $("stGsCmd");
+  if (cmd) cmd.onkeydown = (e) => { if (e.key === "Enter") stGsSend(); };
+  const log = $("stGsLog");
+  if (log) log.scrollTop = log.scrollHeight;
+  keyed("stNewName", () => stAct("mkdir-ok"), () => stAct("mkdir-no"));
+  keyed("stRenameIn", () => stAct("rename-ok", { dataset: { p: st.renaming } }), () => stAct("rename-no"));
+}
+
+async function stAct(what, el) {
+  const d = (el && el.dataset) || {};
+  if (what === "look") { st.status = null; stDraw(); return stRefresh(true); }
+  if (what === "get-tailscale") return stPost("get-tailscale");
+  if (what === "pick-root") {
+    const res = await stPost("pick-root");
+    if (res.ok && res.root) { st.status.server.root = res.root; stDraw(); }
+    return;
+  }
+  if (what === "server-on") {
+    el.disabled = true;
+    const res = await stPost("server-on", { root: st.status.server.root || st.status.server.suggest });
+    if (!res.ok) callToast(res.error || "That didn't work.");
+    return stRefresh(true);
+  }
+  if (what === "server-off") return recSure(el, "Stop the server?", async () => { await stPost("server-off"); stRefresh(true); });
+  if (what === "mkdir") { st.making = true; st.renaming = ""; return stDraw(); }
+  if (what === "mkdir-no") { st.making = false; return stDraw(); }
+  if (what === "mkdir-ok") {
+    const name = ($("stNewName") || {}).value || "";
+    const res = await stPost("do", { what: "mkdir", p: st.path, name });
+    if (!res.ok) return callToast(stErr(res.error));
+    st.making = false;
+    await stLoadList(st.path);
+    return stDraw();
+  }
+  if (what === "rename") { st.renaming = d.p; st.making = false; return stDraw(); }
+  if (what === "rename-no") { st.renaming = ""; return stDraw(); }
+  if (what === "rename-ok") {
+    const name = ($("stRenameIn") || {}).value || "";
+    const res = await stPost("do", { what: "rename", p: d.p, name });
+    if (!res.ok) return callToast(stErr(res.error));
+    st.renaming = "";
+    await stLoadList(st.path);
+    return stDraw();
+  }
+  if (what === "delete") {
+    return recSure(el, "Delete?", async () => {
+      const res = await stPost("do", { what: "delete", p: d.p });
+      if (!res.ok) return callToast(stErr(res.error));
+      callToast("Moved to the server's trash. It's emptied after 30 days.");
+      await stLoadList(st.path);
+      stDraw();
+    });
+  }
+  if (what === "download") {
+    const res = await stPost("download", { p: d.p, size: Number(d.size) || 0 });
+    if (!res.ok) return callToast(stErr(res.error));
+    return stRefresh(false);
+  }
+  if (what === "upload") {
+    const res = await stPost("upload", { p: st.path });
+    if (!res.ok) return callToast(stErr(res.error));
+    if (res.count) setTimeout(() => stRefresh(false), 400);
+    return;
+  }
+  if (what === "cancel") { await stPost("cancel", { id: Number(d.id) }); return; }
+  if (what === "clear") { await stPost("clear"); st.status.transfers = (st.status.transfers || []).filter((j) => j.state === "going"); return stDraw(); }
+  if (what === "show") return stPost("show", { id: Number(d.id) });
+  if (what === "sleep" || what === "lock") {
+    return recSure(el, what === "sleep" ? "Put it to sleep?" : "Lock it?", async () => {
+      const res = await stDoPc({ what: "pc-do", how: what });
+      callToast(res.ok ? (what === "sleep" ? "Your server is going to sleep. Wake it from Console > Settings > Power and sleep." : "Locked.") : stErr(res.error));
+    });
+  }
+  if (what === "empty-bin") {
+    return recSure(el, "Empty it?", async () => {
+      const res = await stDoPc({ what: "pc-do", how: "empty-bin" });
+      if (!res.ok) return callToast(stErr(res.error));
+      callToast("Emptied."); await stLoadPc(); stDraw();
+    });
+  }
+  if (what === "wake") {
+    const res = await stPost("wake");
+    callToast(res.ok ? "Sent! If it can wake up this way, it's back in a minute or so." : stErr(res.error));
+    if (res.ok) setTimeout(() => stRefresh(true), 45000);
+    return;
+  }
+  if (what === "gs-new") return stGsOpenFull("");
+  if (what === "gs-send") return stGsSend();
+  if (what === "open-folder") return stHerePost("open-folder");
+  if (what === "pc-name") return stPcSet({ name: ($("stPcName") || {}).value || "" });
+  if (what === "restart" || what === "shutdown") {
+    return recSure(el, what === "restart" ? "Restart it?" : "Shut it down?", async () => {
+      const res = await stDoPc({ what: "power", how: what });
+      callToast(res.ok ? (what === "restart" ? "Your server restarts in 15 seconds." : "Your server shuts down in 15 seconds.") : stErr(res.error));
+    });
+  }
+}
+
+function stErr(code) {
+  return code === "offline" ? "Can't reach your server right now." : code === "not_you" ? "Your server only lets in the account it's signed in to." : code === "owner_only" ? "Only the owner account can use Storage." : code || "That didn't work.";
+}
+
+// ---- dropping files on the page
+(function stDropSetup() {
+  let depth = 0;
+  const onFiles = (e) => st.open && stTarget() && st.tab === "files" && e.dataTransfer && [...(e.dataTransfer.types || [])].includes("Files");
+  document.addEventListener("dragenter", (e) => { if (!onFiles(e)) return; depth++; const d = $("stDrop"); if (d) d.hidden = false; });
+  document.addEventListener("dragleave", () => { if (depth && --depth === 0) { const d = $("stDrop"); if (d) d.hidden = true; } });
+  document.addEventListener("dragover", (e) => { if (onFiles(e)) e.preventDefault(); });
+  document.addEventListener("drop", async (e) => {
+    if (!onFiles(e)) return;
+    e.preventDefault();
+    depth = 0;
+    const d = $("stDrop");
+    if (d) d.hidden = true;
+    const files = [...e.dataTransfer.files].filter((f) => f.size > 0 || f.type);
+    const folder = st.path;
+    setTimeout(() => stRefresh(false), 600);
+    for (const f of files) {
+      const res = await fetch("/api/st-drop", { method: "POST", body: f, headers: {
+        "X-File-Name": encodeURIComponent(f.name), "X-Folder": encodeURIComponent(folder), "X-Mtime": String(Math.round(f.lastModified / 1000)),
+      } }).then((r) => r.json()).catch(() => ({ ok: false }));
+      if (!res.ok && res.error) callToast(stErr(res.error));
+    }
+    await stLoadList(st.path);
+    stRefresh(false);
+  });
+})();
+function stRefreshNow() { return stRefresh(true); }
+if ($("storageTab") && !$("storageTab").hidden) storageTabChanged("storage");
+// (the account can load before this file does, so check once now too)
+stSideButton();

@@ -71,6 +71,7 @@ import media  # noqa: E402
 import names  # noqa: E402
 import settings  # noqa: E402
 import gameservers  # noqa: E402
+import storage  # noqa: E402
 import gsshare  # noqa: E402
 import modpacks  # noqa: E402
 import sharepick  # noqa: E402
@@ -704,6 +705,45 @@ class Handler(BaseHTTPRequestHandler):
             except (BrokenPipeError, ConnectionResetError):
                 pass  # the player only wanted part of it
 
+    def send_storage(self, url):
+        if not storage.is_owner():
+            return self.send_error(403)
+        rel = urllib.parse.parse_qs(url.query).get("p", [""])[0]
+        try:
+            if url.path == "/st-thumb":
+                body = storage.get_thumb(rel)
+                if not body:
+                    return self.send_error(404)
+                self.send_response(200)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "private, max-age=86400")
+                self.end_headers()
+                return self.wfile.write(body)
+            conn, r = storage.open_file(rel, self.headers.get("Range", ""))
+        except storage.Error:
+            return self.send_error(404)
+        ext = os.path.splitext(rel)[1].lower()
+        kind = {".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/mp4", ".webm": "video/webm", ".mkv": "video/webm",
+                ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp",
+                ".bmp": "image/bmp", ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".wav": "audio/wav", ".ogg": "audio/ogg",
+                ".opus": "audio/ogg", ".flac": "audio/flac", ".aac": "audio/aac"}.get(ext, "application/octet-stream")
+        try:
+            self.send_response(r.status)
+            self.send_header("Content-Type", kind)
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Accept-Ranges", "bytes")
+            for name in ("Content-Length", "Content-Range"):
+                if r.getheader(name):
+                    self.send_header(name, r.getheader(name))
+            self.end_headers()
+            while chunk := r.read(256 * 1024):
+                self.wfile.write(chunk)
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            self.close_connection = True  # (the player jumped somewhere else)
+        finally:
+            conn.close()
+
     def do_GET(self):
         # The window opens /?t=TOKEN; the page gets a cookie with it for everything after.
         url = urllib.parse.urlsplit(self.path)
@@ -761,6 +801,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path in ("/snip-frozen.png", "/snip-last.png"):  # (3.13.0) the screenshot being picked / the one cut out
             body = snip.frozen() if url.path == "/snip-frozen.png" else snip.last_png()
             return self.send_body(body, "image/png") if body else self.send_error(404)
+        if url.path in ("/st-thumb", "/st-file"):  # (3.17.0) Storage: a preview or a file from your old PC, passed through
+            return self.send_storage(url)
         if self.path.startswith("/clip-thumb/"):
             path = replays.thumb(self.path[len("/clip-thumb/"):].split("?")[0])
             return self.send_file(path) if path and os.path.isfile(path) else self.send_error(404)
@@ -1877,6 +1919,70 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": False, "error": str(e)})
         self.send_json({"ok": True, **result})
 
+    def handle_storage(self, action, data):
+        """(3.17.0) The Storage page (ui/storage.js): your old PC as a storage server, see storage.py. Owner only."""
+        if not storage.is_owner():
+            return self.send_json({"ok": False, "error": "owner_only"})
+        try:
+            if action == "status":
+                ts = storage.tailscale(bool(data.get("fresh")))
+                found = storage.servers(bool(data.get("fresh")))
+                result = {"tailscale": {k: v for k, v in ts.items() if k != "peers"}, "server": storage.SERVER.status(),
+                          "servers": found, "transfers": storage.TRANSFERS.list(), "test": storage.TEST,
+                          "canWake": not found and bool(storage._load().get("wakeMac"))}
+            elif action == "server-on":
+                result = {"server": storage.SERVER.turn_on(str(data.get("root") or ""))}
+            elif action == "server-off":
+                result = {"server": storage.SERVER.turn_off()}
+            elif action == "pick-root":
+                folder = folder_picker.pick_folder(storage.SERVER.settings()["root"] or storage.SERVER.default_root(),
+                                                   "Which folder should be your storage?")
+                result = {"root": folder or ""}
+            elif action == "info":
+                result = storage.remember_info(storage.call("GET", "/s/info"))
+            elif action == "pc":  # (3.17.0) the old PC's own settings, and the alerts this PC shows about it
+                result = {**storage.call("GET", "/s/pc"), "alerts": storage.alerts_get()}
+            elif action == "here":  # the old PC's own Storage screen (this PC is the server)
+                result = storage.here(str(data.get("here") or ""), data)
+            elif action == "alerts":
+                result = {"alerts": storage.alerts_set(data.get("alerts") or {})}
+            elif action == "wake":  # Wake-on-LAN, over your home network
+                result = {"sent": storage.wake()}
+            elif action == "list":
+                result = storage.call("GET", "/s/list", {"p": str(data.get("p") or "")})
+            elif action == "do":
+                result = storage.call("POST", "/s/do", body={k: data.get(k) for k in ("what", "p", "name", "how", "pc")})
+            elif action == "upload":
+                paths = folder_picker.pick_files("Pick files to put on your storage", [("All files", "*.*")])
+                storage.TRANSFERS.upload_files(str(data.get("p") or ""), paths)
+                result = {"count": len(paths)}
+            elif action == "download":
+                storage.TRANSFERS.download(str(data.get("p") or ""), int(data.get("size") or 0), storage.downloads_folder())
+                result = {}
+            elif action == "transfers":
+                result = {"transfers": storage.TRANSFERS.list()}
+            elif action == "cancel":
+                storage.TRANSFERS.cancel(int(data.get("id") or 0))
+                result = {}
+            elif action == "clear":
+                storage.TRANSFERS.clear()
+                result = {}
+            elif action == "show":
+                job = next((j for j in storage.TRANSFERS.list() if j["id"] == int(data.get("id") or 0) and j["path"]), None)
+                if job and os.path.isfile(job["path"]):
+                    show_in_folder(job["path"])
+                result = {}
+            elif action == "get-tailscale":
+                webbrowser.open("https://tailscale.com/download/windows")
+                result = {}
+            else:
+                return self.send_json({"ok": False, "error": "no"})
+        except storage.Error as e:
+            return self.send_json({"ok": False, "error": str(e)})
+        if result.get("ok") is False:
+            return self.send_json(result)
+        self.send_json({"ok": True, **{k: v for k, v in result.items() if k != "ok"}})
+
     def handle_servers(self, action, data):
         """(3.14.0) The Servers page (ui/gameservers.js): your own Minecraft servers, see gameservers.py and ui/gameservers.js."""
         try:
@@ -1904,6 +2010,31 @@ class Handler(BaseHTTPRequestHandler):
                 result = {"managers": gsshare.invite(gs.get(sid), str(data.get("name") or ""), True)}
             elif action == "share-remove":
                 result = {"managers": gsshare.invite(gs.get(sid), str(data.get("name") or ""), False)}
+            elif action == "old-list":  # (3.17.0) servers on your old PC (Storage), run from here
+                if not storage.is_owner():
+                    result = {"servers": [], "here": False}
+                else:
+                    try:
+                        result = {**storage.gs("list", timeout=8), "here": True}
+                    except storage.Error:
+                        result = {"servers": [], "here": False}
+            elif action == "old":
+                if not storage.is_owner():
+                    raise gameservers.Error("Only the owner can run servers on the old PC.")
+                what = str(data.get("action") or "")
+                try:
+                    result = storage.gs(what, data.get("data") or {})
+                except storage.Error as e:
+                    raise gameservers.Error("Your old PC didn't answer. Is it on, with VaultHub open?" if str(e) == "offline" else str(e)) from None
+            elif action == "old-move":  # move one of this PC's servers to the old PC
+                if not storage.is_owner():
+                    raise gameservers.Error("Only the owner can do that.")
+                try:
+                    result = {"move": storage.gs_move(str(sid or ""))}
+                except storage.Error as e:
+                    raise gameservers.Error("Your old PC didn't answer. Is it on, with VaultHub open?" if str(e) == "offline" else str(e)) from None
+            elif action == "old-move-status":
+                result = {"move": storage.MOVES.get(str(sid or ""))}
             elif action == "remote-list":  # servers your friends made you a manager of
                 result = {"servers": gsshare.remote_list()}
             elif action == "remote-get":
@@ -2500,6 +2631,27 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": False, "error": str(e)})
             except OSError:
                 return self.send_json({"ok": False, "error": "Couldn't open this file."})
+        if self.path == "/api/st-drop":  # (3.17.0) Storage: a file dropped on the page, sent on to your server as it comes in
+            if not storage.is_owner():
+                return self.send_json({"ok": False, "error": "owner_only"})
+            try:
+                job = storage.TRANSFERS.upload_stream(urllib.parse.unquote(self.headers.get("X-Folder") or ""),
+                                                      urllib.parse.unquote(self.headers.get("X-File-Name") or "file"),
+                                                      self.rfile, length, self.headers.get("X-Mtime") or None)
+            except storage.Error as e:
+                return self.send_json({"ok": False, "error": str(e)})
+            return self.send_json({"ok": job["state"] == "done", "error": job["error"]})
+        if self.path in ("/api/gs-mod-file", "/api/gs-pack-file", "/api/gs-world-file") and self.headers.get("X-On-Old"):
+            # (3.17.0) the same, for a server on your old PC: passed straight on
+            kind = {"/api/gs-pack-file": "pack", "/api/gs-world-file": "world"}.get(self.path, "mod")
+            try:
+                if not storage.is_owner():
+                    raise storage.Error("Only the owner can do that.")
+                return self.send_json({"ok": True, "title": storage.gs_file(kind, self.headers.get("X-Server-Id") or "",
+                                                                             urllib.parse.unquote(self.headers.get("X-File-Name") or ""), self.rfile, length)})
+            except storage.Error as e:
+                self.close_connection = True
+                return self.send_json({"ok": False, "error": str(e)})
         if self.path in ("/api/gs-mod-file", "/api/gs-pack-file", "/api/gs-world-file"):  # (3.14.0) a mod/plugin or resource pack file for a server; the body is the file
             try:
                 s = gameservers.servers().get(self.headers.get("X-Server-Id") or "")
@@ -2899,6 +3051,8 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_snip(self.path[len("/api/snip-"):], data)
         elif self.path.startswith("/api/gs-"):
             self.handle_servers(self.path[len("/api/gs-"):], data)
+        elif self.path.startswith("/api/st-"):
+            self.handle_storage(self.path[len("/api/st-"):], data)
         elif self.path.startswith("/api/mp-"):
             self.handle_modpacks(self.path[len("/api/mp-"):], data)
         elif self.path.startswith("/api/clips-"):
@@ -3266,6 +3420,8 @@ def start_clip_popup(port):
     import cliprec  # (3.5.0) VaultHub's own clip recorder: starts when it's on and you have a clip key
     atexit.register(cliprec.stop_all)
     threading.Thread(target=cliprec.sync, daemon=True).start()
+    threading.Thread(target=storage.SERVER.start, daemon=True).start()  # (3.17.0) this PC as your storage server, when it's on
+    threading.Thread(target=storage.watch_alerts, args=(appwindow.toast,), daemon=True).start()  # (and alerts about your old PC)
 
 
 def start_snip(port):
