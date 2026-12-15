@@ -574,6 +574,37 @@ def _allowed(tok):
     return False
 
 
+# (3.17.0) Who's using this server: shown on the old PC's own Storage screen.
+_clients = {}
+
+
+def _seen(ip, method, path, q):
+    name = os.path.basename(str(q.get("p") or "").replace("\\", "/"))
+    what = None
+    if method == "PUT" and path == "/s/file":
+        what = "Uploading " + name
+    elif path == "/s/file":
+        what = "Opened " + name
+    elif path in ("/s/list", "/s/thumb"):
+        what = "Looked at your files"
+    elif path.startswith("/s/gs"):
+        what = "Ran game servers"
+    elif path in ("/s/do", "/s/pc"):
+        what = "Changed settings" if method == "POST" else None
+    old = _clients.get(ip) or {}
+    _clients[ip] = {"at": time.time(), "what": what or old.get("what") or "Checked on it"}
+
+
+def clients():
+    """The devices that used this server, newest first, with their Tailscale names."""
+    names = {p["ip"]: (p["name"], p.get("os", "")) for p in tailscale().get("peers", [])}
+    out = []
+    for ip, c in sorted(_clients.items(), key=lambda kv: -kv[1]["at"]):
+        name, os_ = names.get(ip, ("This PC" if ip.startswith("127.") else ip, ""))
+        out.append({"name": name, "os": os_, "at": int(c["at"]), "what": c["what"]})
+    return out[:4]
+
+
 def secrets_equal(a, b):
     import hmac
     return bool(a and b) and hmac.compare_digest(str(a), str(b))
@@ -603,6 +634,9 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         if not _allowed(self.headers.get("X-VaultHub-Token") or ""):
             self._json({"ok": False, "error": "not_you"}, 403)
             return False
+        path, q = self._query()
+        if path != "/s/hello":
+            _seen(self.client_address[0], self.command, path, q)
         return True
 
     def _query(self):
@@ -753,6 +787,24 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 # ---- (3.17.0) game servers on the old PC: the main PC's Servers page runs them through here
 
 GS_HERE_ACTIONS = {"list", "versions", "create", "retry", "delete", "playit-setup", "import-done"}
+
+
+def here(what, data):
+    """(on the old PC itself) Its own Storage screen: the same things the main PC sees, without the network."""
+    if not SERVER.settings()["on"]:
+        raise Error("This PC isn't the server.")
+    root = SERVER.root or SERVER.settings()["root"]
+    if what == "info":
+        return {**HEALTH.snapshot(root), "clients": clients()}
+    if what == "pc":
+        return {"pc": pc_get()}
+    if what == "do" and data.get("what") in ("pc-set", "pc-do", "power"):
+        return _do(root, {**data, "_here": True})
+    if what == "open-folder":
+        if sys.platform == "win32" and os.path.isdir(root):
+            os.startfile(root)
+        return {}
+    raise Error("That didn't work.")
 
 
 def _gs_error(e):
@@ -995,8 +1047,9 @@ def _do(root, data):
         how = data.get("how")
         if how not in ("restart", "shutdown") or sys.platform != "win32":
             raise Error("That didn't work.")
-        event("power", ("Restart" if how == "restart" else "Shut down") + " (asked from your other PC)")
-        subprocess.Popen(["shutdown", "/r" if how == "restart" else "/s", "/t", "15", "/c", "VaultHub: asked from your other PC"],
+        where = "from VaultHub on this PC" if data.get("_here") else "asked from your other PC"
+        event("power", ("Restart" if how == "restart" else "Shut down") + f" ({where})")
+        subprocess.Popen(["shutdown", "/r" if how == "restart" else "/s", "/t", "15", "/c", "VaultHub: " + where],
                          creationflags=NO_WINDOW)
         return {}
     raise Error("That didn't work.")

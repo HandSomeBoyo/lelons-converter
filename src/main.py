@@ -1942,6 +1942,8 @@ class Handler(BaseHTTPRequestHandler):
                 result = storage.remember_info(storage.call("GET", "/s/info"))
             elif action == "pc":  # (3.17.0) the old PC's own settings, and the alerts this PC shows about it
                 result = {**storage.call("GET", "/s/pc"), "alerts": storage.alerts_get()}
+            elif action == "here":  # the old PC's own Storage screen (this PC is the server)
+                result = storage.here(str(data.get("here") or ""), data)
             elif action == "alerts":
                 result = {"alerts": storage.alerts_set(data.get("alerts") or {})}
             elif action == "wake":  # Wake-on-LAN, over your home network
