@@ -8,8 +8,7 @@ What's different:
   RCON (the admin connection ARK has built in, on this PC only), with a password VaultHub makes up.
 - Mods are Steam Workshop items. The server downloads them itself when it starts (-automanagedmods),
   and friends' games download them when they join.
-- playit.gg gives three public ports in a row (game, game+1, query) and the server uses those same
-  numbers, so friends can find it in Steam's server list.
+- playit.gg gives a free UDP address for the game port; friends join with "open <address>" in ARK's console.
 """
 
 import json
@@ -502,29 +501,26 @@ class ArkServer(g.Server):
         return args
 
     def _ports(self, taken):
-        """The public ports from playit.gg (the server uses the same numbers here), or 7777/27015 on this PC only."""
+        """This PC's ports (7777 for the game, 27015 for Steam's list), then (3.18.3) a free UDP address from
+        playit.gg that reaches the game port. (playit only gives TCP+UDP to paying accounts; ARK only needs UDP.)"""
         c = self.conf
         c["joinIp"] = ""
+        c["port"] = g.free_port(7777, taken)
+        c["queryPort"] = g.free_port(27015, {*taken, c["port"], c["port"] + 1})
+        c["rconPort"] = g.free_port(27020, {*taken, c["port"], c["port"] + 1, c["queryPort"]})
         if c["settings"].get("share") and g.PLAYIT.secret() and not (FAKE and not os.environ.get("VH_PLAYIT_API")):
             self.add_log("Getting the address for friends from playit.gg...", "info")
             try:
-                addr = g.PLAYIT.address_for(self, kind="ark", key="playitTunnel")
+                addr = g.PLAYIT.address_for(self, port=c["port"], kind="ark", key="playitTunnel")
                 host, port = addr.rsplit(":", 1)
-                c["port"], c["queryPort"] = int(port), int(port) + 2
-                self.address, self.tunnel_note, self.tunnel = f"{host}:{int(port) + 2}", "", True
+                self.address, self.tunnel_note, self.tunnel = f"{host}:{int(port)}", "", True
                 try:
-                    c["joinIp"] = f"{socket.gethostbyname(host)}:{port}"
+                    c["joinIp"] = f"{socket.gethostbyname(host)}:{int(port)}"
                 except OSError:
                     pass
             except (g.Error, ValueError) as e:
                 self.tunnel_note = str(e) if isinstance(e, g.Error) else "playit.gg gave an address VaultHub didn't understand."
                 self.add_log(f"Free address: {self.tunnel_note}", "warn")
-        elif c["settings"].get("share") and not g.PLAYIT.secret():
-            self.tunnel_note = ""
-        if not self.address:
-            c["port"] = g.free_port(7777, taken)
-            c["queryPort"] = g.free_port(27015, taken)
-        c["rconPort"] = g.free_port(27020, {*taken, c["port"], c["port"] + 1, c["queryPort"]})
         self.save()
 
     def start(self, taken_ports=()):
@@ -641,7 +637,8 @@ class ArkServer(g.Server):
         self.add_log(line, kind)
 
     def _on_ready(self):
-        where = f"{self.address} (Steam > View > Game Servers > Favorites)" if self.address else f"{g.lan_ip()}:{self.conf['queryPort']}"
+        where = (f"{self.address}: in ARK press Tab and type open {self.conf.get('joinIp') or self.address}" if self.address
+                 else f"{g.lan_ip()}:{self.conf['queryPort']} (same Wi-Fi)")
         self.add_log(f"Ready! Friends join at {where}", "ok")
 
     def why_crashed(self):
