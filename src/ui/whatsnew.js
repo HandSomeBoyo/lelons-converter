@@ -2,6 +2,11 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.18.2", items: [
+    "ARK servers: fixed the server staying on \"Starting\" for ever. VaultHub now also checks if ARK answers, and reads its log properly.",
+    "ARK servers: no more empty black window while the server runs.",
+    "ARK servers: better at getting the free playit.gg address, and if it can't, it tells you how to add it on playit.gg in a few clicks.",
+  ] },
   { version: "3.18.1", items: [
     "ARK servers: fixed setup getting stuck in a loop with \"Missing configuration\" from Steam, and the progress bar no longer jumps backwards.",
     "ARK servers: fixed \"XAPOFX1_5.dll was not found\". VaultHub now installs DirectX and Visual C++ 2013 from Microsoft the first time (Windows asks for permission once).",
