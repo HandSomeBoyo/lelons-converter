@@ -33,6 +33,10 @@ APP_ID = "376030"  # ARK: Survival Evolved Dedicated Server (free, no Steam acco
 GAME_ID = "346110"  # ARK: Survival Evolved itself (its Workshop)
 STEAMCMD_URL = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip"
 WORKSHOP_INFO = "https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/"
+# (3.18.1) ARK's server needs two old Windows add-ons that a fresh PC doesn't have (or it stops with
+# "XAPOFX1_5.dll was not found"): DirectX (June 2010) and Visual C++ 2013. Both are Microsoft's own installers.
+DIRECTX_URL = "https://download.microsoft.com/download/8/4/A/84A35BF1-DAFE-4AE8-82AF-AD2AE20B6B14/directx_Jun2010_redist.exe"
+VCREDIST_URL = "https://aka.ms/highdpimfc2013x64enu"
 NEED_GB = 25  # (the server is about 20 GB, plus room for the world and mods)
 SIZE_GB = 20
 FAKE = os.environ.get("VH_ARK_FAKE", "")  # (tests: a script that acts like the server, see tests)
@@ -78,6 +82,58 @@ def steamcmd(step=None):
             z.extractall(folder)
         os.remove(zpath)
     return exe
+
+
+def _sys32(name):
+    return os.path.isfile(os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", name))
+
+
+def missing_runtimes():
+    """Which of DirectX (June 2010) / Visual C++ 2013 this PC still needs, for ARK's server."""
+    if os.name != "nt" or FAKE:
+        return []
+    out = []
+    if not _sys32("XAPOFX1_5.dll") or not _sys32("X3DAudio1_7.dll"):
+        out.append("directx")
+    if not _sys32("msvcr120.dll") or not _sys32("msvcp120.dll"):
+        out.append("vc2013")
+    return out
+
+
+def _elevated(exe, args):
+    """Run an installer as administrator (Windows asks once) and wait for it."""
+    q = lambda t: "'" + str(t).replace("'", "''") + "'"  # noqa: E731
+    cmd = f"Start-Process -FilePath {q(exe)} -ArgumentList {q(args)} -Verb RunAs -Wait"
+    subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", cmd], capture_output=True,
+                   timeout=1200, creationflags=g.NO_WINDOW)
+
+
+def install_runtimes(log):
+    need = missing_runtimes()
+    if not need:
+        return
+    log("ARK's server needs DirectX and Visual C++ 2013 from Microsoft. Installing them (Windows asks for permission)...", "info")
+    folder = os.path.join(g.TOOLS, "ark-runtimes")
+    try:
+        if "directx" in need:
+            exe = os.path.join(folder, "directx_Jun2010_redist.exe")
+            if not os.path.isfile(exe):
+                g.download(DIRECTX_URL, exe)
+            out = os.path.join(folder, "directx")
+            os.makedirs(out, exist_ok=True)
+            subprocess.run([exe, "/Q", f"/T:{out}"], capture_output=True, timeout=600, creationflags=g.NO_WINDOW)
+            _elevated(os.path.join(out, "DXSETUP.exe"), "/silent")
+        if "vc2013" in need:
+            exe = os.path.join(folder, "vcredist_x64_2013.exe")
+            if not os.path.isfile(exe):
+                g.download(VCREDIST_URL, exe)
+            _elevated(exe, "/install /quiet /norestart")
+    except (OSError, subprocess.SubprocessError) as e:
+        log(f"Installing them didn't finish: {e}", "warn")
+    if missing_runtimes():
+        raise g.Error("ARK's server needs DirectX (June 2010) and Visual C++ 2013. Press Start again and say Yes when "
+                      "Windows asks, or install them yourself from Microsoft's site.")
+    log("DirectX and Visual C++ are installed.", "ok")
 
 
 def workshop_info(ids):
@@ -479,6 +535,7 @@ class ArkServer(g.Server):
             if not self.conf.get("adminPass"):
                 self.conf["adminPass"] = _secret()
                 self.save()
+            install_runtimes(self.add_log)
             self.rcon = Rcon(self.conf["rconPort"], self.conf["adminPass"])
             try:
                 self._log_pos = os.path.getsize(self.log_path)
