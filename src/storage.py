@@ -12,7 +12,9 @@ The other PC (any PC signed in to the same owner account) finds the server in it
 """
 import ctypes
 import hashlib
+import http.client
 import http.server
+import io
 import ipaddress
 import json
 import os
@@ -439,6 +441,15 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 return self._json({"ok": True, **_list(root, q.get("p", ""))})
             if path == "/s/file":
                 return self._send_file(_safe(root, q.get("p", "")))
+            if path == "/s/thumb":  # (3.17.0) a small picture of a photo or video, made here and kept
+                body = thumb(_safe(root, q.get("p", "")))
+                if not body:
+                    return self._json({"ok": False}, 404)
+                self.send_response(200)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                return self.wfile.write(body)
         except Error as e:
             return self._json({"ok": False, "error": str(e)})
         self._json({"ok": False, "error": "no"}, 404)
@@ -460,9 +471,12 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         with open(path, "rb") as f:
             f.seek(start)
-            while chunk := f.read(CHUNK):
-                self.wfile.write(chunk)
-                HEALTH.count(len(chunk))
+            try:
+                while chunk := f.read(CHUNK):
+                    self.wfile.write(chunk)
+                    HEALTH.count(len(chunk))
+            except (BrokenPipeError, ConnectionResetError):
+                self.close_connection = True  # (a video player that jumped somewhere else)
 
     def do_PUT(self):
         path, q = self._query()
@@ -520,6 +534,80 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             self._json({"ok": False, "error": str(e)})
         except (ValueError, OSError):
             self._json({"ok": False, "error": "That didn't work. Try again."})
+
+
+# ---- (3.17.0) previews: small pictures of photos and videos, made on the server and kept for next time
+
+THUMBS = os.path.join(settings.DATA_DIR, "storage-thumbs")
+THUMB_SIZE = 480
+_thumb_slots = threading.Semaphore(2)  # (an old PC: two at a time is plenty)
+
+
+def _ffmpeg():
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        return shutil.which("ffmpeg")
+
+
+def _photo_thumb(path):
+    from PIL import Image, ImageOps
+    with Image.open(path) as im:
+        im.draft("RGB", (THUMB_SIZE * 2, THUMB_SIZE * 2))  # (big JPEGs load much faster this way)
+        im = ImageOps.exif_transpose(im)
+        im.thumbnail((THUMB_SIZE, THUMB_SIZE))
+        if im.mode != "RGB":
+            im = im.convert("RGB")
+        out = io.BytesIO()
+        im.save(out, "JPEG", quality=80)
+        return out.getvalue()
+
+
+def _video_thumb(path):
+    exe = _ffmpeg()
+    if not exe:
+        return None
+    for at in ("8", "0"):  # (a few seconds in skips black starts; a very short video gets its first frame)
+        try:
+            r = subprocess.run([exe, "-hide_banner", "-loglevel", "error", "-ss", at, "-i", path, "-frames:v", "1",
+                                "-vf", f"scale='min({THUMB_SIZE},iw)':-2", "-q:v", "5", "-f", "image2", "-c:v", "mjpeg", "pipe:1"],
+                               capture_output=True, timeout=30, creationflags=NO_WINDOW)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        if r.stdout:
+            return r.stdout
+    return None
+
+
+def thumb(path):
+    if not os.path.isfile(path):
+        return None
+    kind = kind_of(path)
+    if kind not in ("video", "photo") or os.path.splitext(path)[1].lower() in (".heic", ".heif", ".raw", ".dng"):
+        return None
+    st = os.stat(path)
+    key = hashlib.sha1(f"{os.path.normcase(path)}|{st.st_size}|{int(st.st_mtime)}".encode()).hexdigest()
+    cached = os.path.join(THUMBS, key + ".jpg")
+    try:
+        with open(cached, "rb") as f:
+            return f.read()
+    except OSError:
+        pass
+    with _thumb_slots:
+        try:
+            body = _photo_thumb(path) if kind == "photo" else _video_thumb(path)
+        except Exception:
+            body = None
+    if body:
+        try:
+            os.makedirs(THUMBS, exist_ok=True)
+            with open(cached + ".part", "wb") as f:
+                f.write(body)
+            os.replace(cached + ".part", cached)
+        except OSError:
+            pass
+    return body
 
 
 def _list(root, rel):
@@ -784,6 +872,39 @@ def call(method, path, query=None, body=None, target=None, timeout=20):
     except (OSError, ValueError):
         _found["at"] = 0
         raise Error("offline") from None
+
+
+def get_thumb(rel):
+    """(3.17.0) The small picture of a file on the server, for the Files grid."""
+    t = _target()
+    req = urllib.request.Request(f"http://{t['ip']}:{t['port']}/s/thumb?" + urllib.parse.urlencode({"p": rel}),
+                                 headers={"X-VaultHub-Token": token()})
+    try:
+        with urllib.request.urlopen(req, timeout=45) as r:
+            return r.read()
+    except urllib.error.HTTPError:
+        return None
+    except OSError:
+        raise Error("offline") from None
+
+
+def open_file(rel, rng=""):
+    """(3.17.0) A file on the server, read as it comes (for playing a video or showing a photo)."""
+    t = _target()
+    conn = http.client.HTTPConnection(t["ip"], t["port"], timeout=30)
+    headers = {"X-VaultHub-Token": token()}
+    if rng:
+        headers["Range"] = rng
+    try:
+        conn.request("GET", "/s/file?" + urllib.parse.urlencode({"p": rel}), headers=headers)
+        r = conn.getresponse()
+    except OSError:
+        conn.close()
+        raise Error("offline") from None
+    if r.status not in (200, 206):
+        conn.close()
+        raise Error("missing")
+    return conn, r
 
 
 # ---- uploads and downloads, with progress for the page

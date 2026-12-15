@@ -23,6 +23,8 @@ const ST_ICONS = {
   check: stIc('<path d="m5 12 5 5L20 7"/>'),
   x: stIc('<path d="M6 6l12 12M18 6 6 18"/>'),
   back: stIc('<path d="m15 5-7 7 7 7"/>'),
+  next: stIc('<path d="m9 5 7 7-7 7"/>'),
+  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>',
   link: stIc('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
 };
 const stEsc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -46,7 +48,7 @@ function storageTabChanged(tab) {
   const was = st.open;
   st.open = tab === "storage";
   if (st.open && !was) stRefresh(true);
-  if (!st.open) clearTimeout(st.timer);
+  if (!st.open) { clearTimeout(st.timer); stViewClose(); }
 }
 
 async function stPost(action, body) {
@@ -197,8 +199,88 @@ function stTile(it) {
   const sub = it.dir ? `${it.count || 0} item${it.count === 1 ? "" : "s"}` : `${stSize(it.size)} · ${stWhen(it.mtime)}`;
   const actions = renaming ? `<div class="st-row"><button type="button" class="st-mini y" data-st-act="rename-ok" data-p="${stEsc(rel)}">Save</button><button type="button" class="st-mini" data-st-act="rename-no">Cancel</button></div>`
     : `<div class="st-acts">${it.dir ? "" : `<button type="button" class="st-ico" data-st-act="download" data-p="${stEsc(rel)}" data-size="${it.size}" title="Download">${ST_ICONS.down}</button>`}<button type="button" class="st-ico" data-st-act="rename" data-p="${stEsc(rel)}" title="Rename">${ST_ICONS.pen}</button><button type="button" class="st-ico danger" data-st-act="delete" data-p="${stEsc(rel)}" title="Delete">${ST_ICONS.trash}</button></div>`;
-  const thumb = it.dir ? `<div class="st-thumb folder"><span class="st-back-card"></span>${ST_ICONS.folder}</div>` : `<div class="st-thumb ${it.kind}">${ST_ICONS[it.kind] || ST_ICONS.file}<span class="st-ext">${stEsc((it.name.split(".").pop() || "").slice(0, 5))}</span></div>`;
+  const pic = stHasThumb(it) ? `<img class="st-img" src="/st-thumb?p=${encodeURIComponent(rel)}&v=${it.mtime}-${it.size}" alt="" loading="lazy" decoding="async">` : "";
+  const play = it.kind === "video" ? `<span class="st-play">${ST_ICONS.play}</span>` : "";
+  const thumb = it.dir ? `<div class="st-thumb folder"><span class="st-back-card"></span>${ST_ICONS.folder}</div>` : `<div class="st-thumb ${it.kind}">${ST_ICONS[it.kind] || ST_ICONS.file}${pic}${play}<span class="st-ext">${stEsc((it.name.split(".").pop() || "").slice(0, 5))}</span></div>`;
   return `<div class="st-tile${it.dir ? " dir" : ""}" ${it.dir && !renaming ? `data-st-go="${stEsc(rel)}"` : !renaming ? `data-st-file="${stEsc(rel)}" data-size="${it.size}"` : ""}>${thumb}<div class="st-meta">${name}${renaming ? "" : `<div class="st-mute small">${sub}</div>`}${actions}</div></div>`;
+}
+
+// ---- (3.17.0) previews: real pictures in the grid, and a viewer that plays straight from the old PC
+const ST_NO_THUMB = ["heic", "heif", "raw", "dng"];
+function stExt(name) { return (name.split(".").pop() || "").toLowerCase(); }
+function stHasThumb(it) { return (it.kind === "video" || it.kind === "photo") && !ST_NO_THUMB.includes(stExt(it.name)); }
+function stItemOf(rel) { return ((st.list && st.list.items) || []).find((it) => (st.path ? st.path + "/" : "") + it.name === rel); }
+function stCanView(rel) {
+  const it = stItemOf(rel);
+  return !!it && !it.dir && (it.kind === "video" || it.kind === "music" || (it.kind === "photo" && !ST_NO_THUMB.includes(stExt(it.name)) && stExt(it.name) !== "tif" && stExt(it.name) !== "tiff"));
+}
+function stViewList() {
+  return ((st.list && st.list.items) || []).filter((it) => !it.dir && (st.filter === "all" || it.kind === st.filter))
+    .map((it) => (st.path ? st.path + "/" : "") + it.name).filter(stCanView);
+}
+
+function stView(rel) {
+  const it = stItemOf(rel);
+  if (!it) return;
+  let box = $("stViewer");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "stViewer";
+    box.className = "st-viewer";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    document.body.appendChild(box);
+    box.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-sv]");
+      if (b) return stViewAct(b.dataset.sv);
+      if (e.target === box || e.target.classList.contains("st-v-stage")) stViewClose();
+    });
+    document.addEventListener("keydown", stViewKey, true);
+  }
+  const list = stViewList(), n = list.indexOf(rel);
+  const src = `/st-file?p=${encodeURIComponent(rel)}`;
+  const media = it.kind === "video" ? `<video class="st-v-media" src="${src}" controls autoplay playsinline></video>`
+    : it.kind === "music" ? `<div class="st-v-music"><div class="st-thumb music">${ST_ICONS.music}</div><b>${stEsc(it.name)}</b><audio src="${src}" controls autoplay></audio></div>`
+    : `<img class="st-v-media" src="${src}" alt="${stEsc(it.name)}">`;
+  box.dataset.rel = rel;
+  box.innerHTML = `<div class="st-v-top"><div class="st-v-title"><b title="${stEsc(it.name)}">${stEsc(it.name)}</b><span class="st-mute small">${stSize(it.size)} · ${stWhen(it.mtime)}${list.length > 1 ? ` · ${n + 1} of ${list.length}` : ""}</span></div>
+      <div class="st-row"><button type="button" class="st-btn" data-sv="download">${ST_ICONS.down}Download</button><button type="button" class="st-ico big" data-sv="close" title="Close (Esc)">${ST_ICONS.x}</button></div></div>
+    <div class="st-v-stage"><div class="st-v-wait">Loading from your server…</div>${media}
+      <div class="st-v-fail" hidden><b>This one can't play here.</b><span class="st-mute">Its format isn't one the app can play. Download it to watch it on this PC.</span><button type="button" class="st-btn y" data-sv="download">${ST_ICONS.down}Download</button></div></div>
+    ${list.length > 1 ? `<button type="button" class="st-v-nav prev" data-sv="prev" title="Previous (←)">${ST_ICONS.back}</button><button type="button" class="st-v-nav next" data-sv="next" title="Next (→)">${ST_ICONS.next}</button>` : ""}`;
+  box.hidden = false;
+  const m = box.querySelector("video, audio, img");
+  const ready = () => box.classList.add("ready");
+  box.classList.remove("ready");
+  m.addEventListener(m.tagName === "IMG" ? "load" : "loadeddata", ready);
+  if (m.tagName === "AUDIO") ready();
+  m.addEventListener("error", () => { ready(); box.querySelector(".st-v-fail").hidden = false; if (m.tagName !== "AUDIO") m.hidden = true; });
+  box.querySelector("[data-sv=close]").focus({ preventScroll: true });
+}
+
+function stViewAct(what) {
+  const box = $("stViewer");
+  if (!box || box.hidden) return;
+  const rel = box.dataset.rel;
+  if (what === "close") return stViewClose();
+  if (what === "download") { const it = stItemOf(rel); return stAct("download", { dataset: { p: rel, size: it ? it.size : 0 } }); }
+  const list = stViewList(), n = list.indexOf(rel);
+  if (list.length > 1) stView(list[(n + (what === "next" ? 1 : -1) + list.length) % list.length]);
+}
+
+function stViewKey(e) {
+  const box = $("stViewer");
+  if (!box || box.hidden) return;
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); stViewClose(); }
+  else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && !(e.target.closest && e.target.closest("video, audio"))) { e.preventDefault(); stViewAct(e.key === "ArrowRight" ? "next" : "prev"); }
+}
+
+function stViewClose() {
+  const box = $("stViewer");
+  if (!box) return;
+  box.querySelectorAll("video, audio").forEach((m) => { m.pause(); m.removeAttribute("src"); m.load(); });
+  box.innerHTML = "";
+  box.hidden = true;
 }
 
 // ---- Console
@@ -335,9 +417,19 @@ function stWire(page) {
     const go = e.target.closest("[data-st-go]");
     if (go && !e.target.closest("input")) { st.path = go.dataset.stGo; st.renaming = ""; st.making = false; await stLoadList(st.path); stDraw(); return; }
   };
+  if (!page.dataset.stImgs) {  // (once: pictures that fail fall back to the icon, the rest fade in)
+    page.dataset.stImgs = "1";
+    page.addEventListener("error", (e) => { if (e.target.classList && e.target.classList.contains("st-img")) e.target.remove(); }, true);
+    page.addEventListener("load", (e) => { if (e.target.classList && e.target.classList.contains("st-img")) e.target.classList.add("in"); }, true);
+  }
+  page.onclick = ((first) => async (e) => {
+    const f = !e.target.closest("[data-st-act], input") && e.target.closest("[data-st-file]");
+    if (f && stCanView(f.dataset.stFile)) return stView(f.dataset.stFile);
+    return first(e);
+  })(page.onclick);
   page.ondblclick = (e) => {
     const f = e.target.closest("[data-st-file]");
-    if (f) stAct("download", { dataset: { p: f.dataset.stFile, size: f.dataset.size } });
+    if (f && !stCanView(f.dataset.stFile)) stAct("download", { dataset: { p: f.dataset.stFile, size: f.dataset.size } });
   };
   const keyed = (id, ok, no) => {
     const el = $(id);

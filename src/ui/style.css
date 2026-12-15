@@ -10917,4 +10917,37 @@ html.light .st-drive { background: var(--panel2); }
   .st-how-row { flex-direction: column; }
   .st-bar { flex-direction: column; align-items: flex-start; }
 }
+/* (3.17.0) Storage previews */
+.st-thumb { overflow: hidden; }
+.st-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s ease; }
+.st-img.in { opacity: 1; }
+.st-play { position: absolute; left: 10px; bottom: 10px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: rgba(0, 0, 0, .55); color: #fff; }
+.st-play svg { width: 14px; height: 14px; margin-left: 2px; }
+.st-thumb .st-ext { z-index: 1; }
+.st-tile[data-st-file] { cursor: pointer; }
+.st-viewer { position: fixed; inset: 0; z-index: 900; background: rgba(6, 6, 8, .97); display: grid; grid-template-rows: auto minmax(0, 1fr); animation: stFade .18s ease; }
+.st-viewer[hidden] { display: none; }
+.st-v-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; }
+.st-v-title { display: grid; gap: 2px; min-width: 0; }
+.st-v-title b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-ico.big { width: 38px; height: 38px; border-radius: 11px; }
+.st-v-stage { position: relative; display: grid; place-items: center; padding: 0 84px 28px; min-height: 0; }
+.st-v-media { max-width: 100%; max-height: 100%; border-radius: 14px; background: #000; opacity: 0; transition: opacity .2s ease; }
+.st-viewer.ready .st-v-media { opacity: 1; }
+.st-v-wait { position: absolute; color: var(--muted); font-size: 14px; }
+.st-viewer.ready .st-v-wait { display: none; }
+.st-v-fail { position: absolute; display: grid; gap: 8px; justify-items: center; text-align: center; max-width: 340px; }
+.st-v-fail[hidden] { display: none; }
+.st-v-music { display: grid; gap: 14px; justify-items: center; width: min(420px, 100%); }
+.st-v-music .st-thumb { width: 160px; height: 160px; border-radius: 22px; }
+.st-v-music .st-thumb svg { width: 48px; height: 48px; }
+.st-v-music audio { width: 100%; }
+.st-v-nav { position: absolute; top: 50%; width: 46px; height: 46px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .08); color: #fff; display: grid; place-items: center; cursor: pointer; transition: background-color .15s; }
+.st-v-nav:hover { background: rgba(255, 255, 255, .16); }
+.st-v-nav svg { width: 22px; height: 22px; }
+.st-v-nav.prev { left: 20px; }
+.st-v-nav.next { right: 20px; }
+.st-v-nav:focus-visible, .st-ico:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@keyframes stFade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .st-viewer, .st-img, .st-v-media { animation: none; transition: none; } }
 @media (prefers-reduced-motion: reduce) { .st-flow b, .st-tower .bay i.a, .st-led.busy { animation: none; } }

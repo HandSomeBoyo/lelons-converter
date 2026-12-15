@@ -705,6 +705,45 @@ class Handler(BaseHTTPRequestHandler):
             except (BrokenPipeError, ConnectionResetError):
                 pass  # the player only wanted part of it
 
+    def send_storage(self, url):
+        if not storage.is_owner():
+            return self.send_error(403)
+        rel = urllib.parse.parse_qs(url.query).get("p", [""])[0]
+        try:
+            if url.path == "/st-thumb":
+                body = storage.get_thumb(rel)
+                if not body:
+                    return self.send_error(404)
+                self.send_response(200)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "private, max-age=86400")
+                self.end_headers()
+                return self.wfile.write(body)
+            conn, r = storage.open_file(rel, self.headers.get("Range", ""))
+        except storage.Error:
+            return self.send_error(404)
+        ext = os.path.splitext(rel)[1].lower()
+        kind = {".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/mp4", ".webm": "video/webm", ".mkv": "video/webm",
+                ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp",
+                ".bmp": "image/bmp", ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".wav": "audio/wav", ".ogg": "audio/ogg",
+                ".opus": "audio/ogg", ".flac": "audio/flac", ".aac": "audio/aac"}.get(ext, "application/octet-stream")
+        try:
+            self.send_response(r.status)
+            self.send_header("Content-Type", kind)
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Accept-Ranges", "bytes")
+            for name in ("Content-Length", "Content-Range"):
+                if r.getheader(name):
+                    self.send_header(name, r.getheader(name))
+            self.end_headers()
+            while chunk := r.read(256 * 1024):
+                self.wfile.write(chunk)
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            self.close_connection = True  # (the player jumped somewhere else)
+        finally:
+            conn.close()
+
     def do_GET(self):
         # The window opens /?t=TOKEN; the page gets a cookie with it for everything after.
         url = urllib.parse.urlsplit(self.path)
@@ -762,6 +801,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path in ("/snip-frozen.png", "/snip-last.png"):  # (3.13.0) the screenshot being picked / the one cut out
             body = snip.frozen() if url.path == "/snip-frozen.png" else snip.last_png()
             return self.send_body(body, "image/png") if body else self.send_error(404)
+        if url.path in ("/st-thumb", "/st-file"):  # (3.17.0) Storage: a preview or a file from your old PC, passed through
+            return self.send_storage(url)
         if self.path.startswith("/clip-thumb/"):
             path = replays.thumb(self.path[len("/clip-thumb/"):].split("?")[0])
             return self.send_file(path) if path and os.path.isfile(path) else self.send_error(404)

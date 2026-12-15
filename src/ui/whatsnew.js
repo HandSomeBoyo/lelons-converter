@@ -5,6 +5,7 @@ const CHANGES = [
   { version: "3.17.0", items: [
     "New Storage page (Beta, only for the owner for now): turn an old PC into your own storage server and reach it from anywhere through Tailscale.",
     "Browse, upload and download files, and see the server's processor, temperature, drives and power from the Console tab.",
+    "Photos and videos show real pictures, and you can play a video or flip through photos straight from the server without downloading.",
   ] },
   { version: "3.16.1", items: [
     "Remote: the screen size button in the bar works again.",
