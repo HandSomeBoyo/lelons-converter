@@ -77,34 +77,84 @@ def get_json(url, timeout=20):
 
 
 def download(url, path, step=None, limit=2_000_000_000):
-    """Fetch url into the file path (through a .part file, so a broken download never looks done)."""
+    """Fetch url into the file path (through a .part file, so a broken download never looks done).
+    (3.17.1) A connection that drops is picked up where it stopped, a few times, before giving up."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     part = path + ".part"
+    got, total, why = 0, 0, ""
     try:
-        with urllib.request.urlopen(_req(url, accept="*/*"), timeout=60) as r, open(part, "wb") as f:
-            total = int(r.headers.get("Content-Length") or 0)
-            got = 0
-            while True:
-                chunk = r.read(512 * 1024)
-                if not chunk:
-                    break
-                f.write(chunk)
-                got += len(chunk)
-                if got > limit:
-                    raise Error("That download was too big.")
-                if step:
-                    step(got, total)
-        os.replace(part, path)
-    except urllib.error.HTTPError as e:
-        raise Error(f"A download failed ({e.code}). Try again in a bit.") from e
-    except OSError as e:
-        raise Error("A download stopped halfway. Check your connection and try again.") from e
+        for attempt in range(5):
+            if attempt:
+                time.sleep(min(2 * attempt, 6))
+            req = _req(url, accept="*/*")
+            if got:
+                req.add_header("Range", f"bytes={got}-")
+            try:
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    if got and r.status != 206:  # (this server can't pick up halfway: start over)
+                        got = 0
+                    if not got:
+                        total = int(r.headers.get("Content-Length") or 0)
+                    with open(part, "ab" if got else "wb") as f:
+                        while True:
+                            chunk = r.read(512 * 1024)
+                            if not chunk:
+                                break
+                            f.write(chunk)
+                            got += len(chunk)
+                            if got > limit:
+                                raise Error("That download was too big.")
+                            if step:
+                                step(got, total)
+                if total and got < total:
+                    why = "the connection closed early"
+                    continue
+                break
+            except urllib.error.HTTPError as e:
+                if e.code == 416 and got:  # (asked past the end: start over)
+                    got = 0
+                    continue
+                if e.code < 500 and e.code != 429:
+                    raise Error(f"A download failed ({e.code}). Try again in a bit.") from e
+                why = f"the server said {e.code}"
+            except (OSError, socket.timeout) as e:
+                if isinstance(e, PermissionError) or getattr(e, "winerror", None) in (5, 32, 112):
+                    raise Error("Windows didn't let VaultHub save a download. Check that the disk isn't full, "
+                                "and that your antivirus didn't block it.") from e
+                why = _why(e)
+        else:
+            raise Error(f"A download kept stopping halfway ({why}). Check this PC's internet and try again.")
+        for n in range(10):  # (an antivirus can hold a new file for a moment while it checks it)
+            try:
+                os.replace(part, path)
+                break
+            except PermissionError:
+                if n == 9:
+                    raise Error("Windows is holding a downloaded file (often the antivirus checking it). "
+                                "Wait a minute and try again.") from None
+                time.sleep(1)
     finally:
         if os.path.exists(part):
             try:
                 os.remove(part)
             except OSError:
                 pass
+
+
+def _why(e):
+    """A few plain words on why a connection failed."""
+    text = str(getattr(e, "reason", "") or e).lower()
+    if "timed out" in text or isinstance(e, socket.timeout):
+        return "it timed out"
+    if "getaddrinfo" in text or "name or service" in text or "11001" in text:
+        return "no internet, or the address couldn't be found"
+    if "ssl" in text or "certificate" in text:
+        return "a secure connection couldn't be made"
+    if "reset" in text or "10054" in text or "aborted" in text or "10053" in text:
+        return "the connection was cut"
+    if "refused" in text:
+        return "the connection was refused"
+    return (str(getattr(e, "reason", "") or e) or "unknown")[:80]
 
 
 # ---------------------------------------------------------------- versions

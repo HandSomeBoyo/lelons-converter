@@ -2,6 +2,9 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.17.1", items: [
+    "Game servers: downloads that drop (like Java the first time a server starts on a new PC) now carry on where they stopped instead of failing.",
+  ] },
   { version: "3.17.0", items: [
     "New Storage page (Beta, only for the owner for now): turn an old PC into your own storage server and reach it from anywhere through Tailscale.",
     "Browse, upload and download files, and see the server's processor, temperature, drives and power from the Console tab.",
