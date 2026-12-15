@@ -60,6 +60,16 @@ READY = "advertising for join"
 LOG_PREFIX = re.compile(r"^\[[^\]]*\]\[\s*\d+\]")
 
 
+def _hidden():
+    """(3.18.2) Start ARK's server without its empty black window (closing that window stopped the server)."""
+    if os.name != "nt":
+        return None
+    si = subprocess.STARTUPINFO()
+    si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    si.wShowWindow = 0  # SW_HIDE
+    return si
+
+
 def _secret(n=16):
     return "".join(random.SystemRandom().choice(string.ascii_letters + string.digits) for _ in range(n))
 
@@ -545,7 +555,7 @@ class ArkServer(g.Server):
                          (" (longer the first time with new mods: it downloads them)." if self.conf["arkMods"] else "."), "info")
             proc = subprocess.Popen(self.command_line(), cwd=os.path.dirname(self.exe) if not FAKE else self.folder,
                                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                    creationflags=g.NO_WINDOW)
+                                    creationflags=g.NO_WINDOW, startupinfo=_hidden())
         except Exception as e:  # noqa: BLE001
             self.state, self.error = "error", str(e) if isinstance(e, g.Error) else "The server didn't start."
             self.add_log(f"Start failed: {e}", "warn")
@@ -560,22 +570,39 @@ class ArkServer(g.Server):
         threading.Thread(target=self._wait, args=(proc,), daemon=True).start()
 
     def _tail(self, proc):
-        """Read ShooterGame.log as it grows (ARK starts a fresh one each time)."""
+        """Read ShooterGame.log as it grows (ARK starts a fresh one each time). (3.18.2) The log can be UTF-16,
+        and ARK doesn't always write the "ready" line, so while it starts VaultHub also knocks on RCON:
+        RCON only answers once the server is up."""
+        utf16, knocked = None, 0
         while proc.poll() is None:
             try:
                 size = os.path.getsize(self.log_path)
                 if size < self._log_pos:
                     self._log_pos = 0
-                with open(self.log_path, encoding="utf-8", errors="replace") as f:
+                with open(self.log_path, "rb") as f:
                     f.seek(self._log_pos)
-                    chunk = f.read()
-                    self._log_pos = f.tell()
-                for line in chunk.splitlines():
+                    raw = f.read()
+                if utf16 is None and raw:
+                    utf16 = raw[:2] in (b"\xff\xfe", b"\xfe\xff") or raw[1:2] == b"\x00"
+                if utf16 and len(raw) % 2:
+                    raw = raw[:-1]
+                self._log_pos += len(raw)
+                text = raw.decode("utf-16" if utf16 and raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-16-le" if utf16 else "utf-8", "replace")
+                for line in text.replace("\ufeff", "").splitlines():
                     line = LOG_PREFIX.sub("", line).strip()
                     if line:
                         self.on_line(line)
             except OSError:
                 pass
+            if self.state == "starting" and self.rcon and time.time() - knocked > 15 and time.time() - self.started > 20:
+                knocked = time.time()
+                try:
+                    self.rcon.run("ListPlayers")
+                    if self.state == "starting":
+                        self.state, self.ready_at, self.empty_since = "running", g._now(), g._now()
+                        self._on_ready()
+                except OSError:
+                    pass
             time.sleep(1)
 
     def _wait(self, proc):
