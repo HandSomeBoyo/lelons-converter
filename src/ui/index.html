@@ -121,6 +121,7 @@
       <button data-section="audio" data-tab="audio" title="Audio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9.5v5M9.5 6v12M14 9v6M18.5 7.5v9"/></svg><span>Audio</span></button>
       <button data-tab="servers" title="Servers/Mods: your own Minecraft server, and mods for your games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/></svg><span>Servers/Mods</span><i class="beta-tag" title="Still being worked on">Beta</i></button>
       <button data-tab="resolve" title="Resolve"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 6.8 6.5v6L12 15.5l5.2-3v-6z"/><path d="M6.8 12.5 3.5 14.4v3.8L6.8 20l3.3-1.9"/><path d="M17.2 12.5l3.3 1.9v3.8L17.2 20l-3.3-1.9"/></svg><span>Resolve</span><i class="beta-tag" title="Still being worked on">Beta</i><b class="tab-badge" id="resolveTabBadge" hidden></b></button>
+      <button data-tab="storage" id="storageSideBtn" title="Storage: your old PC as your own storage server" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span>Storage</span><i class="beta-tag" title="Still being worked on">Beta</i></button>
       <button data-tab="remote" id="remoteSideBtn" title="Remote" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M8.5 20h7M12 16v4"/><path d="m10 8.5 4 1.5-1.7.7-.7 1.7z" fill="currentColor"/></svg><span>Remote</span></button>
     </nav>
     <div id="subTabsHome" hidden>
@@ -828,6 +829,8 @@
 
   <!-- (2.37.0) Remote desktop: your own PCs (only the owner). Drawn by remote.js. -->
   <section class="tab-page" id="remoteTab" hidden></section>
+
+  <section class="tab-page" id="storageTab" hidden></section>
 
   <section class="tab-page mv-page" id="myvaultTab" hidden></section>
 
@@ -2899,6 +2902,7 @@
 <script src="clips.js"></script>
 <script src="audio.js"></script>
 <script src="gameservers.js"></script>
+<script src="storage.js"></script>
 <script src="mods.js"></script>
 <script src="snip-set.js"></script>
 </body>

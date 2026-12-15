@@ -71,6 +71,7 @@ import media  # noqa: E402
 import names  # noqa: E402
 import settings  # noqa: E402
 import gameservers  # noqa: E402
+import storage  # noqa: E402
 import gsshare  # noqa: E402
 import modpacks  # noqa: E402
 import sharepick  # noqa: E402
@@ -1877,6 +1878,61 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": False, "error": str(e)})
         self.send_json({"ok": True, **result})
 
+    def handle_storage(self, action, data):
+        """(3.17.0) The Storage page (ui/storage.js): your old PC as a storage server, see storage.py. Owner only."""
+        if not storage.is_owner():
+            return self.send_json({"ok": False, "error": "owner_only"})
+        try:
+            if action == "status":
+                ts = storage.tailscale(bool(data.get("fresh")))
+                found = storage.servers(bool(data.get("fresh")))
+                result = {"tailscale": {k: v for k, v in ts.items() if k != "peers"}, "server": storage.SERVER.status(),
+                          "servers": found, "transfers": storage.TRANSFERS.list(), "test": storage.TEST}
+            elif action == "server-on":
+                result = {"server": storage.SERVER.turn_on(str(data.get("root") or ""))}
+            elif action == "server-off":
+                result = {"server": storage.SERVER.turn_off()}
+            elif action == "pick-root":
+                folder = folder_picker.pick_folder(storage.SERVER.settings()["root"] or storage.SERVER.default_root(),
+                                                   "Which folder should be your storage?")
+                result = {"root": folder or ""}
+            elif action == "info":
+                result = storage.call("GET", "/s/info")
+            elif action == "list":
+                result = storage.call("GET", "/s/list", {"p": str(data.get("p") or "")})
+            elif action == "do":
+                result = storage.call("POST", "/s/do", body={k: data.get(k) for k in ("what", "p", "name", "how")})
+            elif action == "upload":
+                paths = folder_picker.pick_files("Pick files to put on your storage", [("All files", "*.*")])
+                storage.TRANSFERS.upload_files(str(data.get("p") or ""), paths)
+                result = {"count": len(paths)}
+            elif action == "download":
+                storage.TRANSFERS.download(str(data.get("p") or ""), int(data.get("size") or 0), storage.downloads_folder())
+                result = {}
+            elif action == "transfers":
+                result = {"transfers": storage.TRANSFERS.list()}
+            elif action == "cancel":
+                storage.TRANSFERS.cancel(int(data.get("id") or 0))
+                result = {}
+            elif action == "clear":
+                storage.TRANSFERS.clear()
+                result = {}
+            elif action == "show":
+                job = next((j for j in storage.TRANSFERS.list() if j["id"] == int(data.get("id") or 0) and j["path"]), None)
+                if job and os.path.isfile(job["path"]):
+                    show_in_folder(job["path"])
+                result = {}
+            elif action == "get-tailscale":
+                webbrowser.open("https://tailscale.com/download/windows")
+                result = {}
+            else:
+                return self.send_json({"ok": False, "error": "no"})
+        except storage.Error as e:
+            return self.send_json({"ok": False, "error": str(e)})
+        if result.get("ok") is False:
+            return self.send_json(result)
+        self.send_json({"ok": True, **{k: v for k, v in result.items() if k != "ok"}})
+
     def handle_servers(self, action, data):
         """(3.14.0) The Servers page (ui/gameservers.js): your own Minecraft servers, see gameservers.py and ui/gameservers.js."""
         try:
@@ -2500,6 +2556,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": False, "error": str(e)})
             except OSError:
                 return self.send_json({"ok": False, "error": "Couldn't open this file."})
+        if self.path == "/api/st-drop":  # (3.17.0) Storage: a file dropped on the page, sent on to your server as it comes in
+            if not storage.is_owner():
+                return self.send_json({"ok": False, "error": "owner_only"})
+            try:
+                job = storage.TRANSFERS.upload_stream(urllib.parse.unquote(self.headers.get("X-Folder") or ""),
+                                                      urllib.parse.unquote(self.headers.get("X-File-Name") or "file"),
+                                                      self.rfile, length, self.headers.get("X-Mtime") or None)
+            except storage.Error as e:
+                return self.send_json({"ok": False, "error": str(e)})
+            return self.send_json({"ok": job["state"] == "done", "error": job["error"]})
         if self.path in ("/api/gs-mod-file", "/api/gs-pack-file", "/api/gs-world-file"):  # (3.14.0) a mod/plugin or resource pack file for a server; the body is the file
             try:
                 s = gameservers.servers().get(self.headers.get("X-Server-Id") or "")
@@ -2899,6 +2965,8 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_snip(self.path[len("/api/snip-"):], data)
         elif self.path.startswith("/api/gs-"):
             self.handle_servers(self.path[len("/api/gs-"):], data)
+        elif self.path.startswith("/api/st-"):
+            self.handle_storage(self.path[len("/api/st-"):], data)
         elif self.path.startswith("/api/mp-"):
             self.handle_modpacks(self.path[len("/api/mp-"):], data)
         elif self.path.startswith("/api/clips-"):
@@ -3266,6 +3334,7 @@ def start_clip_popup(port):
     import cliprec  # (3.5.0) VaultHub's own clip recorder: starts when it's on and you have a clip key
     atexit.register(cliprec.stop_all)
     threading.Thread(target=cliprec.sync, daemon=True).start()
+    threading.Thread(target=storage.SERVER.start, daemon=True).start()  # (3.17.0) this PC as your storage server, when it's on
 
 
 def start_snip(port):

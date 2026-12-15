@@ -128,6 +128,7 @@ function setSfxAccount(account) {
   if (typeof povsAccountChanged === "function") povsAccountChanged();
   if (typeof feedAccountChanged === "function") feedAccountChanged();
   if (typeof remoteAccountChanged === "function") remoteAccountChanged();
+  if (typeof storageAccountChanged === "function") storageAccountChanged();
 }
 
 // Something said the login ran out: back to the log in screen.
