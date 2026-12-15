@@ -541,3 +541,5 @@ function stErr(code) {
 })();
 function stRefreshNow() { return stRefresh(true); }
 if ($("storageTab") && !$("storageTab").hidden) storageTabChanged("storage");
+// (the account can load before this file does, so check once now too)
+stSideButton();
