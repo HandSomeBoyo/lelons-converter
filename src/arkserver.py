@@ -318,7 +318,7 @@ class ArkServer(g.Server):
         mods = [m for m in c["arkMods"] if not m.get("off")]
         q = c.get("queryPort", 27015)
         return {
-            "id": self.id, "game": "ark", "name": c.get("name", "Server"), "map": c.get("map", "TheIsland"),
+            "id": self.id, "game": "ark", "name": c.get("name", "Server"), "map": c.get("map", "TheIsland"), "arkMap": c.get("map", "TheIsland"),
             "mapName": MAP_NAMES.get(c.get("map"), c.get("map", "")), "kind": "ark", "mc": "",
             "state": self.state, "error": self.error, "crash": self.crash, "setup": dict(self.setup),
             "players": sorted(self.players), "maxPlayers": c["settings"]["maxPlayers"],

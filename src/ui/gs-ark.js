@@ -123,10 +123,10 @@ function gsArkSettings(s) {
   const sw = (key) => `<span class="gs-sw${st[key] ? " on" : ""}" data-toggle="${key}" role="switch" aria-checked="${!!st[key]}" tabindex="0"></span>`;
   const row = (title, about, ctl) => `<div class="gs-hz"><div><b>${title}</b>${about ? `<small>${about}</small>` : ""}</div>${ctl}</div>`;
   const mult = [[1, "1x"], [2, "2x"], [3, "3x"], [5, "5x"], [10, "10x"]];
-  const map = (s.maps || []).find((m) => m.id === s.map) || {};
+  const map = (s.maps || []).find((m) => m.id === s.arkMap) || {};
   return `<div class="gs-row"><div class="gs-card gs-grow">
       ${row("Name", "Shows in ARK's server list.", `<input class="gs-input small" id="gsRename" maxlength="40" value="${gsEsc(s.name)}">`)}
-      ${row("Map", map.dlc ? "Everyone who joins needs this DLC." : "Each map keeps its own world.", `<select class="gs-select" id="gsArkMap">${(s.maps || []).map((m) => `<option value="${m.id}"${m.id === s.map ? " selected" : ""}>${gsEsc(m.name)}${m.dlc ? " (DLC)" : ""}</option>`).join("")}</select>`)}
+      ${row("Map", map.dlc ? "Everyone who joins needs this DLC." : "Each map keeps its own world.", `<select class="gs-select" id="gsArkMap">${(s.maps || []).map((m) => `<option value="${m.id}"${m.id === s.arkMap ? " selected" : ""}>${gsEsc(m.name)}${m.dlc ? " (DLC)" : ""}</option>`).join("")}</select>`)}
       ${row("Join password", "Empty means anyone with the address can join.", `<input class="gs-input small" id="gsArkPass" maxlength="40" placeholder="No password" value="${gsEsc(st.password)}">`)}
       ${row("Max players", "", seg("maxPlayers", [[5, "5"], [10, "10"], [20, "20"], [40, "40"]]))}
       ${row("Difficulty", "How strong wild dinos can get.", seg("difficulty", GS_ARK_DIFF.map(([v, l]) => [v, l.split(" (")[0]])))}
