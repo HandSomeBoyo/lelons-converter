@@ -2,6 +2,9 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.16.1", items: [
+    "Remote: the screen size button in the bar works again.",
+  ] },
   { version: "3.16.0", items: [
     "A fresh new Remote page. Each PC gets a card with a picture from the last time you used it, and This PC is now a small switch at the top.",
     "Connecting shows each step as it happens. If a PC doesn't answer, it tells you why and has a Restart Remote on it button, which often fixes a PC that got stuck after VaultHub restarted.",

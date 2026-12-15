@@ -722,6 +722,7 @@ function rdToolbar() {
   $("rdFull").onclick = rdFullscreen;
   $("rdGame").onclick = () => rdGame(!c.game);
   $("rdMenuBtn").onclick = () => rdMenu();
+  if ($("rdResBtn")) $("rdResBtn").onclick = (e) => { e.stopPropagation(); const p = $("rdResPop"); p.hidden = !p.hidden; if (!p.hidden) rdResPop(); };
   $("rdMute").onclick = (e) => { e.stopPropagation(); $("rdVolPop").hidden = !$("rdVolPop").hidden; };
   $("rdMuteBtn").onclick = () => { c.muted = !c.muted; rdApplyVolume(); rdToolbar(); $("rdVolPop").hidden = false; };
   $("rdVol").oninput = (e) => {
