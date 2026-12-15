@@ -36,9 +36,12 @@ const gsArkWhat = (s) => `ARK · ${gsEsc(s.mapName || "")}${s.mods ? ` · ${s.mo
 const gsArkTabs = () => [["console", "Console"], ["mods", "Mods"], ["settings", "Settings"], ["backups", "Backups"]];
 
 function gsArkJoin(s) {
+  const url = s.joinIp ? `steam://run/346110//+connect ${s.joinIp}/` : "";
   return `<div class="gs-card"><p class="gs-cardh">Friends join with</p>
-      ${s.address ? `<div class="gs-join"><small>Anywhere</small>${gsAddr(s.joinIp ? "open " + s.joinIp : s.address)}</div>
-        <small class="gs-muted">In ARK, press <b>Tab</b>, paste this and press Enter.</small>`
+      ${s.address ? `<div class="gs-join"><small>Anywhere</small>${gsAddr(s.joinIp || s.address)}</div>
+        <button type="button" class="gs-btn go gs-retry" data-ark-join="${gsEsc(s.joinIp || s.address)}">${GS_I.play}Join from this PC</button>
+        <small class="gs-muted">Friends: press <b>Windows + R</b>, paste this and press Enter. Steam starts ARK and joins.</small>
+        ${gsAddr(url)}`
         : s.settings.share && (s.playit || {}).ready && !s.tunnelNote && !s.remote ? `<div class="gs-join"><small>Anywhere</small><span class="gs-muted">Stop and start the server to get the address.</span></div>`
         : gsAnywhere(s)}
       ${s.lan ? `<div class="gs-join"><small>Same Wi-Fi only</small>${gsAddr(s.lan)}</div>
@@ -158,6 +161,10 @@ document.addEventListener("click", (e) => {
     const text = $("gsArkLink").value.trim();
     if (!text) return $("gsArkLink").focus();
     return gsArkAdd(text, "link");
+  }
+  if ((b = t("[data-ark-join]"))) {
+    api("/api/gs-steam-join", { address: b.dataset.arkJoin }).then((r) => gsToast(r && r.ok ? "Starting ARK... it joins your server by itself." : (r && r.error) || "Couldn't start ARK."));
+    return;
   }
   if (t("[data-ark-update]")) return gsDo("ark-update", {}, "Checking Steam for a newer server...");
   if ((b = t("[data-ark-add]"))) return gsArkAdd(b.dataset.arkAdd, b.dataset.arkAdd);

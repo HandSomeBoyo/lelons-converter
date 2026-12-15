@@ -2221,7 +2221,7 @@ class Playit:
                     server.add_log(f"playit.gg: {e}", "warn")
                     if kind == "ark":
                         raise Error(f"VaultHub couldn't make the address by itself. On playit.gg, open your agent and press Add Tunnel: "
-                                    "pick Other software, UDP (the free one), and type port {port}. Then press Stop and Start here.") from None
+                                    f"pick Other software, UDP (the free one), and type port {port}. Then press Stop and Start here.") from None
                     if kind == "tcp":
                         raise Error(f"VaultHub couldn't share the resource pack. On playit.gg, open your agent, press Add Tunnel, "
                                     f"pick TCP and local port {port}.") from None
@@ -2243,6 +2243,19 @@ class Playit:
             time.sleep(3)
             agent_id, tunnels = self._rundata()
         raise Error("playit.gg is still making the address. Press Try again in a minute.")
+
+    def set_local_port(self, tid, port):
+        """(3.18.4) Point a tunnel at another port on this PC (ARK needs the same port number here as outside)."""
+        try:
+            self.call("/v1/tunnels/config", {"tunnel_id": tid, "new_agent_id": None, "new_config": {"fields": [
+                {"name": "local_ip", "value": "127.0.0.1"}, {"name": "local_port", "value": str(port)}]}})
+            return
+        except Error as e:
+            first = e
+        try:
+            self.call("/tunnels/update", {"tunnel_id": tid, "local_ip": "127.0.0.1", "local_port": int(port), "agent_id": None, "enabled": True})
+        except Error as e:
+            raise Error(f"{first} / {e}") from None
 
     def done_with(self, server):
         with self.lock:
@@ -2392,6 +2405,7 @@ class Servers:
             raise Error("Stop the server first.")
         PLAYIT.forget(s.conf.get("playitTunnel"))
         PLAYIT.forget(s.conf.get("playitPackTunnel"))
+        PLAYIT.forget(s.conf.get("playitQueryTunnel"))
         _PackHost.stop(s.conf.get("packPort"))
         with self.lock:
             self.servers.pop(s.id, None)

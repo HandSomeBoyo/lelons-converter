@@ -2,6 +2,10 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.18.4", items: [
+    "ARK servers: fixed friends getting \"Unable to query server info\". VaultHub now gives ARK a second free playit.gg address for Steam's server info and makes the port numbers match.",
+    "ARK servers: new Join from this PC button, plus a line friends can paste into Windows+R to join.",
+  ] },
   { version: "3.18.3", items: [
     "ARK servers: the free playit.gg address now works on free accounts (it uses UDP, which is all ARK needs). Friends join by pressing Tab in ARK and pasting the open command VaultHub shows.",
   ] },
