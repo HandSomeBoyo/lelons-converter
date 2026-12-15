@@ -133,7 +133,7 @@ def _fetch(url, timeout=60):
     req.add_header("Accept-Encoding", "gzip")
     try:
         import urllib.request
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with urllib.request.urlopen(req, timeout=timeout, context=gameservers._ctx()) as r:
             return _gunzip(r.read())
     except OSError as e:
         raise Error("Couldn't reach Thunderstore. Check your connection and try again.") from e
