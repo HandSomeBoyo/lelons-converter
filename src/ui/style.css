@@ -11095,3 +11095,9 @@ html.light .st-drive { background: var(--panel2); }
 .sh-log .k-warn { color: #ffcf3f; }
 .sh-log .k-info { color: #f1efe9; }
 @container page (max-width: 820px){.sh-tabs{margin-bottom:14px}}
+
+/* (3.18.0) ARK servers: how friends join */
+.gs-steps { margin: 8px 0 6px; padding-left: 20px; color: var(--muted); font-size: 12.5px; line-height: 1.55; }
+.gs-steps b { color: var(--text); font-weight: 600; }
+.gs-block { display: block; margin-top: 6px; }
+.gs-arknote { margin-top: 16px; }

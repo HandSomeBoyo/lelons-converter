@@ -2158,7 +2158,26 @@ class Playit:
         return d["agent_id"], out
 
     def _create(self, agent_id, name, port, kind="minecraft-java"):
-        """kind: "minecraft-java" (the game) or "tcp" (a plain one, for the resource pack's little web server)."""
+        """kind: "minecraft-java" (the game), "tcp" (a plain one, for the resource pack's little web server) or
+        (3.18.0) "ark": three TCP+UDP ports in a row with no local port, so the server uses the same numbers."""
+        if kind == "ark":
+            try:
+                return self.call("/v1/tunnels/create", {
+                    "name": name, "ports": {"type": "custom-both", "details": 3},
+                    "origin": {"type": "agent", "data": {"agent_id": agent_id, "config": {"fields": [
+                        {"name": "local_ip", "value": "127.0.0.1"}]}}},
+                    "enabled": True, "alloc": None, "firewall_id": None,
+                })["id"]
+            except Error as e:
+                first = e
+            try:
+                return self.call("/tunnels/create", {
+                    "name": name, "tunnel_type": None, "port_type": "both", "port_count": 3,
+                    "origin": {"type": "agent", "data": {"agent_id": agent_id, "local_ip": "127.0.0.1", "local_port": None}},
+                    "enabled": True, "alloc": None, "firewall_id": None, "proxy_protocol": None,
+                })["id"]
+            except Error as e:
+                raise Error(f"{first} / {e}") from None
         try:
             return self.call("/v1/tunnels/create", {
                 "name": name,
@@ -2188,7 +2207,7 @@ class Playit:
         tid = server.conf.get(key)
         if not tid or tid not in {t["id"] for t in tunnels}:
             # One you made yourself on playit.gg (Minecraft Java, this server's port) counts too.
-            mine = next((t for t in tunnels if t["type"] == kind and t["port"] == str(port)), None) if kind != "tcp" else None
+            mine = next((t for t in tunnels if t["type"] == kind and t["port"] == str(port)), None) if kind == "minecraft-java" else None
             if mine:
                 tid = mine["id"]
             else:
@@ -2197,6 +2216,8 @@ class Playit:
                     tid = self._create(agent_id, name + ("-pack" if kind == "tcp" else ""), port, kind)
                 except Error as e:
                     server.add_log(f"playit.gg: {e}", "warn")
+                    if kind == "ark":
+                        raise Error("VaultHub couldn't make the address by itself. Press Stop, then Start to try again.") from None
                     if kind == "tcp":
                         raise Error(f"VaultHub couldn't share the resource pack. On playit.gg, open your agent, press Add Tunnel, "
                                     f"pick TCP and local port {port}.") from None
@@ -2213,7 +2234,7 @@ class Playit:
                         raise Error(PLAYIT_ERRORS.get(why, f"playit.gg turned this address off ({why})."))
                     if t["address"]:
                         return t["address"]
-            if server.state != "running":
+            if server.state not in ("running", "starting"):
                 return ""
             time.sleep(3)
             agent_id, tunnels = self._rundata()
@@ -2244,7 +2265,18 @@ PLAYIT = Playit()
 
 # ---------------------------------------------------------------- all servers
 
+def _game(folder):
+    try:
+        with open(os.path.join(folder, "server.json"), encoding="utf-8") as f:
+            return json.load(f).get("game") or "minecraft"
+    except (OSError, ValueError):
+        return "minecraft"
+
+
 def _make(folder):
+    if _game(folder) == "ark":  # (3.18.0)
+        import arkserver
+        return arkserver.ArkServer(folder)
     return Server(folder)
 
 
@@ -2294,6 +2326,18 @@ class Servers:
         return sorted((s.summary() for s in self.servers.values()), key=lambda x: x["made"])
 
     def create(self, data):
+        if data.get("game") == "ark":  # (3.18.0) ARK: Survival Evolved, see arkserver.py
+            import arkserver
+            sid = uuid.uuid4().hex[:10]
+            folder = os.path.join(ROOT, sid)
+            os.makedirs(folder)
+            s = arkserver.create(folder, data, set())
+            with self.lock:
+                self.servers[sid] = s
+            s.state = "setup"
+            threading.Thread(target=s.install, daemon=True).start()
+            self.ensure_ticker()
+            return s.summary()
         name = str(data.get("name") or "").strip()[:40] or "My server"
         kind = data.get("kind")
         mc = str(data.get("mc") or "")
@@ -2381,7 +2425,7 @@ class Servers:
 MANAGER_ACTIONS = {"get", "start", "stop", "send", "settings", "player", "share-retry", "kick", "backup", "restore",
                    "backup-delete", "mods-search", "mod-add", "mod-configs", "config-read", "config-save", "mod-toggle",
                    "mod-remove", "mod-updates", "mod-update", "map", "players", "world", "world-new", "packs-search", "pack-set", "pack-remove",
-                   "icon-set", "icon-remove"}
+                   "icon-set", "icon-remove", "ark-mod-add", "ark-mod-move", "ark-mods-suggested", "ark-update"}
 
 
 def do_action(gs, action, sid, data):
@@ -2450,6 +2494,14 @@ def do_action(gs, action, sid, data):
         s.set_icon(str(data.get("png") or ""))
     elif action == "icon-remove":
         s.set_icon("")
+    elif action == "ark-mod-add":  # (3.18.0) ARK: a Steam Workshop link or number
+        return {"title": s.add_ark_mod(data.get("text"))}
+    elif action == "ark-mod-move":
+        s.move_mod(str(data.get("project") or ""), int(data.get("step") or 1))
+    elif action == "ark-update":
+        s.update_game()
+    elif action == "ark-mods-suggested":
+        return {"mods": s.suggested()}
     else:
         raise Error("Unknown action.")
     return {}
