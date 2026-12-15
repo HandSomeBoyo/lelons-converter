@@ -2017,8 +2017,6 @@ class Handler(BaseHTTPRequestHandler):
                     result = storage.gs(what, data.get("data") or {})
                 except storage.Error as e:
                     raise gameservers.Error("Your old PC didn't answer. Is it on, with VaultHub open?" if str(e) == "offline" else str(e)) from None
-                if what == "playit-setup" and (result.get("playit") or {}).get("claimUrl") and not (data.get("data") or {}).get("quiet"):
-                    webbrowser.open(result["playit"]["claimUrl"])  # (you approve the old PC on playit.gg from here)
             elif action == "old-move":  # move one of this PC's servers to the old PC
                 if not storage.is_owner():
                     raise gameservers.Error("Only the owner can do that.")

@@ -352,7 +352,7 @@ function gsAnywhere(s) {
   const line = (text) => `<div class="gs-join"><small>Anywhere</small><span class="gs-muted">${gsEsc(text)}</span></div>`;
   if (s.remote) return line(s.settings.share ? s.tunnelNote || "Not ready yet. The owner's PC gets it from playit.gg." : "Turned off in Settings");
   if (!s.settings.share) return line("Turned off in Settings") + `<button type="button" class="gs-link gs-retry" data-share-retry>Turn the free address on</button>`;
-  if (!p.ready && p.claimUrl) return line("Finish in your browser: sign in to playit.gg (or pick guest) and press Add agent / Approve.")
+  if (!p.ready && p.claimUrl) return line(s.onOld ? "Finish on your old PC: the playit.gg page opened in its browser. Sign in (or pick guest) and press Add agent / Approve. You can do it there or through Remote." : "Finish in your browser: sign in to playit.gg (or pick guest) and press Add agent / Approve.")
     + `<button type="button" class="gs-link gs-retry" data-playit-setup>Open the playit.gg page again</button>`;
   if (!p.ready) return `<div class="gs-join"><small>Anywhere</small><span class="gs-muted">${gsEsc(p.note || "Get a free address from playit.gg so friends anywhere can join. One time only, no card.")}</span></div>
       <button type="button" class="gs-btn go gs-retry" data-playit-setup>Get a free address</button>`;

@@ -592,8 +592,8 @@ def gs_here(action, data):
         if action == "delete":
             gs.delete(sid)
             return {}
-        if action == "playit-setup":  # (the link is opened on the main PC, where you are)
-            return {"playit": gameservers.PLAYIT.start_claim(open_link=False)}
+        if action == "playit-setup":  # (the approve page opens on the old PC itself: everything for its servers stays there)
+            return {"playit": gameservers.PLAYIT.start_claim(open_link=not data.get("quiet"))}
         if action == "import-done":
             return {"server": gs_import_done(sid, data.get("name"))}
         if action in gameservers.MANAGER_ACTIONS:
