@@ -33,6 +33,10 @@ APP_ID = "376030"  # ARK: Survival Evolved Dedicated Server (free, no Steam acco
 GAME_ID = "346110"  # ARK: Survival Evolved itself (its Workshop)
 STEAMCMD_URL = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip"
 WORKSHOP_INFO = "https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/"
+# (3.18.1) ARK's server needs two old Windows add-ons that a fresh PC doesn't have (or it stops with
+# "XAPOFX1_5.dll was not found"): DirectX (June 2010) and Visual C++ 2013. Both are Microsoft's own installers.
+DIRECTX_URL = "https://download.microsoft.com/download/8/4/A/84A35BF1-DAFE-4AE8-82AF-AD2AE20B6B14/directx_Jun2010_redist.exe"
+VCREDIST_URL = "https://aka.ms/highdpimfc2013x64enu"
 NEED_GB = 25  # (the server is about 20 GB, plus room for the world and mods)
 SIZE_GB = 20
 FAKE = os.environ.get("VH_ARK_FAKE", "")  # (tests: a script that acts like the server, see tests)
@@ -78,6 +82,58 @@ def steamcmd(step=None):
             z.extractall(folder)
         os.remove(zpath)
     return exe
+
+
+def _sys32(name):
+    return os.path.isfile(os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", name))
+
+
+def missing_runtimes():
+    """Which of DirectX (June 2010) / Visual C++ 2013 this PC still needs, for ARK's server."""
+    if os.name != "nt" or FAKE:
+        return []
+    out = []
+    if not _sys32("XAPOFX1_5.dll") or not _sys32("X3DAudio1_7.dll"):
+        out.append("directx")
+    if not _sys32("msvcr120.dll") or not _sys32("msvcp120.dll"):
+        out.append("vc2013")
+    return out
+
+
+def _elevated(exe, args):
+    """Run an installer as administrator (Windows asks once) and wait for it."""
+    q = lambda t: "'" + str(t).replace("'", "''") + "'"  # noqa: E731
+    cmd = f"Start-Process -FilePath {q(exe)} -ArgumentList {q(args)} -Verb RunAs -Wait"
+    subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", cmd], capture_output=True,
+                   timeout=1200, creationflags=g.NO_WINDOW)
+
+
+def install_runtimes(log):
+    need = missing_runtimes()
+    if not need:
+        return
+    log("ARK's server needs DirectX and Visual C++ 2013 from Microsoft. Installing them (Windows asks for permission)...", "info")
+    folder = os.path.join(g.TOOLS, "ark-runtimes")
+    try:
+        if "directx" in need:
+            exe = os.path.join(folder, "directx_Jun2010_redist.exe")
+            if not os.path.isfile(exe):
+                g.download(DIRECTX_URL, exe)
+            out = os.path.join(folder, "directx")
+            os.makedirs(out, exist_ok=True)
+            subprocess.run([exe, "/Q", f"/T:{out}"], capture_output=True, timeout=600, creationflags=g.NO_WINDOW)
+            _elevated(os.path.join(out, "DXSETUP.exe"), "/silent")
+        if "vc2013" in need:
+            exe = os.path.join(folder, "vcredist_x64_2013.exe")
+            if not os.path.isfile(exe):
+                g.download(VCREDIST_URL, exe)
+            _elevated(exe, "/install /quiet /norestart")
+    except (OSError, subprocess.SubprocessError) as e:
+        log(f"Installing them didn't finish: {e}", "warn")
+    if missing_runtimes():
+        raise g.Error("ARK's server needs DirectX (June 2010) and Visual C++ 2013. Press Start again and say Yes when "
+                      "Windows asks, or install them yourself from Microsoft's site.")
+    log("DirectX and Visual C++ are installed.", "ok")
 
 
 def workshop_info(ids):
@@ -295,10 +351,21 @@ class ArkServer(g.Server):
             else:
                 self._step("Getting SteamCMD (Steam's download tool)", 2)
                 exe = steamcmd(self._bar("Getting SteamCMD (Steam's download tool)", 2, 5))
-                for attempt in range(3):  # (SteamCMD often needs a second go, the first time)
+                self._steam_first_run(exe)
+                for attempt in range(4):  # (SteamCMD often needs a second go, the first time)
                     if self._steam_update(exe) and os.path.isfile(self.exe):
                         break
+                    if self._missing_config:
+                        # (3.18.1) "Missing configuration": SteamCMD's saved info about the app is stale or
+                        # half-written. Forget it (and the half-done install note) so the next go fetches it fresh.
+                        self._forget_steam_cache(exe)
+                    if attempt == 3:
+                        break
                     self.add_log("SteamCMD stopped early. Trying again...", "warn")
+                if not self._steam_ok and os.path.isfile(self.exe) and g._dir_size(self.game_dir) > 15e9:
+                    self.add_log("Steam said it didn't finish, but the server's files are all there. Carrying on.", "info")
+                elif not self._steam_ok:
+                    raise g.Error("Steam didn't finish the download. Press Try again. If it keeps failing, restart the PC first.")
                 if not os.path.isfile(self.exe):
                     raise g.Error("Steam didn't finish the download. Check the free space and your internet, then press Try again.")
                 # The server fetches Workshop mods with its own copy of SteamCMD (-automanagedmods).
@@ -328,11 +395,31 @@ class ArkServer(g.Server):
         self.state = "setup"
         threading.Thread(target=self.install, daemon=True).start()
 
+    def _steam_first_run(self, exe):
+        """SteamCMD updates itself the first time it runs, and a download started in that same run often fails.
+        So it gets a run of its own first."""
+        self._step("Updating SteamCMD", 5)
+        try:
+            subprocess.run([exe, "+login", "anonymous", "+quit"], cwd=os.path.dirname(exe), stdin=subprocess.DEVNULL,
+                           capture_output=True, timeout=600, creationflags=g.NO_WINDOW)
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+    def _forget_steam_cache(self, exe):
+        for path in (os.path.join(os.path.dirname(exe), "appcache"),):
+            shutil.rmtree(path, ignore_errors=True)
+        for name in ("appmanifest_376030.acf",):
+            try:
+                os.remove(os.path.join(self.game_dir, "steamapps", name))
+            except OSError:
+                pass
+
     def _steam_update(self, exe):
         """SteamCMD: fetch or update the server. Its progress lines don't always come through a pipe,
         so the folder's size moves the bar too."""
         label = "Downloading ARK's server (about 20 GB)"
-        self._step(label, 6)
+        self._missing_config, self._steam_ok = False, False
+        self._step(label, max(6, self.setup.get("progress", 0)))
         done = threading.Event()
 
         def by_size():
@@ -343,25 +430,29 @@ class ArkServer(g.Server):
                     self._step(label, min(pct, 96))
         threading.Thread(target=by_size, daemon=True).start()
         try:
-            proc = subprocess.Popen([exe, "+force_install_dir", self.game_dir, "+login", "anonymous",
-                                     "+app_update", APP_ID, "validate", "+quit"], cwd=os.path.dirname(exe),
+            proc = subprocess.Popen([exe, "+@sSteamCmdForcePlatformType", "windows", "+force_install_dir", self.game_dir,
+                                     "+login", "anonymous", "+app_info_update", "1", "+app_update", APP_ID, "validate", "+quit"], cwd=os.path.dirname(exe),
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                                     creationflags=g.NO_WINDOW, text=True, encoding="utf-8", errors="replace")
             for raw in proc.stdout:
                 line = raw.strip()
                 m = re.search(r"progress: ([\d.]+)", line)
                 if m and "download" in line.lower():
-                    self._step(label, int(6 + 90 * float(m.group(1)) / 100))
+                    self._step(label, max(self.setup.get("progress", 0), int(6 + 90 * float(m.group(1)) / 100)))
                 elif "verifying" in line.lower() and m:
-                    self._step("Checking the files", 96)
-                elif line.startswith("Error!") or "ERROR" in line:
+                    self._step("Checking the downloaded files", max(self.setup.get("progress", 0), 96))
+                elif line.lower().startswith("error!") or "ERROR" in line:
                     self.add_log(line, "warn")
+                    if "missing configuration" in line.lower():
+                        self._missing_config = True
                     if "0x202" in line:
                         raise g.Error("The drive ran out of space while Steam was downloading. Free up some space and press Try again.")
                 elif "Success!" in line:
                     self.add_log(line, "ok")
+                    self._steam_ok = True
             proc.wait()
-            return proc.returncode == 0
+            self._steam_ok = self._steam_ok or (proc.returncode == 0 and not self._missing_config)
+            return self._steam_ok
         finally:
             done.set()
 
@@ -444,6 +535,7 @@ class ArkServer(g.Server):
             if not self.conf.get("adminPass"):
                 self.conf["adminPass"] = _secret()
                 self.save()
+            install_runtimes(self.add_log)
             self.rcon = Rcon(self.conf["rconPort"], self.conf["adminPass"])
             try:
                 self._log_pos = os.path.getsize(self.log_path)
