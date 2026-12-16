@@ -1358,9 +1358,10 @@ class Server:
 
     def add_world_file(self, name, stream, length):
         if not str(name or "").lower().endswith(".zip"):
+            _drain(stream, length)
             raise Error("Worlds come as .zip files. Zip the world folder first, or pick one of your singleplayer worlds.")
         if self.state not in ("stopped", "error"):
-            stream.read(length)
+            _drain(stream, length)
             raise Error("Stop the server first.")
         tmp = os.path.join(self.folder, "_upload")
         shutil.rmtree(tmp, ignore_errors=True)
@@ -1441,8 +1442,10 @@ class Server:
     def add_pack_file(self, name, stream, length):
         name = os.path.basename(str(name or "")).strip()
         if not name.lower().endswith(".zip"):
+            _drain(stream, length)
             raise Error("Resource packs are .zip files.")
         if length > 250 * 1024 * 1024:
+            _drain(stream, length)
             raise Error("That pack is too big. Minecraft takes packs up to 250 MB.")
         fname = re.sub(r'[\\/:*?"<>|\s]+', "_", name)[:80]
         folder = os.path.join(self.folder, "vaulthub-pack")
@@ -1527,14 +1530,14 @@ class Server:
         """(Dragged in) a mod or plugin file you already have. Returns its name."""
         kind = self.conf.get("kind")
         if kind == "vanilla":
-            stream.read(length)
+            _drain(stream, length)
             raise Error("A plain Minecraft server can't use mods. Make a Fabric, Forge or Paper server for those.")
         fname = re.sub(r'[\\/:*?"<>|]', "_", os.path.basename(str(name or "")))[:120]
         if not fname.lower().endswith(".jar"):
-            stream.read(length)
+            _drain(stream, length)
             raise Error(f"{fname or 'That file'} isn't a mod. Mods and plugins are .jar files.")
         if length <= 0 or length > 500_000_000:
-            stream.read(max(0, length))
+            _drain(stream, length)
             raise Error("That file is empty or too big.")
         os.makedirs(self.content_dir, exist_ok=True)
         path = os.path.join(self.content_dir, fname)
@@ -1866,6 +1869,17 @@ class Server:
                     pass
 
 
+def _drain(stream, length):
+    """(3.19.0) Reads (and drops) an upload that can't be used, a bit at a time: a big world zip sent
+    while the server runs used to be read into memory in one go."""
+    left = max(0, int(length or 0))
+    while left > 0:
+        chunk = stream.read(min(1 << 20, left))
+        if not chunk:
+            break
+        left -= len(chunk)
+
+
 def _jar_info(path, fname):
     """A .jar's name, whether friends need it too, and the id the server knows it by:
     (title, "required"/"unsupported", id), or ("", "", "") if it isn't a mod or plugin at all."""
@@ -1976,13 +1990,29 @@ def _memory_mb(pid):
         except OSError:
             return 0
         return 0
-    try:
-        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"], capture_output=True, text=True,
-                             timeout=5, creationflags=NO_WINDOW).stdout
-        m = re.search(r'"([\d.,\s\xa0]+) K"', out)
-        return int(re.sub(r"\D", "", m.group(1))) // 1024 if m else 0
-    except (OSError, subprocess.SubprocessError):
+    # (3.19.0) asked from Windows directly: this used to start tasklist.exe every 10 s per running server
+    import ctypes
+    from ctypes import wintypes
+
+    class PMC(ctypes.Structure):
+        _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD), ("PeakWorkingSetSize", ctypes.c_size_t),
+                    ("WorkingSetSize", ctypes.c_size_t), ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPagedPoolUsage", ctypes.c_size_t), ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaNonPagedPoolUsage", ctypes.c_size_t), ("PagefileUsage", ctypes.c_size_t),
+                    ("PeakPagefileUsage", ctypes.c_size_t)]
+    k32 = ctypes.windll.kernel32
+    h = k32.OpenProcess(0x1000, False, int(pid))  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
         return 0
+    try:
+        pmc = PMC()
+        pmc.cb = ctypes.sizeof(PMC)
+        ok = ctypes.windll.psapi.GetProcessMemoryInfo(h, ctypes.byref(pmc), pmc.cb)
+        return int(pmc.WorkingSetSize) // 2**20 if ok else 0
+    except (OSError, AttributeError):
+        return 0
+    finally:
+        k32.CloseHandle(h)
 
 
 # ---------------------------------------------------------------- the address for friends (playit.gg)

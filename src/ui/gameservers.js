@@ -81,7 +81,9 @@ const gsAddr = (a, title = "Copy") => (a ? `<span class="gs-addr"><span class="v
 // ---------------------------------------------------------------- the list
 
 async function gsLoadList() {
-  const res = await gsCall("list");
+  if (GS.listing) return;
+  GS.listing = true;
+  const res = await gsCall("list").finally(() => { GS.listing = false; });
   if (!res.ok) return;
   GS.list = res.servers; GS.lan = res.lan;
   if (GS.view === "list") gsDrawList();
@@ -286,7 +288,10 @@ function gsOpenServer(id, tab) {
 
 async function gsLoadServer(draw) {
   const id = GS.id;
-  const res = await gsCall("get", { id, since: GS.since });
+  // (3.19.0) a slow answer (a server on the old PC, through Tailscale's relay) no longer piles up more asks
+  if (!draw && GS.asking === id) return;
+  GS.asking = id;
+  const res = await gsCall("get", { id, since: GS.since }).finally(() => { if (GS.asking === id) GS.asking = ""; });
   if (GS.view !== "server" || GS.id !== id) return;
   if (!res.ok) { GS.view = "list"; gsDrawList(); return gsToast(res.error); }
   const s = res.server, old = GS.srv;
@@ -434,7 +439,7 @@ function gsLagCounts(r) {
   if (!rows.length) return "";
   const top = rows[0][1] || 1;
   return `<div class="gs-card"><p class="gs-cardh">What's in the world</p>${rows.map(([k, n]) => `<div class="gs-lag-count"><span>${names[k] || k}</span><em>${n.toLocaleString()}</em><i style="width:${Math.max(3, n / top * 100)}%"></i></div>`).join("")}
-    ${(r.near || []).length ? `<p class="gs-cardh gs-pad">Around players</p>${r.near.map((p) => `<div class="gs-lag-count"><span>${gsEsc(p.name)}</span><em>${(p.all || 0).toLocaleString()}</em></div>`).join("")}` : ""}</div>`;
+    ${(r.near || []).length ? `<p class="gs-cardh">Around players</p>${r.near.map((p) => `<div class="gs-lag-count"><span>${gsEsc(p.name)}</span><em>${(p.all || 0).toLocaleString()}</em></div>`).join("")}` : ""}</div>`;
 }
 
 // While the lag finder (or spark) works, the page asks every second instead of every few.

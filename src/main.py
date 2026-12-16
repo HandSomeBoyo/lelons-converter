@@ -2660,7 +2660,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 s = gameservers.servers().get(self.headers.get("X-Server-Id") or "")
             except gameservers.Error as e:
-                self.rfile.read(length)
+                gameservers._drain(self.rfile, length)
                 return self.send_json({"ok": False, "error": str(e)})
             try:
                 add = {"/api/gs-pack-file": s.add_pack_file, "/api/gs-world-file": s.add_world_file}.get(self.path, s.add_mod_file)

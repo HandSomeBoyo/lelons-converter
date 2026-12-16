@@ -11122,3 +11122,4 @@ html.light .st-drive { background: var(--panel2); }
 .gs-lag-count em { font-style: normal; color: var(--muted); font-variant-numeric: tabular-nums; }
 .gs-lag-count i { position: absolute; left: 0; bottom: 1px; height: 3px; border-radius: 99px; background: var(--accent); opacity: .55; }
 a.gs-btn { text-decoration: none; }
+.gs-lag-count + .gs-cardh { margin-top: 16px; }

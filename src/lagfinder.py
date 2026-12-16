@@ -124,7 +124,7 @@ class Asker:
 
 
 def _say(n, one, many):
-    return f"{n:,} {one if n == 1 else many}".replace(",", " ")
+    return f"{n:,} {one if n == 1 else many}"
 
 
 def run(server, step):
