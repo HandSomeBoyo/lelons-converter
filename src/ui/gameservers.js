@@ -578,15 +578,13 @@ async function gsSearchPacks() {
   if (GS.tab === "settings") gsDrawServer();
 }
 
-async function gsAddPackFile(file) {
+async function gsAddPackFile(file, t = gsHere()) {
   if (!/\.zip$/i.test(file.name)) return gsToast("Resource packs are .zip files.");
   gsToast(`Adding ${file.name}...`);
-  const res = await fetch("/api/gs-pack-file", { method: "POST", body: file,
-    headers: { "X-File-Name": encodeURIComponent(file.name), "X-Server-Id": GS.id, ...(gsIsOld(GS.id) ? { "X-On-Old": "1" } : {}) } }).then((r) => r.json()).catch(() => null);
+  const res = await gsSendFile("pack", file, t);
   if (!res || !res.ok) return gsToast((res && res.error) || `Couldn't add ${file.name}.`);
   gsToast("Added! Players get it when they join.");
-  GS.tab = "settings";
-  gsLoadServer(true);
+  gsAfterFile(t, "settings");
 }
 
 // Friends who can run this server from their own VaultHub.
@@ -700,16 +698,16 @@ async function gsLoadWorld() {
   if (GS.tab === "world") gsDrawServer();
 }
 
-async function gsAddWorldFile(file) {
+async function gsAddWorldFile(file, t = gsHere()) {
   if (!/\.zip$/i.test(file.name)) return gsToast("Worlds come as .zip files.");
-  const s = GS.srv;
-  if (!s || !["stopped", "error"].includes(s.state)) return gsToast("Stop the server first.");
+  const s = t.srv;
+  if (!s || !["stopped", "error"].includes(s.state)) return gsToast("Stop the server first, then drop the world again.");
   gsToast(`Adding ${file.name}... Big worlds take a moment.`);
-  const res = await fetch("/api/gs-world-file", { method: "POST", body: file,
-    headers: { "X-File-Name": encodeURIComponent(file.name), "X-Server-Id": GS.id, ...(gsIsOld(GS.id) ? { "X-On-Old": "1" } : {}) } }).then((r) => r.json()).catch(() => null);
+  const res = await gsSendFile("world", file, t);
   if (!res || !res.ok) return gsToast((res && res.error) || `Couldn't use ${file.name}.`);
   gsToast("Done! The server uses that world now. The old one is in Backups.");
-  GS.world = null; gsLoadWorld(); gsLoadServer(true);
+  if (t.id === GS.id) GS.world = null;
+  gsAfterFile(t, "world");
 }
 
 // ---- backups
@@ -1042,31 +1040,72 @@ if (!$("serversTab").hidden) serversTabChanged("servers");
 
 // ---- your own mod files (dragged in, or picked)
 
-async function gsAddModFiles(files) {
-  const s = GS.srv;
+async function gsAddModFiles(files, t = gsHere()) {
+  const s = t.srv;
   if (!s) return;
   const jars = files.filter((f) => /\.jar$/i.test(f.name));
   if (!jars.length) return gsToast(`Mods and plugins are .jar files. ${files.length === 1 ? "That one isn't." : "None of those are."}`);
   let added = 0;
   for (const f of jars) {
     gsToast(`Adding ${f.name}...`);
-    const res = await fetch("/api/gs-mod-file", { method: "POST", body: f,
-      headers: { "X-File-Name": encodeURIComponent(f.name), "X-Server-Id": s.id, ...(gsIsOld(s.id) ? { "X-On-Old": "1" } : {}) } }).then((r) => r.json()).catch(() => null);
+    const res = await gsSendFile("mod", f, t);
     if (!res || !res.ok) gsToast((res && res.error) || `Couldn't add ${f.name}.`);
     else added++;
   }
   if (added) gsToast(added === 1 ? "Added! It's on the server now." : `Added ${added} files to the server.`);
-  if (GS.tab !== "mods") GS.tab = "mods";
-  gsLoadServer(true);
+  if (added) gsAfterFile(t, "mods");
+}
+
+// The server a dropped or picked file goes to: the open one on this page, unless told otherwise.
+function gsHere() { return { id: GS.id, srv: GS.srv, old: gsIsOld(GS.id) }; }
+
+// (3.19.0) Sends one file (the body) to a server's mod/pack/world spot, here or on the old PC.
+function gsSendFile(kind, file, t) {
+  return fetch(`/api/gs-${kind}-file`, { method: "POST", body: file,
+    headers: { "X-File-Name": encodeURIComponent(file.name), "X-Server-Id": t.id, ...(t.old ? { "X-On-Old": "1" } : {}) } })
+    .then((r) => r.json()).catch(() => null);
+}
+
+// After a file went in: show it where the person is (Servers/Mods page, or Storage's game servers).
+function gsAfterFile(t, tab) {
+  if (GS.view === "server" && GS.id === t.id && !$("serversTab").hidden) {
+    GS.tab = tab;
+    if (tab === "world") gsLoadWorld();
+    gsLoadServer(true);
+  } else if (typeof stGsLoad === "function" && typeof stDraw === "function") stGsLoad().then(() => stDraw());
+}
+
+// (3.19.0) Is this .zip a Minecraft world? A world has a level.dat in it; the zip's list of files
+// sits at its end, so only the last few MB are read (not the whole, maybe huge, file).
+async function gsZipIsWorld(file) {
+  try {
+    const tail = await file.slice(Math.max(0, file.size - 8 * 1024 * 1024)).arrayBuffer();
+    return new TextDecoder("latin1").decode(tail).includes("level.dat");
+  } catch (e) { return false; }
+}
+
+// A dropped folder (not a file): Windows gives it as a nameless, empty "file".
+function gsDroppedFolder(dt) {
+  return [...((dt && dt.items) || [])].some((it) => it.kind === "file" && it.webkitGetAsEntry && (it.webkitGetAsEntry() || {}).isDirectory);
+}
+
+// (3.19.0) Files dropped on a server: a world .zip becomes its world, another .zip its resource
+// pack, .jar files its mods. t = which server (see gsHere); dt = the drop's dataTransfer.
+async function gsDropOn(t, files, dt) {
+  const list = [...files];
+  if (!list.length) return;
+  if (gsIsArk(t.srv)) return gsToast("ARK mods come from the Steam Workshop. Add them in the server's Mods tab.");
+  if (gsDroppedFolder(dt)) return gsToast("That's a folder. Zip it first (right-click > Send to > Compressed folder), then drop the .zip.");
+  const zips = list.filter((f) => /\.zip$/i.test(f.name));
+  if (zips.length === 1 && list.length === 1) return (await gsZipIsWorld(zips[0]) ? gsAddWorldFile : gsAddPackFile)(zips[0], t);
+  return gsAddModFiles(list, t);
 }
 
 // (images.js asks this first when files are dropped anywhere in VaultHub.)
-function gsTakesDrop(files) {
+function gsTakesDrop(files, dt) {
   if ($("serversTab").hidden) return false;
-  if (GS.view !== "server" || !GS.srv) { gsToast("Open a server first, then drop its mod files."); return true; }
+  if (GS.view !== "server" || !GS.srv) { gsToast("Open a server first, then drop its files on it."); return true; }
   if (GS.remote) { gsToast("Only the server's owner can add files. Pick from the lists instead."); return true; }
-  const list = [...files];
-  if (list.length === 1 && /\.zip$/i.test(list[0].name)) { (GS.tab === "world" ? gsAddWorldFile : gsAddPackFile)(list[0]); return true; }
-  gsAddModFiles([...files]);
+  gsDropOn(gsHere(), files, dt);
   return true;
 }

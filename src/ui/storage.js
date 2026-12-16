@@ -893,6 +893,18 @@ function stErr(code) {
     stRefresh(false);
   });
 })();
+// (3.19.0) Files dropped anywhere else on the Storage page (images.js asks): never send them to Convert.
+// On Game servers they go to the picked server (a world, a resource pack or mods).
+function stTakesDrop(files, dt) {
+  if (!st.open) return false;
+  const onGs = st.here ? st.htab === "gs" : st.tab === "gs";
+  if (onGs && st.gs.id && st.gs.srv && typeof gsDropOn === "function") {
+    gsDropOn({ id: st.gs.id, srv: st.gs.srv, old: !st.here }, files, dt);
+    return true;
+  }
+  callToast(onGs ? "Pick a server first, then drop its files on it." : st.here ? "Drop files on your main PC's Storage page to put them here." : "To put files on your server, open Files and drop them there.");
+  return true;
+}
 function stRefreshNow() { return stRefresh(true); }
 if ($("storageTab") && !$("storageTab").hidden) storageTabChanged("storage");
 // (the account can load before this file does, so check once now too)
