@@ -26,6 +26,7 @@ import urllib.request
 import uuid
 import zipfile
 
+import lagfinder
 import settings
 import version
 
@@ -327,6 +328,10 @@ class Server:
         self._ask_tps = 0  # when VaultHub last asked for the tick speed (its answer stays out of the console)
         self._no_tps = False
         self._loading_list = False
+        self.asker = lagfinder.Asker(self)  # (3.19.0) the lag finder's questions to the console
+        self.lag = None  # its last result
+        self.lag_busy = None  # {"step", "progress"} while it checks
+        self.spark = {}  # {"url", "at", "busy"}: the deeper spark report
         self.load()
 
     # ---- notes
@@ -403,6 +408,7 @@ class Server:
         out["playit"] = PLAYIT.status()
         pack = self.conf.get("pack")
         out["map"] = {"on": bool(self.map_mod()), "port": self.conf.get("mapPort", 0)}
+        out["lag"] = self.lag_state()
         out["pack"] = dict(pack, ready=bool(not pack.get("own") or self.conf.get("packUrl")), note=self.pack_note) if pack else None
         return out
 
@@ -495,6 +501,8 @@ class Server:
             "online-mode": "true",
         }
         w = self.conf.get("world") or {}
+        if s.get("viewDistance"):  # (3.19.0) set by the lag finder's fix
+            wanted["view-distance"] = wanted["simulation-distance"] = str(int(s["viewDistance"]))
         if w.get("type"):  # (only matters when the world is made)
             wanted["level-seed"] = w.get("seed", "")
             wanted["level-type"] = "minecraft:" + w["type"]
@@ -774,8 +782,12 @@ class Server:
                     self.mod_trouble[mid] = self._short(line)[:300]
 
     def on_line(self, line):
-        if self._quiet_line(line):
+        if self.asker.on_line(line) or self._quiet_line(line):
             return
+        if self.spark.get("busy"):
+            m = lagfinder.RE_SPARK.search(line)
+            if m:
+                self.spark.update(url=m.group(0), busy=False, at=_now())
         self._mod_lines(line)
         kind = ""
         if self.RE_WARN.search(line):
@@ -977,6 +989,8 @@ class Server:
             s["backupHours"] = int(changes["backupHours"]) if int(changes["backupHours"]) in (0, 1, 3, 6, 12, 24) else 6
         if "motd" in changes:
             s["motd"] = str(changes["motd"] or "")[:59]
+        if "viewDistance" in changes:
+            s["viewDistance"] = max(3, min(32, int(changes["viewDistance"])))
         if "name" in changes and str(changes["name"]).strip():
             self.conf["name"] = str(changes["name"]).strip()[:40]
         self.save()
@@ -1748,6 +1762,80 @@ class Server:
             self.stats["worldAt"] = _now()
             self.stats["worldMb"] = round(sum(_dir_size(d) for d in self.world_dirs()) / 1e6)
 
+    # ---- (3.19.0) lag finder (lagfinder.py does the looking)
+
+    def view_distance(self):
+        if self.conf["settings"].get("viewDistance"):
+            return int(self.conf["settings"]["viewDistance"])
+        try:
+            with open(os.path.join(self.folder, "server.properties"), encoding="utf-8") as f:
+                m = re.search(r"^view-distance=(\d+)", f.read(), re.M)
+            return int(m.group(1)) if m else 10
+        except (OSError, ValueError):
+            return 10
+
+    def has_spark(self):
+        """The free spark profiler: a mod/plugin here, or built into Paper since 1.21."""
+        if "spark" in self.loaded or any((m.get("modId") or "").lower() == "spark" and not m.get("off") for m in self.conf["mods"]):
+            return True
+        return self.conf.get("kind") == "paper" and _vkey(self.conf.get("mc", "0")) >= _vkey("1.21")
+
+    def lag_check(self):
+        if self.state != "running":
+            raise Error("Start the server first. The lag finder looks at it while it runs.")
+        if self.conf.get("game", "minecraft") != "minecraft":
+            raise Error("The lag finder works for Minecraft servers.")
+        with self.lock:
+            if self.lag_busy:
+                return
+            self.lag_busy = {"step": "Starting...", "progress": 0}
+
+        def work():
+            try:
+                self.lag = lagfinder.run(self, lambda text, p: self.lag_busy.update(step=text, progress=p))
+            except Error as e:
+                self.lag = {"at": _now(), "error": str(e)}
+            except Exception:  # noqa: BLE001 (a check never breaks the server)
+                self.lag = {"at": _now(), "error": "The check didn't finish. Try again."}
+            finally:
+                self.lag_busy = None
+        threading.Thread(target=work, daemon=True).start()
+
+    LAG_FIXES = {"clear-items": "kill @e[type=minecraft:item]", "clear-xp": "kill @e[type=minecraft:experience_orb]",
+                 "clear-arrows": "kill @e[type=#minecraft:arrows]"}
+
+    def lag_fix(self, what, value=None):
+        if what in self.LAG_FIXES:
+            self.send(self.LAG_FIXES[what])
+            if self.lag:
+                self.lag["findings"] = [f for f in self.lag.get("findings", []) if (f.get("fix") or {}).get("do") != what]
+            return "Done! They're gone."
+        if what == "more-ram":
+            self.set_settings({"memoryGb": int(value or 6)})
+        elif what == "view-8":
+            self.set_settings({"viewDistance": 8})
+        else:
+            raise Error("Unknown fix.")
+        if self.lag:
+            self.lag["findings"] = [f for f in self.lag.get("findings", []) if (f.get("fix") or {}).get("do") != what]
+        return "Saved. It takes effect the next time the server starts."
+
+    def spark_report(self):
+        if self.state != "running":
+            raise Error("Start the server first.")
+        if not self.has_spark():
+            raise Error("Add spark to the server first (it's free), then start it again.")
+        if self.spark.get("busy") and _now() - self.spark.get("at", 0) < 90:
+            return
+        self.spark = {"busy": True, "at": _now(), "url": ""}
+        self.send("spark profiler start --timeout 30")
+
+    def lag_state(self):
+        sp = dict(self.spark)
+        if sp.get("busy") and _now() - sp.get("at", 0) > 90:  # (spark never answered)
+            self.spark = sp = {"error": "spark didn't send a report. Is it up to date?"}
+        return {"busy": self.lag_busy, "result": self.lag, "spark": sp, "hasSpark": self.has_spark()}
+
     def mod_status(self, m):
         """running / off / next (added after it started) / missing (didn't load) / trouble / unknown"""
         if m.get("off"):
@@ -2443,7 +2531,8 @@ class Servers:
 MANAGER_ACTIONS = {"get", "start", "stop", "send", "settings", "player", "share-retry", "kick", "backup", "restore",
                    "backup-delete", "mods-search", "mod-add", "mod-configs", "config-read", "config-save", "mod-toggle",
                    "mod-remove", "mod-updates", "mod-update", "map", "players", "world", "world-new", "packs-search", "pack-set", "pack-remove",
-                   "icon-set", "icon-remove", "ark-mod-add", "ark-mod-move", "ark-mods-suggested", "ark-update", "ark-mods-search"}
+                   "icon-set", "icon-remove", "ark-mod-add", "ark-mod-move", "ark-mods-suggested", "ark-update", "ark-mods-search",
+                   "lag-check", "lag-fix", "lag-spark"}
 
 
 def do_action(gs, action, sid, data):
@@ -2512,6 +2601,12 @@ def do_action(gs, action, sid, data):
         s.set_icon(str(data.get("png") or ""))
     elif action == "icon-remove":
         s.set_icon("")
+    elif action == "lag-check":  # (3.19.0) lag finder
+        s.lag_check()
+    elif action == "lag-fix":
+        return {"note": s.lag_fix(str(data.get("what") or ""), data.get("value"))}
+    elif action == "lag-spark":
+        s.spark_report()
     elif action == "ark-mod-add":  # (3.18.0) ARK: a Steam Workshop link or number
         return {"title": s.add_ark_mod(data.get("text"))}
     elif action == "ark-mod-move":

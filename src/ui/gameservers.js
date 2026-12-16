@@ -294,7 +294,7 @@ async function gsLoadServer(draw) {
   GS.log.push(...s.log); GS.log = GS.log.slice(-600);
   if (s.log.length) GS.since = s.log[s.log.length - 1][0];
   GS.srv = s;
-  const sig = (x) => x && JSON.stringify([x.map, x.pack, x.remote, x.managers, x.canShare, x.waiting, x.state, x.players, x.address, x.tunnelNote, x.playit, x.settings, x.allowed, x.ops, x.modList, x.backups, x.backingUp, x.knocked, x.setup, x.error, x.crash, x.icon, x.name, x.arkMods, x.arkMap, x.joinIp, Math.floor(x.uptime / 60), Math.round(x.memMb / 100)]);
+  const sig = (x) => x && JSON.stringify([x.map, x.pack, x.remote, x.managers, x.canShare, x.waiting, x.state, x.players, x.address, x.tunnelNote, x.playit, x.settings, x.allowed, x.ops, x.modList, x.backups, x.backingUp, x.knocked, x.setup, x.error, x.crash, x.icon, x.name, x.arkMods, x.arkMap, x.joinIp, x.lag, Math.floor(x.uptime / 60), Math.round(x.memMb / 100)]);
   if (draw || sig(old) !== sig(s)) gsDrawServer();
   else if (s.log.length) gsDrawLog();
 }
@@ -304,7 +304,7 @@ function gsDrawServer() {
   if (!s) return;
   const page = $("serversTab");
   const keepSearch = document.activeElement && document.activeElement.id;
-  const tabs = gsIsArk(s) ? gsArkTabs() : [["console", "Console"], ...(s.kind !== "vanilla" ? [["mods", s.kind === "paper" ? "Plugins" : "Mods"]] : []), ["players", "Players"],
+  const tabs = gsIsArk(s) ? gsArkTabs() : [["console", "Console"], ["lag", "Lag finder"], ...(s.kind !== "vanilla" ? [["mods", s.kind === "paper" ? "Plugins" : "Mods"]] : []), ["players", "Players"],
     ...(s.kind !== "vanilla" ? [["map", "Map"]] : []), ["world", "World"], ["settings", "Settings"], ["backups", "Backups"]];
   if (!tabs.some((t) => t[0] === GS.tab)) GS.tab = "console";
   const running = s.state === "running", busy = ["starting", "stopping", "setup"].includes(s.state);
@@ -325,6 +325,7 @@ function gsDrawServer() {
   } else if (gsIsArk(s)) body = { console: gsArkConsole, mods: gsArkMods, settings: gsArkSettings }[GS.tab] ? { console: gsArkConsole, mods: gsArkMods, settings: gsArkSettings }[GS.tab](s) : gsBackupsView(s);
   else if (GS.tab === "console") body = gsConsole(s);
   else if (GS.tab === "mods") body = gsModsView(s);
+  else if (GS.tab === "lag") body = gsLagView(s);
   else if (GS.tab === "settings") body = gsSettingsView(s);
   else if (GS.tab === "players") body = gsPlayersView(s);
   else if (GS.tab === "map") body = gsMapView(s);
@@ -397,7 +398,69 @@ function gsStatsCard(s) {
       ${tile(`${s.players.length}<i>/${s.maxPlayers}</i>`, st.peak ? `Playing · top ${st.peak}` : "Playing", gsSpark(col(1), Math.max(2, s.maxPlayers)))}
       ${tile(gsAgo(s.uptime) || "Just now", "Running for")}
       ${tile(st.worldMb == null ? "..." : st.worldMb >= 1000 ? (st.worldMb / 1000).toFixed(1) + " GB" : st.worldMb + " MB", "World size")}
-    </div>${tps != null && tps < 15 ? `<small class="gs-muted">Laggy? Try fewer mods, a smaller view distance, or more memory in Settings.</small>` : ""}</div>`;
+    </div>${tps != null && tps < 18 && !gsIsArk(s) ? `<small class="gs-muted">Feels laggy? <button type="button" class="gs-link" data-tab-go="lag">Find out why</button></small>` : ""}</div>`;
+}
+
+// ---- (3.19.0) lag finder: what makes the server laggy, in plain words (lagfinder.py does the looking)
+
+const GS_LAG_I = {
+  bad: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg>',
+  warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4M12 17v.01"/></svg>',
+  ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/></svg>',
+};
+
+function gsLagView(s) {
+  const lag = s.lag || {}, r = lag.result, busy = lag.busy, running = s.state === "running";
+  const head = `<div class="gs-lag-top"><div><b>Lag finder</b><small class="gs-muted">Looks inside the running server for 10-30 seconds and tells you what slows it down: farms, piles of items, too many mobs, memory, mods.</small></div>
+      <button type="button" class="gs-btn go" data-lag-run ${!running || busy ? "disabled" : ""}>${busy ? "Checking..." : r ? "Check again" : "Find the lag"}</button></div>`;
+  if (!running && !r) return `<div class="gs-card gs-lag">${head}<small class="gs-muted">Start the server first. It works best while people are playing and it feels laggy.</small></div>`;
+  let body = "";
+  if (busy) body = `<div class="gs-lag-busy"><span>${gsEsc(busy.step || "Checking...")}</span><div class="gs-bar"><i style="width:${Math.max(4, busy.progress || 0)}%"></i></div></div>`;
+  else if (r && r.error) body = `<div class="gs-lag-item bad"><i>${GS_LAG_I.bad}</i><div><b>${gsEsc(r.error)}</b></div></div>`;
+  else if (r) {
+    const items = (r.findings || []).map((f) => `<div class="gs-lag-item ${f.level}"><i>${GS_LAG_I[f.level] || ""}</i>
+        <div><b>${gsEsc(f.title)}</b><small>${gsEsc(f.text)}</small></div>
+        ${f.fix ? `<button type="button" class="gs-btn" data-lag-fix="${gsEsc(f.fix.do)}" data-v="${gsEsc(f.fix.value || "")}" ${running || !/^clear/.test(f.fix.do) ? "" : "disabled"}>${gsEsc(f.fix.label)}</button>` : ""}</div>`).join("");
+    body = `<small class="gs-muted gs-lag-when">Checked ${gsEsc(gsWhen(r.at))}${r.took ? `, took ${r.took} s` : ""}${r.total != null ? ` · ${r.total.toLocaleString()} things in the world` : ""}</small>${items}`;
+  }
+  return `<div class="gs-row"><div class="gs-card gs-lag gs-grow">${head}${body}</div><div class="gs-side">${gsLagCounts(r)}${gsSparkCard(s)}</div></div>`;
+}
+
+function gsLagCounts(r) {
+  if (!r || !r.counts) return "";
+  const names = { items: "Dropped items", xp: "XP orbs", villagers: "Villagers", animals: "Farm animals", monsters: "Monsters", water: "Fish and squid",
+    golems: "Iron golems", minecarts: "Minecarts", frames: "Frames and stands", arrows: "Arrows", falling: "Falling blocks" };
+  const rows = Object.entries(r.counts).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  if (!rows.length) return "";
+  const top = rows[0][1] || 1;
+  return `<div class="gs-card"><p class="gs-cardh">What's in the world</p>${rows.map(([k, n]) => `<div class="gs-lag-count"><span>${names[k] || k}</span><em>${n.toLocaleString()}</em><i style="width:${Math.max(3, n / top * 100)}%"></i></div>`).join("")}
+    ${(r.near || []).length ? `<p class="gs-cardh gs-pad">Around players</p>${r.near.map((p) => `<div class="gs-lag-count"><span>${gsEsc(p.name)}</span><em>${(p.all || 0).toLocaleString()}</em></div>`).join("")}` : ""}</div>`;
+}
+
+// While the lag finder (or spark) works, the page asks every second instead of every few.
+function gsLagWatch() {
+  clearTimeout(GS.lagTimer);
+  const id = GS.id;
+  const go = async () => {
+    if (GS.id !== id || GS.view !== "server" || $("serversTab").hidden) return;
+    await gsLoadServer(true);
+    const lag = (GS.srv && GS.srv.lag) || {};
+    if (lag.busy || (lag.spark && lag.spark.busy)) GS.lagTimer = setTimeout(go, 1000);
+  };
+  GS.lagTimer = setTimeout(go, 400);
+}
+
+// spark (free profiler by lucko): a deeper look, shown on spark's own site.
+function gsSparkCard(s) {
+  const lag = s.lag || {}, sp = lag.spark || {};
+  if (s.kind === "vanilla") return `<div class="gs-card"><p class="gs-cardh">Want a deeper look?</p><small class="gs-muted">Fabric, Forge and Paper servers can add spark, a free tool that shows exactly which mod or farm takes the time. Vanilla servers can't have it.</small></div>`;
+  if (!lag.hasSpark) return `<div class="gs-card"><p class="gs-cardh">Want a deeper look?</p><small class="gs-muted">spark is a free ${s.kind === "paper" ? "plugin" : "mod"} that shows exactly which mod, farm or block takes the time. Only the server needs it.</small>
+      ${s.remote ? "" : `<button type="button" class="gs-btn gs-retry" data-lag-addspark>Add spark</button>`}</div>`;
+  const state = sp.busy ? `<div class="gs-bar"><i class="wait" style="width:30%"></i></div><small class="gs-muted">spark is watching for 30 seconds...</small>`
+    : sp.url ? `<a class="gs-btn go gs-retry" href="${gsEsc(sp.url)}" target="_blank" rel="noopener">Open spark's report</a><small class="gs-muted">The biggest numbers at the top of "Server thread" are what takes the time.</small>`
+    : sp.error ? `<small class="gs-muted">${gsEsc(sp.error)}</small>` : "";
+  return `<div class="gs-card"><p class="gs-cardh">Deeper look with spark</p><small class="gs-muted">Watches the server for 30 seconds and makes a report on spark's site (it's uploaded there, anyone with the link can see it).</small>
+    ${!sp.busy ? `<button type="button" class="gs-btn gs-retry" data-lag-spark ${s.state === "running" ? "" : "disabled"}>Run spark for 30 seconds</button>` : ""}${state}</div>`;
 }
 
 function gsDrawLog() {
@@ -878,6 +941,29 @@ document.addEventListener("click", async (e) => {
     input.type = "file"; input.multiple = true; input.accept = ".jar";
     input.onchange = () => gsAddModFiles([...input.files]);
     return input.click();
+  }
+  if ((b = t("[data-tab-go]"))) { GS.tab = b.dataset.tabGo; return gsDrawServer(); }
+  if (t("[data-lag-run]")) {
+    const res = await gsCall("lag-check", { id: GS.id });
+    if (!res.ok) return gsToast(res.error);
+    return gsLagWatch();
+  }
+  if ((b = t("[data-lag-fix]"))) {
+    b.disabled = true;
+    const res = await gsCall("lag-fix", { id: GS.id, what: b.dataset.lagFix, value: Number(b.dataset.v) || null });
+    gsToast(res.ok ? res.note : res.error);
+    return gsLoadServer(true);
+  }
+  if (t("[data-lag-spark]")) {
+    const res = await gsCall("lag-spark", { id: GS.id });
+    if (!res.ok) return gsToast(res.error);
+    return gsLagWatch();
+  }
+  if ((b = t("[data-lag-addspark]"))) {
+    b.disabled = true; b.textContent = "Adding spark...";
+    const res = await gsCall("mod-add", { id: GS.id, project: "spark" });
+    gsToast(res.ok ? "spark is added. Restart the server, then run it here." : res.error);
+    return gsLoadServer(true);
   }
   if ((b = t(".gs-tabs [data-tab]"))) {
     GS.tab = b.dataset.tab; GS.stick = true;

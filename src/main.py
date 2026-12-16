@@ -1951,7 +1951,7 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "list":
                 result = storage.call("GET", "/s/list", {"p": str(data.get("p") or "")})
             elif action == "do":
-                result = storage.call("POST", "/s/do", body={k: data.get(k) for k in ("what", "p", "name", "how", "pc")})
+                result = storage.call("POST", "/s/do", body={k: data.get(k) for k in ("what", "p", "name", "how", "pc", "on", "allow", "key")})
             elif action == "upload":
                 paths = folder_picker.pick_files("Pick files to put on your storage", [("All files", "*.*")])
                 storage.TRANSFERS.upload_files(str(data.get("p") or ""), paths)
@@ -3426,6 +3426,7 @@ def start_clip_popup(port):
     threading.Thread(target=cliprec.sync, daemon=True).start()
     threading.Thread(target=storage.SERVER.start, daemon=True).start()  # (3.17.0) this PC as your storage server, when it's on
     threading.Thread(target=storage.watch_alerts, args=(appwindow.toast,), daemon=True).start()  # (and alerts about your old PC)
+    storage.on_remote_on = start_remote_engine  # (3.19.0) "See its screen" turned Remote on from the main PC
 
 
 def start_snip(port):

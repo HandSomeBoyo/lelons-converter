@@ -789,6 +789,33 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 GS_HERE_ACTIONS = {"list", "versions", "create", "retry", "delete", "playit-setup", "import-done"}
 
 
+# ---- (3.19.0) "See its screen": the main PC opens this PC in Remote
+
+on_remote_on = None  # main.py: starts this PC's Remote sender after "let my other PCs control this one" turns on
+
+
+def remote_for_main(data):
+    """(on the old PC) Turns on Remote here when asked, and says yes for the main PC the first time it
+    knocks. Only reached through the gate (Tailscale + your own account), so it's you asking. The yes
+    only goes to the exact PC and key that asked through here."""
+    import remote
+    info = remote.info()
+    if data.get("on") and not info["host"]:
+        remote.set_options({"host": True})
+        if on_remote_on:
+            threading.Thread(target=on_remote_on, daemon=True).start()
+        event("power", "Remote turned on from your main PC")
+        info = remote.info()
+    allowed = False
+    device, key = str(data.get("allow") or "")[:40], str(data.get("key") or "")[:400]
+    if device and key:
+        allowed = remote.allowed(key)
+        a = remote._state["asking"]
+        if not allowed and a and a["device"] == device and a["key"] == key:
+            allowed = remote.answer(a["id"], True)
+    return {"device": info["device"], "host": info["host"], "name": info["name"], "busy": bool(info["session"]), "allowed": allowed}
+
+
 def here(what, data):
     """(on the old PC itself) Its own Storage screen: the same things the main PC sees, without the network."""
     if not SERVER.settings()["on"]:
@@ -1040,6 +1067,8 @@ def _do(root, data):
         return {}
     if what == "pc-set":
         return {"pc": pc_set(data.get("pc") or {})}
+    if what == "remote" and not data.get("_here"):
+        return remote_for_main(data)
     if what == "pc-do":
         pc_action(data.get("how"))
         return {}

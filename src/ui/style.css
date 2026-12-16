@@ -11101,3 +11101,24 @@ html.light .st-drive { background: var(--panel2); }
 .gs-steps b { color: var(--text); font-weight: 600; }
 .gs-block { display: block; margin-top: 6px; }
 .gs-arknote { margin-top: 16px; }
+
+/* (3.19.0) Servers: lag finder */
+.gs-lag { display: flex; flex-direction: column; gap: 4px; }
+.gs-lag-top { display: flex; align-items: center; gap: 16px; padding-bottom: 12px; }
+.gs-lag-top > div { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.gs-lag-top b { font: 600 15.5px var(--head); }
+.gs-lag-busy { display: flex; flex-direction: column; gap: 8px; padding: 14px 0 6px; font-size: 13px; color: var(--muted); }
+.gs-lag-when { padding-bottom: 6px; }
+.gs-lag-item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.gs-lag-item > i { flex: none; width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; }
+.gs-lag-item > i svg { width: 17px; height: 17px; }
+.gs-lag-item.bad > i { background: rgba(248, 113, 113, .14); color: #f87171; }
+.gs-lag-item.warn > i { background: rgba(251, 191, 36, .14); color: #fbbf24; }
+.gs-lag-item.ok > i { background: rgba(74, 222, 128, .13); color: #4ade80; }
+.gs-lag-item > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.gs-lag-item b { font-size: 14px; font-weight: 600; }
+.gs-lag-item small { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.gs-lag-count { position: relative; display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; font-size: 13px; }
+.gs-lag-count em { font-style: normal; color: var(--muted); font-variant-numeric: tabular-nums; }
+.gs-lag-count i { position: absolute; left: 0; bottom: 1px; height: 3px; border-radius: 99px; background: var(--accent); opacity: .55; }
+a.gs-btn { text-decoration: none; }
