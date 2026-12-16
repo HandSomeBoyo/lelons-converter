@@ -1999,12 +1999,9 @@ class Handler(BaseHTTPRequestHandler):
                 result = {"playit": gameservers.PLAYIT.status()}
             elif action == "create":
                 result = {"server": gs.create(data)}
-            elif action == "steam-join":  # (3.18.4) ARK: start ARK on THIS PC and join a server (Steam's own +connect)
-                addr = str(data.get("address") or "")
-                if not re.fullmatch(r"[A-Za-z0-9.-]{1,80}:\d{2,5}", addr):
-                    raise gameservers.Error("That address doesn't look right.")
+            elif action == "steam-join":  # (3.18.6) ARK: open Steam's server list (Favorites); +connect invites fail over playit
                 if os.name == "nt":
-                    os.startfile(f"steam://run/346110//+connect {addr}/")
+                    os.startfile("steam://open/servers")
                 result = {}
             elif action == "retry":
                 gs.retry_setup(sid)

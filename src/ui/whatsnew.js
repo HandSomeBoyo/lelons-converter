@@ -2,6 +2,9 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.18.6", items: [
+    "ARK servers: clear steps for friends to join through Steam's Favorites list (the old Join button didn't work over playit.gg). New button opens Steam's server list.",
+  ] },
   { version: "3.18.5", items: [
     "ARK servers: the Map setting now shows the map your server really uses (it always showed The Island before).",
   ] },
