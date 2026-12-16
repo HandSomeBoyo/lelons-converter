@@ -551,6 +551,9 @@ def _free_name(path):
 _verified = {}  # sha256(token) -> until when it is known to be you
 
 
+_refused = {}
+
+
 def _allowed(tok):
     """Is this sign-in the owner account this server is signed in to?"""
     if not tok:
@@ -558,6 +561,10 @@ def _allowed(tok):
     key = hashlib.sha256(tok.encode()).hexdigest()
     if _verified.get(key, 0) > time.time():
         return True
+    if _refused.get(key, 0) > time.time():  # (3.19.0) a wrong sign-in isn't checked online again for a minute
+        return False
+    if len(_refused) > 200:
+        _refused.clear()
     own = me()
     if not own or not own.get("isOwner"):
         return False
@@ -571,6 +578,8 @@ def _allowed(tok):
     if isinstance(them, dict) and them.get("id") and them.get("id") == own.get("id") and them.get("role") == "owner":
         _verified[key] = time.time() + 600
         return True
+    if isinstance(them, dict):  # (a real "no", not a network hiccup)
+        _refused[key] = time.time() + 60
     return False
 
 

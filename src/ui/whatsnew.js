@@ -2,6 +2,12 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.19.0", items: [
+    "Servers: new Lag finder tab. It looks inside your running Minecraft server and tells you in plain words what slows it down (piles of items, villager or mob farms, memory, mods), where in the world it is, and gives one-click fixes.",
+    "Storage: new See its screen button opens your old PC in Remote, without anyone having to press Allow over there.",
+    "Fixed: dropping a world .zip on a server no longer also starts Convert. VaultHub now spots world zips by what's inside, and you can drop files on Storage > Game servers too.",
+    "Servers and Storage: smoother and lighter (less work every few seconds, big uploads handled better) plus a few safety fixes.",
+  ] },
   { version: "3.18.6", items: [
     "ARK servers: clear steps for friends to join through Steam's Favorites list (the old Join button didn't work over playit.gg). New button opens Steam's server list.",
   ] },
