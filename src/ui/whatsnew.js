@@ -2,6 +2,11 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.20.0", items: [
+    "Storage has a brand new look: a live storage ring, data flowing between your PCs, your files as a list with a big preview, gauges and a drive map in Console, and Settings as its own tab. Smooth animations that stay light on your PC.",
+    "Fixed: setting your old PC's Sleep to Never now really keeps it awake. It used to fall asleep after a while anyway.",
+    "Fixed: changing the power plan no longer brings back the old sleep time, and Windows' hibernate timer is turned off too when Sleep is Never.",
+  ] },
   { version: "3.19.0", items: [
     "Servers: new Lag finder tab. It looks inside your running Minecraft server and tells you in plain words what slows it down (piles of items, villager or mob farms, memory, mods), where in the world it is, and gives one-click fixes.",
     "Storage: new See its screen button opens your old PC in Remote, without anyone having to press Allow over there.",

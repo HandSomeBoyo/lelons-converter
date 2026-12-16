@@ -135,6 +135,22 @@ def _powercfg(*args):
         subprocess.run(["powercfg", *args], capture_output=True, timeout=20, creationflags=NO_WINDOW)
 
 
+def _apply_power(c, only_sleep=False):
+    """(3.20.0) Puts the old PC's power settings into Windows. The power plan goes first, because each plan keeps
+    its own sleep and screen times (switching plans used to bring back the plan's old sleep time). Hibernate is set
+    too: some PCs hibernate instead of sleeping, which looked like "Never" didn't work."""
+    if not only_sleep:
+        _powercfg("/setactive", PLANS.get(c["plan"], PLANS["balanced"]))
+    mins = 0 if c["sleep"] == "never" else int(c["sleep"])
+    for ac in ("ac", "dc"):
+        _powercfg("/change", f"standby-timeout-{ac}", str(mins))
+        if not mins:
+            _powercfg("/change", f"hibernate-timeout-{ac}", "0")
+        if not only_sleep:
+            _powercfg("/change", f"monitor-timeout-{ac}", str(int(c["screen"])))
+    _keep_awake(c["sleep"] == "never" and SERVER.settings()["on"])
+
+
 def pc_set(changes):
     """Changes the old PC's settings: Windows' sleep / screen / power plan right away, the rest kept here."""
     cur = {**PC_DEFAULTS, **(_load().get("pc") or {})}
@@ -142,19 +158,15 @@ def pc_set(changes):
     if "sleep" in changes and changes["sleep"] in ("never", 60, 180):
         cur["sleep"] = changes["sleep"]
         mins = 0 if cur["sleep"] == "never" else cur["sleep"]
-        _powercfg("/change", "standby-timeout-ac", str(mins))
-        _powercfg("/change", "standby-timeout-dc", str(mins))
-        _keep_awake(cur["sleep"] == "never" and SERVER.settings()["on"])
         told.append("Sleep: " + ("never" if not mins else f"after {mins // 60} h"))
     if "screen" in changes and changes["screen"] in (5, 15, 0):
         cur["screen"] = changes["screen"]
-        _powercfg("/change", "monitor-timeout-ac", str(cur["screen"]))
-        _powercfg("/change", "monitor-timeout-dc", str(cur["screen"]))
         told.append("Screen off: " + (f"after {cur['screen']} min" if cur["screen"] else "never"))
     if changes.get("plan") in PLANS:
         cur["plan"] = changes["plan"]
-        _powercfg("/setactive", PLANS[cur["plan"]])
         told.append("Power plan: " + cur["plan"])
+    if {"sleep", "screen", "plan"} & set(changes):
+        _apply_power(cur)
     if "restartWeekly" in changes:
         cur["restartWeekly"] = bool(changes["restartWeekly"])
     if changes.get("restartDay") in range(7):
@@ -1157,7 +1169,11 @@ class Server:
             return
         self.root = cfg["root"]
         HEALTH.start()
-        _keep_awake({**PC_DEFAULTS, **(_load().get("pc") or {})}["sleep"] == "never")
+        try:  # (3.20.0) Windows gets the saved power settings every time, not only when one is changed
+            saved = _load().get("pc")  # (never changed: only the sleep part, so your own plan and screen time stay)
+            _apply_power({**PC_DEFAULTS, **(saved or {})}, only_sleep=not saved)
+        except Exception:  # noqa: BLE001
+            pass
         if not self.watch:
             self.watch = threading.Thread(target=self._watch, daemon=True)
             self.watch.start()
@@ -1189,6 +1205,7 @@ class Server:
             if self.settings()["on"]:
                 try:
                     self._bind()
+                    _keep_awake({**PC_DEFAULTS, **(_load().get("pc") or {})}["sleep"] == "never")  # (back on after a Sleep now)
                     _empty_trash(self.root)
                     if _weekly_restart_due() and sys.platform == "win32":
                         _save(lastWeekly=time.time())
@@ -1217,9 +1234,30 @@ class Server:
 SERVER = Server()
 
 
+_awake = {"on": False, "thread": None, "wake": threading.Event()}
+
+
 def _keep_awake(on):
-    if sys.platform == "win32":
-        ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | (0x1 if on else 0))
+    """Keeps Windows from sleeping while the server is on and Sleep is Never. Windows ties this to the thread that
+    asks, and forgets it when that thread ends (before 3.20.0 a short-lived thread asked, so the PC still slept),
+    so one thread that lives as long as VaultHub holds it, and asks again every minute."""
+    if sys.platform != "win32":
+        return
+    _awake["on"] = bool(on)
+    if not _awake["thread"]:
+        _awake["thread"] = threading.Thread(target=_awake_loop, daemon=True)
+        _awake["thread"].start()
+    _awake["wake"].set()
+
+
+def _awake_loop():
+    while True:
+        _awake["wake"].clear()
+        try:
+            ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | (0x1 if _awake["on"] else 0))
+        except Exception:  # noqa: BLE001
+            pass
+        _awake["wake"].wait(60)
 
 
 def _empty_trash(root):
