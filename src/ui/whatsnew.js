@@ -4,6 +4,7 @@
 const CHANGES = [
   { version: "3.20.0", items: [
     "Storage has a brand new look: a live storage ring, data flowing between your PCs, your files as a list with a big preview, gauges and a drive map in Console, and Settings as its own tab. Smooth animations that stay light on your PC.",
+    "Smoother pages everywhere: parts slide in when you open a page, and the tab highlight at the top of a page glides to the tab you pick. Nothing extra runs while the app sits still.",
     "Fixed: setting your old PC's Sleep to Never now really keeps it awake. It used to fall asleep after a while anyway.",
     "Fixed: changing the power plan no longer brings back the old sleep time, and Windows' hibernate timer is turned off too when Sleep is Never.",
   ] },
