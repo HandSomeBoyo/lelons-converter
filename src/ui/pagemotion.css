@@ -1,0 +1,32 @@
+/* ================================================================ 3.20.0: clean motion on every page (with pagemotion.js)
+   Only opacity and movement (translate/scale), so the GPU does it and layout is never redone.
+   Nothing loops: each animation plays once when something opens, then stops. */
+
+/* Opening a page: the page fades in and its parts rise in one after another */
+.tab-page.mo-page:not([hidden]) { animation: mo-fade .2s ease-out backwards; }
+.mo-rise { animation: mo-rise .45s var(--ease-out) backwards; animation-delay: calc(var(--mo-i, 0) * 30ms); }
+@keyframes mo-fade { from { opacity: 0; } }
+@keyframes mo-rise { from { opacity: 0; translate: 0 12px; scale: .985; } }
+
+/* The bar at the top of a page: a pill slides to the page you pick */
+.sub-tabs { position: relative; }
+.sub-tabs > .mo-pill { position: absolute; left: 0; top: 0; width: 0; height: 0; border-radius: 9px; background: var(--panel2); transform-origin: 0 0;
+  pointer-events: none; opacity: 0; }
+.sub-tabs.mo-ready > .mo-pill { opacity: 1; }
+.sub-tabs.mo-slide > .mo-pill { transition: transform .32s var(--ease); }
+.sub-tabs.mo-ready button.active { background: transparent; }
+.sub-tabs button:active { scale: .96; transition: scale .12s; }
+.sub-tabs button { transition: color .15s ease-out, background-color .15s ease-out, scale .3s var(--spring); }
+
+/* Small menus open with a quick pop instead of just appearing */
+.fmt-pop:not([hidden]), .hist-menu:not([hidden]), .watch-menu:not([hidden]), .gm-filter-pop:not([hidden]), .chat-pop:not([hidden]) {
+  animation: mo-pop .22s var(--ease-out) backwards; }
+@keyframes mo-pop { from { opacity: 0; translate: 0 -4px; scale: .97; } }
+
+/* Flat look (no graphics card) and "reduce motion": no rising or sliding, things just show */
+html.no-gpu .mo-rise, html.no-gpu .tab-page.mo-page:not([hidden]) { animation: none; }
+html.no-gpu .sub-tabs > .mo-pill { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .mo-rise, .tab-page.mo-page:not([hidden]), .fmt-pop, .hist-menu, .watch-menu, .gm-filter-pop, .chat-pop { animation: none !important; }
+  .sub-tabs > .mo-pill, .sub-tabs button { transition: none; }
+}
