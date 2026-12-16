@@ -381,6 +381,9 @@ class Pack:
     def _remove_files(self, files):
         prof = self.profile
         for rel in files:
+            rel = str(rel or "").replace("\\", "/")
+            if not rel or rel.startswith("/") or ".." in rel.split("/") or ":" in rel:
+                continue  # (3.19.0) only ever files inside the pack's own folder
             for p in (os.path.join(prof, rel), os.path.join(prof, rel) + ".old"):
                 if rel.startswith("BepInEx/config/"):
                     continue

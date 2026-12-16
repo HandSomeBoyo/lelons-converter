@@ -81,7 +81,9 @@ const gsAddr = (a, title = "Copy") => (a ? `<span class="gs-addr"><span class="v
 // ---------------------------------------------------------------- the list
 
 async function gsLoadList() {
-  const res = await gsCall("list");
+  if (GS.listing) return;
+  GS.listing = true;
+  const res = await gsCall("list").finally(() => { GS.listing = false; });
   if (!res.ok) return;
   GS.list = res.servers; GS.lan = res.lan;
   if (GS.view === "list") gsDrawList();
@@ -286,7 +288,10 @@ function gsOpenServer(id, tab) {
 
 async function gsLoadServer(draw) {
   const id = GS.id;
-  const res = await gsCall("get", { id, since: GS.since });
+  // (3.19.0) a slow answer (a server on the old PC, through Tailscale's relay) no longer piles up more asks
+  if (!draw && GS.asking === id) return;
+  GS.asking = id;
+  const res = await gsCall("get", { id, since: GS.since }).finally(() => { if (GS.asking === id) GS.asking = ""; });
   if (GS.view !== "server" || GS.id !== id) return;
   if (!res.ok) { GS.view = "list"; gsDrawList(); return gsToast(res.error); }
   const s = res.server, old = GS.srv;
@@ -294,7 +299,7 @@ async function gsLoadServer(draw) {
   GS.log.push(...s.log); GS.log = GS.log.slice(-600);
   if (s.log.length) GS.since = s.log[s.log.length - 1][0];
   GS.srv = s;
-  const sig = (x) => x && JSON.stringify([x.map, x.pack, x.remote, x.managers, x.canShare, x.waiting, x.state, x.players, x.address, x.tunnelNote, x.playit, x.settings, x.allowed, x.ops, x.modList, x.backups, x.backingUp, x.knocked, x.setup, x.error, x.crash, x.icon, x.name, x.arkMods, x.arkMap, x.joinIp, Math.floor(x.uptime / 60), Math.round(x.memMb / 100)]);
+  const sig = (x) => x && JSON.stringify([x.map, x.pack, x.remote, x.managers, x.canShare, x.waiting, x.state, x.players, x.address, x.tunnelNote, x.playit, x.settings, x.allowed, x.ops, x.modList, x.backups, x.backingUp, x.knocked, x.setup, x.error, x.crash, x.icon, x.name, x.arkMods, x.arkMap, x.joinIp, x.lag, Math.floor(x.uptime / 60), Math.round(x.memMb / 100)]);
   if (draw || sig(old) !== sig(s)) gsDrawServer();
   else if (s.log.length) gsDrawLog();
 }
@@ -304,7 +309,7 @@ function gsDrawServer() {
   if (!s) return;
   const page = $("serversTab");
   const keepSearch = document.activeElement && document.activeElement.id;
-  const tabs = gsIsArk(s) ? gsArkTabs() : [["console", "Console"], ...(s.kind !== "vanilla" ? [["mods", s.kind === "paper" ? "Plugins" : "Mods"]] : []), ["players", "Players"],
+  const tabs = gsIsArk(s) ? gsArkTabs() : [["console", "Console"], ["lag", "Lag finder"], ...(s.kind !== "vanilla" ? [["mods", s.kind === "paper" ? "Plugins" : "Mods"]] : []), ["players", "Players"],
     ...(s.kind !== "vanilla" ? [["map", "Map"]] : []), ["world", "World"], ["settings", "Settings"], ["backups", "Backups"]];
   if (!tabs.some((t) => t[0] === GS.tab)) GS.tab = "console";
   const running = s.state === "running", busy = ["starting", "stopping", "setup"].includes(s.state);
@@ -325,6 +330,7 @@ function gsDrawServer() {
   } else if (gsIsArk(s)) body = { console: gsArkConsole, mods: gsArkMods, settings: gsArkSettings }[GS.tab] ? { console: gsArkConsole, mods: gsArkMods, settings: gsArkSettings }[GS.tab](s) : gsBackupsView(s);
   else if (GS.tab === "console") body = gsConsole(s);
   else if (GS.tab === "mods") body = gsModsView(s);
+  else if (GS.tab === "lag") body = gsLagView(s);
   else if (GS.tab === "settings") body = gsSettingsView(s);
   else if (GS.tab === "players") body = gsPlayersView(s);
   else if (GS.tab === "map") body = gsMapView(s);
@@ -397,7 +403,69 @@ function gsStatsCard(s) {
       ${tile(`${s.players.length}<i>/${s.maxPlayers}</i>`, st.peak ? `Playing · top ${st.peak}` : "Playing", gsSpark(col(1), Math.max(2, s.maxPlayers)))}
       ${tile(gsAgo(s.uptime) || "Just now", "Running for")}
       ${tile(st.worldMb == null ? "..." : st.worldMb >= 1000 ? (st.worldMb / 1000).toFixed(1) + " GB" : st.worldMb + " MB", "World size")}
-    </div>${tps != null && tps < 15 ? `<small class="gs-muted">Laggy? Try fewer mods, a smaller view distance, or more memory in Settings.</small>` : ""}</div>`;
+    </div>${tps != null && tps < 18 && !gsIsArk(s) ? `<small class="gs-muted">Feels laggy? <button type="button" class="gs-link" data-tab-go="lag">Find out why</button></small>` : ""}</div>`;
+}
+
+// ---- (3.19.0) lag finder: what makes the server laggy, in plain words (lagfinder.py does the looking)
+
+const GS_LAG_I = {
+  bad: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg>',
+  warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4M12 17v.01"/></svg>',
+  ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/></svg>',
+};
+
+function gsLagView(s) {
+  const lag = s.lag || {}, r = lag.result, busy = lag.busy, running = s.state === "running";
+  const head = `<div class="gs-lag-top"><div><b>Lag finder</b><small class="gs-muted">Looks inside the running server for 10-30 seconds and tells you what slows it down: farms, piles of items, too many mobs, memory, mods.</small></div>
+      <button type="button" class="gs-btn go" data-lag-run ${!running || busy ? "disabled" : ""}>${busy ? "Checking..." : r ? "Check again" : "Find the lag"}</button></div>`;
+  if (!running && !r) return `<div class="gs-card gs-lag">${head}<small class="gs-muted">Start the server first. It works best while people are playing and it feels laggy.</small></div>`;
+  let body = "";
+  if (busy) body = `<div class="gs-lag-busy"><span>${gsEsc(busy.step || "Checking...")}</span><div class="gs-bar"><i style="width:${Math.max(4, busy.progress || 0)}%"></i></div></div>`;
+  else if (r && r.error) body = `<div class="gs-lag-item bad"><i>${GS_LAG_I.bad}</i><div><b>${gsEsc(r.error)}</b></div></div>`;
+  else if (r) {
+    const items = (r.findings || []).map((f) => `<div class="gs-lag-item ${f.level}"><i>${GS_LAG_I[f.level] || ""}</i>
+        <div><b>${gsEsc(f.title)}</b><small>${gsEsc(f.text)}</small></div>
+        ${f.fix ? `<button type="button" class="gs-btn" data-lag-fix="${gsEsc(f.fix.do)}" data-v="${gsEsc(f.fix.value || "")}" ${running || !/^clear/.test(f.fix.do) ? "" : "disabled"}>${gsEsc(f.fix.label)}</button>` : ""}</div>`).join("");
+    body = `<small class="gs-muted gs-lag-when">Checked ${gsEsc(gsWhen(r.at))}${r.took ? `, took ${r.took} s` : ""}${r.total != null ? ` · ${r.total.toLocaleString()} things in the world` : ""}</small>${items}`;
+  }
+  return `<div class="gs-row"><div class="gs-card gs-lag gs-grow">${head}${body}</div><div class="gs-side">${gsLagCounts(r)}${gsSparkCard(s)}</div></div>`;
+}
+
+function gsLagCounts(r) {
+  if (!r || !r.counts) return "";
+  const names = { items: "Dropped items", xp: "XP orbs", villagers: "Villagers", animals: "Farm animals", monsters: "Monsters", water: "Fish and squid",
+    golems: "Iron golems", minecarts: "Minecarts", frames: "Frames and stands", arrows: "Arrows", falling: "Falling blocks" };
+  const rows = Object.entries(r.counts).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  if (!rows.length) return "";
+  const top = rows[0][1] || 1;
+  return `<div class="gs-card"><p class="gs-cardh">What's in the world</p>${rows.map(([k, n]) => `<div class="gs-lag-count"><span>${names[k] || k}</span><em>${n.toLocaleString()}</em><i style="width:${Math.max(3, n / top * 100)}%"></i></div>`).join("")}
+    ${(r.near || []).length ? `<p class="gs-cardh">Around players</p>${r.near.map((p) => `<div class="gs-lag-count"><span>${gsEsc(p.name)}</span><em>${(p.all || 0).toLocaleString()}</em></div>`).join("")}` : ""}</div>`;
+}
+
+// While the lag finder (or spark) works, the page asks every second instead of every few.
+function gsLagWatch() {
+  clearTimeout(GS.lagTimer);
+  const id = GS.id;
+  const go = async () => {
+    if (GS.id !== id || GS.view !== "server" || $("serversTab").hidden) return;
+    await gsLoadServer(true);
+    const lag = (GS.srv && GS.srv.lag) || {};
+    if (lag.busy || (lag.spark && lag.spark.busy)) GS.lagTimer = setTimeout(go, 1000);
+  };
+  GS.lagTimer = setTimeout(go, 400);
+}
+
+// spark (free profiler by lucko): a deeper look, shown on spark's own site.
+function gsSparkCard(s) {
+  const lag = s.lag || {}, sp = lag.spark || {};
+  if (s.kind === "vanilla") return `<div class="gs-card"><p class="gs-cardh">Want a deeper look?</p><small class="gs-muted">Fabric, Forge and Paper servers can add spark, a free tool that shows exactly which mod or farm takes the time. Vanilla servers can't have it.</small></div>`;
+  if (!lag.hasSpark) return `<div class="gs-card"><p class="gs-cardh">Want a deeper look?</p><small class="gs-muted">spark is a free ${s.kind === "paper" ? "plugin" : "mod"} that shows exactly which mod, farm or block takes the time. Only the server needs it.</small>
+      ${s.remote ? "" : `<button type="button" class="gs-btn gs-retry" data-lag-addspark>Add spark</button>`}</div>`;
+  const state = sp.busy ? `<div class="gs-bar"><i class="wait" style="width:30%"></i></div><small class="gs-muted">spark is watching for 30 seconds...</small>`
+    : sp.url ? `<a class="gs-btn go gs-retry" href="${gsEsc(sp.url)}" target="_blank" rel="noopener">Open spark's report</a><small class="gs-muted">The biggest numbers at the top of "Server thread" are what takes the time.</small>`
+    : sp.error ? `<small class="gs-muted">${gsEsc(sp.error)}</small>` : "";
+  return `<div class="gs-card"><p class="gs-cardh">Deeper look with spark</p><small class="gs-muted">Watches the server for 30 seconds and makes a report on spark's site (it's uploaded there, anyone with the link can see it).</small>
+    ${!sp.busy ? `<button type="button" class="gs-btn gs-retry" data-lag-spark ${s.state === "running" ? "" : "disabled"}>Run spark for 30 seconds</button>` : ""}${state}</div>`;
 }
 
 function gsDrawLog() {
@@ -578,15 +646,13 @@ async function gsSearchPacks() {
   if (GS.tab === "settings") gsDrawServer();
 }
 
-async function gsAddPackFile(file) {
+async function gsAddPackFile(file, t = gsHere()) {
   if (!/\.zip$/i.test(file.name)) return gsToast("Resource packs are .zip files.");
   gsToast(`Adding ${file.name}...`);
-  const res = await fetch("/api/gs-pack-file", { method: "POST", body: file,
-    headers: { "X-File-Name": encodeURIComponent(file.name), "X-Server-Id": GS.id, ...(gsIsOld(GS.id) ? { "X-On-Old": "1" } : {}) } }).then((r) => r.json()).catch(() => null);
+  const res = await gsSendFile("pack", file, t);
   if (!res || !res.ok) return gsToast((res && res.error) || `Couldn't add ${file.name}.`);
   gsToast("Added! Players get it when they join.");
-  GS.tab = "settings";
-  gsLoadServer(true);
+  gsAfterFile(t, "settings");
 }
 
 // Friends who can run this server from their own VaultHub.
@@ -700,16 +766,16 @@ async function gsLoadWorld() {
   if (GS.tab === "world") gsDrawServer();
 }
 
-async function gsAddWorldFile(file) {
+async function gsAddWorldFile(file, t = gsHere()) {
   if (!/\.zip$/i.test(file.name)) return gsToast("Worlds come as .zip files.");
-  const s = GS.srv;
-  if (!s || !["stopped", "error"].includes(s.state)) return gsToast("Stop the server first.");
+  const s = t.srv;
+  if (!s || !["stopped", "error"].includes(s.state)) return gsToast("Stop the server first, then drop the world again.");
   gsToast(`Adding ${file.name}... Big worlds take a moment.`);
-  const res = await fetch("/api/gs-world-file", { method: "POST", body: file,
-    headers: { "X-File-Name": encodeURIComponent(file.name), "X-Server-Id": GS.id, ...(gsIsOld(GS.id) ? { "X-On-Old": "1" } : {}) } }).then((r) => r.json()).catch(() => null);
+  const res = await gsSendFile("world", file, t);
   if (!res || !res.ok) return gsToast((res && res.error) || `Couldn't use ${file.name}.`);
   gsToast("Done! The server uses that world now. The old one is in Backups.");
-  GS.world = null; gsLoadWorld(); gsLoadServer(true);
+  if (t.id === GS.id) GS.world = null;
+  gsAfterFile(t, "world");
 }
 
 // ---- backups
@@ -881,6 +947,29 @@ document.addEventListener("click", async (e) => {
     input.onchange = () => gsAddModFiles([...input.files]);
     return input.click();
   }
+  if ((b = t("[data-tab-go]"))) { GS.tab = b.dataset.tabGo; return gsDrawServer(); }
+  if (t("[data-lag-run]")) {
+    const res = await gsCall("lag-check", { id: GS.id });
+    if (!res.ok) return gsToast(res.error);
+    return gsLagWatch();
+  }
+  if ((b = t("[data-lag-fix]"))) {
+    b.disabled = true;
+    const res = await gsCall("lag-fix", { id: GS.id, what: b.dataset.lagFix, value: Number(b.dataset.v) || null });
+    gsToast(res.ok ? res.note : res.error);
+    return gsLoadServer(true);
+  }
+  if (t("[data-lag-spark]")) {
+    const res = await gsCall("lag-spark", { id: GS.id });
+    if (!res.ok) return gsToast(res.error);
+    return gsLagWatch();
+  }
+  if ((b = t("[data-lag-addspark]"))) {
+    b.disabled = true; b.textContent = "Adding spark...";
+    const res = await gsCall("mod-add", { id: GS.id, project: "spark" });
+    gsToast(res.ok ? "spark is added. Restart the server, then run it here." : res.error);
+    return gsLoadServer(true);
+  }
   if ((b = t(".gs-tabs [data-tab]"))) {
     GS.tab = b.dataset.tab; GS.stick = true;
     gsDrawServer();
@@ -1042,31 +1131,72 @@ if (!$("serversTab").hidden) serversTabChanged("servers");
 
 // ---- your own mod files (dragged in, or picked)
 
-async function gsAddModFiles(files) {
-  const s = GS.srv;
+async function gsAddModFiles(files, t = gsHere()) {
+  const s = t.srv;
   if (!s) return;
   const jars = files.filter((f) => /\.jar$/i.test(f.name));
   if (!jars.length) return gsToast(`Mods and plugins are .jar files. ${files.length === 1 ? "That one isn't." : "None of those are."}`);
   let added = 0;
   for (const f of jars) {
     gsToast(`Adding ${f.name}...`);
-    const res = await fetch("/api/gs-mod-file", { method: "POST", body: f,
-      headers: { "X-File-Name": encodeURIComponent(f.name), "X-Server-Id": s.id, ...(gsIsOld(s.id) ? { "X-On-Old": "1" } : {}) } }).then((r) => r.json()).catch(() => null);
+    const res = await gsSendFile("mod", f, t);
     if (!res || !res.ok) gsToast((res && res.error) || `Couldn't add ${f.name}.`);
     else added++;
   }
   if (added) gsToast(added === 1 ? "Added! It's on the server now." : `Added ${added} files to the server.`);
-  if (GS.tab !== "mods") GS.tab = "mods";
-  gsLoadServer(true);
+  if (added) gsAfterFile(t, "mods");
+}
+
+// The server a dropped or picked file goes to: the open one on this page, unless told otherwise.
+function gsHere() { return { id: GS.id, srv: GS.srv, old: gsIsOld(GS.id) }; }
+
+// (3.19.0) Sends one file (the body) to a server's mod/pack/world spot, here or on the old PC.
+function gsSendFile(kind, file, t) {
+  return fetch(`/api/gs-${kind}-file`, { method: "POST", body: file,
+    headers: { "X-File-Name": encodeURIComponent(file.name), "X-Server-Id": t.id, ...(t.old ? { "X-On-Old": "1" } : {}) } })
+    .then((r) => r.json()).catch(() => null);
+}
+
+// After a file went in: show it where the person is (Servers/Mods page, or Storage's game servers).
+function gsAfterFile(t, tab) {
+  if (GS.view === "server" && GS.id === t.id && !$("serversTab").hidden) {
+    GS.tab = tab;
+    if (tab === "world") gsLoadWorld();
+    gsLoadServer(true);
+  } else if (typeof stGsLoad === "function" && typeof stDraw === "function") stGsLoad().then(() => stDraw());
+}
+
+// (3.19.0) Is this .zip a Minecraft world? A world has a level.dat in it; the zip's list of files
+// sits at its end, so only the last few MB are read (not the whole, maybe huge, file).
+async function gsZipIsWorld(file) {
+  try {
+    const tail = await file.slice(Math.max(0, file.size - 8 * 1024 * 1024)).arrayBuffer();
+    return new TextDecoder("latin1").decode(tail).includes("level.dat");
+  } catch (e) { return false; }
+}
+
+// A dropped folder (not a file): Windows gives it as a nameless, empty "file".
+function gsDroppedFolder(dt) {
+  return [...((dt && dt.items) || [])].some((it) => it.kind === "file" && it.webkitGetAsEntry && (it.webkitGetAsEntry() || {}).isDirectory);
+}
+
+// (3.19.0) Files dropped on a server: a world .zip becomes its world, another .zip its resource
+// pack, .jar files its mods. t = which server (see gsHere); dt = the drop's dataTransfer.
+async function gsDropOn(t, files, dt) {
+  const list = [...files];
+  if (!list.length) return;
+  if (gsIsArk(t.srv)) return gsToast("ARK mods come from the Steam Workshop. Add them in the server's Mods tab.");
+  if (gsDroppedFolder(dt)) return gsToast("That's a folder. Zip it first (right-click > Send to > Compressed folder), then drop the .zip.");
+  const zips = list.filter((f) => /\.zip$/i.test(f.name));
+  if (zips.length === 1 && list.length === 1) return (await gsZipIsWorld(zips[0]) ? gsAddWorldFile : gsAddPackFile)(zips[0], t);
+  return gsAddModFiles(list, t);
 }
 
 // (images.js asks this first when files are dropped anywhere in VaultHub.)
-function gsTakesDrop(files) {
+function gsTakesDrop(files, dt) {
   if ($("serversTab").hidden) return false;
-  if (GS.view !== "server" || !GS.srv) { gsToast("Open a server first, then drop its mod files."); return true; }
+  if (GS.view !== "server" || !GS.srv) { gsToast("Open a server first, then drop its files on it."); return true; }
   if (GS.remote) { gsToast("Only the server's owner can add files. Pick from the lists instead."); return true; }
-  const list = [...files];
-  if (list.length === 1 && /\.zip$/i.test(list[0].name)) { (GS.tab === "world" ? gsAddWorldFile : gsAddPackFile)(list[0]); return true; }
-  gsAddModFiles([...files]);
+  gsDropOn(gsHere(), files, dt);
   return true;
 }

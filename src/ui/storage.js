@@ -178,7 +178,8 @@ function stHero(target) {
   const speed = going.length ? going.reduce((a, j) => a + j.speed, 0) : 0;
   return `<div class="st-hero">
     <div class="st-hero-pc">${stTower()}<div><div class="st-mute">Your server</div><div class="st-big">${stEsc(i.name || target.name)}</div>
-      <div class="st-row"><span class="st-pill ok"><span class="st-dot"></span>Online</span>${i.uptime ? `<span class="st-mute">${stUp(i.uptime)}</span>` : ""}</div></div></div>
+      <div class="st-row"><span class="st-pill ok"><span class="st-dot"></span>Online</span>${i.uptime ? `<span class="st-mute">${stUp(i.uptime)}</span>` : ""}</div>
+      ${typeof rdConnect === "function" ? `<button type="button" class="st-btn sm st-screen" data-st-act="screen"${st.screenBusy ? " disabled" : ""}>${ST_ICONS.mon}${st.screenBusy ? "Opening its screen..." : "See its screen"}</button>` : ""}</div></div>
     <div class="st-hero-space">${stRing(sp, k)}<div>${sp ? `<div class="st-big">${stSize(sp.free)} <span class="st-unit">free</span></div><div class="st-mute">${stSize(sp.used)} used of ${stSize(sp.total)}</div>` : `<div class="st-big">…</div>`}
       <div class="st-keys"><span><i style="background:var(--accent)"></i>Videos</span><span><i style="background:#c38bff"></i>Photos</span><span><i style="background:#7aa7ff"></i>Other</span></div></div></div>
     <div class="st-vl"></div>
@@ -597,6 +598,42 @@ async function stGsSend() {
   setTimeout(async () => { await stGsLoad(); stDraw(); const b = $("stGsCmd"); if (b) b.focus(); }, 500);
 }
 
+// (3.19.0) "See its screen": the old PC opens in Remote. Its Remote is turned on through the storage
+// connection if it was off, and its "let this PC in?" question is answered for you (nobody sits there).
+async function stSeeScreen() {
+  if (st.screenBusy || typeof rdConnect !== "function") return;
+  st.screenBusy = true; stDraw();
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  try {
+    const res = await stPost("do", { what: "remote", on: true });
+    if (!res.ok) return callToast(res.error === "The old PC's VaultHub can't do that yet. Update it." || /didn't work/.test(res.error || "")
+      ? "Update VaultHub on your old PC first, then try again." : stErr(res.error));
+    if (res.busy) return callToast("Someone is already controlling your old PC.");
+    if (!rd.info) rd.info = await rdPost("/api/remote-info");
+    if (!rd.keys) rd.keys = await rdKeys("ctrl");
+    // (it shows up as ready a few seconds after its Remote part starts)
+    let dev = null;
+    for (let n = 0; n < 12; n++) {
+      await rdHello();
+      dev = rd.devices.find((d) => d.id === res.device);
+      if (dev && dev.online && dev.host) break;
+      await wait(1500);
+    }
+    if (!dev || !dev.online || !dev.host) return callToast("Your old PC's Remote didn't start. Make sure VaultHub there is signed in to your account, then try again.");
+    showTab("remote");
+    rdConnect(res.device);
+    const until = Date.now() + 45000;
+    while (Date.now() < until && rd.conn && rd.conn.id === res.device && rd.conn.phase !== "on") {
+      const ok = await stPost("do", { what: "remote", allow: rd.info.device, key: rd.keys.pub });
+      if (ok.ok && ok.allowed) break;
+      await wait(1500);
+    }
+  } finally {
+    st.screenBusy = false;
+    if (st.open) stDraw();
+  }
+}
+
 // The full server page (mods, players, world...) lives in Servers/Mods: open it there.
 async function stGsOpenFull(id, tab) {
   GS.side = "servers";
@@ -851,6 +888,7 @@ async function stAct(what, el) {
     if (res.ok) setTimeout(() => stRefresh(true), 45000);
     return;
   }
+  if (what === "screen") return stSeeScreen();
   if (what === "gs-new") return stGsOpenFull("");
   if (what === "gs-send") return stGsSend();
   if (what === "open-folder") return stHerePost("open-folder");
@@ -893,6 +931,18 @@ function stErr(code) {
     stRefresh(false);
   });
 })();
+// (3.19.0) Files dropped anywhere else on the Storage page (images.js asks): never send them to Convert.
+// On Game servers they go to the picked server (a world, a resource pack or mods).
+function stTakesDrop(files, dt) {
+  if (!st.open) return false;
+  const onGs = st.here ? st.htab === "gs" : st.tab === "gs";
+  if (onGs && st.gs.id && st.gs.srv && typeof gsDropOn === "function") {
+    gsDropOn({ id: st.gs.id, srv: st.gs.srv, old: !st.here }, files, dt);
+    return true;
+  }
+  callToast(onGs ? "Pick a server first, then drop its files on it." : st.here ? "Drop files on your main PC's Storage page to put them here." : "To put files on your server, open Files and drop them there.");
+  return true;
+}
 function stRefreshNow() { return stRefresh(true); }
 if ($("storageTab") && !$("storageTab").hidden) storageTabChanged("storage");
 // (the account can load before this file does, so check once now too)

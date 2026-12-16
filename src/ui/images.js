@@ -142,9 +142,11 @@ window.addEventListener("dragleave", (e) => {
 window.addEventListener("dragover", (e) => { if (hasFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } });
 window.addEventListener("drop", (e) => {
   if (!hasFiles(e)) return;
-  e.preventDefault();
   dragDepth = 0;
   document.body.classList.remove("dragging");
+  // (3.19.0) A page that took the drop itself (like Storage > Files) already said so: don't convert it too.
+  if (e.defaultPrevented) return;
+  e.preventDefault();
   // Pictures go to the Images tab, videos and songs to the Files tab.
   const files = [...e.dataTransfer.files];
   // The SFX upload window takes the first file itself.
@@ -152,7 +154,8 @@ window.addEventListener("drop", (e) => {
   if (typeof copyTakesDrop === "function" && copyTakesDrop(files)) return;
   if (typeof pjTakesDrop === "function" && pjTakesDrop(files)) return;
   if (typeof rtTakesDrop === "function" && rtTakesDrop(files)) return;
-  if (typeof gsTakesDrop === "function" && gsTakesDrop(files)) return;
+  if (typeof gsTakesDrop === "function" && gsTakesDrop(files, e.dataTransfer)) return;
+  if (typeof stTakesDrop === "function" && stTakesDrop(files, e.dataTransfer)) return;
   const isPicture = (f) => f.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|bmp|tiff?|ico)$/i.test(f.name);
   // A whole folder: its videos and songs go to the Files tab (or its pictures to Images, if that's all it has).
   const inFolders = typeof droppedFolders === "function" && droppedFolders(e.dataTransfer);
