@@ -36,17 +36,19 @@ const gsArkWhat = (s) => `ARK · ${gsEsc(s.mapName || "")}${s.mods ? ` · ${s.mo
 const gsArkTabs = () => [["console", "Console"], ["mods", "Mods"], ["settings", "Settings"], ["backups", "Backups"]];
 
 function gsArkJoin(s) {
-  const url = s.joinIp ? `steam://run/346110//+connect ${s.joinIp}/` : "";
+  const addr = s.joinIp || s.address, pass = s.settings.password;
+  const steps = (a) => `<ol class="gs-steps">
+        <li>In Steam: <b>View &gt; Game Servers &gt; Favorites</b>, press <b>+</b> and paste ${a ? `<b>${gsEsc(a)}</b>` : "the address"}.</li>
+        <li>In ARK: <b>Join ARK</b>, set the filter at the bottom to <b>Favorites</b>.</li>
+        <li>Pick <b>${gsEsc(s.name || "your server")}</b> and press Join${pass ? ` (password <b>${gsEsc(pass)}</b>)` : ""}.</li></ol>`;
   return `<div class="gs-card"><p class="gs-cardh">Friends join with</p>
-      ${s.address ? `<div class="gs-join"><small>Anywhere</small>${gsAddr(s.joinIp || s.address)}</div>
-        <button type="button" class="gs-btn go gs-retry" data-ark-join="${gsEsc(s.joinIp || s.address)}">${GS_I.play}Join from this PC</button>
-        <small class="gs-muted">Friends: press <b>Windows + R</b>, paste this and press Enter. Steam starts ARK and joins.</small>
-        ${gsAddr(url)}`
+      ${s.address ? `<div class="gs-join"><small>Anywhere</small>${gsAddr(addr)}</div>
+        <small class="gs-muted">Friends only need ARK on Steam. Send them the address${pass ? " and password" : ""}, then:</small>${steps(addr)}
+        <button type="button" class="gs-btn gs-retry" data-ark-join="1">${GS_I.play}Open Steam's server list</button>`
         : s.settings.share && (s.playit || {}).ready && !s.tunnelNote && !s.remote ? `<div class="gs-join"><small>Anywhere</small><span class="gs-muted">Stop and start the server to get the address.</span></div>`
         : gsAnywhere(s)}
       ${s.lan ? `<div class="gs-join"><small>Same Wi-Fi only</small>${gsAddr(s.lan)}</div>
-        <small class="gs-muted">In Steam: View > Game Servers > Favorites, press + and paste it. Then in ARK: Join ARK, filter Favorites.</small>` : ""}
-      ${s.settings.password ? `<small class="gs-muted">Password: <b>${gsEsc(s.settings.password)}</b></small>` : ""}</div>`;
+        ${s.address ? "" : `<small class="gs-muted">Join the same way, with this address:</small>${steps(s.lan)}`}` : ""}</div>`;
 }
 
 function gsArkConsole(s) {
@@ -163,7 +165,7 @@ document.addEventListener("click", (e) => {
     return gsArkAdd(text, "link");
   }
   if ((b = t("[data-ark-join]"))) {
-    api("/api/gs-steam-join", { address: b.dataset.arkJoin }).then((r) => gsToast(r && r.ok ? "Starting ARK... it joins your server by itself." : (r && r.error) || "Couldn't start ARK."));
+    api("/api/gs-steam-join", {}).then((r) => gsToast(r && r.ok ? "Opening Steam's server list. Pick Favorites, then press +." : (r && r.error) || "Couldn't open Steam."));
     return;
   }
   if (t("[data-ark-update]")) return gsDo("ark-update", {}, "Checking Steam for a newer server...");

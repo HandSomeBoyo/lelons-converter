@@ -667,7 +667,7 @@ class ArkServer(g.Server):
         self.add_log(line, kind)
 
     def _on_ready(self):
-        where = (f"{self.address} (VaultHub's Join button, or Steam's Favorites list)" if self.address
+        where = (f"{self.address} (add it in Steam's Favorites list, then Join ARK > Favorites)" if self.address
                  else f"{g.lan_ip()}:{self.conf['queryPort']} (same Wi-Fi)")
         self.add_log(f"Ready! Friends join at {where}", "ok")
 
