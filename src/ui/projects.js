@@ -227,7 +227,24 @@ function renderPjHome() {
   }
   if (!tiles.length) tiles.push(pjEl("p", "pj-empty", pjData.projects.length ? "Nothing here." : ""));
   $("pjGrid").replaceChildren(...tiles);
+  pjSegPill();
+  // (3.22) a new filter (or the first list): the rows rise in one after another (not on the quiet reload every 12 s)
+  if (pjDrawnFilter !== null && pjDrawnFilter !== pjFilter && window.VHM) VHM.stagger(tiles, { y: 8, step: 34, max: 12 });
+  pjDrawnFilter = pjFilter;
 }
+
+let pjDrawnFilter = null;
+// The filter's highlight slides to the picked button.
+function pjSegPill() {
+  const seg = $("pjFilter"), on = seg.querySelector("button.on"), pill = seg.querySelector(".pj-seg-pill");
+  if (!pill || !on || !on.offsetWidth) return;
+  const first = !pill.style.width;
+  if (first) pill.style.transition = "none";
+  pill.style.width = on.offsetWidth + "px";
+  pill.style.transform = `translateX(${on.offsetLeft}px)`;
+  if (first) { void pill.offsetWidth; pill.style.transition = ""; }
+}
+window.addEventListener("resize", () => { if (!$("projectsTab").hidden) pjSegPill(); });
 
 function pjTile(p) {
   const tile = pjEl("button", "pj-tile");
@@ -239,11 +256,13 @@ function pjTile(p) {
   if (p.seconds) bits.push(pjClock(p.seconds));
   bits.push(p.people.filter((x) => x.joined).length === 1 ? "Just you" : p.people.filter((x) => x.joined).length + " people");
   title.append(pjEl("b", "t", p.name), pjEl("div", "pj-muted pj-small", bits.join(" · ")));
-  const bar = pjEl("div", "pj-bar-line" + (p.stage === "done" ? " done" : ""));
-  const fill = pjEl("i");
+  // (3.22) where it is: one step per stage, the ones done filled in
   const step = p.stage === "done" ? PJ_STAGES.length : PJ_STAGES.findIndex((s) => s.key === p.stage) + 1;
-  fill.style.width = Math.max(4, Math.round((step / PJ_STAGES.length) * 100)) + "%";
-  bar.append(fill);
+  const bar = pjEl("div", "pj-steps" + (p.stage === "done" ? " done" : ""));
+  const dots = pjEl("div", "pj-step-dots");
+  dots.title = p.stage === "done" ? "Done" : `${pjStageName(p.stage)}: step ${step} of ${PJ_STAGES.length}`;
+  PJ_STAGES.forEach((s, i) => dots.append(pjEl("i", i < step ? "on" : "")));
+  bar.append(pjEl("span", "pj-step-name", pjStageName(p.stage)), pjEl("span", "pj-step-of", p.stage === "done" ? "" : `${step}/${PJ_STAGES.length}`), dots);
   const row = pjEl("div", "pj-row");
   const faces = pjEl("div", "pj-avs");
   faces.append(...p.people.filter((x) => x.joined).slice(0, 5).map((x) => pjFace(x)));
