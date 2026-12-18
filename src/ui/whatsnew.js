@@ -2,6 +2,10 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.21.0", items: [
+    "Servers: mod settings are easy now. Each setting shows as a switch, slider or list with its name in plain words, plus search and a Reset button. The plain file is still there under File.",
+    "Servers: Distant Horizons gets a setup guide. It shows what's done, the settings that matter, and a button that builds the far land ahead of time with a progress bar.",
+  ] },
   { version: "3.20.1", items: [
     "Storage: the \"old PC\" is now called your server PC everywhere.",
     "Game servers on your server PC now use their own playit.gg, so your main PC doesn't need playit open. Approve it once from your main PC, and a server you move keeps its address.",
