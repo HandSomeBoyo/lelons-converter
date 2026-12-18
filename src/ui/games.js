@@ -42,6 +42,26 @@ const gmCents = (g) => (g.info.free ? 0 : g.info.price ? g.info.price.cents : In
 const gmReviewKind = (r) => (!r ? "" : r.percent >= 70 ? "good" : r.percent >= 40 ? "mixed" : "bad");
 const gmLoggedIn = () => typeof sfxUser === "function" && !!sfxUser();
 
+let gmViewWas = null;
+
+// (3.22.0) A detail window grows out of the card that opened it (like macOS), instead of rising from the bottom.
+// Used by Games and Clips. Only transform and opacity; nothing when the app is in the calm look.
+function recOpenFrom(dialog, from) {
+  if (!dialog || !from || !from.isConnected || !window.VHM || VHM.calm()) return;
+  const a = from.getBoundingClientRect(), b = dialog.getBoundingClientRect();
+  if (!a.width || !b.width) return;
+  const s = Math.min(1, Math.max(.2, a.width / b.width));
+  dialog.classList.add("rec-from-card");
+  const anim = dialog.animate([
+    { transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${s})`, opacity: 0 },
+    { opacity: 1, offset: .3 },
+    { transform: "none", opacity: 1 },
+  ], { duration: 540, easing: VHM.SHEET });
+  const end = () => dialog.classList.remove("rec-from-card");
+  anim.onfinish = end;
+  anim.oncancel = end;
+}
+
 // A short note at the bottom of the window, instead of a Windows pop-up box (POVs uses it too).
 function recToast(text) {
   let t = $("recToast");
@@ -219,7 +239,8 @@ function gameCard(game) {
 
   const foot = gmEl("div", "gm-foot");
   foot.append(gmPrice(info));
-  if (info.reviews) foot.append(gmReviews(info.reviews, true));
+  // (3.22.0) The reviews sit on the picture, like a store shelf: the bottom row is only the price and the vote.
+  if (info.reviews) pic.append(gmReviews(info.reviews, true));
   foot.append(gmEl("span", "gm-grow"), gmVoteButton(game));
 
   const by = gmEl("p", "gm-by");
@@ -233,8 +254,8 @@ function gameCard(game) {
     by.append(c);
   }
   card.append(pic, body, foot, by);
-  card.addEventListener("click", () => openGame(game.id));
-  card.addEventListener("keydown", (e) => { if (e.key === "Enter") openGame(game.id); });
+  card.addEventListener("click", () => openGame(game.id, card));
+  card.addEventListener("keydown", (e) => { if (e.key === "Enter") openGame(game.id, card); });
   return card;
 }
 
@@ -253,6 +274,10 @@ function renderGames() {
   };
   list = list.slice().sort(by[sort] || by.new);
   $("gmGrid").replaceChildren(...list.map(gameCard));
+  // (3.22.0) Another status, filter or order: the wall deals its cards out again. (Not on votes, polls or typing.)
+  const view = [gmStatus, [...gmChips].sort().join(","), sort].join("|");
+  if (gmViewWas !== null && gmViewWas !== view && !$("gamesTab").hidden && window.VHM) VHM.stagger($("gmGrid").children, { y: 14, step: 26, max: 12, dur: 460 });
+  gmViewWas = view;
   $("gmEmpty").hidden = list.length > 0;
   if (!gmGames.length) $("gmEmpty").textContent = "No games yet. Paste a Steam link above to post the first one.";
   else $("gmEmpty").replaceChildren("No games match that. ", gmButton("link", "", "Show all games", () => {
@@ -324,7 +349,7 @@ function gmReplace(game) {
 
 // ---- one game
 
-async function openGame(id) {
+async function openGame(id, from) {
   const game = gmGames.find((g) => g.id === id);
   if (!game) return;
   gmOpen = game;
@@ -332,6 +357,7 @@ async function openGame(id) {
   drawGame();
   $("gmModal").hidden = false;
   $("gmDialog").scrollTop = 0;
+  recOpenFrom($("gmDialog"), from);
   loadGameComments();
   // Games posted before 2.17.0 don't have their trailers yet: read them from Steam now.
   if (!game.info.movies) {

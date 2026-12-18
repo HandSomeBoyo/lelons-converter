@@ -437,7 +437,8 @@ function moveCatsPill() {
   if (!active || !active.offsetWidth) { pill.style.opacity = 0; return; }
   pill.style.opacity = 1;
   pill.style.width = active.offsetWidth + "px";
-  pill.style.transform = `translateX(${active.offsetLeft}px)`;
+  pill.style.height = active.offsetHeight + "px"; // (3.22: the categories stand in a column on the left; in a narrow window, in a row)
+  pill.style.transform = `translate(${active.offsetLeft}px, ${active.offsetTop}px)`;
   markCatsOverflow();
 }
 window.addEventListener("resize", moveCatsPill);
@@ -481,7 +482,9 @@ const SORTS = {
 $("sfxSort").addEventListener("change", () => {
   sfxSort = $("sfxSort").value;
   savePref("sfxSort", sfxSort);
-  drawSfx();
+  // (3.22) the rows on screen glide to their new places
+  const rows = [...$("sfxList").children].slice(0, 30);
+  if (window.VHM) VHM.flip(rows, drawSfx); else drawSfx();
 });
 
 // Rows are kept and only made again when something on them changed, so typing in the search stays quick.
@@ -558,7 +561,18 @@ function drawSfx() {
   const what = sfxCategory === "all" ? "All sounds" : sfxCategory === "favorites" ? "Favorites"
     : sfxCategory === "playlists" ? (plCurrent() ? plCurrent().name : "Playlists")
     : sfxGenre || sfxAccount.categories[sfxCategory] || "Sounds";
-  $("sfxShowing").textContent = `${what}${sfxUploader ? " from " + sfxUploader : ""} · ${shown.length} sound${shown.length === 1 ? "" : "s"}`;
+  // (3.22) a title and its count; a new title cross-fades in
+  const showing = $("sfxShowing");
+  const title = what + (sfxUploader ? " from " + sfxUploader : "");
+  const count = `${shown.length} sound${shown.length === 1 ? "" : "s"}`;
+  if (showing.dataset.title !== title || showing.dataset.count !== count) {
+    const fresh = showing.dataset.title !== undefined && showing.dataset.title !== title;
+    showing.dataset.title = title;
+    showing.dataset.count = count;
+    const put = () => showing.replaceChildren(Object.assign(document.createElement("b"), { textContent: title }),
+      Object.assign(document.createElement("span"), { textContent: count }));
+    if (fresh && window.VHM && !showing.hidden) VHM.swap(showing, put, { dir: 0, dur: 260 }); else put();
+  }
   $("sfxEmpty").hidden = shown.length > 0;
   $("sfxEmpty").textContent = sfxError ||
     (!sfxSounds.length ? "No sounds yet. Be the first: click Upload."
@@ -593,7 +607,7 @@ function sfxSongMatch(sound) {
 
 function sfxRow(sound) {
   const el = document.createElement("div");
-  el.className = "sound" + (sfxPlaying === sound.id ? " playing" : "");
+  el.className = "sound cat-" + sound.category + (sfxPlaying === sound.id ? " playing" : "");
   el.dataset.id = sound.id;
   // Drag a sound straight into another app. Its kept copy is fetched as soon as the mouse is over it.
   setDrag(el, { kind: "sound", url: sound.url, name: sound.name });

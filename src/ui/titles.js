@@ -229,9 +229,20 @@ function ttDraw() {
   $("ttCount").className = "tt-count" + (s.len > 70 ? " bad" : s.len > 60 ? " okay" : "");
   const tone = s.len ? ttTone(s.score) : "";
   $("ttScore").className = "tt-score " + tone;
-  $("ttNum").textContent = s.len ? s.score : "–";
+  // (3.22) The score counts to its new value while the ring fills; the verdict cross-fades when it changes.
+  const num = $("ttNum");
+  if (s.len && window.VHM) VHM.countUp(num, s.score, { dur: 520 });
+  else {
+    if (num._vhmRaf) cancelAnimationFrame(num._vhmRaf);
+    num.textContent = s.len ? s.score : "–";
+    num.dataset.vhmN = s.len ? s.score : 0;
+  }
   $("ttRingFill").style.strokeDashoffset = String(169.6 * (1 - (s.len ? s.score : 0) / 100));
-  $("ttWord").textContent = s.len ? ttWord(s.score) : "Type a title";
+  const word = s.len ? ttWord(s.score) : "Type a title";
+  if ($("ttWord").textContent !== word) {
+    const change = () => { $("ttWord").textContent = word; };
+    window.VHM && $("ttWord").textContent && !$("titlesTab").hidden ? VHM.swap($("ttVerdict"), change, { dir: 0, dist: 0 }) : change();
+  }
   const fixes = s.checks.filter((c) => c.ok !== true && c.max).length;
   $("ttSummary").textContent = !s.len ? "You'll see a score and tips right away."
     : fixes ? `${fixes} thing${fixes > 1 ? "s" : ""} could make it better.` : "Nothing to fix. Go upload it!";

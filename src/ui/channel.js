@@ -102,7 +102,10 @@ function chNumberCard(label, value, unit, lines, i, locked) {
   card.className = "ch-number" + (locked ? " locked" : "");
   card.style.animationDelay = i * 70 + "ms";
   card.append(Object.assign(document.createElement("span"), { className: "ch-number-label", textContent: label }));
-  const big = Object.assign(document.createElement("b"), { textContent: value == null ? "–" : shortNumber(value) });
+  // (3.22) The number sits in its own span so it can count up without losing the unit.
+  const big = document.createElement("b");
+  big.append(Object.assign(document.createElement("span"), { className: "ch-n", textContent: value == null ? "–" : shortNumber(value) }));
+  if (value != null) big.dataset.to = value;
   if (value != null) big.title = value.toLocaleString() + (unit ? " " + unit : "");
   if (unit && value != null) big.append(Object.assign(document.createElement("small"), { textContent: " " + unit }));
   card.append(big);
@@ -138,6 +141,17 @@ function drawChNumbers(d) {
       : chNumberCard("Watch time", null, "", [], 2, true),
   ];
   setChildren($("chNumbers"), cards);
+  // (3.22) Fresh numbers count up from zero; a quiet refresh of the same range just shows them.
+  if (window.VHM && !VHM.calm() && !$("channelTab").classList.contains("stats-calm")) {
+    cards.forEach((card, i) => {
+      const big = card.querySelector("b[data-to]");
+      if (!big) return;
+      const n = big.querySelector(".ch-n"), to = Number(big.dataset.to);
+      n.dataset.vhmN = 0;
+      n.textContent = "0";
+      setTimeout(() => VHM.countUp(n, to, { dur: 900, fmt: (x) => shortNumber(Math.round(x)) }), 80 + i * 70);
+    });
+  }
 }
 
 function daysAgo(n) {
@@ -268,9 +282,32 @@ function drawChTop(d) {
   const top = d.top || [];
   $("chTopNote").textContent = d.topNote || "";
   $("chTopEmpty").hidden = top.length > 0 || d.loading;
-  setChildren($("chTop"), top.map((v, i) => statsBar(v.title,
-    v.hours != null ? `${v.hours.toLocaleString()} hours watched` : `${v.short ? "Short" : "Video"}${v.when ? " · " + sfxAgo(v.when * 1000) : ""}`,
-    v.views, top[0].views, "var(--accent)", i, () => openWatch(v.url, { title: v.title, sub: d.channel.name }))));
+  // (3.22) A ranked list: place, thumbnail, title, views, and a thin bar against the first one.
+  setChildren($("chTop"), top.map((v, i) => {
+    const li = document.createElement("li");
+    const row = Object.assign(document.createElement("button"), { type: "button", className: "ch-rank vh-press", title: "Watch it" });
+    row.style.animationDelay = 60 + i * 50 + "ms";
+    row.onclick = () => openWatch(v.url, { title: v.title, sub: d.channel.name });
+    const thumb = Object.assign(document.createElement("span"), { className: "ch-thumb" + (v.short ? " short" : "") });
+    const src = v.thumbnail || (v.id ? `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg` : "");
+    if (src) thumb.append(Object.assign(document.createElement("img"), { src, alt: "", loading: "lazy" }));
+    const text = Object.assign(document.createElement("span"), { className: "ch-rank-text" });
+    const title = Object.assign(document.createElement("b"), { textContent: v.title });
+    title.title = v.title;
+    text.append(title, Object.assign(document.createElement("small"), { textContent:
+      v.hours != null ? `${v.hours.toLocaleString()} hours watched` : `${v.short ? "Short" : "Video"}${v.when ? " · " + sfxAgo(v.when * 1000) : ""}` }));
+    const bar = Object.assign(document.createElement("span"), { className: "ch-rank-bar" });
+    const fill = document.createElement("i");
+    fill.style.transform = `scaleX(${Math.max(0.02, (Number(v.views) || 0) / (top[0].views || 1))})`;
+    fill.style.animationDelay = 200 + i * 60 + "ms";
+    bar.append(fill);
+    text.append(bar);
+    const value = Object.assign(document.createElement("span"), { className: "ch-rank-value", textContent: shortNumber(v.views) });
+    value.title = v.views != null ? v.views.toLocaleString() + " views" : "";
+    row.append(Object.assign(document.createElement("span"), { className: "ch-rank-n", textContent: i + 1 }), thumb, text, value);
+    li.append(row);
+    return li;
+  }));
 }
 
 const CH_SOURCE_COLORS = ["var(--accent)", "#5ab8ff", "#ff7aa8", "#7ee08a", "#c69bff", "#ff9f5a"];
@@ -380,9 +417,11 @@ document.querySelectorAll("#chRange button").forEach((b) => b.addEventListener("
 }));
 document.querySelectorAll("#chChartPick button").forEach((b) => b.addEventListener("click", () => {
   if (b.dataset.chart === chChart) return;
+  const dir = [...b.parentNode.children].indexOf(b) > [...b.parentNode.children].findIndex((x) => x.dataset.chart === chChart) ? 1 : -1;
   chChart = b.dataset.chart;
   savePref("chChart", chChart);
-  if (chData) drawChChart(chData);
+  $("channelTab").classList.remove("stats-calm"); // the new line draws in
+  if (chData) window.VHM ? VHM.swap($("chChart"), () => drawChChart(chData), { dir }) : drawChChart(chData);
 }));
 let chResizeTimer = null;
 window.addEventListener("resize", () => {

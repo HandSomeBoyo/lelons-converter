@@ -71,6 +71,7 @@ async function ltsDraw(force) {
   ltsChart(st.series || []);
   ltsStreams(st.videos || [], res.streams || []);
   ltsClips(st.clips || []);
+  if (typeof lvMotionIn === "function") lvMotionIn(box);
 }
 
 function ltsChart(series) {

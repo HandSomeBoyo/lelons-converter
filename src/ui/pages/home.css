@@ -1,0 +1,196 @@
+/* ================================================================ 3.22.0: home page design
+   Everything here is scoped to its own page(s). Owner: the home page work.
+   Home is a calm, glanceable dashboard: a big hello with today's date, one focused paste box, and a
+   bento grid of widgets with the same card, the same header and the same rhythm. Widgets are placed
+   with transform (homewidgets.js), so adding, removing, resizing and dragging glide on the GPU. */
+
+/* ---------------------------------------------------------------- the hello */
+#homeTab .hw-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: 16px; margin: 4px 0 26px; }
+#homeTab .hm-date { grid-column: 1 / -1; margin: 0 0 6px; font: 600 12.5px var(--head); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+#homeTab .hw-top .headline { margin: 0; font: 700 44px/1.06 var(--head); letter-spacing: -.035em; }
+#homeTab .hw-top .headline br { display: inline; }
+#homeTab .hw-top .headline em { display: inline; margin: 0; font: inherit; letter-spacing: inherit; color: var(--muted); }
+#homeTab .hw-customize { margin: 0 0 4px; height: 34px; padding: 0 14px; border-radius: 99px; transition: transform .35s var(--spring), background-color .2s var(--ease), border-color .2s var(--ease); }
+#homeTab .hw-customize:active { transform: scale(.97); transition-duration: .1s; }
+
+/* ---------------------------------------------------------------- the grid: every widget glides to its place */
+/* a widget that's off stays off in Customize too (the empty "Live now" slot used to show at the top left) */
+#homeTab #homeWidgets > .hw.hw-off { display: none; }
+#homeTab .hw-grid > .hw.home-card,
+#homeTab .hw-grid > .hw.hw-new { animation: none; } /* (the old rise-in/glow used transform: the place is the transform now) */
+#homeTab .hw-grid.hw-ready > .hw { transition: transform .55s var(--vh-spring-soft), background-color .25s var(--ease), box-shadow .3s var(--ease); }
+#homeTab .hw-grid.hw-ready > .hw.hw-dragging { transition: transform .4s var(--ease-out); }
+
+/* ---------------------------------------------------------------- one card for every widget */
+#homeTab .hw-grid > .hw.home-card,
+#homeTab .hw-grid > .hw[data-w="channels"] {
+  padding: 18px 20px 20px; border-radius: var(--r); background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+#homeTab .hw-grid > .hw.home-card:hover,
+#homeTab .hw-grid > .hw[data-w="channels"]:hover { box-shadow: inset 0 0 0 1px var(--line2); background: var(--panel); }
+/* small and medium widgets share one height, so the grid reads as rows (taller content still grows) */
+#homeTab .hw-grid > .hw.home-card[data-size="s"]:not([data-w="now"]):not([data-w="since"]):not([data-w="login"]),
+#homeTab .hw-grid > .hw.home-card[data-size="m"]:not([data-w="now"]):not([data-w="since"]):not([data-w="login"]) { min-height: 232px; }
+
+#homeTab .home-card-head { min-height: 24px; margin: 0 0 14px; }
+#homeTab .home-card-head h3 { font: 600 14px var(--head); letter-spacing: -.01em; color: var(--text); }
+#homeTab .home-card-head .link,
+#homeTab .home-head .link { font-size: 12.5px; font-weight: 500; color: var(--muted); transition: color .2s var(--ease); }
+#homeTab .home-card-head .link:hover,
+#homeTab .home-head .link:hover { color: var(--accent); }
+#homeTab .home-muted { font-size: 13px; }
+
+/* rows inside widgets */
+#homeTab .hw-row, #homeTab .home-file, #homeTab .activity { transition: background-color .2s var(--ease), transform .35s var(--spring); }
+#homeTab button.hw-row:active, #homeTab .home-file:active { transform: scale(.985); transition-duration: .1s; }
+#homeTab .hw-tag { font-variant-numeric: tabular-nums; }
+#homeTab .hw-ch-nums div, #homeTab .hw-grid .home-stats div { background: var(--panel2); box-shadow: none; border-radius: var(--r-sm); }
+#homeTab .hw-ch-nums b, #homeTab .home-stats b { font-variant-numeric: tabular-nums; }
+#homeTab .hw-grid .home-stats { gap: 10px; }
+#homeTab .hw-grid .home-stats div { padding: 14px; animation: none; }
+#homeTab .hw-grid .home-stats b { font-size: 26px; letter-spacing: -.03em; }
+
+/* ---------------------------------------------------------------- right now: a quiet strip */
+#homeTab .hw-grid > .hw.hw-now-card { padding: 10px 12px 10px 18px; }
+#homeTab .hw-now { gap: 8px; }
+#homeTab .hw-now-title { font: 600 12.5px var(--head); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin-right: 8px; }
+#homeTab .hw-chip { height: 32px; border-radius: 99px; transition: transform .35s var(--spring), background-color .2s var(--ease); }
+#homeTab .hw-chip:active { transform: scale(.96); transition-duration: .1s; }
+
+/* ---------------------------------------------------------------- quick convert: one focused field */
+#homeTab .home-paste {
+  position: relative; display: flex; align-items: center; gap: 8px; margin: 0; height: 64px; padding: 0 8px 0 20px;
+  border-radius: var(--r); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line);
+  transition: box-shadow .25s var(--ease), background-color .25s var(--ease);
+}
+#homeTab .home-paste:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent); }
+#homeTab .hm-paste-icon { flex: none; width: 20px; height: 20px; color: var(--muted); transition: color .25s var(--ease), transform .45s var(--spring); }
+#homeTab .home-paste:focus-within .hm-paste-icon { color: var(--accent); transform: rotate(-12deg); }
+#homeTab .home-paste .input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; box-shadow: none; }
+#homeTab .home-paste .input input { height: 100%; padding: 0 6px; font-size: 16px; background: none; }
+#homeTab .home-paste .convert { flex: none; height: 46px; padding: 0 20px; border-radius: calc(var(--r) - 6px); box-shadow: none; transition: transform .35s var(--spring), filter .2s var(--ease); }
+#homeTab .home-paste .convert:hover { box-shadow: none; }
+#homeTab .home-paste .convert svg { transition: transform .35s var(--spring); }
+#homeTab .home-paste .convert:hover svg { transform: translateX(3px); }
+#homeTab .home-paste .convert:active { transform: scale(.97); transition-duration: .1s; }
+/* a [data-size="m"] paste box keeps the same look, just narrower */
+@container hw (max-width: 520px) { #homeTab .home-paste .convert span { display: none; } #homeTab .home-paste .convert { padding: 0 16px; } }
+
+/* ---------------------------------------------------------------- our channels */
+#homeTab .hw-grid > .hw[data-w="channels"] { padding: 18px 20px 20px; }
+#homeTab .hw-editing > .hw[data-w="channels"] { padding-top: 54px; }
+#homeTab [data-w="channels"] .home-head { align-items: center; margin: 0 0 6px; min-height: 24px; }
+#homeTab [data-w="channels"] .home-head h2 { font: 600 14px var(--head); letter-spacing: -.01em; }
+#homeTab .home-total { align-items: baseline; gap: 12px; margin: 0 0 18px; }
+#homeTab .roll.big { font-size: clamp(44px, 5.4vw, 60px); letter-spacing: -.04em; font-feature-settings: "tnum"; }
+#homeTab .roll { font-feature-settings: "tnum"; }
+#homeTab .roll-digit i { text-align: center; }
+#homeTab .roll-digit > span { transition-timing-function: cubic-bezier(.22, 1, .36, 1); }
+#homeTab .home-total-note { font-size: 14px; }
+
+#homeTab .channel-grid { gap: 10px; }
+#homeTab .channel-card {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 12px; row-gap: 14px; align-items: center;
+  padding: 14px; background: var(--panel2); box-shadow: none; animation: none;
+  transition: transform .45s var(--vh-spring-soft), background-color .25s var(--ease);
+}
+#homeTab .channel-card:hover { transform: translateY(-2px); background: color-mix(in srgb, var(--text) 6%, var(--panel2)); box-shadow: none; }
+#homeTab .channel-card:active { transform: scale(.98); transition-duration: .1s; }
+#homeTab .channel-card:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+#homeTab .channel-face .avatar.big { width: 38px; height: 38px; min-width: 38px; font-size: 15px; }
+#homeTab .channel-subs { grid-column: 1 / -1; gap: 2px; }
+#homeTab .channel-subs .roll { font-size: 26px; letter-spacing: -.03em; }
+
+#homeTab .home-sub { margin: 22px 0 12px; font: 600 12.5px var(--head); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+#homeTab .upload-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+#homeTab .upload-card { flex-direction: column; gap: 10px; padding: 0; background: none; box-shadow: none; animation: none; }
+#homeTab .upload-card:hover { background: none; box-shadow: none; transform: none; }
+#homeTab .upload-thumb { width: 100%; border-radius: var(--r-sm); }
+#homeTab .upload-thumb img { transition: transform .6s var(--ease-out); }
+#homeTab .upload-card:hover .upload-thumb img { transform: scale(1.035); }
+#homeTab .upload-body { gap: 4px; padding: 0 2px; }
+#homeTab .upload-title { font-size: 14px; font-weight: 600; }
+#homeTab .upload-meta { font-size: 12px; }
+#homeTab .upload-actions { padding-top: 6px; }
+#homeTab .upload-actions button { height: 30px; padding: 0 12px; font-size: 12.5px; }
+@container hw (max-width: 760px) { #homeTab .upload-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } #homeTab .upload-card:nth-child(3) { display: none; } }
+@container hw (max-width: 420px) { #homeTab .upload-grid { grid-template-columns: minmax(0, 1fr); } #homeTab .upload-card:nth-child(n+2) { display: none; } }
+
+/* ---------------------------------------------------------------- logged out: an invitation, not a gap */
+#homeTab .hw-grid > .hw.home-out { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; gap: 28px; padding: 26px 28px; }
+#homeTab .hw-grid > .hw.home-out[hidden] { display: none; }
+#homeTab .hm-out-text { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
+#homeTab .hm-out-kicker { font: 600 12px var(--head); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+:root[data-theme="light"] #homeTab .hm-out-kicker { color: var(--accent-text, var(--text)); }
+#homeTab .home-out h3 { margin: 0; font: 700 22px/1.2 var(--head); letter-spacing: -.02em; }
+#homeTab .home-out p { margin: 0 0 8px; font-size: 13.5px; line-height: 1.5; color: var(--muted); max-width: 46ch; }
+#homeTab .home-out .lib-out-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+#homeTab .hm-out-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+#homeTab .hm-out-tiles span { display: flex; flex-direction: column; gap: 14px; padding: 14px; border-radius: var(--r-sm); background: var(--panel2); min-width: 0; }
+#homeTab .hm-out-tiles svg { width: 20px; height: 20px; color: var(--muted); }
+#homeTab .hm-out-tiles b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@container hw (max-width: 640px) { #homeTab .hw-grid > .hw.home-out { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------------------------------------------------------------- add widgets: an empty slot waiting */
+#homeTab .hw-add-hint {
+  justify-content: center; margin-top: 12px; padding: 22px; border-radius: var(--r); border: 1.5px dashed var(--line2); background: none; color: var(--muted);
+  transition: border-color .25s var(--ease), color .25s var(--ease), background-color .25s var(--ease), transform .35s var(--spring);
+}
+#homeTab .hw-add-hint:hover { border-color: color-mix(in srgb, var(--accent) 70%, transparent); background: none; color: var(--text); }
+#homeTab .hw-add-hint:active { transform: scale(.985); transition-duration: .1s; }
+#homeTab .hw-add-hint svg { width: 18px; height: 18px; padding: 7px; border-radius: 50%; background: var(--panel2); box-sizing: content-box; transition: transform .45s var(--spring); }
+#homeTab .hw-add-hint:hover svg { transform: rotate(90deg); }
+#homeTab .hw-add-hint span { text-align: left; }
+
+/* ---------------------------------------------------------------- customize */
+#homeTab .hw-bar { padding: 10px 10px 10px 18px; border-radius: var(--r); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line2), 0 12px 30px -12px rgba(0, 0, 0, .45); }
+#homeTab .hw-presets { flex: none; position: relative; display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 99px; background: var(--panel2); }
+#homeTab .hw-presets-label { padding: 0 8px 0 10px; font-size: 12px; color: var(--muted); }
+#homeTab .hw-presets button { position: relative; z-index: 1; height: 28px; padding: 0 12px; border: 0; border-radius: 99px; background: none; color: var(--muted); font: 500 12.5px var(--head); cursor: pointer; transition: color .25s var(--ease); }
+#homeTab .hw-presets button:hover, #homeTab .hw-presets button.active { color: var(--text); background: none; }
+#homeTab .hm-pill { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 99px; background: var(--panel); box-shadow: 0 1px 3px rgba(0, 0, 0, .25), inset 0 0 0 1px var(--line2);
+  opacity: 0; transition: transform .42s var(--vh-spring-soft), width .3s var(--ease), opacity .2s var(--ease); pointer-events: none; }
+#homeTab .hm-pill.on { opacity: 1; }
+#homeTab .hm-pill.hm-pill-jump { transition: opacity .2s var(--ease); }
+#homeTab .hw-bar .convert { border-radius: 99px; }
+
+#homeTab .hw-editing > .hw { outline-offset: 3px; }
+#homeTab .hw-tools button { transition: background-color .2s var(--ease), color .2s var(--ease), transform .3s var(--spring); }
+#homeTab .hw-tools button:active { transform: scale(.9); }
+
+#homeTab .hw-tray { margin-top: 28px; }
+#homeTab .hw-tray-list { gap: 10px; }
+#homeTab .hw-pick { background: var(--panel); border: 0; box-shadow: inset 0 0 0 1px var(--line); transition: transform .35s var(--spring), box-shadow .25s var(--ease), background-color .25s var(--ease); }
+#homeTab .hw-pick:hover { background: var(--panel); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent); }
+#homeTab .hw-pick:hover .hw-pick-plus { transform: rotate(90deg); }
+#homeTab .hw-pick-plus { transition: transform .45s var(--spring); }
+
+/* ---------------------------------------------------------------- narrow windows */
+@container page (max-width: 760px) {
+  #homeTab .hw-top .headline { font-size: 34px; }
+}
+@media (max-width: 1180px) {
+  #homeTab .hw-top .headline { font-size: 38px; }
+}
+
+/* ---------------------------------------------------------------- light theme */
+:root[data-theme="light"] #homeTab .hw-grid > .hw.home-card,
+:root[data-theme="light"] #homeTab .hw-grid > .hw[data-w="channels"],
+:root[data-theme="light"] #homeTab .home-paste { box-shadow: inset 0 0 0 1px var(--line), 0 1px 2px rgba(0, 0, 0, .04); }
+:root[data-theme="light"] #homeTab .roll.big:not(.waiting) { color: var(--accent-text, var(--accent)); }
+:root[data-theme="light"] #homeTab .home-paste:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent); }
+
+/* ---------------------------------------------------------------- calm: flat look and reduce motion */
+html.no-gpu #homeTab .hw-grid.hw-ready > .hw, html.no-gpu #homeTab .channel-card, html.no-gpu #homeTab .hm-pill,
+html.no-gpu #homeTab .hw-chip, html.no-gpu #homeTab .home-paste .convert, html.no-gpu #homeTab .hm-paste-icon, html.no-gpu #homeTab .hw-add-hint svg,
+html.no-gpu #homeTab .hw-pick, html.no-gpu #homeTab .hw-pick-plus, html.no-gpu #homeTab .upload-thumb img { transition: none; }
+html.no-gpu #homeTab .channel-card:hover, html.no-gpu #homeTab .upload-card:hover .upload-thumb img,
+html.no-gpu #homeTab .hw-add-hint:hover svg, html.no-gpu #homeTab .hw-pick:hover .hw-pick-plus, html.no-gpu #homeTab .home-paste:focus-within .hm-paste-icon { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  #homeTab .hw-grid.hw-ready > .hw, #homeTab .channel-card, #homeTab .hm-pill, #homeTab .hw-chip, #homeTab .home-paste .convert,
+  #homeTab .hm-paste-icon, #homeTab .hw-add-hint svg, #homeTab .hw-pick, #homeTab .hw-pick-plus, #homeTab .upload-thumb img,
+  #homeTab .roll-digit > span { transition: none !important; }
+  #homeTab .channel-card:hover, #homeTab .upload-card:hover .upload-thumb img, #homeTab .hw-add-hint:hover svg,
+  #homeTab .hw-pick:hover .hw-pick-plus, #homeTab .home-paste:focus-within .hm-paste-icon { transform: none !important; }
+}

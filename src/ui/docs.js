@@ -469,6 +469,7 @@ $("docsSwitch").querySelectorAll("button").forEach((b) => b.addEventListener("cl
 $("docsOutLogin").addEventListener("click", (e) => { e.stopPropagation(); openLogin("login"); });
 $("docsOutSignup").addEventListener("click", (e) => { e.stopPropagation(); openLogin("signup"); });
 $("docsSearch").addEventListener("input", () => drawDocsHome());
+$("dbxNewFolder").addEventListener("click", () => newFolder()); // (3.22) the + next to Folders in the side list
 
 function moveDocsPill() {
   const active = $("docsSwitch").querySelector("button.active");
@@ -532,8 +533,9 @@ function drawDocsHome() {
   if (!$("docsTemplates").children.length) {
     const button = (cls, icon, label, title, fn) => {
       const b = Object.assign(document.createElement("button"), { type: "button", className: "docs-new " + cls, title });
-      b.innerHTML = docIcon(icon) + "<span></span>";
+      b.innerHTML = docIcon(icon) + "<span></span><small class=\"dbx-new-note\"></small>";
       b.querySelector("span").textContent = label;
+      b.querySelector("small").textContent = title; // (3.22) shown under the big New document button
       b.addEventListener("click", fn);
       return b;
     };
