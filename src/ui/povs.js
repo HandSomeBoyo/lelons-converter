@@ -33,6 +33,7 @@ const PV_ICONS = {
 
 let pvSessions = [], pvTimers = [1, 6, 24, 72, 168, 0], pvSharing = 0, pvLoading = false, pvSig = "", pvUserId = null;
 const pvSeenSignals = new Set();
+let pvShownIds = null; // the videos on the page last time (new ones pop in)
 let pvAfter = 0, pvCheckTimer = 0, pvListTimer = 0, pvTickTimer = 0, pvAwakeAt = 0, pvAddHours = 24;
 const pvGets = new Map(); // POV id -> a download: {file, pc, dc, transfer, status, have, got, size, buf, ...}
 const pvSends = new Map(); // transfer id -> a friend getting one of yours: {file, name, to, pc, dc, size, pos, acked, ...}
@@ -154,6 +155,9 @@ function renderPovs() {
   $("pvEmpty").hidden = files.length > 0;
   $("pvGrid").hidden = !files.length;
   $("pvGrid").replaceChildren(...files.map(pvCardEl));
+  // (3.22.0) A video a friend just shared pops in (the others were already there).
+  if (pvShownIds && window.VHM && pvTabOpen()) for (const card of $("pvGrid").children) if (!pvShownIds.has(card.dataset.id)) VHM.pop(card, { from: .92 });
+  if (pvSig) pvShownIds = new Set(files.map((f) => f.id)); // (once the list came: not the empty page before it)
   pvDrawBadge();
   pvDrawSends();
 }
@@ -798,6 +802,7 @@ function povsAccountChanged() {
   pvUserId = id;
   pvSessions = [];
   pvSig = "";
+  pvShownIds = null;
   for (const g of pvGets.values()) pvClose(g);
   pvGets.clear();
   for (const x of pvSends.values()) pvStopSend(x);

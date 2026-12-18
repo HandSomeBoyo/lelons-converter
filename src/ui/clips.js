@@ -4,7 +4,7 @@
 // Uses $, api(), clock(), setDrag(), callToast() from app.js/callplus.js, recSure() from games.js,
 // lvVk(), lvKeyLabel(), lvSendHotkeys(), lvPads(), lvoKeyList() from the Live console.
 
-const CL = { clips: [], prefs: { key: {} }, st: null, obs: null, sig: "", game: "", open: null, timer: 0, catching: false, loaded: false, setupOpen: false };
+const CL = { shown: null, shownFilter: "", clips: [], prefs: { key: {} }, st: null, obs: null, sig: "", game: "", open: null, timer: 0, catching: false, loaded: false, setupOpen: false };
 const CL_KEY_ID = 300; // (the window's hotkey id: 1-99 soundboard, 100 Twitch clip, 200+ OBS scenes)
 
 const clIcon = (p, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -124,15 +124,18 @@ function clDrawTop() {
   const secs = clObs() ? (CL.obs && CL.obs.seconds) : CL.prefs.seconds;
   const len = secs ? `the last ${secs} seconds` : "the last moments";
   const live = clRecording() && key.vk;
+  // (3.22.0) The clip key is the star: a big key cap, what it does, and whether the recorder is listening.
   const barHtml = `
-    <div class="cl-bar">
-      <button type="button" class="cl-now" id="clNow" ${clRecording() ? "" : "disabled"}>${CL_I.clip}<span>Clip now</span></button>
-      <div class="cl-key"><span>${key.vk ? `Press <kbd>${clEsc(clKeyLabel(key))}</kbd> to save ${len}` : "No clip key yet"}</span>
+    <div class="cl-bar${live ? " live" : ""}">
+      <span class="cl-cap${key.vk ? "" : " none"}" aria-hidden="true">${key.vk ? clEsc(clKeyLabel(key)) : CL_I.clip}</span>
+      <div class="cl-key"><small class="cl-key-label">Clip key</small>
+        <span>${key.vk ? `Saves ${len}, even in a game` : "No clip key yet"}</span>
         <button type="button" class="link" id="clKey">${key.vk ? "Change" : "Pick a key"}</button></div>
       <span class="sp"></span>
-      ${live ? `<span class="cl-rec" title="${clObs() ? "OBS is keeping the last moments ready" : `VaultHub is keeping the last moments ready (on your ${clEsc(rec.how || "PC")})`}"><i></i>${clObs() ? "OBS" : "Ready"}</span>` : ""}
+      ${live ? `<span class="cl-rec" title="${clObs() ? "OBS is keeping the last moments ready" : `VaultHub is keeping the last moments ready (on your ${clEsc(rec.how || "PC")})`}"><i></i>${clObs() ? "OBS is ready" : "Ready"}</span>` : clRecording() ? `<span class="cl-rec"><i></i>Recording</span>` : `<span class="cl-rec off"><i></i>Not recording</span>`}
       <button type="button" class="cl-icon-btn" id="clFolder" title="Open your clips folder">${CL_I.folder}</button>
       <button type="button" class="cl-icon-btn" id="clMore" title="Settings">${CL_I.more}</button>
+      <button type="button" class="cl-now" id="clNow" ${clRecording() ? "" : "disabled"}>${CL_I.clip}<span>Clip now</span></button>
     </div>`;
   if (bar._html !== barHtml) { bar._html = barHtml; bar.innerHTML = barHtml; }
   $("clNow").onclick = clNow;
@@ -163,9 +166,15 @@ function clDrawGrid() {
   if (!CL.loaded) { grid.innerHTML = ""; return; }
   if (!list.length) {
     const key = CL.prefs.key || {};
-    grid.innerHTML = `<div class="cl-empty">${CL_I.clip}<b>No clips yet</b><small>${key.vk ? `Play something and press <kbd>${clEsc(clKeyLabel(key))}</kbd> when it gets good.` : "Pick a clip key above, then press it when something good happens."}</small></div>`;
+    grid.innerHTML = `<div class="cl-empty"><span class="cl-empty-art" aria-hidden="true"><i></i><i></i><i></i></span><b>No clips yet</b><small>${key.vk ? `Play something and press <kbd>${clEsc(clKeyLabel(key))}</kbd> when it gets good.` : "Pick a clip key above, then press it when something good happens."}</small></div>`;
+    CL.shown = null;
     return;
   }
+  // (3.22.0) Cards that stay glide to their new spot, a clip that just arrived pops in at the front,
+  // and a new list (first look, another game) deals in one after another.
+  const before = new Map();
+  if (window.VHM && !VHM.calm()) grid.querySelectorAll(".cl-card").forEach((el) => before.set(el.dataset.id, el.getBoundingClientRect()));
+  const filterWas = CL.shownFilter;
   grid.innerHTML = list.map((c) => `
     <div class="cl-card" data-id="${c.id}">
       <div class="cl-thumb"><img src="/clip-thumb/${c.id}?${c.size}" alt="" loading="lazy"><span class="cl-play">${CL_I.play}</span>
@@ -177,10 +186,26 @@ function clDrawGrid() {
     const c = CL.clips.find((x) => x.id === card.dataset.id);
     const img = card.querySelector("img");
     if (img) img.onerror = () => img.remove();
-    card.querySelector(".cl-thumb").onclick = () => clView(c.id);
+    card.querySelector(".cl-thumb").onclick = (e) => clView(c.id, e.currentTarget);
     card.querySelector("[data-more]").onclick = (e) => { e.stopPropagation(); clClipMenu(c, e.currentTarget); };
     setDrag(card, { kind: "replay", id: c.id, name: c.name + "." + c.file.split(".").pop() });
   });
+  clMove(grid, before, filterWas === CL.game ? CL.shown : null);
+  CL.shown = new Set(list.map((c) => c.id));
+  CL.shownFilter = CL.game;
+}
+
+function clMove(grid, before, shown) {
+  if (!window.VHM || VHM.calm() || $("clipsTab").hidden) return;
+  const cards = [...grid.querySelectorAll(".cl-card")];
+  if (!shown) return VHM.stagger(cards, { y: 12, step: 30, max: 12, dur: 460 });
+  for (const card of cards) {
+    const was = before.get(card.dataset.id);
+    if (!shown.has(card.dataset.id)) { card.classList.add("cl-new"); setTimeout(() => card.classList.remove("cl-new"), 2400); VHM.pop(card, { from: .82, dur: 560 }); continue; }
+    if (!was) continue;
+    const now = card.getBoundingClientRect(), dx = was.left - now.left, dy = was.top - now.top;
+    if (dx || dy) card.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 460, easing: VHM.SHEET });
+  }
 }
 
 // ---------------------------------------------------------------- doing things
@@ -353,7 +378,7 @@ function clRename(c, where) {
 
 // ---------------------------------------------------------------- watching a clip
 
-function clView(id) {
+function clView(id, from, dir) {
   const list = CL.clips.filter((c) => !CL.game || (CL.game === "★" ? c.fav : c.game === CL.game));
   const i = list.findIndex((c) => c.id === id);
   const c = list[i];
@@ -381,11 +406,13 @@ function clView(id) {
       <div class="cl-view-foot"><span class="cl-drag can-drag" id="clViewDrag">${CL_I.clip}Drag me into Resolve, Discord or a folder</span></div>
     </div>`;
   if (fresh) requestAnimationFrame(() => box.classList.add("on"));
+  if (fresh) recOpenFrom(box.querySelector(".cl-view-card"), from);
+  else if (dir && window.VHM) VHM.swap(box.querySelector(".cl-view-video"), () => {}, { dir, dist: 24 });
   $("clViewX").onclick = clCloseView;
   $("clViewFav").onclick = () => clFav(c);
   $("clViewMore").onclick = (e) => clPop(e.currentTarget, [["Rename", () => clRename(c, $("clViewName"))], ["Show in folder", () => api("/api/clips-show", { id: c.id })], ["Delete", () => clDelete(c), true]]);
-  if ($("clPrev")) $("clPrev").onclick = () => clView(list[i - 1].id);
-  if ($("clNext")) $("clNext").onclick = () => clView(list[i + 1].id);
+  if ($("clPrev")) $("clPrev").onclick = () => clView(list[i - 1].id, null, -1);
+  if ($("clNext")) $("clNext").onclick = () => clView(list[i + 1].id, null, 1);
   setDrag($("clViewDrag"), { kind: "replay", id: c.id, name: c.name + "." + c.file.split(".").pop() });
 }
 

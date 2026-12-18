@@ -355,8 +355,30 @@ function rtTrim() {
 
 // ---------------------------------------------------------------- drawing the tab
 
+const RT_ORDER = { pick: 1, setup: 2, subs: 3, done: 3 };
+let rtShown = "";
 function rtShow(view) {
-  for (const [id, name] of [["rtPick", "pick"], ["rtSetup", "setup"], ["rtSubs", "subs"], ["rtDone", "done"]]) $(id).hidden = view !== name;
+  // (3.22.0) Going on slides the next panel in from the right, going back from the left.
+  const was = rtShown;
+  rtShown = view;
+  const swap = () => { for (const [id, name] of [["rtPick", "pick"], ["rtSetup", "setup"], ["rtSubs", "subs"], ["rtDone", "done"]]) $(id).hidden = view !== name; };
+  if (was && view && was !== view && window.VHM && !$("resolveTab").hidden) VHM.swap($("rtWork").querySelector(".rt-side"), swap, { dir: (RT_ORDER[view] || 0) >= (RT_ORDER[was] || 0) ? 1 : -1, dist: 18, dur: 340 });
+  else swap();
+  rtDrawSteps(view);
+}
+
+// The steps over the tool: where you are (1 add a video, 2 pick a tool, 3 set up and run, 4 check and finish).
+function rtDrawSteps(view) {
+  const step = !view ? 1 : view === "pick" ? 2 : view === "setup" ? 3 : 4;
+  const box = $("rtStepper");
+  if (!box || box.dataset.step === String(step)) return;
+  box.dataset.step = step;
+  box.querySelectorAll("li").forEach((li) => {
+    const n = +li.dataset.step;
+    li.classList.toggle("done", n < step);
+    li.classList.toggle("on", n === step);
+    if (n === step && window.VHM) VHM.pop(li.querySelector("i"), { from: .7 });
+  });
 }
 
 function drawResolve() {
@@ -478,7 +500,8 @@ function drawSetup(item) {
   if (busy) {
     const bar = $("rtProgress").querySelector(".bar");
     bar.classList.toggle("indeterminate", !item.progress);
-    bar.firstElementChild.style.width = item.progress ? item.progress + "%" : "";
+    // (3.22.0) The bar grows with a transform (smooth, no layout work), see pages/recording-resolve.css.
+    bar.firstElementChild.style.transform = item.progress ? `scaleX(${Math.min(100, item.progress) / 100})` : "";
     $("rtProgressText").textContent = item.message || "Working...";
     $("rtStop").hidden = !!item.cancel;
   }
