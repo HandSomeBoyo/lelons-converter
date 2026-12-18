@@ -1,6 +1,6 @@
-"""(3.17.0) Storage: an old PC as your own storage server (ui/storage.js).
+"""(3.17.0) Storage: a server PC as your own storage server (ui/storage.js).
 
-The old PC runs VaultHub with "Use this PC as your storage server" on. It shares one folder (the storage)
+The server PC runs VaultHub with "Use this PC as your storage server" on. It shares one folder (the storage)
 and answers on port 47821, but only on its Tailscale address: Tailscale (installed by you on both PCs) is
 a private, encrypted network between your own devices that works without any router settings. Nothing
 from your home network or the internet can reach the server, only your own Tailscale devices.
@@ -87,7 +87,7 @@ def events():
     return list(reversed(_load().get("events") or []))[:12]
 
 
-# ---- (3.17.0) the old PC's own settings, changed from your main PC (Console > Settings)
+# ---- (3.17.0) the server PC's own settings, changed from your main PC (Console > Settings)
 
 PC_DEFAULTS = {"sleep": "never", "screen": 5, "plan": "balanced", "restartWeekly": False, "restartDay": 6, "restartAt": "05:00",
                "gsAutostart": False}
@@ -136,7 +136,7 @@ def _powercfg(*args):
 
 
 def _apply_power(c, only_sleep=False):
-    """(3.20.0) Puts the old PC's power settings into Windows. The power plan goes first, because each plan keeps
+    """(3.20.0) Puts the server PC's power settings into Windows. The power plan goes first, because each plan keeps
     its own sleep and screen times (switching plans used to bring back the plan's old sleep time). Hibernate is set
     too: some PCs hibernate instead of sleeping, which looked like "Never" didn't work."""
     if not only_sleep:
@@ -152,7 +152,7 @@ def _apply_power(c, only_sleep=False):
 
 
 def pc_set(changes):
-    """Changes the old PC's settings: Windows' sleep / screen / power plan right away, the rest kept here."""
+    """Changes the server PC's settings: Windows' sleep / screen / power plan right away, the rest kept here."""
     cur = {**PC_DEFAULTS, **(_load().get("pc") or {})}
     told = []
     if "sleep" in changes and changes["sleep"] in ("never", 60, 180):
@@ -180,7 +180,7 @@ def pc_set(changes):
             import audiomix
             audiomix.set_prefs({"startup": bool(changes["startup"])})
         except Exception:  # noqa: BLE001
-            raise Error("Couldn't change that on the old PC.") from None
+            raise Error("Couldn't change that on the server PC.") from None
     if "name" in changes:
         name = re.sub(r"[\x00-\x1f]", "", str(changes.get("name") or "")).strip()[:40]
         _save(pcName=name)
@@ -536,7 +536,7 @@ def _kinds(root):
     return sizes
 
 
-# ---- the server (on the old PC)
+# ---- the server (on the server PC)
 
 def _safe(root, rel):
     """The real path of a path inside the storage, or Error if it points outside it."""
@@ -595,7 +595,7 @@ def _allowed(tok):
     return False
 
 
-# (3.17.0) Who's using this server: shown on the old PC's own Storage screen.
+# (3.17.0) Who's using this server: shown on the server PC's own Storage screen.
 _clients = {}
 
 
@@ -780,7 +780,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             return self._json({"ok": False, "error": str(e)})
         except OSError:
             self.close_connection = True
-            return self._json({"ok": False, "error": "Couldn't save that file on the old PC."})
+            return self._json({"ok": False, "error": "Couldn't save that file on the server PC."})
 
     def do_POST(self):
         path, _ = self._query()
@@ -805,7 +805,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             self._json({"ok": False, "error": "That didn't work. Try again."})
 
 
-# ---- (3.17.0) game servers on the old PC: the main PC's Servers page runs them through here
+# ---- (3.17.0) game servers on the server PC: the main PC's Servers page runs them through here
 
 GS_HERE_ACTIONS = {"list", "versions", "create", "retry", "delete", "playit-setup", "import-done"}
 
@@ -816,7 +816,7 @@ on_remote_on = None  # main.py: starts this PC's Remote sender after "let my oth
 
 
 def remote_for_main(data):
-    """(on the old PC) Turns on Remote here when asked, and says yes for the main PC the first time it
+    """(on the server PC) Turns on Remote here when asked, and says yes for the main PC the first time it
     knocks. Only reached through the gate (Tailscale + your own account), so it's you asking. The yes
     only goes to the exact PC and key that asked through here."""
     import remote
@@ -838,7 +838,7 @@ def remote_for_main(data):
 
 
 def here(what, data):
-    """(on the old PC itself) Its own Storage screen: the same things the main PC sees, without the network."""
+    """(on the server PC itself) Its own Storage screen: the same things the main PC sees, without the network."""
     if not SERVER.settings()["on"]:
         raise Error("This PC isn't the server.")
     root = SERVER.root or SERVER.settings()["root"]
@@ -856,11 +856,11 @@ def here(what, data):
 
 
 def _gs_error(e):
-    return Error(str(e) or "That didn't work on the old PC.")
+    return Error(str(e) or "That didn't work on the server PC.")
 
 
 def gs_here(action, data):
-    """(on the old PC) One Servers-page action, asked for by your main PC."""
+    """(on the server PC) One Servers-page action, asked for by your main PC."""
     import gameservers
     gs = gameservers.servers()
     sid = str(data.get("id") or "")
@@ -877,7 +877,7 @@ def gs_here(action, data):
         if action == "delete":
             gs.delete(sid)
             return {}
-        if action == "playit-setup":  # (the approve page opens on the old PC itself: everything for its servers stays there)
+        if action == "playit-setup":  # (playit runs here; 3.20.1: the main PC opens the approve page, quiet=True here)
             return {"playit": gameservers.PLAYIT.start_claim(open_link=not data.get("quiet"))}
         if action == "import-done":
             return {"server": gs_import_done(sid, data.get("name"))}
@@ -888,7 +888,7 @@ def gs_here(action, data):
             return out
     except gameservers.Error as e:
         raise _gs_error(e) from None
-    raise Error("The old PC's VaultHub can't do that yet. Update it.")
+    raise Error("The server PC's VaultHub can't do that yet. Update it.")
 
 
 def gs_add_file(kind, sid, name, stream, length):
@@ -909,11 +909,11 @@ def _incoming(sid):
 
 
 def gs_import_file(rel, stream, length, mtime=None):
-    """(on the old PC) One file of a server being moved here. They wait in Servers/_incoming-<id> until all are in."""
+    """(on the server PC) One file of a server being moved here. They wait in Servers/_incoming-<id> until all are in."""
     sid, _, rest = str(rel or "").replace("\\", "/").partition("/")
     path = _safe(_incoming(sid), rest)
     if shutil.disk_usage(os.path.dirname(_incoming(sid))).free < length + 500 * 1024 * 1024:
-        raise Error("The old PC is full.")
+        raise Error("The server PC is full.")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     left = length
     with open(path + ".vhpart", "wb") as f:
@@ -936,7 +936,7 @@ def gs_import_file(rel, stream, length, mtime=None):
 
 
 def gs_import_done(sid, name=None):
-    """(on the old PC) Every file is in: the server joins this PC's list."""
+    """(on the server PC) Every file is in: the server joins this PC's list."""
     import gameservers
     gs = gameservers.servers()
     src = _incoming(sid)
@@ -947,7 +947,7 @@ def gs_import_done(sid, name=None):
         dest = os.path.join(gameservers.ROOT, f"{sid}-{int(time.time())}")
     with open(os.path.join(src, "server.json"), encoding="utf-8") as f:
         conf = json.load(f)
-    for k in ("playitTunnel", "playitPackTunnel", "packPort", "address"):  # (this PC gets its own address from playit.gg)
+    for k in ("packPort", "address"):  # (3.20.1: the playit addresses are kept and moved over to this PC's playit, see Playit.adopt)
         conf.pop(k, None)
     with open(os.path.join(src, "server.json"), "w", encoding="utf-8") as f:
         json.dump(conf, f, indent=1)
@@ -962,7 +962,7 @@ def gs_import_done(sid, name=None):
 
 THUMBS = os.path.join(settings.DATA_DIR, "storage-thumbs")
 THUMB_SIZE = 480
-_thumb_slots = threading.Semaphore(2)  # (an old PC: two at a time is plenty)
+_thumb_slots = threading.Semaphore(2)  # (a server PC: two at a time is plenty)
 
 
 def _ffmpeg():
@@ -1294,7 +1294,7 @@ def servers(fresh=False):
     if TEST:
         port = int(os.environ.get("VH_STORAGE_TARGET_PORT") or PORT)
         if _probe("127.0.0.1", port):
-            found.append({"name": "Old PC", "ip": "127.0.0.1", "port": port, "direct": True})
+            found.append({"name": "Server PC", "ip": "127.0.0.1", "port": port, "direct": True})
     else:
         threads, hits = [], []
         for p in [p for p in ts["peers"] if p["online"]]:
@@ -1372,10 +1372,10 @@ def open_file(rel, rng=""):
 
 
 def gs(action, data=None, timeout=60):
-    """(main PC) A Servers-page action, done on the old PC."""
+    """(main PC) A Servers-page action, done on the server PC."""
     res = call("POST", "/s/gs", body={"action": action, "data": data or {}}, timeout=timeout)
     if not res.get("ok"):
-        raise Error(res.get("error") or "The old PC didn't answer. Try again.")
+        raise Error(res.get("error") or "The server PC didn't answer. Try again.")
     res.pop("ok", None)
     return res
 
@@ -1400,16 +1400,16 @@ def _put(path, query, stream, length, name="", timeout=120):
         res = json.loads(conn.getresponse().read() or b"{}")
     except (OSError, ValueError):
         _found["at"] = 0
-        raise Error("The old PC stopped answering. Try again.") from None
+        raise Error("The server PC stopped answering. Try again.") from None
     finally:
         conn.close()
     if not res.get("ok"):
-        raise Error(res.get("error") or "That didn't work on the old PC.")
+        raise Error(res.get("error") or "That didn't work on the server PC.")
     return res
 
 
 def gs_file(kind, sid, name, stream, length):
-    """(main PC) A mod, resource pack or world file for a server on the old PC."""
+    """(main PC) A mod, resource pack or world file for a server on the server PC."""
     return _put("/s/gs-file", {"kind": kind, "id": sid}, stream, length, name).get("title")
 
 
@@ -1417,7 +1417,7 @@ MOVES = {}  # server id -> {"done", "total", "state": going/done/error, "error",
 
 
 def gs_move(sid):
-    """(main PC) Moves one of this PC's game servers to the old PC: copies every file, then the old PC takes it.
+    """(main PC) Moves one of this PC's game servers to the server PC: copies every file, then the server PC takes it.
     This PC keeps its copy in Servers/_moved-<id> (out of the list), just in case."""
     import gameservers
     gs_list = gameservers.servers()
@@ -1426,7 +1426,7 @@ def gs_move(sid):
         raise Error("Stop the server first.")
     if (MOVES.get(sid) or {}).get("state") == "going":
         return MOVES[sid]
-    _target()  # (the old PC has to be there)
+    _target()  # (the server PC has to be there)
     files = []
     for top, dirs, names in os.walk(s.folder):
         for n in names:
@@ -1445,8 +1445,6 @@ def gs_move(sid):
                     _put("/s/gs-import", {"p": f"{s.id}/{rel}", "mtime": int(os.path.getmtime(full))}, f, size, timeout=300)
                 job["done"] += size
             moved = gs("import-done", {"id": s.id}).get("server") or {}
-            for k in ("playitTunnel", "playitPackTunnel"):
-                gameservers.PLAYIT.forget(s.conf.get(k))
             with gs_list.lock:
                 gs_list.servers.pop(s.id, None)
             os.replace(s.folder, os.path.join(gameservers.ROOT, f"_moved-{s.id}-{int(time.time())}"))
@@ -1458,7 +1456,7 @@ def gs_move(sid):
     return job
 
 
-# ---- (3.17.0) on your main PC: remember how to wake the old PC, and tell you when something's wrong with it
+# ---- (3.17.0) on your main PC: remember how to wake the server PC, and tell you when something's wrong with it
 
 ALERT_DEFAULTS = {"hot": True, "drive": True, "offline": True, "full": False}
 
@@ -1471,11 +1469,11 @@ def remember_info(info):
 
 
 def wake():
-    """Wake-on-LAN: the 'magic packet' to the old PC's network card, sent around your home network."""
+    """Wake-on-LAN: the 'magic packet' to the server PC's network card, sent around your home network."""
     import socket
     mac = _load().get("wakeMac") or ""
     if len(mac) != 12:
-        raise Error("VaultHub hasn't seen the old PC's network card yet. Open Storage once while it's on.")
+        raise Error("VaultHub hasn't seen the server PC's network card yet. Open Storage once while it's on.")
     packet = b"\xff" * 6 + bytes.fromhex(mac) * 16
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
@@ -1521,20 +1519,20 @@ def watch_alerts(toast):
                     info = {"ok": False}
                 if info.get("ok") is False or not info.get("name"):
                     gone_since = gone_since or time.time()
-                    tell("offline", a["offline"] and time.time() - gone_since > 600, "Your old PC is offline",
+                    tell("offline", a["offline"] and time.time() - gone_since > 600, "Your server PC is offline",
                          "VaultHub can't reach your storage server. It may be off, asleep or without internet.")
                 else:
                     gone_since = 0
                     tell("offline", False, "", "")
                     temp = (info.get("temp") or [[0, None]])[-1][1]
-                    tell("hot", a["hot"] and temp is not None and temp > 80, "Your old PC is hot",
+                    tell("hot", a["hot"] and temp is not None and temp > 80, "Your server PC is hot",
                          f"It's at {round(temp or 0)}°C. Check its fans and dust.")
                     bad = [d for d in info.get("disks") or [] if d.get("health") and d["health"] != "Healthy"]
-                    tell("drive", a["drive"] and bool(bad), "A drive on your old PC has trouble",
+                    tell("drive", a["drive"] and bool(bad), "A drive on your server PC has trouble",
                          f"{bad[0]['name']}: {bad[0]['health']}. Copy what matters somewhere else soon." if bad else "")
                     space = info.get("space") or {}
                     tell("full", a["full"] and space.get("free") is not None and space["free"] < 20e9, "Your storage is almost full",
-                         "Less than 20 GB is left on your old PC.")
+                         "Less than 20 GB is left on your server PC.")
         except Exception:  # noqa: BLE001 (never stop watching)
             pass
         time.sleep(60)

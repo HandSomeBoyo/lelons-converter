@@ -801,7 +801,7 @@ class Handler(BaseHTTPRequestHandler):
         if url.path in ("/snip-frozen.png", "/snip-last.png"):  # (3.13.0) the screenshot being picked / the one cut out
             body = snip.frozen() if url.path == "/snip-frozen.png" else snip.last_png()
             return self.send_body(body, "image/png") if body else self.send_error(404)
-        if url.path in ("/st-thumb", "/st-file"):  # (3.17.0) Storage: a preview or a file from your old PC, passed through
+        if url.path in ("/st-thumb", "/st-file"):  # (3.17.0) Storage: a preview or a file from your server PC, passed through
             return self.send_storage(url)
         if self.path.startswith("/clip-thumb/"):
             path = replays.thumb(self.path[len("/clip-thumb/"):].split("?")[0])
@@ -1920,7 +1920,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json({"ok": True, **result})
 
     def handle_storage(self, action, data):
-        """(3.17.0) The Storage page (ui/storage.js): your old PC as a storage server, see storage.py. Owner only."""
+        """(3.17.0) The Storage page (ui/storage.js): your server PC as a storage server, see storage.py. Owner only."""
         if not storage.is_owner():
             return self.send_json({"ok": False, "error": "owner_only"})
         try:
@@ -1940,9 +1940,9 @@ class Handler(BaseHTTPRequestHandler):
                 result = {"root": folder or ""}
             elif action == "info":
                 result = storage.remember_info(storage.call("GET", "/s/info"))
-            elif action == "pc":  # (3.17.0) the old PC's own settings, and the alerts this PC shows about it
+            elif action == "pc":  # (3.17.0) the server PC's own settings, and the alerts this PC shows about it
                 result = {**storage.call("GET", "/s/pc"), "alerts": storage.alerts_get()}
-            elif action == "here":  # the old PC's own Storage screen (this PC is the server)
+            elif action == "here":  # the server PC's own Storage screen (this PC is the server)
                 result = storage.here(str(data.get("here") or ""), data)
             elif action == "alerts":
                 result = {"alerts": storage.alerts_set(data.get("alerts") or {})}
@@ -2014,7 +2014,7 @@ class Handler(BaseHTTPRequestHandler):
                 result = {"managers": gsshare.invite(gs.get(sid), str(data.get("name") or ""), True)}
             elif action == "share-remove":
                 result = {"managers": gsshare.invite(gs.get(sid), str(data.get("name") or ""), False)}
-            elif action == "old-list":  # (3.17.0) servers on your old PC (Storage), run from here
+            elif action == "old-list":  # (3.17.0) servers on your server PC (Storage), run from here
                 if not storage.is_owner():
                     result = {"servers": [], "here": False}
                 else:
@@ -2024,19 +2024,25 @@ class Handler(BaseHTTPRequestHandler):
                         result = {"servers": [], "here": False}
             elif action == "old":
                 if not storage.is_owner():
-                    raise gameservers.Error("Only the owner can run servers on the old PC.")
+                    raise gameservers.Error("Only the owner can run servers on the server PC.")
                 what = str(data.get("action") or "")
+                sent = dict(data.get("data") or {})
+                if what == "playit-setup":  # (3.20.1) the server PC runs playit itself; you approve it from here
+                    sent["quiet"] = True
                 try:
-                    result = storage.gs(what, data.get("data") or {})
+                    result = storage.gs(what, sent)
+                    url = ((result or {}).get("playit") or {}).get("claimUrl") or ""
+                    if what == "playit-setup" and url.startswith("https://playit.gg/claim/"):
+                        webbrowser.open(url)
                 except storage.Error as e:
-                    raise gameservers.Error("Your old PC didn't answer. Is it on, with VaultHub open?" if str(e) == "offline" else str(e)) from None
-            elif action == "old-move":  # move one of this PC's servers to the old PC
+                    raise gameservers.Error("Your server PC didn't answer. Is it on, with VaultHub open?" if str(e) == "offline" else str(e)) from None
+            elif action == "old-move":  # move one of this PC's servers to the server PC
                 if not storage.is_owner():
                     raise gameservers.Error("Only the owner can do that.")
                 try:
                     result = {"move": storage.gs_move(str(sid or ""))}
                 except storage.Error as e:
-                    raise gameservers.Error("Your old PC didn't answer. Is it on, with VaultHub open?" if str(e) == "offline" else str(e)) from None
+                    raise gameservers.Error("Your server PC didn't answer. Is it on, with VaultHub open?" if str(e) == "offline" else str(e)) from None
             elif action == "old-move-status":
                 result = {"move": storage.MOVES.get(str(sid or ""))}
             elif action == "remote-list":  # servers your friends made you a manager of
@@ -2646,7 +2652,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": False, "error": str(e)})
             return self.send_json({"ok": job["state"] == "done", "error": job["error"]})
         if self.path in ("/api/gs-mod-file", "/api/gs-pack-file", "/api/gs-world-file") and self.headers.get("X-On-Old"):
-            # (3.17.0) the same, for a server on your old PC: passed straight on
+            # (3.17.0) the same, for a server on your server PC: passed straight on
             kind = {"/api/gs-pack-file": "pack", "/api/gs-world-file": "world"}.get(self.path, "mod")
             try:
                 if not storage.is_owner():
@@ -3425,7 +3431,7 @@ def start_clip_popup(port):
     atexit.register(cliprec.stop_all)
     threading.Thread(target=cliprec.sync, daemon=True).start()
     threading.Thread(target=storage.SERVER.start, daemon=True).start()  # (3.17.0) this PC as your storage server, when it's on
-    threading.Thread(target=storage.watch_alerts, args=(appwindow.toast,), daemon=True).start()  # (and alerts about your old PC)
+    threading.Thread(target=storage.watch_alerts, args=(appwindow.toast,), daemon=True).start()  # (and alerts about your server PC)
     storage.on_remote_on = start_remote_engine  # (3.19.0) "See its screen" turned Remote on from the main PC
 
 
