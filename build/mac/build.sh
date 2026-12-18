@@ -72,5 +72,10 @@ echo "==> Making the .dmg (drag VaultHub into Applications)"
 DMG="$WORK/dmg" && mkdir -p "$DMG"
 cp -R "$APP" "$DMG/"
 ln -s /Applications "$DMG/Applications"
-hdiutil create -volname "VaultHub" -srcfolder "$DMG" -ov -format UDZO "$ROOT/dist/VaultHub-Mac.dmg" > /dev/null
+# (hdiutil sometimes says "Resource busy" for no reason: try again)
+for try in 1 2 3 4 5; do
+  hdiutil create -volname "VaultHub" -srcfolder "$DMG" -ov -format UDZO "$ROOT/dist/VaultHub-Mac.dmg" > /dev/null && break
+  [ "$try" = 5 ] && exit 1
+  sleep $((try * 5))
+done
 ls -lh "$ROOT/dist"
