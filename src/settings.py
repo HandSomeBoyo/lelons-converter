@@ -8,7 +8,10 @@ import threading
 
 import windows
 
-DATA_DIR = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "LelonsConverter")
+if windows.IS_MAC:  # (Mac version) where Mac apps keep their own files
+    DATA_DIR = os.path.join(os.path.expanduser("~"), "Library", "Application Support", "LelonsConverter")
+else:
+    DATA_DIR = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "LelonsConverter")
 SETTINGS_FILE = os.path.join(DATA_DIR, "settings.json")
 DEFAULT_FOLDER = windows.downloads_folder()
 _lock = threading.Lock()

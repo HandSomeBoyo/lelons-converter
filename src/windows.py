@@ -2,9 +2,13 @@
 
 import ctypes
 import os
+import subprocess
+import sys
 from ctypes import wintypes
 
 IS_WINDOWS = os.name == "nt"
+IS_MAC = sys.platform == "darwin"  # (Mac version) the Mac app: a WKWebView window, see macwindow.py
+NATIVE_PICK = IS_WINDOWS or IS_MAC  # the system's own Open / Select Folder windows (folder_picker.py)
 _mutex = None
 
 
@@ -110,6 +114,11 @@ def stop_helpers(names=("ffmpeg.exe", "deno.exe")):
 def clipboard_text(limit=4000):
     """The text on the clipboard ("" if there's none, or it isn't text). Read here, in the app,
     so the window doesn't have to ask for permission to read it."""
+    if IS_MAC:
+        try:
+            return subprocess.run(["pbpaste"], capture_output=True, timeout=3).stdout.decode("utf-8", "replace")[:limit]
+        except (OSError, subprocess.SubprocessError):
+            return ""
     if not IS_WINDOWS:
         return ""
     user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -147,3 +156,19 @@ def clipboard_text(limit=4000):
 def pictures_folder():
     """(3.13.0) The user's real Pictures folder (screenshots go in there)."""
     return _known_folder("{33E28130-4E1E-4676-835A-98395C3BC3BB}", "Pictures")
+
+
+def open_path(path):
+    """(Mac version) Open a folder, file or link (steam://...) the way double-clicking it would."""
+    if IS_WINDOWS:
+        os.startfile(path)
+    elif IS_MAC:
+        subprocess.Popen(["open", path], close_fds=True)
+
+
+def reveal(path):
+    """(Mac version) Show a file in Finder with it selected (Windows: in File Explorer)."""
+    if IS_WINDOWS:
+        subprocess.Popen(["explorer", "/select,", os.path.normpath(path)])
+    elif IS_MAC:
+        subprocess.Popen(["open", "-R", path], close_fds=True)

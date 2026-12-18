@@ -1,0 +1,62 @@
+# (Mac version) Builds VaultHub-Mac.dmg on one of GitHub's Macs and tests it there: the app starts,
+# its window opens, and every page shown on a Mac is clicked through in WebKit (the Mac's web engine).
+# The .dmg and the pictures are kept with the run (Artifacts). Nothing is published from here.
+name: Mac test build
+
+on:
+  push:
+    branches: [claude/project-thread-7rmndl]
+    paths: [src/**, build/mac/**, assets/**, .github/workflows/mac.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the .dmg
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash build/mac/build.sh
+
+      - name: Start the app (no window) and click through every page in WebKit
+        run: |
+          set -x
+          APPDIR="$RUNNER_TEMP/try"; mkdir -p "$APPDIR"
+          hdiutil attach dist/VaultHub-Mac.dmg -mountpoint "$RUNNER_TEMP/dmg" -nobrowse
+          cp -R "$RUNNER_TEMP/dmg/VaultHub.app" "$APPDIR/"
+          hdiutil detach "$RUNNER_TEMP/dmg"
+          DATA="$HOME/Library/Application Support/LelonsConverter"
+          VAULTHUB_NO_WINDOW=1 "$APPDIR/VaultHub.app/Contents/MacOS/VaultHub" > "$RUNNER_TEMP/app.log" 2>&1 &
+          for i in $(seq 1 60); do [ -f "$DATA/running.port" ] && break; sleep 1; done
+          cat "$DATA/running.port" || { cat "$RUNNER_TEMP/app.log"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/smoke" && cd "$RUNNER_TEMP/smoke"
+          npm init -y > /dev/null && npm i -s playwright > /dev/null && npx playwright install webkit > /dev/null
+          node "$GITHUB_WORKSPACE/build/mac/smoke.js" "$DATA" "$GITHUB_WORKSPACE/dist/shots" webkit
+          P="$(cut -d' ' -f1 "$DATA/running.port")"; T="$(cut -d' ' -f2 "$DATA/running.port")"
+          curl -s -X POST -H "X-Lelons-Token: $T" -d '{}' "http://127.0.0.1:$P/api/quit" || true
+          sleep 5
+          cp "$RUNNER_TEMP/app.log" "$GITHUB_WORKSPACE/dist/app-nowindow.log"
+
+      - name: Open the real app with its window and take a picture
+        run: |
+          APP="$RUNNER_TEMP/try/VaultHub.app"
+          open "$APP"
+          sleep 25
+          screencapture -x "$GITHUB_WORKSPACE/dist/shots/0-real-window.png" || echo "no screen picture"
+          pgrep -fl VaultHub || echo "VaultHub is NOT running"
+          osascript -e 'tell application "System Events" to get name of every window of (every process whose name is "VaultHub")' || true
+          pkill -f VaultHub.app || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: VaultHub-Mac-test
+          path: |
+            dist/VaultHub-Mac.dmg
+            dist/shots
+            dist/*.log
