@@ -732,53 +732,52 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </label>
-    <!-- (3.0) One button for the format, quality and volume: the choices open under it -->
-    <div class="fmt-wrap">
-      <button type="button" class="fmt-button" id="fmtButton" aria-haspopup="true" aria-expanded="false" title="Format and quality">
+    <!-- (3.22) The format, quality and volume are chips under the box now; this summary stays for the code that names it -->
+    <div class="fmt-wrap" hidden>
+      <button type="button" class="fmt-button" id="fmtButton" tabindex="-1" aria-hidden="true">
         <span id="fmtButtonText">MP3</span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
       </button>
-      <div class="fmt-pop" id="fmtPop" hidden>
-        <!-- (3.1.3) Save on the PC, or put it straight into the Library (only for people who can upload there) -->
-        <div class="fmt-section" id="saveToBox" hidden>
-          <span class="fmt-label">Save to</span>
-          <div class="toggle" id="saveTo">
-            <button type="button" class="active" data-to="pc">This PC</button>
-            <button type="button" data-to="library">Library</button>
-          </div>
-          <span class="fmt-note" id="saveToNote">Goes right into the Library. Nothing is saved on your PC.</span>
-        </div>
-        <div class="fmt-section fmt-kind">
-          <span class="fmt-label">Sound</span>
-          <div class="toggle" id="toggle">
-            <button type="button" class="active" data-format="mp3">MP3</button>
-            <button type="button" data-format="m4a">M4A</button>
-            <button type="button" data-format="wav">WAV</button>
-            <button type="button" data-format="flac">FLAC</button>
-          </div>
-        </div>
-        <div class="fmt-section fmt-kind">
-          <span class="fmt-label">Video</span>
-          <div class="toggle" id="toggleVideo">
-            <button type="button" data-format="mp4">MP4</button>
-            <button type="button" data-format="gif">GIF</button>
-          </div>
-        </div>
-        <div class="fmt-section fmt-kind">
-          <span class="fmt-label">Quality</span>
-          <label class="quality">
-            <select id="quality" aria-label="Quality"></select>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-          </label>
-        </div>
-        <label class="check volume-check" id="normalizeBox" title="Makes quiet and loud songs about as loud as each other"><input type="checkbox" id="normalize"> Even out volume</label>
-      </div>
     </div>
     <button class="convert" id="convert" type="submit">
       <span id="convertText">Convert</span>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
     </button>
   </form>
+
+  <!-- (3.22) Format, quality and volume: segmented chips right under the box -->
+  <div class="fmt-pop cv-opts" id="fmtPop">
+    <!-- (3.1.3) Save on the PC, or put it straight into the Library (only for people who can upload there) -->
+    <div class="fmt-section" id="saveToBox" hidden>
+      <span class="fmt-label">Save to</span>
+      <div class="toggle" id="saveTo">
+        <button type="button" class="active" data-to="pc">This PC</button>
+        <button type="button" data-to="library">Library</button>
+      </div>
+      <span class="fmt-note" id="saveToNote">Goes right into the Library. Nothing is saved on your PC.</span>
+    </div>
+    <div class="fmt-section fmt-kind cv-fmt">
+      <span class="fmt-label">Format</span>
+      <div class="cv-seg" id="cvFormatSeg">
+        <div class="toggle" id="toggle" title="Sound only">
+          <button type="button" class="active" data-format="mp3">MP3</button>
+          <button type="button" data-format="m4a">M4A</button>
+          <button type="button" data-format="wav">WAV</button>
+          <button type="button" data-format="flac">FLAC</button>
+        </div>
+        <span class="cv-seg-split" aria-hidden="true"></span>
+        <div class="toggle" id="toggleVideo" title="Video">
+          <button type="button" data-format="mp4">MP4</button>
+          <button type="button" data-format="gif">GIF</button>
+        </div>
+      </div>
+    </div>
+    <div class="fmt-section fmt-kind cv-q">
+      <span class="fmt-label">Quality</span>
+      <label class="quality cv-qsel" hidden><select id="quality" aria-label="Quality" tabindex="-1"></select></label>
+      <div class="chips" id="cvQuality" role="group" aria-label="Quality"></div>
+    </div>
+    <label class="check volume-check" id="normalizeBox" title="Makes quiet and loud songs about as loud as each other"><input type="checkbox" id="normalize"> Even out volume</label>
+  </div>
 
   <!-- (3.0) A link you just copied: one click to use it -->
   <div class="copied-offer" id="copiedOffer" hidden>
@@ -1067,6 +1066,7 @@
       <input type="file" id="mediaFiles" accept="video/*,audio/*,.mkv,.avi,.mov,.wmv,.flv,.webm,.m4a,.flac,.wav,.ogg,.opus,.wma,.aac" multiple hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
       <span class="drop-text"><strong>Drop videos, songs or a folder here</strong> or <span class="link">choose files</span> · <button type="button" class="link" id="fileFolderPick">choose a folder</button></span>
+      <span class="drop-hint">MP4, MOV, MKV, WEBM, MP3, WAV, FLAC and more</span>
     </label>
 
     <div class="file-scans" id="fileScans"></div>
