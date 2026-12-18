@@ -816,6 +816,11 @@ class Server:
             if not self.players:
                 self.empty_since = _now()
             kind = "left"
+        if "accept the required file download" in line.lower() and not self._map_fixing:
+            # (3.20.1) On Fabric BlueMap starts AFTER "Done", so its files weren't there yet when we looked:
+            # say yes to the download now and make it start again.
+            self._map_fixing = True
+            threading.Thread(target=self._fix_map_late, daemon=True).start()
         if self.state == "starting" and self.RE_DONE.search(line):
             self.state, self.ready_at, self.empty_since = "running", _now(), _now()
             kind = "ok"
@@ -1218,6 +1223,31 @@ class Server:
             self.fix_map_config()
         elif not on and m:
             self.remove_mod(m["project"])
+
+    _map_fixing = False
+
+    def _fix_map_late(self):
+        try:
+            for _ in range(20):  # (BlueMap may still be writing its files)
+                time.sleep(1)
+                if os.path.isfile(os.path.join(self.map_dir, "core.conf")):
+                    self.fix_map_config()
+                    break
+            else:
+                return
+            if self.state == "running":
+                self.send("bluemap reload")
+            else:  # (still starting: reload as soon as it's ready)
+                for _ in range(300):
+                    time.sleep(1)
+                    if self.state == "running":
+                        self.send("bluemap reload")
+                        break
+                    if self.state not in ("starting",):
+                        return
+            self.add_log("Fixed the map: BlueMap downloads what it needs now, then draws your world (the first time takes a while).", "info")
+        finally:
+            self._map_fixing = False
 
     def fix_map_config(self, made_now=False):
         """BlueMap may download the game's textures (it asks first) and uses this server's own map port.
@@ -2324,6 +2354,11 @@ class Playit:
         self.ensure_running()
         agent_id, tunnels = self._rundata()
         tid = server.conf.get(key)
+        if tid and tid not in {t["id"] for t in tunnels} and self.adopt(tid, agent_id, port):
+            # (3.20.1) An address made by another PC (the server moved here): it now goes to THIS PC,
+            # so friends keep the same address and the other PC doesn't need playit running.
+            server.add_log("playit.gg: the address now goes to this PC.", "info")
+            agent_id, tunnels = self._rundata()
         if not tid or tid not in {t["id"] for t in tunnels}:
             # One you made yourself on playit.gg (Minecraft Java, this server's port) counts too.
             mine = next((t for t in tunnels if t["type"] == kind and t["port"] == str(port)), None) if kind == "minecraft-java" else None
@@ -2361,6 +2396,22 @@ class Playit:
             time.sleep(3)
             agent_id, tunnels = self._rundata()
         raise Error("playit.gg is still making the address. Press Try again in a minute.")
+
+    def adopt(self, tid, agent_id, port):
+        """(3.20.1) Point an address that belongs to another PC's playit program at this PC's instead.
+        Works when both PCs were approved with the same playit.gg account; False when it can't."""
+        try:
+            self.call("/v1/tunnels/config", {"tunnel_id": tid, "new_agent_id": agent_id, "new_config": {"fields": [
+                {"name": "local_ip", "value": "127.0.0.1"}, {"name": "local_port", "value": str(port)}]}})
+            return True
+        except Error:
+            pass
+        try:
+            self.call("/tunnels/update", {"tunnel_id": tid, "local_ip": "127.0.0.1", "local_port": int(port),
+                                          "agent_id": agent_id, "enabled": True})
+            return True
+        except Error:
+            return False
 
     def set_local_port(self, tid, port):
         """(3.18.4) Point a tunnel at another port on this PC (ARK needs the same port number here as outside)."""

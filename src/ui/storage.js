@@ -1,4 +1,4 @@
-// (3.17.0) Storage: your old PC as your own storage server (storage.py). Only the owner account sees it.
+// (3.17.0) Storage: your server PC as your own storage server (storage.py). Only the owner account sees it.
 // Setup (Tailscale on both PCs, "use this PC as your server"), then Files, Console, Game servers and Settings.
 
 const stIc = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -34,7 +34,7 @@ const st = {
   timer: 0, xferTimer: 0, renaming: "", making: false, loading: false, pc: null, sel: "", anim: true, alerts: null,
   here: false, htab: "home", gs: { list: null, id: "", log: [], since: 0, srv: null, busy: "" },
 };
-// (3.17.0) On the old PC itself (it is the server), Storage is its own home screen: see stHereMain.
+// (3.17.0) On the server PC itself (it is the server), Storage is its own home screen: see stHereMain.
 const stHerePost = (what, body) => stPost("here", { ...(body || {}), here: what });
 const stDoPc = (body) => st.here ? stHerePost("do", body) : stPost("do", body);
 
@@ -135,7 +135,7 @@ function stDraw() {
   const page = $("storageTab");
   if (!page || !st.open) return;
   const s = st.status;
-  if (!s) { page.innerHTML = `<div class="st-page"><h1 class="headline">Storage.<br><em>Your own server, from your old PC.</em></h1><div class="st-empty">Looking for your server…</div></div>`; return; }
+  if (!s) { page.innerHTML = `<div class="st-page"><h1 class="headline">Storage.<br><em>Your files and game servers, on your server PC.</em></h1><div class="st-empty">Looking for your server…</div></div>`; return; }
   const target = stTarget();
   let body;
   if (s.server && s.server.on) body = stHereMain();
@@ -211,7 +211,7 @@ function stRadarRing(i) {
     <div class="st-radar-in">${sp ? `<b data-count="${(sp.free / 1e12 >= 1 ? sp.free / 1e12 : sp.free / 1e9).toFixed(1)}">${stSize(sp.free).replace(/ [KMGT]?B$/, "")}</b><small>${stSize(sp.free).replace(/^[\d.]+ /, "")} free of ${stSize(sp.total)}</small>` : "<b>…</b>"}</div></div>`;
 }
 
-// Its own ring for the old PC's home screen (kept small there).
+// Its own ring for the server PC's home screen (kept small there).
 function stRing(space, kinds) {
   const r = 34, c = 2 * Math.PI * r;
   const total = (space && space.total) || 1;
@@ -264,7 +264,7 @@ function stHero(target) {
 }
 
 function stMain(target) {
-  const head = `<div class="st-head"><div><h1 class="st-title">Storage.<span class="st-linked"><i></i>Linked</span></h1><div class="st-mute">Your own server, from your old PC.</div></div>${stTabs()}</div>`;
+  const head = `<div class="st-head"><div><h1 class="st-title">Storage.<span class="st-linked"><i></i>Linked</span></h1><div class="st-mute">Your files and game servers, on your server PC.</div></div>${stTabs()}</div>`;
   const view = st.tab === "console" ? stConsoleView() : st.tab === "gs" ? stGsTab() : st.tab === "settings" ? stSettings() : stFiles();
   return head + stHero(target) + `<div class="st-view">${view}</div>`;
 }
@@ -340,7 +340,7 @@ function stInspector() {
     <div class="st-pv ${it.kind}" ${view ? `data-st-act="view" data-p="${stEsc(rel)}" role="button" tabindex="0" title="Open"` : ""}>${ST_ICONS[it.kind] || ST_ICONS.file}${pic}<span class="st-scan" style="${stPhase(3.5)}"></span>
       ${view && it.kind !== "photo" ? `<span class="st-pv-play">${ST_ICONS.play}</span>` : ""}<span class="st-pv-tag">${stEsc((stExt(it.name) || "file").toUpperCase())}</span></div>
     <div><b class="st-pv-name" title="${stEsc(it.name)}">${stEsc(it.name)}</b><div class="st-mute small">${stEsc(folder)}</div></div>
-    <div class="st-kv"><div><small>Size</small><b>${stSize(it.size)}</b></div><div><small>Kind</small><b>${kinds[it.kind] || "File"}</b></div><div><small>Changed</small><b>${stWhen(it.mtime)}</b></div><div><small>Where</small><b>Your old PC</b></div></div>
+    <div class="st-kv"><div><small>Size</small><b>${stSize(it.size)}</b></div><div><small>Kind</small><b>${kinds[it.kind] || "File"}</b></div><div><small>Changed</small><b>${stWhen(it.mtime)}</b></div><div><small>Where</small><b>Your server PC</b></div></div>
     <div class="st-row">${view ? `<button type="button" class="st-btn y" data-st-act="view" data-p="${stEsc(rel)}">${ST_ICONS.play}${it.kind === "photo" ? "Open" : "Play"}</button>` : ""}<button type="button" class="st-btn" data-st-act="download" data-p="${stEsc(rel)}" data-size="${it.size}">${ST_ICONS.down}Download</button></div></div>`;
 }
 
@@ -408,7 +408,7 @@ function stConsoleView() {
         <div class="st-power"><button type="button" class="st-btn" data-st-act="restart">${ST_ICONS.restart}Restart</button><button type="button" class="st-btn red" data-st-act="shutdown">${ST_ICONS.power}Shut down</button></div></div></div>`;
 }
 
-// ---- (3.17.0) previews: real pictures in the grid, and a viewer that plays straight from the old PC
+// ---- (3.17.0) previews: real pictures in the grid, and a viewer that plays straight from the server PC
 const ST_NO_THUMB = ["heic", "heif", "raw", "dng"];
 function stExt(name) { return (name.split(".").pop() || "").toLowerCase(); }
 function stHasThumb(it) { return (it.kind === "video" || it.kind === "photo") && !ST_NO_THUMB.includes(stExt(it.name)); }
@@ -496,8 +496,8 @@ function stSpark(series, color, max) {
   return `<svg class="st-spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="${line} L${w} ${h} L0 ${h}Z" fill="${color}" opacity=".12"/><path d="${line}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
 }
 
-// (3.17.0) The Console: Overview (the old PC right now, the last 24 hours, drives, what happened) and Settings
-// (the old PC's own settings, changed from here, in a list on the left).
+// (3.17.0) The Console: Overview (the server PC right now, the last 24 hours, drives, what happened) and Settings
+// (the server PC's own settings, changed from here, in a list on the left).
 const ST_X = {
   moon: stIc('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
   upd: stIc('<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>'),
@@ -517,7 +517,7 @@ const ST_SET_PAGES = [["power", "moon", "Power and sleep"], ["restarts", "upd", 
 function stSettings() {
   const pagesList = st.here ? ST_SET_PAGES.filter((p) => p[0] !== "alerts") : ST_SET_PAGES;
   const pc = st.pc;
-  if (!pc) return `<div class="st-empty">Loading the old PC's settings…</div>`;
+  if (!pc) return `<div class="st-empty">Loading the server PC's settings…</div>`;
   const seg = (key, opts) => `<span class="st-sseg">${opts.map(([v, l]) => `<button type="button" data-pc-set="${key}" data-v='${JSON.stringify(v)}' class="${pc[key] === v ? "on" : ""}">${l}</button>`).join("")}</span>`;
   const sw = (key, on, attr = "data-pc-sw") => `<button type="button" role="switch" aria-checked="${!!on}" class="st-sw${on ? " on" : ""}" ${attr}="${key}"><i></i></button>`;
   const row = (t, sub, ctl) => `<div class="st-srow"><div class="t"><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}</div>${ctl}</div>`;
@@ -530,7 +530,7 @@ function stSettings() {
       + (pc.restartWeekly ? row("When", "", `<span class="st-row"><select class="st-sel" data-pc-input="restartDay">${ST_DAYS.map((d, n) => `<option value="${n}"${pc.restartDay === n ? " selected" : ""}>${d}</option>`).join("")}</select><input class="st-sel" type="time" value="${stEsc(pc.restartAt)}" data-pc-input="restartAt"></span>`) : "")
       + row("Restart now", "Takes a couple of minutes", `<button type="button" class="st-btn sm" data-st-act="restart">${ST_ICONS.restart}Restart</button>`),
     startup: row("Start VaultHub with Windows", "So Storage is back by itself after a restart or a power cut", sw("startup", pc.startup))
-      + row("Start game servers too", "Every server on the old PC starts when VaultHub does", sw("gsAutostart", pc.gsAutostart))
+      + row("Start game servers too", "Every server on the server PC starts when VaultHub does", sw("gsAutostart", pc.gsAutostart))
       + row("Turn back on after a power cut", "That's a setting in the PC's BIOS, often called “Restore on AC power loss”. Set it to On once.", ""),
     storage: row("Storage folder", stEsc((st.info && st.info.root) || ""), "")
       + row("Deleted files", `Kept for 30 days in case you need them back. ${stSize(pc.binBytes || 0)} now.`, `<button type="button" class="st-btn sm" data-st-act="empty-bin" ${pc.binBytes ? "" : "disabled"}>Empty</button>`),
@@ -540,14 +540,14 @@ function stSettings() {
       + row("It goes offline", "For more than 10 minutes", sw("offline", a.offline, "data-alert"))
       + row("It's almost full", "Under 20 GB left", sw("full", a.full, "data-alert")),
     pc: row("Name", "What VaultHub calls it", `<span class="st-row"><input class="st-sel" id="stPcName" maxlength="40" value="${stEsc(pc.name)}"><button type="button" class="st-btn sm" data-st-act="pc-name">Save</button></span>`)
-      + row("Lock the screen", "Anyone sitting at the old PC needs your password", `<button type="button" class="st-btn sm" data-st-act="lock">${ST_X.lock}Lock now</button>`)
+      + row("Lock the screen", "Anyone sitting at the server PC needs your password", `<button type="button" class="st-btn sm" data-st-act="lock">${ST_X.lock}Lock now</button>`)
       + row("Its VaultHub", `Version ${stEsc(pc.version)}`, "")
       + row("Shut down", "You'll need to press its power button, or use Wake it up", `<button type="button" class="st-btn sm red" data-st-act="shutdown">${ST_ICONS.power}Shut down</button>`),
   };
   const wake = !st.here ? `<div class="st-fr st-wake"><div class="t"><b>Asleep or off?</b><small class="st-mute">This PC can wake it over your home network. Works when both are at home, and its BIOS allows Wake-on-LAN.</small></div><button type="button" class="st-btn y" data-st-act="wake">${ST_ICONS.power}Wake it up</button></div>` : "";
   // (3.20.0) every group as its own card, all on one page
   const cards = pagesList.map(([id, ic, l], n) => `<div class="st-fr st-scard" style="--i:${n}"><div class="st-scard-h"><span class="st-node acc">${ST_X[ic]}</span><b>${l}</b></div><div class="st-slist">${pages[id]}</div></div>`).join("");
-  return `<div class="st-shead"><span class="st-mute">${st.here ? "Changes are saved right away." : "Changes go to the old PC right away."}</span></div><div class="st-scards">${cards}</div>${wake}`;
+  return `<div class="st-shead"><span class="st-mute">${st.here ? "Changes are saved right away." : "Changes go to the server PC right away."}</span></div><div class="st-scards">${cards}</div>${wake}`;
 }
 
 async function stLoadPc() {
@@ -565,7 +565,7 @@ async function stPcSet(changes) {
   stDraw();
 }
 
-// ---- (3.17.0) The old PC itself: Storage is its own home screen (Home, Game servers, Settings)
+// ---- (3.17.0) The server PC itself: Storage is its own home screen (Home, Game servers, Settings)
 const ST_H = {
   home: stIc('<path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/>'),
   gear: stIc('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>'),
@@ -635,7 +635,7 @@ function stHereHome() {
     <div class="sh-foot"><span>Want to stop sharing from this PC? Your files stay where they are.</span><button type="button" class="st-btn" data-st-act="server-off">Stop the server</button></div>`;
 }
 
-// ---- Game servers (on the old PC): both PCs. The main PC goes through /api/gs-old, the old PC runs its own.
+// ---- Game servers (on the server PC): both PCs. The main PC goes through /api/gs-old, the server PC runs its own.
 function stGsCall(action, data) {
   const body = data || {};
   if (st.here) return api("/api/gs-" + action, body).catch(() => ({ ok: false, error: "VaultHub didn't answer. Try again." }));
@@ -697,7 +697,7 @@ function stGsTab() {
     const right = on ? stGsPill(s) : off ? `<button type="button" class="st-btn sm y" data-st-gs="start" data-id="${stEsc(s.id)}">${ST_H.play}Start</button>` : stGsPill(s);
     return `<div class="sh-gsrow${g.id === s.id ? " on" : ""}" role="button" tabindex="0" data-st-gs-open="${stEsc(s.id)}">${stGsIcon(s, !on)}<div><b>${stEsc(s.name)}</b><small>${stEsc(sub)}</small></div>${right}</div>`;
   }).join("");
-  const add = `<button type="button" class="sh-new" data-st-act="gs-new">${ST_ICONS.plus}${st.here ? "New server here" : "New server on the old PC"}</button>`;
+  const add = `<button type="button" class="sh-new" data-st-act="gs-new">${ST_ICONS.plus}${st.here ? "New server here" : "New server on the server PC"}</button>`;
   return `<div class="sh-gsl"><div>${rows}${add}</div>${g.list.length ? stGsConsole() : `<div class="sh-con sh-empty">No game servers here yet. Make a new one, or move one from your main PC in Servers/Mods > your server > Settings.</div>`}</div>`;
 }
 
@@ -718,7 +718,7 @@ function stGsConsole() {
   const more = [["mods", s.kind === "paper" ? "Plugins" : "Mods"], ["players", "Players"], ["world", "World"], ["backups", "Backups"], ["settings", "Settings"]]
     .filter(([id]) => id !== "mods" || s.kind !== "vanilla")
     .map(([id, l]) => `<button type="button" class="st-btn" data-st-gs-more="${id}">${l}</button>`).join("");
-  return `<div class="sh-con"><div class="sh-con-top"><div><h3>${stEsc(s.name)}</h3><span class="st-mute small">${stGsWhat(s)}${s.mods ? `, ${s.mods} ${s.kind === "paper" ? "plugins" : "mods"}` : ""}${st.here ? "" : ", on your old PC"}</span></div>
+  return `<div class="sh-con"><div class="sh-con-top"><div><h3>${stEsc(s.name)}</h3><span class="st-mute small">${stGsWhat(s)}${s.mods ? `, ${s.mods} ${s.kind === "paper" ? "plugins" : "mods"}` : ""}${st.here ? "" : ", on your server PC"}</span></div>
       <div class="r">${s.address ? `<span class="sh-addr">${stEsc(s.address)}</span>` : ""}${power}</div></div>
     <div class="sh-mini"><div><span>Players</span><b>${(s.players || []).length} of ${s.maxPlayers}</b></div><div><span>Memory</span><b>${s.memMb ? (s.memMb / 1024).toFixed(1) + " GB" : "-"}</b></div><div><span>Up for</span><b>${up}</b></div><div><span>Last backup</span><b>${stEsc(back)}</b></div></div>
     <div class="sh-log" id="stGsLog">${lines}</div>
@@ -746,7 +746,7 @@ async function stGsSend() {
   setTimeout(async () => { await stGsLoad(); stDraw(); const b = $("stGsCmd"); if (b) b.focus(); }, 500);
 }
 
-// (3.19.0) "See its screen": the old PC opens in Remote. Its Remote is turned on through the storage
+// (3.19.0) "See its screen": the server PC opens in Remote. Its Remote is turned on through the storage
 // connection if it was off, and its "let this PC in?" question is answered for you (nobody sits there).
 async function stSeeScreen() {
   if (st.screenBusy || typeof rdConnect !== "function") return;
@@ -754,9 +754,9 @@ async function stSeeScreen() {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   try {
     const res = await stPost("do", { what: "remote", on: true });
-    if (!res.ok) return callToast(res.error === "The old PC's VaultHub can't do that yet. Update it." || /didn't work/.test(res.error || "")
-      ? "Update VaultHub on your old PC first, then try again." : stErr(res.error));
-    if (res.busy) return callToast("Someone is already controlling your old PC.");
+    if (!res.ok) return callToast(res.error === "The server PC's VaultHub can't do that yet. Update it." || /didn't work/.test(res.error || "")
+      ? "Update VaultHub on your server PC first, then try again." : stErr(res.error));
+    if (res.busy) return callToast("Someone is already controlling your server PC.");
     if (!rd.info) rd.info = await rdPost("/api/remote-info");
     if (!rd.keys) rd.keys = await rdKeys("ctrl");
     // (it shows up as ready a few seconds after its Remote part starts)
@@ -767,7 +767,7 @@ async function stSeeScreen() {
       if (dev && dev.online && dev.host) break;
       await wait(1500);
     }
-    if (!dev || !dev.online || !dev.host) return callToast("Your old PC's Remote didn't start. Make sure VaultHub there is signed in to your account, then try again.");
+    if (!dev || !dev.online || !dev.host) return callToast("Your server PC's Remote didn't start. Make sure VaultHub there is signed in to your account, then try again.");
     showTab("remote");
     rdConnect(res.device);
     const until = Date.now() + 45000;
@@ -804,19 +804,19 @@ function stSetup() {
   const thisPc = srv.on
     ? `<div class="st-card st-self"><div class="st-row">${stTower(true)}<div class="grow"><b>This PC is your storage server</b><div class="st-mute small">${srv.running ? `Sharing ${stEsc(srv.root)}. Keep VaultHub open here, it can sit in the tray.` : srv.error === "tailscale" ? "Waiting for Tailscale. Install it and sign in on this PC." : srv.error === "port" ? "Something else on this PC is using VaultHub's storage port. Restart the PC." : "Starting…"}</div></div>
         <span class="st-pill ${srv.running ? "ok" : "warn"}">${srv.running ? "Running" : "Not running"}</span><button type="button" class="st-btn" data-st-act="server-off">Stop</button></div></div>`
-    : `<div class="st-card st-self"><div class="st-row">${stTower(true)}<div class="grow"><b>Is this the old PC?</b><div class="st-mute small">Make it your storage server. Your files go in this folder: <span class="st-path">${stEsc(srv.root || srv.suggest || "")}</span> <button type="button" class="st-link" data-st-act="pick-root">Change</button></div></div>
+    : `<div class="st-card st-self"><div class="st-row">${stTower(true)}<div class="grow"><b>Is this the server PC?</b><div class="st-mute small">Make it your storage server. Your files go in this folder: <span class="st-path">${stEsc(srv.root || srv.suggest || "")}</span> <button type="button" class="st-link" data-st-act="pick-root">Change</button></div></div>
         <button type="button" class="st-btn y" data-st-act="server-on"${tsDone ? "" : " disabled title=\"Set up Tailscale on this PC first\""}>Use this PC as the server</button></div></div>`;
-  return `<div class="st-head"><h1 class="headline">Storage.<br><em>Turn your old PC into your own private storage.</em></h1></div>
+  return `<div class="st-head"><h1 class="headline">Storage.<br><em>Turn a spare PC into your own private storage server.</em></h1></div>
     <div class="st-hero st-how"><div class="st-how-row">
       <div class="st-how-pc"><span class="st-node big">${ST_ICONS.mon}</span><b>This PC</b></div>
       <div class="st-how-line"><div class="st-flow"><b></b><b></b><b></b></div><span class="st-mute small">Tailscale, a private network for your own devices</span></div>
-      <div class="st-how-pc">${stTower(true)}<b>Old PC</b></div></div>
+      <div class="st-how-pc">${stTower(true)}<b>Server PC</b></div></div>
       <div class="st-mute st-how-note">No router settings needed. Only your own devices can reach the server, and only while signed in to your VaultHub account.</div></div>
-    ${s.canWake ? `<div class="st-card st-wake"><div class="t"><b>Is your old PC asleep or off?</b><small class="st-mute">If it's at home, this PC can try to wake it up over your home network.</small></div><button type="button" class="st-btn y" data-st-act="wake">${ST_ICONS.power}Wake it up</button></div>` : ""}
+    ${s.canWake ? `<div class="st-card st-wake"><div class="t"><b>Is your server PC asleep or off?</b><small class="st-mute">If it's at home, this PC can try to wake it up over your home network.</small></div><button type="button" class="st-btn y" data-st-act="wake">${ST_ICONS.power}Wake it up</button></div>` : ""}
     <div class="st-three">
-      ${step(1, tsDone, "Get Tailscale on both PCs", "It's free. Install it on this PC and on the old PC, and sign in with the same account on both.", `<div class="st-row sb st-step-foot">${tsLine}${tsDone ? "" : `<button type="button" class="st-btn sm" data-st-act="get-tailscale">${ST_ICONS.link}Get Tailscale</button>`}</div>`)}
-      ${step(2, false, "Turn on the old PC as a server", "On the old PC, install VaultHub, sign in to your account, open Storage and press “Use this PC as the server”.")}
-      ${step(3, false, "That's it", "This page finds the old PC by itself and shows your files here.", `<div class="st-row st-step-foot"><button type="button" class="st-btn sm" data-st-act="look">Look again</button></div>`)}
+      ${step(1, tsDone, "Get Tailscale on both PCs", "It's free. Install it on this PC and on the server PC, and sign in with the same account on both.", `<div class="st-row sb st-step-foot">${tsLine}${tsDone ? "" : `<button type="button" class="st-btn sm" data-st-act="get-tailscale">${ST_ICONS.link}Get Tailscale</button>`}</div>`)}
+      ${step(2, false, "Turn on the server PC as a server", "On the server PC, install VaultHub, sign in to your account, open Storage and press “Use this PC as the server”.")}
+      ${step(3, false, "That's it", "This page finds the server PC by itself and shows your files here.", `<div class="st-row st-step-foot"><button type="button" class="st-btn sm" data-st-act="look">Look again</button></div>`)}
     </div>${thisPc}`;
 }
 
