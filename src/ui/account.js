@@ -64,7 +64,19 @@ $("libInvitesOpen").addEventListener("click", () => { showTab("account"); acctPa
 function acctPane(name) {
   for (const b of $("acctTabs").querySelectorAll("button")) b.classList.toggle("active", b.dataset.pane === name);
   for (const pane of $("acctMain").querySelectorAll(".acct-pane")) pane.hidden = pane.dataset.pane !== name;
+  acctxMovePill(true);
 }
+// (3.22) The tabs are a segmented control: one pill slides to the picked tab.
+const acctxPill = Object.assign(document.createElement("i"), { className: "acct-pill", ariaHidden: "true" });
+$("acctTabs").prepend(acctxPill);
+function acctxMovePill(slide) {
+  const on = $("acctTabs").querySelector("button.active");
+  if (!on || !on.offsetWidth) return; // (the page is hidden: placed when it shows)
+  acctxPill.classList.toggle("slide", !!slide);
+  acctxPill.style.transform = `translateX(${on.offsetLeft}px)`;
+  acctxPill.style.width = on.offsetWidth + "px";
+}
+new ResizeObserver(() => acctxMovePill(false)).observe($("acctTabs"));
 $("acctTabs").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-pane]");
   if (b) acctPane(b.dataset.pane);
