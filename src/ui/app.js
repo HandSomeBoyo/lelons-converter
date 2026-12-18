@@ -216,17 +216,66 @@ function fmtButtonText() {
   const parts = libraryOn() ? ["Library"] : [format.toUpperCase(), quality];
   if ((AUDIO_FORMATS.includes(format) || libraryOn()) && $("normalize").checked) parts.push("Even volume");
   $("fmtButtonText").textContent = parts.filter(Boolean).join(" · ");
+  cvQualityChips();
 }
-function openFmt(open) {
-  $("fmtPop").hidden = !open;
-  $("fmtButton").classList.toggle("open", open);
-  $("fmtButton").setAttribute("aria-expanded", String(open));
+// (3.22) The format, quality and volume sit under the box as chips now (no popup to open).
+function openFmt() {}
+
+// (3.22) Segmented chips: one shared pill slides to the picked button (Apple-style).
+// Watches its box, so it follows any code that changes which button is "active".
+function cvSeg(box) {
+  if (!box || box._cvSeg) return;
+  box._cvSeg = true;
+  box.classList.add("cv-seg");
+  const pill = document.createElement("span");
+  pill.className = "cv-pill";
+  pill.setAttribute("aria-hidden", "true");
+  let shown = false;
+  const place = () => {
+    if (pill.parentNode !== box) box.prepend(pill);
+    const b = box.querySelector("button.active");
+    if (!b || !box.offsetWidth || !b.offsetWidth) { pill.style.opacity = "0"; shown = false; return; }
+    const jump = !shown || VHM.calm();
+    if (jump) pill.style.transition = "none";
+    pill.style.width = b.offsetWidth + "px";
+    pill.style.height = b.offsetHeight + "px";
+    pill.style.transform = `translate(${b.offsetLeft}px, ${b.offsetTop}px)`;
+    pill.style.opacity = "1";
+    if (jump) { void pill.offsetWidth; pill.style.transition = ""; }
+    shown = true;
+  };
+  new MutationObserver(place).observe(box, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "hidden"] });
+  new ResizeObserver(place).observe(box);
+  place();
 }
-$("fmtButton").addEventListener("click", () => openFmt($("fmtPop").hidden));
-document.addEventListener("pointerdown", (e) => {
-  if (!$("fmtPop").hidden && !e.target.closest(".fmt-wrap")) openFmt(false);
-});
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("fmtPop").hidden) openFmt(false); });
+
+// (3.22) Quality as chips: drawn from the (hidden) quality list, which stays the one the app reads.
+function cvQualityChips() {
+  const select = $("quality"), box = $("cvQuality");
+  const key = [...select.options].map((o) => o.value + "=" + o.textContent).join("|");
+  if (box.dataset.key !== key) {
+    box.dataset.key = key;
+    box.querySelectorAll("button").forEach((b) => b.remove());
+    for (const o of select.options) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.value = o.value;
+      b.title = o.textContent;
+      b.textContent = o.textContent.replace(/\s*\(.*\)\s*/, "").replace(/^Under /, "≤ ").trim();
+      b.addEventListener("click", () => {
+        if (select.value === o.value) return;
+        select.value = o.value;
+        select.dispatchEvent(new Event("change"));
+        cvQualityChips();
+      });
+      box.append(b);
+    }
+  }
+  box.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.value === select.value));
+  box.closest(".fmt-section").classList.toggle("cv-one", select.options.length < 2);
+}
+cvSeg($("cvFormatSeg"));
+cvSeg($("cvQuality"));
 
 function updateConvertText() {
   fmtButtonText();
@@ -1091,13 +1140,18 @@ function renderJob(el, job) {
         <div class="bar"><div></div></div>
       </div>
       <div class="pct"></div>
-      <div class="actions"></div>`;
+      <div class="actions"></div>
+      <span class="cv-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>`;
     el.dataset.id = job.id;
   }
   const sig = JSON.stringify(job);
   if (el.dataset.sig === sig) return el; // unchanged: long lists stay cheap
   el.dataset.sig = sig;
+  // (3.22) Just finished (seen working before): the check mark pops in.
+  const was = el.dataset.status;
+  el.dataset.status = job.status;
   el.className = "job " + job.status;
+  if (job.status === "done" && was && was !== "done" && window.VHM) VHM.pop(el.querySelector(".cv-check"), { from: .3, dur: 520 });
   const lib = job.library; // (3.1.3) went straight into the Library: there's no file on the PC
   setDrag(el, job.status === "done" && !lib ? { kind: "job", id: job.id } : null);
   el.title = job.status === "done" && !lib ? DRAG_HINT : "";
@@ -1153,12 +1207,25 @@ function renderQueue(jobs) {
   const list = $("jobs");
   const existing = new Map([...list.children].map((el) => [el.dataset.id, el]));
   const ordered = [...jobs].reverse(); // newest on top
-  ordered.forEach((job, i) => {
-    const el = renderJob(existing.get(String(job.id)), job);
-    existing.delete(String(job.id));
-    if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null);
-  });
-  existing.forEach((el) => el.remove());
+  // (3.22) New downloads slide in at the top; the rest glide down to make room.
+  const fresh = list.dataset.drawn ? ordered.filter((j) => !existing.has(String(j.id))) : [];
+  const draw = () => {
+    ordered.forEach((job, i) => {
+      const el = renderJob(existing.get(String(job.id)), job);
+      existing.delete(String(job.id));
+      if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null);
+    });
+    existing.forEach((el) => el.remove());
+  };
+  if (fresh.length && list.offsetParent && !VHM.calm()) {
+    VHM.flip([...list.children], draw, { dur: 460 });
+    for (const job of fresh) {
+      const el = list.querySelector(`[data-id="${job.id}"]`);
+      if (el) el.animate([{ opacity: 0, transform: "translateY(-12px) scale(.98)" }, { opacity: 1, transform: "none" }],
+        { duration: 480, easing: VHM.EASE, fill: "backwards" });
+    }
+  } else draw();
+  list.dataset.drawn = "1";
 }
 
 // The popup that offers a new version of the app.
