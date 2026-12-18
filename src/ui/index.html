@@ -195,6 +195,7 @@
 
   <section class="tab-page" id="homeTab">
     <div class="hw-top">
+      <p class="hm-date" id="hmDate"></p>
       <h1 class="headline"><span id="homeHello">Hey there.</span><br><em>Here's what's up.</em></h1>
       <button type="button" class="outline-button hw-customize" id="homeCustomize" title="Pick which widgets are on Home and move them around">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><path d="M17 13.5v7M13.5 17h7"/></svg>
@@ -235,6 +236,7 @@
 
       <div class="hw hw-plain" data-w="paste">
         <form class="row home-paste" id="homeForm">
+          <svg class="hm-paste-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13.5a4 4 0 0 0 5.7.3l3-3a4 4 0 0 0-5.7-5.6l-1.6 1.6"/><path d="M14 10.5a4 4 0 0 0-5.7-.3l-3 3a4 4 0 0 0 5.7 5.6l1.6-1.6"/></svg>
           <label class="input">
             <input id="homeUrl" placeholder="Paste a link to convert it right away" autocomplete="off" spellcheck="false">
           </label>
@@ -263,10 +265,20 @@
       </div>
 
       <div class="hw home-card home-out" data-w="login" id="homeCrewOut" hidden>
-        <p>Log in to see who's online, calls, game sales, the newest sounds and what people are saying.</p>
-        <div class="lib-out-buttons">
-          <button type="button" class="convert" id="homeLogin">Log in</button>
-          <button type="button" class="small-button" id="homeSignup">Create account</button>
+        <div class="hm-out-text">
+          <span class="hm-out-kicker">Your crew</span>
+          <h3>Everything your friends are up to, in one place.</h3>
+          <p>Log in to see who's online, calls, game sales, the newest sounds and what people are saying.</p>
+          <div class="lib-out-buttons">
+            <button type="button" class="convert" id="homeLogin">Log in</button>
+            <button type="button" class="small-button" id="homeSignup">Create account</button>
+          </div>
+        </div>
+        <div class="hm-out-tiles" aria-hidden="true">
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="18" cy="9" r="2.5"/><path d="M17 14.5a5 5 0 0 1 4.5 5"/></svg><b>Who's online</b></span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12z"/></svg><b>Live chat</b></span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg><b>New sounds</b></span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 13.5 13.5 20.5a2 2 0 0 1-2.8 0L3.5 13.3V3.5h9.8l7.2 7.2a2 2 0 0 1 0 2.8z"/><circle cx="8" cy="8" r="1.5"/></svg><b>Game sales</b></span>
         </div>
       </div>
 
