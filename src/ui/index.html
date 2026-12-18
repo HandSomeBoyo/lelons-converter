@@ -508,6 +508,7 @@
     <h1 class="headline">Your channel.<br><em>How it's doing.</em></h1>
 
     <div class="home-card ch-start" id="chStart" hidden>
+      <div class="yt-ghost ch-ghost" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <h3>Which channel is yours?</h3>
       <p class="home-muted">Paste your channel link and you'll see your numbers right away.</p>
       <form class="row ch-form" id="chForm" autocomplete="off">
@@ -563,21 +564,42 @@
 
       <div class="ch-numbers" id="chNumbers"></div>
 
-      <div class="home-card stats-card">
-        <div class="home-card-head">
-          <h3 id="chChartTitle">Views per day</h3>
-          <div class="ch-chart-pick" id="chChartPick">
-            <button type="button" data-chart="views" class="active">Views</button>
-            <button type="button" data-chart="subs">Subscribers</button>
-            <button type="button" data-chart="watch">Watch time</button>
+      <div class="ch-dash">
+        <div class="ch-dash-main">
+          <div class="home-card stats-card ch-chart-card">
+            <div class="home-card-head">
+              <h3 id="chChartTitle">Views per day</h3>
+              <div class="ch-chart-pick" id="chChartPick">
+                <button type="button" data-chart="views" class="active">Views</button>
+                <button type="button" data-chart="subs">Subscribers</button>
+                <button type="button" data-chart="watch">Watch time</button>
+              </div>
+            </div>
+            <div class="stats-chart" id="chChart"></div>
+          </div>
+
+          <div class="home-card stats-card ch-new-card">
+            <div class="home-card-head"><h3>Newest uploads</h3><span class="home-muted" id="chNewestNote">compared to your usual</span></div>
+            <div class="ch-videos" id="chNewest"></div>
           </div>
         </div>
-        <div class="stats-chart" id="chChart"></div>
-      </div>
+        <div class="ch-dash-side">
+          <div class="home-card ch-top-card">
+            <div class="home-card-head"><h3>Top videos</h3><span class="home-muted" id="chTopNote"></span></div>
+            <p class="home-muted" id="chTopEmpty" hidden>No views in this time yet.</p>
+            <ol class="ch-ranks" id="chTop"></ol>
+          </div>
 
-      <div class="home-card stats-card">
-        <div class="home-card-head"><h3>Newest uploads</h3><span class="home-muted" id="chNewestNote">compared to your usual</span></div>
-        <div class="ch-videos" id="chNewest"></div>
+          <div class="home-card ch-src-card">
+            <div class="home-card-head"><h3>Where viewers come from</h3><span class="home-muted" id="chSourcesNote"></span></div>
+            <div class="stats-bars" id="chSources"></div>
+            <div class="ch-locked" id="chSourcesLocked" hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>
+              <p>Only YouTube knows this. Sign in with Google to see search, Shorts feed, suggested videos and more.</p>
+              <button type="button" class="small-button" id="chSourcesGo">Sign in with Google</button>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div class="home-card stats-card ch-cmp" id="chCompare">
@@ -604,23 +626,6 @@
           <div class="ch-cmp-first" id="chCmpFirst"></div>
         </div>
       </div>
-
-      <div class="home-grid stats-grid">
-        <div class="home-card">
-          <div class="home-card-head"><h3>Top videos</h3><span class="home-muted" id="chTopNote"></span></div>
-          <p class="home-muted" id="chTopEmpty" hidden>No views in this time yet.</p>
-          <div class="stats-bars" id="chTop"></div>
-        </div>
-        <div class="home-card">
-          <div class="home-card-head"><h3>Where viewers come from</h3><span class="home-muted" id="chSourcesNote"></span></div>
-          <div class="stats-bars" id="chSources"></div>
-          <div class="ch-locked" id="chSourcesLocked" hidden>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>
-            <p>Only YouTube knows this. Sign in with Google to see search, Shorts feed, suggested videos and more.</p>
-            <button type="button" class="small-button" id="chSourcesGo">Sign in with Google</button>
-          </div>
-        </div>
-      </div>
     </div>
   </section>
 
@@ -628,6 +633,7 @@
     <h1 class="headline">Your comments.<br><em>Answer them fast.</em></h1>
 
     <div class="home-card ch-start cm-start" id="cmStart" hidden>
+      <div class="yt-ghost cm-ghost" aria-hidden="true"><i></i><i></i><i></i></div>
       <h3>See every comment in one place</h3>
       <p class="home-muted">Sign in with Google and all comments on your channel show up here, the ones you haven't answered on top. Answer them right from VaultHub.</p>
       <button type="button" class="ch-google" id="cmStartGoogle"><i class="ch-g" aria-hidden="true"></i>Sign in with Google</button>
@@ -635,28 +641,28 @@
     </div>
 
     <div class="cm-main" id="cmMain" hidden>
-      <div class="ch-upsell cm-allow" id="cmAllow" hidden>
-        <i class="ch-g" aria-hidden="true"></i>
-        <p><b>Answer comments from here</b><span>Google needs one more yes so VaultHub can post your answers. You can read them already.</span></p>
-        <button type="button" class="small-button" id="cmAllowGo">Allow answering</button>
-      </div>
-
-      <div class="cm-bar">
-        <div class="chips cm-filters" id="cmFilters">
-          <button type="button" data-f="unread">Unread <b></b></button>
-          <button type="button" data-f="read">Read</button>
+      <aside class="cm-rail">
+        <div class="cm-filters" id="cmFilters">
+          <span class="cm-fold-pill" id="cmFoldPill" aria-hidden="true"></span>
+          <button type="button" data-f="unread"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13.5l2.6-7.2A2 2 0 0 1 8.5 5h7a2 2 0 0 1 1.9 1.3l2.6 7.2V18a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 13.5h4.5l1 2h5l1-2H20"/></svg>Unread <b></b></button>
+          <button type="button" data-f="read"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8.3 12.3l2.5 2.5 4.9-5.2"/></svg>Read</button>
         </div>
-        <span class="spacer"></span>
-        <button type="button" class="icon-button" id="cmRefresh" title="Look again">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5"/><path d="M20 3.5v5h-5"/></svg>
-        </button>
-      </div>
-      <div class="cm-bar cm-bar2">
         <label class="input cm-search"><input id="cmSearch" placeholder="Search comments" autocomplete="off" spellcheck="false"></label>
         <select class="cm-video" id="cmVideo" title="Which video"></select>
+        <button type="button" class="ghost-button cm-refresh" id="cmRefresh" title="Look again">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5"/><path d="M20 3.5v5h-5"/></svg>
+          <span>Look again</span>
+        </button>
+      </aside>
+      <div class="cm-inbox">
+        <div class="ch-upsell cm-allow" id="cmAllow" hidden>
+          <i class="ch-g" aria-hidden="true"></i>
+          <p><b>Answer comments from here</b><span>Google needs one more yes so VaultHub can post your answers. You can read them already.</span></p>
+          <button type="button" class="small-button" id="cmAllowGo">Allow answering</button>
+        </div>
+        <p class="stats-note ch-note" id="cmNote"></p>
+        <div class="cm-list" id="cmList"></div>
       </div>
-      <p class="stats-note ch-note" id="cmNote"></p>
-      <div class="cm-list" id="cmList"></div>
     </div>
   </section>
 
@@ -664,32 +670,38 @@
     <h1 class="headline">Your title.<br><em>Made better.</em></h1>
 
     <div class="tt-top">
-      <div class="home-card tt-write">
-        <label class="tt-field"><span>What's the video about?</span>
-          <input id="ttTopic" maxlength="80" placeholder="Like: minecraft hardcore" spellcheck="false" autocomplete="off"></label>
-        <label class="tt-field"><span>Your title <b class="tt-count" id="ttCount">0 / 100</b></span>
-          <textarea id="ttTitle" rows="2" maxlength="100" placeholder="Type the title you want to use" spellcheck="true"></textarea></label>
-        <div class="tt-score" id="ttScore">
-          <div class="tt-ring" id="ttRing"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27"/><circle class="tt-ring-fill" id="ttRingFill" cx="32" cy="32" r="27"/></svg><b id="ttNum">–</b></div>
-          <div class="tt-verdict"><b id="ttWord">Type a title</b><span id="ttSummary">You'll see a score and tips right away.</span></div>
+      <div class="tt-desk">
+        <div class="home-card tt-write">
+          <label class="tt-field"><span>What's the video about?</span>
+            <input id="ttTopic" maxlength="80" placeholder="Like: minecraft hardcore" spellcheck="false" autocomplete="off"></label>
+          <label class="tt-field"><span>Your title <b class="tt-count" id="ttCount">0 / 100</b></span>
+            <textarea id="ttTitle" rows="2" maxlength="100" placeholder="Type the title you want to use" spellcheck="true"></textarea></label>
         </div>
-        <ul class="tt-checks" id="ttChecks"></ul>
+
+        <div class="home-card tt-preview">
+          <div class="home-card-head"><h3>How it looks on YouTube</h3></div>
+          <p class="tt-where">On a phone</p>
+          <div class="tt-phone">
+            <div class="tt-thumb"><span>Your thumbnail</span><i id="ttLen1">10:24</i></div>
+            <div class="tt-meta"><span class="tt-dot"></span><div><b id="ttPhoneTitle"></b><small>Your channel · 12K views · 2 days ago</small></div></div>
+          </div>
+          <p class="tt-where">In search on a computer</p>
+          <div class="tt-search">
+            <div class="tt-thumb small"><span>Your thumbnail</span></div>
+            <div><b id="ttSearchTitle"></b><small>12K views · 2 days ago</small></div>
+          </div>
+          <p class="tt-cut" id="ttCut"></p>
+        </div>
       </div>
 
-      <div class="home-card tt-preview">
-        <div class="home-card-head"><h3>How it looks on YouTube</h3></div>
-        <p class="tt-where">On a phone</p>
-        <div class="tt-phone">
-          <div class="tt-thumb"><span>Your thumbnail</span><i id="ttLen1">10:24</i></div>
-          <div class="tt-meta"><span class="tt-dot"></span><div><b id="ttPhoneTitle"></b><small>Your channel · 12K views · 2 days ago</small></div></div>
+      <aside class="home-card tt-judge">
+        <span class="tt-judge-label">Title score</span>
+        <div class="tt-score" id="ttScore">
+          <div class="tt-ring" id="ttRing"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27"/><circle class="tt-ring-fill" id="ttRingFill" cx="32" cy="32" r="27"/></svg><b id="ttNum">–</b></div>
+          <div class="tt-verdict" id="ttVerdict"><b id="ttWord">Type a title</b><span id="ttSummary">You'll see a score and tips right away.</span></div>
         </div>
-        <p class="tt-where">In search on a computer</p>
-        <div class="tt-search">
-          <div class="tt-thumb small"><span>Your thumbnail</span></div>
-          <div><b id="ttSearchTitle"></b><small>12K views · 2 days ago</small></div>
-        </div>
-        <p class="tt-cut" id="ttCut"></p>
-      </div>
+        <ul class="tt-checks" id="ttChecks"></ul>
+      </aside>
     </div>
 
     <div class="home-card tt-card">
@@ -1676,7 +1688,7 @@
     <h1 class="headline">Is it copyrighted?<br><em>Check before you post.</em></h1>
     <label class="dropzone" id="copyDrop">
       <input type="file" id="copyFiles" accept="audio/*,video/*" multiple hidden>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.4-3 8.2-7 9.5-4-1.3-7-5.1-7-9.5V6z"/><path d="M14.6 9.6a3.6 3.6 0 1 0 0 4.8"/></svg>
+      <span class="copy-drop-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.4-3 8.2-7 9.5-4-1.3-7-5.1-7-9.5V6z"/><path d="M14.6 9.6a3.6 3.6 0 1 0 0 4.8"/></svg></span>
       <span class="drop-text"><strong>Drop a song, sound or video here</strong> or <span class="link">choose files</span></span>
       <span class="drop-hint">It listens and looks it up in a database of millions of songs</span>
     </label>

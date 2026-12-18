@@ -87,6 +87,7 @@ function drawComments() {
     const n = b.querySelector("b");
     if (n) n.textContent = unread || "";
   });
+  cmMovePill();
 
   const notes = [];
   if (d.error) notes.push(d.error);
@@ -96,6 +97,17 @@ function drawComments() {
 
   drawCmVideos(d);
   drawCmList(d);
+}
+
+// (3.22) The rail's highlight slides to the folder you picked.
+function cmMovePill() {
+  const active = $("cmFilters").querySelector("button.active");
+  if (!active || !active.offsetHeight) return;
+  const pill = $("cmFoldPill");
+  if (!pill.style.width) { pill.style.transition = "none"; requestAnimationFrame(() => requestAnimationFrame(() => { pill.style.transition = ""; })); }
+  $("cmFoldPill").style.width = active.offsetWidth + "px";
+  $("cmFoldPill").style.height = active.offsetHeight + "px";
+  $("cmFoldPill").style.transform = `translate(${active.offsetLeft}px, ${active.offsetTop}px)`;
 }
 
 function drawCmVideos(d) {
@@ -139,7 +151,11 @@ function drawCmList(d) {
       : $("cmSearch").value.trim() ? ["Nothing found", "Try other words, or pick All videos."]
       : cmFilter === "unread" ? ["You're all caught up", "Every comment has an answer. New ones show up here by themselves."]
       : ["Nothing here yet", "Comments you answer or mark as read move here."];
-    empty.append(Object.assign(document.createElement("b"), { textContent: words[0] }));
+    const ico = Object.assign(document.createElement("i"), { className: "cm-empty-ico" });
+    ico.innerHTML = !d.loading && !$("cmSearch").value.trim() && cmFilter === "unread"
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.7 2.7 5.3-5.6"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>';
+    empty.append(ico, Object.assign(document.createElement("b"), { textContent: words[0] }));
     if (words[1]) empty.append(Object.assign(document.createElement("span"), { textContent: words[1] }));
     setChildren($("cmList"), [empty]);
     return;
@@ -341,7 +357,12 @@ function cmSlideAway(t) {
   cmGone.add(t.id);
   cmNext(t.id);
   cmRedraw();
-  setTimeout(() => { cmGone.delete(t.id); cmRedraw(); }, 450);
+  // (3.22) Once it has slid away, the comments under it glide up into its place.
+  setTimeout(() => {
+    cmGone.delete(t.id);
+    const rows = [...$("cmList").children];
+    window.VHM ? VHM.flip(rows, cmRedraw) : cmRedraw();
+  }, 450);
 }
 
 // The comment as it is now (a card that didn't change keeps the comment from an older look).
@@ -448,8 +469,12 @@ document.querySelectorAll("#cmFilters button").forEach((b) => b.addEventListener
   cmFilter = b.dataset.f;
   savePref("cmFilter", cmFilter);
   cmOpen = "";
-  if (cmData) drawComments();
+  if (cmData) {
+    drawComments();
+    if (window.VHM) VHM.stagger($("cmList").children, { y: 8, step: 28 });
+  }
 }));
+window.addEventListener("resize", () => { if (cmTabOpen()) cmMovePill(); });
 $("cmVideo").addEventListener("change", () => { cmVideo = $("cmVideo").value; cmRedraw(); });
 $("cmSearch").addEventListener("input", cmRedraw);
 if (cmTabOpen()) commentsTabChanged("comments"); // the app opened on this tab
