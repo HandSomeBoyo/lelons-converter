@@ -36,13 +36,14 @@ jobs:
           cat "$DATA/running.port" || { cat "$RUNNER_TEMP/app.log"; exit 1; }
           mkdir -p "$RUNNER_TEMP/smoke" && cd "$RUNNER_TEMP/smoke"
           npm init -y > /dev/null && npm i -s playwright > /dev/null && npx playwright install webkit > /dev/null
-          node "$GITHUB_WORKSPACE/build/mac/smoke.js" "$DATA" "$GITHUB_WORKSPACE/dist/shots" webkit
+          NODE_PATH="$RUNNER_TEMP/smoke/node_modules" node "$GITHUB_WORKSPACE/build/mac/smoke.js" "$DATA" "$GITHUB_WORKSPACE/dist/shots" webkit
           P="$(cut -d' ' -f1 "$DATA/running.port")"; T="$(cut -d' ' -f2 "$DATA/running.port")"
           curl -s -X POST -H "X-Lelons-Token: $T" -d '{}' "http://127.0.0.1:$P/api/quit" || true
           sleep 5
           cp "$RUNNER_TEMP/app.log" "$GITHUB_WORKSPACE/dist/app-nowindow.log"
 
       - name: Open the real app with its window and take a picture
+        if: always()
         run: |
           APP="$RUNNER_TEMP/try/VaultHub.app"
           open "$APP"
