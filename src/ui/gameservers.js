@@ -483,7 +483,7 @@ function gsModsView(s) {
   const word = s.kind === "paper" ? "plugin" : "mod";
   const have = s.modList.map((m) => `<div class="gs-mod${m.off ? " off" : ""}">
       ${m.icon ? `<img src="${gsEsc(m.icon)}" alt="" loading="lazy">` : `<i class="gs-mico">${GS_I.cube}</i>`}
-      <div class="t"><b>${gsEsc(m.title)}</b>${gsModState(m)}<small>${m.own ? "Your own file" : gsEsc(m.version)}${m.dep ? " · needed by another mod" : ""}${m.client === "required" && s.kind !== "paper" ? " · friends need it too" : ""}</small></div>
+      <div class="t"><b>${gsEsc(m.title)}</b>${gsModState(m)}${m.guide && !m.setupDone && !m.off ? `<button type="button" class="gs-cf-nudge" data-mod-config="${gsEsc(m.project)}">Finish setup</button>` : ""}<small>${m.own ? "Your own file" : gsEsc(m.version)}${m.dep ? " · needed by another mod" : ""}${m.client === "required" && s.kind !== "paper" ? " · friends need it too" : ""}</small></div>
       <button type="button" class="gs-x" data-mod-config="${gsEsc(m.project)}" title="Settings">${GS_I.gear || GS_I.cube}</button>
       ${GS.updates && GS.updates.some((u) => u.project === m.project) ? `<button type="button" class="gs-link" data-mod-update="${gsEsc(m.project)}">Update</button>` : ""}
       <span class="gs-sw${m.off ? "" : " on"}" data-mod-toggle="${gsEsc(m.project)}" role="switch" aria-checked="${!m.off}" tabindex="0"></span>
@@ -524,42 +524,215 @@ function gsModState(m) {
   return x ? `<em class="gs-ms ${x[0]}" title="${gsEsc(x[2])}">${x[1]}</em>` : "";
 }
 
-// ---- a mod's settings files
+// ---- a mod's settings (3.21.0: Easy view with switches/sliders, File view with the plain file, setup guides)
 
 async function gsOpenConfig(project) {
   const s = GS.srv, m = s && s.modList.find((x) => x.project === project);
   if (!m) return;
   const res = await gsCall("mod-configs", { id: GS.id, project });
   if (!res.ok) return gsToast(res.error);
-  GS.cfg = { project, title: m.title, files: res.files, path: res.files[0] ? res.files[0].path : "", text: "", dirty: false };
-  if (GS.cfg.path) await gsLoadConfig(GS.cfg.path); else gsDrawConfig();
+  const files = res.files.slice();
+  const dh = m.guide === "dh";
+  if (dh) { // its own file first
+    const i = files.findIndex((f) => /distanthorizons\.toml$/i.test(f.path));
+    if (i > 0) files.unshift(files.splice(i, 1)[0]);
+  }
+  GS.cfg = { project, title: m.title, icon: m.icon || "", files, path: files[0] ? files[0].path : "", text: "", orig: "", dirty: false,
+    mode: "easy", easy: null, why: "", changes: {}, nav: dh ? "guide" : "all", q: "", dh, guide: null, radius: 256, busy: false };
+  if (dh) await gsLoadGuide();
+  if (GS.cfg && GS.cfg.path) await gsLoadConfig(GS.cfg.path); else gsDrawConfig();
 }
 
 async function gsLoadConfig(path) {
-  const res = await gsCall("config-read", { id: GS.id, path });
-  if (!GS.cfg) return;
+  const res = await gsCall("config-easy", { id: GS.id, path });
+  const c = GS.cfg;
+  if (!c) return;
   if (!res.ok) return gsToast(res.error);
-  Object.assign(GS.cfg, { path, text: res.text, dirty: false });
+  Object.assign(c, { path, text: res.text, orig: res.text, dirty: false, warned: false, easy: res.settings, why: res.why || "", changes: {} });
+  if (!res.settings) c.mode = "file";
+  if (c.nav !== "guide") c.nav = "all";
   gsDrawConfig();
+}
+
+async function gsLoadGuide() {
+  if (!GS.cfg || !GS.cfg.dh) return;
+  const res = await gsCall("dh-guide", { id: GS.id });
+  if (!GS.cfg || !res.ok) return;
+  GS.cfg.guide = res.guide;
+  clearTimeout(GS.cfgTimer);
+  if (res.guide.pregen.state === "running") GS.cfgTimer = setTimeout(async () => { await gsLoadGuide(); if (GS.cfg && GS.cfg.nav === "guide" && GS.cfg.mode === "easy") gsDrawConfig(); }, 3000);
+}
+
+const gsCfgDirty = () => !!GS.cfg && (GS.cfg.dirty || Object.keys(GS.cfg.changes).length > 0);
+const gsCfgVal = (st) => (st.id in GS.cfg.changes ? GS.cfg.changes[st.id] : st.value);
+const gsNumShow = (v) => (typeof v === "number" ? (Number.isInteger(v) ? v.toLocaleString() : String(Math.round(v * 1000) / 1000)) : String(v));
+
+// One setting's control. spec (optional) = a guide's nicer way to show it.
+function gsCfgCtl(st, spec) {
+  const v = gsCfgVal(st), id = gsEsc(st.id);
+  const ui = spec && spec.ui;
+  if (st.type === "bool" || ui === "switch") return `<span class="gs-sw${v ? " on" : ""}" data-ez-tog="${id}" role="switch" aria-checked="${!!v}" tabindex="0"></span>`;
+  if (ui === "seg") {
+    const known = spec.choices.some(([x]) => x === v);
+    return `<span class="gs-seg">${spec.choices.map(([x, l]) => `<button type="button" class="${x === v ? "on" : ""}" data-ez-set="${id}" data-v="${x}">${l}</button>`).join("")}${known ? "" : `<button type="button" class="on" disabled>${gsEsc(gsNumShow(v))}</button>`}</span>`;
+  }
+  if (st.type === "int" || st.type === "float") {
+    const min = spec && spec.min != null ? spec.min : st.min, max = spec && spec.max != null ? Math.max(spec.max, v) : st.max;
+    if (min != null && max != null && max > min && (spec || (max - min <= 10000 && !/port/i.test(st.key)))) {
+      const step = spec && spec.step ? spec.step : st.type === "int" ? Math.max(1, Math.round((max - min) / 200)) : (max - min) / 100;
+      return `<span class="gs-cf-slide"><input type="range" min="${min}" max="${max}" step="${step}" value="${v}" data-ez-range="${id}" data-type="${st.type}"><b data-ez-show="${id}">${gsNumShow(v)}${spec && spec.unit ? " " + spec.unit : ""}</b></span>`;
+    }
+    return `<input class="gs-input small gs-cf-num" type="number" value="${v}" ${st.type === "float" ? 'step="any"' : ""} data-ez-num="${id}" data-type="${st.type}">`;
+  }
+  if (st.options) return `<select class="gs-input small" data-ez-pick="${id}">${st.options.map((o) => `<option${o === v ? " selected" : ""}>${gsEsc(o)}</option>`).join("")}</select>`;
+  return `<input class="gs-input small gs-cf-text" value="${gsEsc(v)}" data-ez-text="${id}" spellcheck="false">`;
+}
+
+function gsCfgRow(st, spec) {
+  const changed = st.id in GS.cfg.changes;
+  const about = spec ? spec.about : st.about;
+  return `<div class="gs-cf-row"><div class="t"><b>${gsEsc(spec ? spec.name : st.name)}${changed ? `<i class="gs-cf-dot" title="Changed"></i>` : ""}</b>${about ? `<small>${gsEsc(about)}</small>` : ""}${!spec && st.section ? `<small class="gs-cf-where">${gsEsc(st.section.replace(/\./g, " › "))}</small>` : ""}</div>
+    ${changed ? `<button type="button" class="gs-link" data-ez-reset="${gsEsc(st.id)}">Reset</button>` : ""}${gsCfgCtl(st, spec)}</div>`;
+}
+
+function gsGuideView(c) {
+  const g = c.guide || { pregen: { state: "idle" }, key: [] };
+  const s = GS.srv || {}, m = (s.modList || []).find((x) => x.project === c.project) || {};
+  const running = s.state === "running";
+  const step = (ok, n, title, about, extra = "", side = "") => `<div class="gs-cf-step"><span class="n${ok ? " ok" : ""}">${ok ? GS_I.check : n}</span><div class="t"><b>${title}</b><small>${about}</small>${extra}</div>${side}</div>`;
+  const loaded = m.status === "running";
+  const canPack = s.kind !== "paper" && !GS.remote && !s.onOld;
+  const p = g.pregen;
+  let three;
+  if (p.state === "running") {
+    const pct = Math.max(1, Math.round(p.pct || 0));
+    three = step(false, 3, "Build the far land ahead of time", "Building now. The server can stay on and people can play.",
+      `<div class="gs-bar gs-cf-bar"><i style="width:${pct}%"></i></div><small>${pct}% done${p.eta ? " · about " + gsEsc(p.eta) + " left" : ""}</small>`,
+      `<button type="button" class="gs-btn small" data-dh-pregen="stop">Stop</button>`);
+  } else if (p.state === "done") {
+    three = step(true, 3, "Far land is built", "Around the middle of the world. New places get built while people explore.", "", `<button type="button" class="gs-link" data-dh-again>Build again</button>`);
+  } else {
+    const seg = `<span class="gs-seg">${[[128, "Small"], [256, "Medium"], [512, "Big"]].map(([r, l]) => `<button type="button" class="${c.radius === r ? "on" : ""}" data-dh-radius="${r}">${l}</button>`).join("")}</span>`;
+    const why = p.state === "failed" ? `<small class="gs-cf-bad">It stopped: ${gsEsc(p.why || "see the Console")}</small>` : p.state === "stopped" ? `<small>Stopped. Start again to go on.</small>` : "";
+    three = step(false, 3, "Build the far land ahead of time", `Optional. Without it, far land shows up slowly while people play. Medium is about ${c.radius === 128 ? "2 km" : c.radius === 256 ? "4 km" : "8 km"} across.`,
+      `<div class="gs-cf-pick">${seg}</div>${why}`,
+      `<button type="button" class="gs-btn small${running ? " go" : ""}" data-dh-pregen="start" ${running && !s.remote ? "" : "disabled"} title="${running ? "" : "Start the server first"}">${running ? "Start" : "Start the server first"}</button>`);
+  }
+  const keyRows = (g.key || []).map((spec) => {
+    const st = c.easy && c.easy.find((x) => x.id === spec.id);
+    if (!st) return "";
+    return gsCfgRow(st, spec.id.endsWith("numberOfThreads") ? Object.assign({}, spec, { max: g.cores || spec.max }) : spec);
+  }).join("");
+  return `<div class="gs-cf-guide"><b class="h">Set up ${gsEsc(c.title)} on your server</b><small>The server builds far-away land and sends it to players, so they can see miles away and their game stays smooth.</small>
+      ${step(loaded, 1, loaded ? "The server has it" : "Start the server once", loaded ? `Running on ${GS_KIND[s.kind] || ""} ${gsEsc(s.mc || "")}` : "It makes its settings the first time it starts.")}
+      ${step(false, 2, "Friends add it to their game", "Only friends who want to see far need it. They pick how far they see in their own game. Without it they can still join.", "",
+        canPack ? `<button type="button" class="gs-btn small" data-modpack>Make modpack</button>` : "")}
+      ${three}</div>
+    ${keyRows ? `<p class="gs-cf-h">The settings that matter</p>${keyRows}` : c.files.length ? "" : `<p class="gs-muted gs-pad">Its settings show up here after the server has started once with it.</p>`}`;
 }
 
 function gsDrawConfig() {
   let box = $("gsCfg");
   const c = GS.cfg;
-  if (!c) { if (box) box.remove(); return; }
+  if (!c) { clearTimeout(GS.cfgTimer); if (box) box.remove(); return; }
   if (!box) { box = document.createElement("div"); box.id = "gsCfg"; box.className = "gs-modal gs-page"; document.body.appendChild(box); }
-  const running = GS.srv && ["running", "starting"].includes(GS.srv.state);
-  box.innerHTML = `<div class="gs-mbox"><div class="gs-mhead"><b>${gsEsc(c.title)} settings</b><button type="button" class="gs-btn icon" data-cfg-close title="Close">${GS_I.x}</button></div>
-    ${c.files.length ? `<div class="gs-cfgfiles">${c.files.map((f) => `<button type="button" class="${f.path === c.path ? "on" : ""}" data-cfg-file="${gsEsc(f.path)}">${gsEsc(f.path.split("/").slice(1).join("/"))}</button>`).join("")}</div>
-      <textarea id="gsCfgText" spellcheck="false">${gsEsc(c.text)}</textarea>
-      <div class="gs-foot"><span class="gs-muted">${running ? "Changes work after you restart the server." : "Changes work the next time the server starts."} VaultHub keeps a copy of the old file.</span>
-        <button type="button" class="gs-btn" data-cfg-close>Close</button><button type="button" class="gs-btn go" data-cfg-save>Save</button></div>`
-      : `<p class="gs-muted gs-pad">${gsEsc(c.title)} doesn't have a settings file yet. Most mods make one the first time the server runs with them, so start the server once and look again.${GS.srv && GS.srv.kind !== "paper" ? " Some mods have no server settings at all." : ""}</p>
-      <div class="gs-foot">${GS.remote || (GS.srv && GS.srv.onOld) ? "" : `<button type="button" class="gs-btn" data-folder>${GS_I.folder}Open server folder</button>`}<button type="button" class="gs-btn go" data-cfg-close>OK</button></div>`}</div>`;
+  const s = GS.srv || {};
+  const running = ["running", "starting"].includes(s.state);
+  const short = (p) => p.split("/").slice(1).join("/");
+  const head = `<div class="gs-cf-head">${c.icon ? `<img src="${gsEsc(c.icon)}" alt="">` : `<i class="gs-mico">${GS_I.cube}</i>`}
+      <div><b>${gsEsc(c.title)}</b><small>${c.path ? gsEsc(short(c.path)) : "Settings"}</small></div><span class="gs-grow"></span>
+      ${c.files.length ? `<span class="gs-seg"><button type="button" class="${c.mode === "easy" ? "on" : ""}" data-cfg-mode="easy" ${c.easy ? "" : "disabled"}>Easy</button><button type="button" class="${c.mode === "file" ? "on" : ""}" data-cfg-mode="file">File</button></span>` : ""}
+      <button type="button" class="gs-btn icon" data-cfg-close title="Close">${GS_I.x}</button></div>`;
+  if (!c.files.length && !c.dh) {
+    box.innerHTML = `<div class="gs-mbox small">${head}<p class="gs-muted gs-pad">${gsEsc(c.title)} doesn't have a settings file yet. Most mods make one the first time the server runs with them, so start the server once and look again.${s.kind !== "paper" ? " Some mods have no server settings at all." : ""}</p>
+      <div class="gs-foot">${GS.remote || s.onOld ? "" : `<button type="button" class="gs-btn" data-folder>${GS_I.folder}Open server folder</button>`}<button type="button" class="gs-btn go" data-cfg-close>OK</button></div></div>`;
+    return;
+  }
+  const list = c.easy || [];
+  const sections = [...new Set(list.map((x) => x.section.split(".")[0]))].filter(Boolean);
+  const files = c.files.length > 1 ? `<p class="cap">Files</p>${c.files.map((f) => `<button type="button" class="${f.path === c.path ? "on" : ""}" data-cfg-file="${gsEsc(f.path)}" title="${gsEsc(short(f.path))}">${gsEsc(f.path.split("/").pop())}</button>`).join("")}` : "";
+  let nav, main;
+  if (c.mode === "file") {
+    nav = files;
+    main = `<textarea id="gsCfgText" spellcheck="false">${gsEsc(c.text)}</textarea>`;
+  } else {
+    const count = (sec) => list.filter((x) => x.section.split(".")[0] === sec).length;
+    nav = `${c.dh ? `<button type="button" class="${c.nav === "guide" ? "on" : ""}" data-cfg-nav="guide">Setup guide</button>` : ""}
+      ${c.easy ? `<button type="button" class="${c.nav === "all" ? "on" : ""}" data-cfg-nav="all">All settings <i>${list.length}</i></button>` : ""}
+      ${sections.length > 1 ? sections.map((sec) => `<button type="button" class="${c.nav === "s:" + sec ? "on" : ""}" data-cfg-nav="s:${gsEsc(sec)}">${gsEsc(gsNiceSec(sec))} <i>${count(sec)}</i></button>`).join("") : ""}${files}`;
+    if (c.nav === "guide") main = gsGuideView(c);
+    else {
+      const q = c.q.trim().toLowerCase();
+      const rows = list.filter((x) => (c.nav === "all" || x.section.split(".")[0] === c.nav.slice(2))
+        && (!q || (x.name + " " + x.key + " " + x.about).toLowerCase().includes(q)));
+      main = `<div class="gs-searchbox">${GS_I.search}<input id="gsCfgFind" placeholder="Find a setting" value="${gsEsc(c.q)}" autocomplete="off"></div>
+        ${rows.slice(0, 250).map((x) => gsCfgRow(x)).join("") || `<p class="gs-muted gs-pad">${q ? "No setting has that name." : "This file has no simple settings. Use File to see all of it."}</p>`}`;
+    }
+  }
+  const n = Object.keys(c.changes).length;
+  const note = c.mode === "file"
+    ? `${running ? "Changes work after you restart the server." : "Changes work the next time the server starts."} VaultHub keeps a copy of the old file.`
+    : n ? `Changed ${n} setting${n === 1 ? "" : "s"}. ${running ? "It works after a restart." : "It works the next time the server starts."}`
+      : c.why || "Names and help come from the file's own notes. VaultHub keeps a copy of the old file.";
+  const dirty = c.mode === "file" ? c.dirty : n > 0;
+  const foot = `<div class="gs-foot"><span class="gs-muted gs-grow">${gsEsc(note)}</span>
+      ${dirty ? `<button type="button" class="gs-btn" data-cfg-undo>Undo</button>` : `<button type="button" class="gs-btn" data-cfg-close>Close</button>`}
+      ${running && !GS.remote ? `<button type="button" class="gs-btn" data-cfg-save ${dirty ? "" : "disabled"}>Save</button><button type="button" class="gs-btn go" data-cfg-save="restart" ${dirty && !c.busy ? "" : "disabled"}>${c.busy ? "Restarting..." : "Save and restart"}</button>`
+        : `<button type="button" class="gs-btn go" data-cfg-save ${dirty ? "" : "disabled"}>Save</button>`}</div>`;
+  const keep = document.activeElement && document.activeElement.id === "gsCfgFind" ? document.activeElement.selectionStart : null;
+  const scroll = box.querySelector(".gs-cf-main") ? box.querySelector(".gs-cf-main").scrollTop : 0;
+  box.innerHTML = `<div class="gs-mbox gs-cf">${head}<div class="gs-cf-body">${nav.trim() ? `<nav class="gs-cf-nav">${nav}</nav>` : ""}<div class="gs-cf-main${c.mode === "file" ? " file" : ""}">${main}</div></div>${foot}</div>`;
+  const mainEl = box.querySelector(".gs-cf-main");
+  if (mainEl) mainEl.scrollTop = scroll;
+  if (keep != null) { const f = $("gsCfgFind"); f.focus(); f.setSelectionRange(keep, keep); }
   const ta = $("gsCfgText");
-  if (ta) ta.addEventListener("input", () => { c.text = ta.value; c.dirty = true; });
+  if (ta) ta.addEventListener("input", () => { c.text = ta.value; if (!c.dirty) { c.dirty = true; gsDrawFootOnly(); } });
 }
 
+// (typing in the File view: only the buttons change, so the cursor stays put)
+function gsDrawFootOnly() {
+  const ta = $("gsCfgText");
+  if (!ta) return gsDrawConfig();
+  const pos = [ta.selectionStart, ta.selectionEnd, ta.scrollTop];
+  gsDrawConfig();
+  const t2 = $("gsCfgText");
+  if (t2) { t2.focus(); t2.setSelectionRange(pos[0], pos[1]); t2.scrollTop = pos[2]; }
+}
+
+const gsNiceSec = (s) => s.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_\-]+/g, " ").replace(/^./, (x) => x.toUpperCase());
+
+// A changed value from the Easy view (back to the file's value = not changed).
+function gsCfgChange(id, v) {
+  const c = GS.cfg, st = c && c.easy && c.easy.find((x) => x.id === id);
+  if (!st) return;
+  if (v === st.value) delete c.changes[id]; else c.changes[id] = v;
+  gsDrawConfig();
+}
+
+async function gsCfgSave(restart) {
+  const c = GS.cfg;
+  if (!c) return;
+  let res;
+  if (c.mode === "file") res = await gsCall("config-save", { id: GS.id, path: c.path, text: c.text });
+  else res = await gsCall("config-set", { id: GS.id, path: c.path, values: c.changes });
+  if (!res.ok) return gsToast(res.error);
+  if (GS.cfg !== c) return;
+  await gsLoadConfig(c.path);
+  if (!restart) return gsToast(GS.srv && GS.srv.state === "running" ? "Saved. Restart the server to use it." : "Saved.");
+  c.busy = true; gsDrawConfig();
+  const id = GS.id;
+  const stop = await gsCall("stop", { id });
+  if (!stop.ok) { c.busy = false; gsDrawConfig(); return gsToast(stop.error); }
+  for (let i = 0; i < 90; i++) {
+    await new Promise((r) => setTimeout(r, 1000));
+    const g = await gsCall("get", { id });
+    if (g.ok && ["stopped", "error"].includes(g.server.state)) break;
+  }
+  const go = await gsCall("start", { id });
+  if (GS.cfg === c) { c.busy = false; gsDrawConfig(); }
+  gsToast(go.ok ? "Saved. The server is starting again." : go.error);
+  gsLoadServer();
+}
 // Unsaved changes: the first close only warns.
 function gsLeaveOk() {
   if (GS.cfg.warned) return true;
@@ -874,19 +1047,42 @@ document.addEventListener("click", async (e) => {
   if (t("#gsMake")) return gsMake(t("#gsMake"));
   if ((b = t("[data-mod-config]"))) return gsOpenConfig(b.dataset.modConfig);
   if ((b = t("[data-cfg-file]"))) {
-    if (GS.cfg.dirty && !gsLeaveOk()) return;
+    if (gsCfgDirty() && !gsLeaveOk()) return;
     GS.cfg.warned = false;
+    if (GS.cfg.nav === "guide") GS.cfg.nav = "all";
     return gsLoadConfig(b.dataset.cfgFile);
   }
   if (t("[data-cfg-close]") || e.target.id === "gsCfg") {
-    if (GS.cfg && GS.cfg.dirty && !gsLeaveOk()) return;
+    if (gsCfgDirty() && !gsLeaveOk()) return;
     GS.cfg = null; return gsDrawConfig();
   }
-  if (t("[data-cfg-save]")) {
-    const res = await gsCall("config-save", { id: GS.id, path: GS.cfg.path, text: GS.cfg.text });
-    if (!res.ok) return gsToast(res.error);
-    GS.cfg.dirty = false; GS.cfg.warned = false;
-    return gsToast(GS.srv && GS.srv.state === "running" ? "Saved. Restart the server to use it." : "Saved.");
+  if ((b = t("[data-cfg-save]"))) return gsCfgSave(b.dataset.cfgSave === "restart");
+  if (t("[data-cfg-undo]")) {
+    Object.assign(GS.cfg, { changes: {}, text: GS.cfg.orig, dirty: false, warned: false });
+    return gsDrawConfig();
+  }
+  if ((b = t("[data-cfg-mode]"))) {
+    const c = GS.cfg;
+    if (b.dataset.cfgMode === c.mode) return;
+    if (gsCfgDirty()) return gsToast("Save or undo your changes first.");
+    c.mode = b.dataset.cfgMode;
+    return gsDrawConfig();
+  }
+  if ((b = t("[data-cfg-nav]"))) { GS.cfg.nav = b.dataset.cfgNav; GS.cfg.q = ""; if (GS.cfg.nav === "guide") await gsLoadGuide(); return gsDrawConfig(); }
+  if ((b = t("[data-ez-tog]"))) { const st = GS.cfg.easy.find((x) => x.id === b.dataset.ezTog); return gsCfgChange(st.id, !gsCfgVal(st)); }
+  if ((b = t("[data-ez-set]"))) return gsCfgChange(b.dataset.ezSet, Number(b.dataset.v));
+  if ((b = t("[data-ez-reset]"))) { delete GS.cfg.changes[b.dataset.ezReset]; return gsDrawConfig(); }
+  if ((b = t("[data-dh-radius]"))) { GS.cfg.radius = Number(b.dataset.dhRadius); return gsDrawConfig(); }
+  if (t("[data-dh-again]")) { GS.cfg.guide.pregen = { state: "idle" }; return gsDrawConfig(); }
+  if ((b = t("[data-dh-pregen]"))) {
+    const go = b.dataset.dhPregen === "start";
+    b.disabled = true;
+    const res = await gsCall("dh-pregen", { id: GS.id, go, radius: GS.cfg.radius });
+    if (!res.ok) { gsToast(res.error); return gsDrawConfig(); }
+    if (go && GS.cfg.guide) GS.cfg.guide.pregen = { state: "running", pct: 0 };
+    gsDrawConfig();
+    setTimeout(async () => { await gsLoadGuide(); if (GS.cfg) gsDrawConfig(); }, 1500);
+    return;
   }
   if (t("[data-playit-setup]")) {
     const res = await gsCall("playit-setup", { id: GS.id });
@@ -1054,7 +1250,7 @@ document.addEventListener("keydown", async (e) => {
     const cfg = $("gsCfg");
     if (cfg && cfg.firstElementChild) {
       e.preventDefault(); e.stopPropagation();
-      if (GS.cfg && GS.cfg.dirty && !gsLeaveOk()) return;
+      if (gsCfgDirty() && !gsLeaveOk()) return;
       GS.cfg = null; gsDrawConfig();
     }
     return;
@@ -1074,6 +1270,13 @@ document.addEventListener("keydown", async (e) => {
 });
 
 document.addEventListener("input", (e) => {
+  const d = e.target.dataset || {};
+  if (e.target.id === "gsCfgFind" && GS.cfg) { GS.cfg.q = e.target.value; return gsDrawConfig(); }
+  if (d.ezRange) { // (only the number moves while dragging; it's kept on letting go)
+    const show = e.target.parentNode.querySelector("[data-ez-show]");
+    if (show) show.textContent = show.textContent.replace(/^[\d.,\s\u00a0\u202f-]+/, gsNumShow(Number(e.target.value)) + " ");
+    return;
+  }
   if (e.target.id === "gsSeed") { GS.worldSeed = e.target.value; return; }
   if (e.target.id === "gsGameSearch") { GS.gameQuery = e.target.value; return gsDrawGames(); }
   if (e.target.id === "gsPackSearch") {
@@ -1089,6 +1292,14 @@ document.addEventListener("input", (e) => {
 });
 
 document.addEventListener("change", (e) => {
+  const d = e.target.dataset || {};
+  if (GS.cfg && (d.ezRange || d.ezNum)) {
+    const v = d.type === "int" ? Math.round(Number(e.target.value)) : Number(e.target.value);
+    if (e.target.value === "" || !isFinite(v)) return gsDrawConfig();
+    return gsCfgChange(d.ezRange || d.ezNum, v);
+  }
+  if (GS.cfg && d.ezText) return gsCfgChange(d.ezText, e.target.value);
+  if (GS.cfg && d.ezPick) return gsCfgChange(d.ezPick, e.target.value);
   if (e.target.id === "gsVer" && GS.form) GS.form.mc = e.target.value;
   if (e.target.id === "gsRename" && GS.srv && e.target.value.trim() && e.target.value.trim() !== GS.srv.name) gsSet({ name: e.target.value.trim() });
 });

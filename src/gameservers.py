@@ -27,6 +27,7 @@ import uuid
 import zipfile
 
 import lagfinder
+import modconfig
 import settings
 import version
 
@@ -398,7 +399,8 @@ class Server:
                 path = os.path.join(self.content_dir, m["file"] + (".disabled" if m.get("off") else ""))
                 m["modId"] = _jar_info(path, m["file"])[2] if os.path.isfile(path) else ""
             st, why = self.mod_status(m)
-            mods.append(dict(m, status=st, why=why))
+            mods.append(dict(m, status=st, why=why, guide="dh" if modconfig.is_dh(m) and self.conf.get("kind") != "paper" else "",
+                             setupDone=bool(self.conf.get("dhPregenDone"))))
         out["modList"] = mods
         out["stats"] = {k: v for k, v in self.stats.items() if k != "worldAt"}
         out["backups"] = self.backups()
@@ -789,6 +791,9 @@ class Server:
             if m:
                 self.spark.update(url=m.group(0), busy=False, at=_now())
         self._mod_lines(line)
+        if "Pregen is complete" in line and not self.conf.get("dhPregenDone"):  # (3.21.0) Distant Horizons built the far land
+            self.conf["dhPregenDone"] = True
+            self.save()
         kind = ""
         if self.RE_WARN.search(line):
             kind = "warn"
@@ -1650,6 +1655,42 @@ class Server:
             raise Error("That file is too big to edit here. Use Open folder instead.")
         with open(path, encoding="utf-8", errors="replace") as f:
             return f.read()
+
+    def config_easy(self, rel):
+        """(3.21.0) A settings file as plain settings for the Easy view."""
+        text = self.config_read(rel)
+        try:
+            return {"settings": modconfig.public(modconfig.parse(rel, text)), "text": text}
+        except modconfig.ConfigError as e:
+            return {"settings": None, "why": str(e), "text": text}
+
+    def config_set(self, rel, values):
+        """(3.21.0) Save changed settings from the Easy view (only their values change in the file)."""
+        text = self.config_read(rel)
+        try:
+            new = modconfig.apply(rel, text, values if isinstance(values, dict) else {})
+        except modconfig.ConfigError as e:
+            raise Error(str(e)) from None
+        self.config_write(rel, new)
+        return new
+
+    def dh_guide(self):
+        """(3.21.0) Where the Distant Horizons setup is."""
+        with self.lock:
+            log = list(self.log)
+        pregen = modconfig.dh_pregen(log)
+        if pregen["state"] == "idle" and self.conf.get("dhPregenDone"):
+            pregen = {"state": "done"}
+        has_file = os.path.isfile(os.path.join(self.folder, *modconfig.DH_FILE.split("/")))
+        return {"pregen": pregen, "hasFile": has_file, "file": modconfig.DH_FILE, "cores": os.cpu_count() or 4,
+                "key": modconfig.DH_KEY_SETTINGS, "done": bool(self.conf.get("dhPregenDone"))}
+
+    def dh_pregen(self, go, radius=256):
+        if go:
+            radius = max(32, min(4096, int(radius or 256)))
+            self.send(f"dh pregen start minecraft:overworld 0 0 {radius}")
+        else:
+            self.send("dh pregen stop")
 
     def config_write(self, rel, text):
         path = self._config_path(rel)
@@ -2562,7 +2603,7 @@ MANAGER_ACTIONS = {"get", "start", "stop", "send", "settings", "player", "share-
                    "backup-delete", "mods-search", "mod-add", "mod-configs", "config-read", "config-save", "mod-toggle",
                    "mod-remove", "mod-updates", "mod-update", "map", "players", "world", "world-new", "packs-search", "pack-set", "pack-remove",
                    "icon-set", "icon-remove", "ark-mod-add", "ark-mod-move", "ark-mods-suggested", "ark-update", "ark-mods-search",
-                   "lag-check", "lag-fix", "lag-spark"}
+                   "lag-check", "lag-fix", "lag-spark", "config-easy", "config-set", "dh-guide", "dh-pregen"}
 
 
 def do_action(gs, action, sid, data):
@@ -2603,6 +2644,14 @@ def do_action(gs, action, sid, data):
         return {"text": s.config_read(data.get("path"))}
     elif action == "config-save":
         s.config_write(data.get("path"), data.get("text", ""))
+    elif action == "config-easy":
+        return s.config_easy(data.get("path"))
+    elif action == "config-set":
+        return {"text": s.config_set(data.get("path"), data.get("values"))}
+    elif action == "dh-guide":
+        return {"guide": s.dh_guide()}
+    elif action == "dh-pregen":
+        s.dh_pregen(bool(data.get("go")), data.get("radius"))
     elif action == "mod-toggle":
         s.toggle_mod(str(data.get("project") or ""), bool(data.get("on")))
     elif action == "mod-remove":
