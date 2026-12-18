@@ -6,6 +6,11 @@ const CHANGES = [
     "Servers: mod settings are easy now. Each setting shows as a switch, slider or list with its name in plain words, plus search and a Reset button. The plain file is still there under File.",
     "Servers: Distant Horizons gets a setup guide. It shows what's done, the settings that matter, and a button that builds the far land ahead of time with a progress bar.",
   ] },
+  { version: "3.20.1", items: [
+    "Storage: the \"old PC\" is now called your server PC everywhere.",
+    "Game servers on your server PC now use their own playit.gg, so your main PC doesn't need playit open. Approve it once from your main PC, and a server you move keeps its address.",
+    "Fixed: the Minecraft map (BlueMap) stuck on \"You must accept the required file download\". VaultHub now says yes for you and restarts the map.",
+  ] },
   { version: "3.20.0", items: [
     "Storage has a brand new look: a live storage ring, data flowing between your PCs, your files as a list with a big preview, gauges and a drive map in Console, and Settings as its own tab. Smooth animations that stay light on your PC.",
     "Smoother pages everywhere: parts slide in when you open a page, and the tab highlight at the top of a page glides to the tab you pick. Nothing extra runs while the app sits still.",

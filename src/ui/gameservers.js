@@ -55,7 +55,7 @@ const gsNum = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? Math.ro
 
 // A server a friend shared with you: the same actions go to their PC (through the database), see gsshare.py.
 const gsIsShared = (id) => !!id && GS.shared.some((x) => x.id === id);
-// (3.17.0) A server on your old PC (the Storage server): the same actions go there, see storage.gs_here.
+// (3.17.0) A server on your server PC (the Storage server): the same actions go there, see storage.gs_here.
 const gsIsOld = (id) => !!id && GS.old.some((x) => x.id === id);
 function gsCall(action, body = {}) {
   let path = action, send = body;
@@ -176,7 +176,7 @@ function gsDrawList() {
       <button type="button" class="gs-btn" data-open="${s.id}">Open</button>
     </div>`).join("");
   page.innerHTML = `${typeof mpHead === "function" ? mpHead("Game servers.", "Your own server for you and your friends.") : ""}
-    <div class="gs-list">${old ? `<p class="gs-sub">On your old PC <span class="gs-muted">${gsEsc(GS.oldPc || "Storage server")}</span></p>${old}${rows ? `<p class="gs-sub">On this PC</p>` : ""}` : ""}${rows || (shared || old ? "" : gsFirstSteps())}
+    <div class="gs-list">${old ? `<p class="gs-sub">On your server PC <span class="gs-muted">${gsEsc(GS.oldPc || "Storage server")}</span></p>${old}${rows ? `<p class="gs-sub">On this PC</p>` : ""}` : ""}${rows || (shared || old ? "" : gsFirstSteps())}
     <button type="button" class="gs-new" id="gsNew">${GS_I.plus}New server</button>
     ${shared ? `<p class="gs-sub">Shared with you <span class="gs-muted">You're a manager</span></p>${shared}` : ""}</div>`;
 }
@@ -228,8 +228,8 @@ function gsDrawNew() {
     <div class="gs-wiz">
       <div class="gs-picked"><span class="gs-ico">${GS_I[f.game] || GS_I.cube}</span><b>${gsEsc((GS_GAMES.find((g) => g.id === f.game) || {}).name || "")}</b><button type="button" class="gs-link" data-game-change>Change</button></div>
       ${GS.oldHere ? `<div class="gs-step">Where it runs</div>
-      ${seg("where", [["old", "Old PC"], ["here", "This PC"]])}
-      <small class="gs-muted">${f.where === "old" ? `Runs on ${gsEsc(GS.oldPc || "your old PC")}, so this PC stays free for games. You run it from here.` : "Runs on this PC while it's on."}</small>` : ""}
+      ${seg("where", [["old", "Server PC"], ["here", "This PC"]])}
+      <small class="gs-muted">${f.where === "old" ? `Runs on ${gsEsc(GS.oldPc || "your server PC")}, so this PC stays free for games. You run it from here.` : "Runs on this PC while it's on."}</small>` : ""}
       ${f.game === "ark" ? gsArkNewForm(f, seg) : `<div class="gs-step">Name</div>
       <input class="gs-input" id="gsName" maxlength="40" placeholder="Like: Lelon SMP" value="${gsEsc(f.name)}">
       <div class="gs-step">Type</div>
@@ -288,7 +288,7 @@ function gsOpenServer(id, tab) {
 
 async function gsLoadServer(draw) {
   const id = GS.id;
-  // (3.19.0) a slow answer (a server on the old PC, through Tailscale's relay) no longer piles up more asks
+  // (3.19.0) a slow answer (a server on the server PC, through Tailscale's relay) no longer piles up more asks
   if (!draw && GS.asking === id) return;
   GS.asking = id;
   const res = await gsCall("get", { id, since: GS.since }).finally(() => { if (GS.asking === id) GS.asking = ""; });
@@ -371,7 +371,7 @@ function gsAnywhere(s) {
   const line = (text) => `<div class="gs-join"><small>Anywhere</small><span class="gs-muted">${gsEsc(text)}</span></div>`;
   if (s.remote) return line(s.settings.share ? s.tunnelNote || "Not ready yet. The owner's PC gets it from playit.gg." : "Turned off in Settings");
   if (!s.settings.share) return line("Turned off in Settings") + `<button type="button" class="gs-link gs-retry" data-share-retry>Turn the free address on</button>`;
-  if (!p.ready && p.claimUrl) return line(s.onOld ? "Finish on your old PC: the playit.gg page opened in its browser. Sign in (or pick guest) and press Add agent / Approve. You can do it there or through Remote." : "Finish in your browser: sign in to playit.gg (or pick guest) and press Add agent / Approve.")
+  if (!p.ready && p.claimUrl) return line(s.onOld ? "Finish in your browser: sign in to playit.gg and press Add agent / Approve. This gives your server PC its own playit, so this PC doesn't need playit open." : "Finish in your browser: sign in to playit.gg (or pick guest) and press Add agent / Approve.")
     + `<button type="button" class="gs-link gs-retry" data-playit-setup>Open the playit.gg page again</button>`;
   if (!p.ready) return `<div class="gs-join"><small>Anywhere</small><span class="gs-muted">${gsEsc(p.note || "Get a free address from playit.gg so friends anywhere can join. One time only, no card.")}</span></div>
       <button type="button" class="gs-btn go gs-retry" data-playit-setup>Get a free address</button>`;
@@ -775,7 +775,7 @@ function gsSettingsView(s) {
       ${s.remote ? row("Stop managing", `You won't see ${gsEsc(s.remote.owner)}'s server here any more.`, `<button type="button" class="gs-btn danger" data-leave>Leave</button>`) : `
       ${row("Pop-up when friends join", "A small pop-up at the top of your screen, even over a game.", sw("joinPopup"))}
       ${s.onOld ? "" : row("Server files", "Worlds, mods and settings, if you want to look.", `<button type="button" class="gs-btn" data-folder>${GS_I.folder}Open folder</button>`)}
-      ${!s.onOld && GS.oldHere ? row("Move to your old PC", GS.move && GS.move.id === s.id && GS.move.state === "going" ? `Moving... ${Math.floor(GS.move.done / GS.move.total * 100)}%` : "Runs it there instead, so this PC stays free. Friends get a new address.", `<button type="button" class="gs-btn" data-move-old ${GS.move && GS.move.state === "going" ? "disabled" : ""}>${GS_I.up || ""}Move</button>`) : ""}
+      ${!s.onOld && GS.oldHere ? row("Move to your server PC", GS.move && GS.move.id === s.id && GS.move.state === "going" ? `Moving... ${Math.floor(GS.move.done / GS.move.total * 100)}%` : "Runs it there instead, so this PC stays free. Friends get a new address.", `<button type="button" class="gs-btn" data-move-old ${GS.move && GS.move.state === "going" ? "disabled" : ""}>${GS_I.up || ""}Move</button>`) : ""}
       ${row("Delete server", "Removes the server, its world and its backups.", `<button type="button" class="gs-btn danger" data-delete>Delete</button>`)}`}
       <small class="gs-muted gs-pad">Some changes need a restart to work. Closing VaultHub stops your servers safely.</small>
     </div>
@@ -969,7 +969,7 @@ function gsBackupsView(s) {
 
 // ---------------------------------------------------------------- clicks
 
-// (3.17.0) Move this PC's server to the old PC: every file is copied, then it runs there.
+// (3.17.0) Move this PC's server to the server PC: every file is copied, then it runs there.
 async function gsMoveOld() {
   const id = GS.id;
   const res = await gsCall("old-move", { id });
@@ -987,7 +987,7 @@ async function gsMoveOld() {
   GS.move = null;
   if (!m || m.state !== "done") return gsToast((m && m.error) || "The move stopped. Try again.");
   await gsLoadOld();
-  gsToast("Moved! It runs on your old PC now. This PC kept a copy, just in case.");
+  gsToast("Moved! It runs on your server PC now. This PC kept a copy, just in case.");
   gsLoadList();
   if (m.newId && gsIsOld(m.newId)) gsOpenServer(m.newId, "console"); else { GS.view = "list"; gsDrawList(); }
 }
@@ -1361,7 +1361,7 @@ async function gsAddModFiles(files, t = gsHere()) {
 // The server a dropped or picked file goes to: the open one on this page, unless told otherwise.
 function gsHere() { return { id: GS.id, srv: GS.srv, old: gsIsOld(GS.id) }; }
 
-// (3.19.0) Sends one file (the body) to a server's mod/pack/world spot, here or on the old PC.
+// (3.19.0) Sends one file (the body) to a server's mod/pack/world spot, here or on the server PC.
 function gsSendFile(kind, file, t) {
   return fetch(`/api/gs-${kind}-file`, { method: "POST", body: file,
     headers: { "X-File-Name": encodeURIComponent(file.name), "X-Server-Id": t.id, ...(t.old ? { "X-On-Old": "1" } : {}) } })
