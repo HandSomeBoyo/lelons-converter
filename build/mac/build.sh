@@ -24,7 +24,7 @@ tar -xzf "$WORK"/cpython-*.tar.gz -C "$WORK"
 mv "$WORK/python" "$R"
 
 echo "==> Installing yt-dlp, ffmpeg, deno, Pillow and pywebview into it"
-"$R/bin/python3" -m pip install -q --disable-pip-version-check --only-binary=:all: \
+"$R/bin/python3" -m pip install -q --disable-pip-version-check --prefer-binary \
   "yt-dlp[default]" imageio-ffmpeg deno pillow pywebview
 
 echo "==> Moving ffmpeg to runtime/bin/ffmpeg/ffmpeg"
