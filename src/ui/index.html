@@ -1145,6 +1145,8 @@
     </div>
 
     <div class="lib-out" id="libLoggedOut" hidden>
+      <div class="lo-art" aria-hidden="true"><div class="lo-row cat-music" style="--i:0"><span class="lo-tile"></span><span class="lo-lines"><i style="width:62%"></i><i></i></span><span class="lo-wave"><i style="--h:0.49"></i><i style="--h:0.64"></i><i style="--h:0.49"></i><i style="--h:0.48"></i><i style="--h:0.35"></i><i style="--h:0.50"></i><i style="--h:0.76"></i><i style="--h:0.62"></i><i style="--h:0.75"></i><i style="--h:0.59"></i><i style="--h:0.62"></i><i style="--h:0.58"></i><i style="--h:0.21"></i><i style="--h:0.71"></i><i style="--h:0.64"></i><i style="--h:0.64"></i><i style="--h:0.20"></i><i style="--h:0.19"></i><i style="--h:0.36"></i><i style="--h:0.45"></i><i style="--h:0.60"></i><i style="--h:0.53"></i><i style="--h:0.64"></i><i style="--h:0.41"></i><i style="--h:0.60"></i><i style="--h:0.62"></i><i style="--h:0.41"></i><i style="--h:0.88"></i><i style="--h:0.65"></i><i style="--h:0.78"></i><i style="--h:0.42"></i><i style="--h:0.39"></i><i style="--h:0.47"></i><i style="--h:0.52"></i></span></div><div class="lo-row cat-sfx" style="--i:1"><span class="lo-tile"></span><span class="lo-lines"><i style="width:44%"></i><i></i></span><span class="lo-wave"><i style="--h:0.67"></i><i style="--h:0.59"></i><i style="--h:0.45"></i><i style="--h:0.35"></i><i style="--h:0.44"></i><i style="--h:0.78"></i><i style="--h:0.38"></i><i style="--h:0.59"></i><i style="--h:0.63"></i><i style="--h:0.24"></i><i style="--h:0.55"></i><i style="--h:0.80"></i><i style="--h:0.22"></i><i style="--h:0.48"></i><i style="--h:0.52"></i><i style="--h:0.38"></i><i style="--h:0.64"></i><i style="--h:0.53"></i><i style="--h:0.25"></i><i style="--h:0.71"></i><i style="--h:0.67"></i><i style="--h:0.73"></i><i style="--h:0.83"></i><i style="--h:0.61"></i><i style="--h:0.56"></i><i style="--h:0.28"></i><i style="--h:0.66"></i><i style="--h:0.42"></i><i style="--h:0.45"></i><i style="--h:0.29"></i><i style="--h:0.35"></i><i style="--h:0.43"></i><i style="--h:0.80"></i><i style="--h:0.23"></i></span></div><div class="lo-row cat-ambience" style="--i:2"><span class="lo-tile"></span><span class="lo-lines"><i style="width:54%"></i><i></i></span><span class="lo-wave"><i style="--h:0.25"></i><i style="--h:0.59"></i><i style="--h:0.83"></i><i style="--h:0.66"></i><i style="--h:0.20"></i><i style="--h:0.32"></i><i style="--h:0.61"></i><i style="--h:0.39"></i><i style="--h:0.32"></i><i style="--h:0.74"></i><i style="--h:0.76"></i><i style="--h:0.57"></i><i style="--h:0.59"></i><i style="--h:0.63"></i><i style="--h:0.86"></i><i style="--h:0.66"></i><i style="--h:0.64"></i><i style="--h:0.65"></i><i style="--h:0.23"></i><i style="--h:0.80"></i><i style="--h:0.73"></i><i style="--h:0.65"></i><i style="--h:0.21"></i><i style="--h:0.41"></i><i style="--h:0.71"></i><i style="--h:0.18"></i><i style="--h:0.50"></i><i style="--h:0.74"></i><i style="--h:0.28"></i><i style="--h:0.86"></i><i style="--h:0.65"></i><i style="--h:0.51"></i><i style="--h:0.60"></i><i style="--h:0.67"></i></span></div></div>
+      <h2 class="lo-title">The crew's sounds, all in one place</h2>
       <p>Log in to hear, download and share everyone's sounds.</p>
       <div class="lib-out-buttons">
         <button type="button" class="convert" id="libOutLogin">Log in</button>
@@ -1157,8 +1159,10 @@
 
     <div id="sfxMain" class="lib-layout" hidden>
       <!-- (above the genres, so the buttons stay where they are when the genres open) -->
-      <div class="lib-cats" id="sfxCats" role="tablist" aria-label="Categories"><span class="lib-cats-pill" id="sfxCatsPill"></span></div>
-      <nav class="lib-genres" id="sfxGenres" aria-label="Genres" hidden></nav>
+      <aside class="lib-rail">
+        <div class="lib-cats" id="sfxCats" role="tablist" aria-label="Categories"><span class="lib-cats-pill" id="sfxCatsPill"></span></div>
+        <nav class="lib-genres" id="sfxGenres" aria-label="Genres" hidden></nav>
+      </aside>
       <div class="lib-main">
         <div class="lib-tools">
           <label class="input history-search">
@@ -1527,6 +1531,8 @@
       </div>
       <p class="fx-status" id="pjStatus" hidden></p>
       <div class="fx-out" id="pjOut" hidden>
+        <div class="pjo-art" aria-hidden="true"><span></span><span></span><span></span></div>
+        <h2 class="pjo-title">Edit videos with your friends</h2>
         <p>Log in to see your projects and the ones friends invited you to.</p>
         <button type="button" class="small-button" id="pjLogin">Log in</button>
       </div>
@@ -1548,7 +1554,7 @@
       <p class="fx-wait" id="pjWait" hidden>The owner is setting up the storage for Projects. You can still join projects friends invite you to.</p>
       <div class="pj-invites" id="pjInvites"></div>
       <div class="pj-bar" id="pjBar" hidden>
-        <div class="pj-seg" id="pjFilter" role="tablist"><button type="button" data-f="all" class="on">All</button><button type="button" data-f="mine">Mine</button><button type="button" data-f="shared">Shared with me</button><button type="button" data-f="done">Done</button></div>
+        <div class="pj-seg" id="pjFilter" role="tablist"><span class="pj-seg-pill" aria-hidden="true"></span><button type="button" data-f="all" class="on">All</button><button type="button" data-f="mine">Mine</button><button type="button" data-f="shared">Shared with me</button><button type="button" data-f="done">Done</button></div>
         <span class="pj-muted pj-small">Newest changes first</span>
       </div>
       <div class="pj-grid" id="pjGrid"></div>

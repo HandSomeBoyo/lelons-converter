@@ -1,2 +1,267 @@
 /* ================================================================ 3.22.0: library page design
-   Everything here is scoped to its own page(s). Owner: the library page work. */
+   Everything here is scoped to its own page(s). Owner: the library page work.
+   Library (#sfxTab): a media library. Category rail on the left (with the genres under it), the list on the right:
+   each sound a row with a colored tile, its waveform, length and quick actions. Projects (#projectsTab): a pipeline
+   list, one row per video with its stage steps. Only transform/opacity animate; off in html.no-gpu and reduced motion. */
+
+/* ---------------------------------------------------------------- Library: logged out */
+#sfxTab .lib-out {
+  max-width: 520px; margin: 8px 0 0; padding: 26px 28px 22px; border-radius: var(--r); border: 0;
+  background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+#sfxTab .lib-out:not([hidden]) { animation: lib-rise .55s var(--ease-out) both; }
+#sfxTab .lo-art { display: flex; flex-direction: column; gap: 6px; margin: -6px -10px 22px; padding: 10px;
+  border-radius: var(--r-sm); background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); pointer-events: none; }
+#sfxTab .lo-row { display: flex; align-items: center; gap: 12px; padding: 7px 8px; border-radius: 10px;
+  animation: lib-rise .5s var(--ease-out) both; animation-delay: calc(120ms + var(--i) * 70ms); }
+#sfxTab .lo-row:first-child { background: color-mix(in srgb, var(--text) 5%, transparent); }
+#sfxTab .lo-tile { flex: none; width: 32px; height: 32px; border-radius: 9px; background: color-mix(in srgb, var(--cat) 18%, var(--panel2)); }
+#sfxTab .lo-row:first-child .lo-tile { background: var(--accent); }
+#sfxTab .lo-lines { flex: 0 0 34%; display: flex; flex-direction: column; gap: 6px; }
+#sfxTab .lo-lines i { display: block; height: 7px; border-radius: 4px; background: var(--panel2); }
+#sfxTab .lo-lines i + i { width: 42%; height: 6px; background: color-mix(in srgb, var(--cat) 30%, var(--panel2)); }
+#sfxTab .lo-wave { flex: 1; min-width: 0; height: 26px; display: flex; align-items: center; gap: 2px; }
+#sfxTab .lo-wave i { flex: 1; height: calc(var(--h) * 100%); min-height: 3px; border-radius: 1px; background: var(--bars); }
+#sfxTab .lo-row:first-child .lo-wave i:nth-child(-n+13) { background: var(--accent); }
+#sfxTab .lo-title { margin: 0 0 6px; font: 700 21px/1.2 var(--head); letter-spacing: -.02em; }
+#sfxTab .lib-out > p:not(.lib-out-hint) { color: var(--muted); font-size: 14px; }
+#sfxTab .lib-out-buttons { margin: 18px 0 12px; }
+#sfxTab .lib-out-buttons button { transition: transform .35s var(--spring), background-color .2s var(--ease); }
+#sfxTab .lib-out-buttons button:active { transform: scale(.97); transition-duration: .1s; }
+#sfxTab .lib-out-hint { margin: 0; font-size: 12.5px; }
+
+/* ---------------------------------------------------------------- Library: layout (rail + list) */
+#sfxTab #sfxMain.lib-layout, #sfxTab #sfxMain.lib-layout.has-genres {
+  display: grid; grid-template-columns: 188px minmax(0, 1fr); gap: 34px; align-items: start;
+}
+#sfxTab .lib-rail { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+
+/* the categories: a column with a highlight that slides between them */
+#sfxTab .lib-cats { flex-direction: column; gap: 1px; margin: 0; padding: 0; overflow: visible; }
+#sfxTab .lib-cats-pill { height: 36px; border-radius: 10px; background: color-mix(in srgb, var(--text) 8%, transparent); box-shadow: none;
+  transition: transform .45s var(--vh-spring-soft, var(--ease)), width .3s var(--ease), height .3s var(--ease), opacity .2s; }
+#sfxTab .side-item.lib-cat {
+  width: 100%; height: 36px; padding: 0 10px; gap: 11px; border-radius: 10px; justify-content: flex-start;
+  background: transparent; box-shadow: none; color: var(--muted); font: 600 13.5px var(--head);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+#sfxTab .side-item.lib-cat:hover { background: color-mix(in srgb, var(--text) 4%, transparent); color: var(--text); }
+#sfxTab .side-item.lib-cat.active, #sfxTab .side-item.lib-cat.active:hover { background: transparent; color: var(--text); box-shadow: none; }
+#sfxTab .side-item.lib-cat.active .side-label { color: var(--text); }
+#sfxTab .side-item.lib-cat .side-label { flex: 1; text-align: left; }
+#sfxTab .lib-cat svg { width: 17px; height: 17px; color: var(--cat, var(--muted)); fill: none; }
+#sfxTab .lib-cat.cat-all svg, #sfxTab .lib-cat.cat-playlists svg { color: currentColor; }
+#sfxTab .lib-cat.cat-favorites svg, #sfxTab .lib-cat.cat-favorites.active svg { color: var(--accent); fill: var(--accent); }
+#sfxTab .lib-cat.active svg { color: var(--cat, var(--accent)); }
+#sfxTab .lib-cat.cat-all.active svg, #sfxTab .lib-cat.cat-playlists.active svg { color: var(--accent); }
+#sfxTab .lib-cat .count { font: 500 12px var(--font, inherit); opacity: .5; font-variant-numeric: tabular-nums; }
+#sfxTab .side-item.lib-cat:active { transform: scale(.97); }
+/* (a quiet gap between "your" views and the kinds of sound) */
+#sfxTab .lib-cat.cat-playlists { margin-bottom: 14px; }
+
+/* the genres (or the playlists): under the categories, no box around them */
+#sfxTab .lib-genres { position: static; padding: 14px 0 0; gap: 1px; border-radius: 0; background: none; box-shadow: inset 0 1px 0 var(--line);
+  -webkit-backdrop-filter: none; backdrop-filter: none; }
+#sfxTab .lib-genres.genres-in { animation: none; }
+#sfxTab .lib-genres.genres-in > * { animation: lib-rise .4s var(--ease-out) both; }
+#sfxTab .lib-genres.genres-in > :nth-child(2) { animation-delay: 30ms; }
+#sfxTab .lib-genres.genres-in > :nth-child(3) { animation-delay: 60ms; }
+#sfxTab .lib-genres.genres-in > :nth-child(4) { animation-delay: 90ms; }
+#sfxTab .lib-genres.genres-in > :nth-child(5) { animation-delay: 120ms; }
+#sfxTab .lib-genres.genres-in > :nth-child(6) { animation-delay: 150ms; }
+#sfxTab .lib-genres.genres-in > :nth-child(n+7) { animation-delay: 180ms; }
+#sfxTab .lib-genres-head { margin: 0 10px 8px; font: 600 11.5px var(--head); letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
+#sfxTab .lib-genres-head svg { width: 14px; height: 14px; color: var(--muted); }
+#sfxTab .side-item.lib-genre { height: 32px; padding: 0 10px 0 38px; border-radius: 9px; font: 500 13px var(--head); color: var(--muted);
+  transition: background-color .2s var(--ease), color .2s var(--ease), transform .35s var(--spring); }
+#sfxTab .side-item.lib-genre:hover { background: color-mix(in srgb, var(--text) 4%, transparent); color: var(--text); }
+#sfxTab .side-item.lib-genre.active, #sfxTab .side-item.lib-genre.active:hover {
+  background: color-mix(in srgb, var(--text) 8%, transparent); box-shadow: none; color: var(--text); font-weight: 600; }
+#sfxTab .side-item.lib-genre::before { content: ""; display: block; position: absolute; left: 18px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px;
+  border-radius: 50%; background: var(--accent); opacity: 0; transform: scale(.3); transition: opacity .2s, transform .35s var(--spring); }
+#sfxTab .side-item.lib-genre.active::before { opacity: 1; transform: none; }
+#sfxTab .side-item.lib-genre:active { transform: scale(.97); }
+#sfxTab .side-item.pl-new, #sfxTab .side-item.pl-item { padding-left: 12px; }
+#sfxTab .side-item.pl-item.active { padding-left: 12px; }
+#sfxTab .side-item.pl-new::before, #sfxTab .side-item.pl-item::before { display: none; }
+#sfxTab .side-item.pl-new { color: var(--text); gap: 9px; justify-content: flex-start; margin-bottom: 4px; }
+#sfxTab .pl-side-label { margin: 12px 12px 4px; font-size: 11px; letter-spacing: .02em; text-transform: uppercase; }
+
+/* ---------------------------------------------------------------- Library: the tools and the list title */
+#sfxTab .lib-tools { gap: 8px; margin-bottom: 22px; }
+#sfxTab .lib-tools .history-search { flex: 1 1 200px; }
+#sfxTab .sfx-upload-button { transition: transform .35s var(--spring), filter .2s; }
+#sfxTab .sfx-upload-button:active, #sfxTab .lib-tools .find-open:active, #sfxTab .lib-people-button:active { transform: scale(.97); }
+#sfxTab .lib-showing { display: flex; align-items: baseline; gap: 10px; margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+#sfxTab .lib-showing b { color: var(--text); font: 700 22px/1.2 var(--head); letter-spacing: -.02em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sfxTab .lib-showing span { flex: none; font-variant-numeric: tabular-nums; }
+
+/* ---------------------------------------------------------------- Library: the playlist header */
+#sfxTab .pl-bar { gap: 18px; margin: 0 0 18px; padding: 18px; border-radius: var(--r); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line);
+  animation: lib-rise .45s var(--ease-out) both; }
+#sfxTab .pl-tile { width: 76px; height: 76px; border-radius: 16px; background: var(--accent); color: var(--ink); }
+#sfxTab .pl-tile svg { width: 32px; height: 32px; }
+#sfxTab .pl-bar-text h2 { font: 700 26px/1.15 var(--head); letter-spacing: -.025em; }
+#sfxTab .pl-bar-text p { margin-top: 5px; font-size: 13px; }
+#sfxTab .pl-bar .pl-play { height: 40px; padding: 0 18px; border-radius: 999px; transition: transform .35s var(--spring); }
+#sfxTab .pl-bar .pl-play:active:not(:disabled) { transform: scale(.96); }
+
+/* ---------------------------------------------------------------- Library: the sound rows */
+#sfxTab .sound-list { margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible;
+  -webkit-backdrop-filter: none; backdrop-filter: none; display: flex; flex-direction: column; gap: 2px; }
+#sfxTab .sound { gap: 16px; margin: 0 -10px; padding: 8px 10px; border-radius: 14px; border: 0;
+  background: transparent; box-shadow: none; transition: background-color .25s var(--ease); }
+#sfxTab .sound + .sound { background-image: none; box-shadow: none; border: 0; }
+#sfxTab .sound:hover { background-color: color-mix(in srgb, var(--text) 4%, transparent); box-shadow: none; }
+#sfxTab .sound.playing { background-color: color-mix(in srgb, var(--text) 6.5%, transparent); box-shadow: none; }
+
+/* the tile: tinted by its kind of sound; the play sign on it. Playing: the accent, with the moving bars */
+#sfxTab .sound .play { width: 44px; height: 44px; border-radius: 12px; box-shadow: none;
+  background: color-mix(in srgb, var(--cat, var(--muted)) 15%, var(--panel2)); color: var(--cat, var(--text));
+  transition: background-color .25s var(--ease), color .25s var(--ease), transform .4s var(--spring); }
+#sfxTab .sound:hover .play { background: color-mix(in srgb, var(--cat, var(--muted)) 24%, var(--panel2)); }
+#sfxTab .sound .play:hover, #sfxTab .sound.playing .play { background: var(--accent); color: var(--ink); }
+#sfxTab .sound .play:active { transform: scale(.9); transition-duration: .1s; }
+#sfxTab .sound .play svg { width: 16px; height: 16px; }
+#sfxTab .sound .play > svg, #sfxTab .sound .play > .eq, #sfxTab .sound .play .pz svg { animation: lib-icon-in .34s var(--spring) both; }
+#sfxTab .sound .play .eq { height: 14px; }
+
+#sfxTab .sound-info { flex: 1.35 1 0; }
+#sfxTab .sound .title { font: 600 14.5px var(--head); letter-spacing: -.005em; transition: color .25s var(--ease); }
+#sfxTab .sound .meta { margin-top: 4px; font-size: 12.5px; }
+#sfxTab .sound .cat { font-weight: 500; color: color-mix(in srgb, var(--cat) 80%, var(--text)); }
+
+/* the waveform: progress fills it smoothly, bar by bar */
+#sfxTab .sound .sound-wave { flex: 1 1 0; max-width: 420px; min-width: 110px; gap: 14px; }
+#sfxTab .sound .bars { height: 30px; gap: 2px; }
+#sfxTab .sound .bars i { border-radius: 2px; transition: background-color .3s linear; }
+#sfxTab .sound .time { width: 42px; font-size: 12.5px; }
+#sfxTab .sound.playing .time { font-weight: 600; }
+
+/* actions: star, playlist and download always; the rest slide in on hover */
+#sfxTab .sound .actions { min-width: 0; gap: 0; }
+#sfxTab .sound .actions .icon-button { transition: color .2s var(--ease), background-color .2s var(--ease), transform .35s var(--spring), opacity .25s var(--ease); }
+#sfxTab .sound .actions .icon-button:active { transform: scale(.88); transition-duration: .1s; }
+#sfxTab .sound .actions .extra { transform: translateX(8px) scale(.9); }
+#sfxTab .sound:hover .actions .extra, #sfxTab .sound .actions:focus-within .extra, #sfxTab .sound .actions .extra.sure { transform: none; }
+#sfxTab .sound:hover .actions .extra:nth-last-child(1) { transition-delay: 60ms; }
+#sfxTab .sound:hover .actions .extra:nth-last-child(2) { transition-delay: 40ms; }
+#sfxTab .sound:hover .actions .extra:nth-last-child(3) { transition-delay: 20ms; }
+#sfxTab .sound .actions .star.on svg { animation: lib-icon-in .4s var(--spring) both; }
+
+/* switching what's shown: rows rise in one after another */
+#sfxTab #sfxList.list-in > .sound:nth-child(-n+14) { animation: lib-row-in .44s var(--ease-out) both; animation-delay: calc(var(--in, 0) * 26ms); }
+#sfxTab .lib-more { margin-top: 18px; }
+#sfxTab .history-empty:not([hidden]) { padding: 40px 0; text-align: center; animation: lib-rise .4s var(--ease-out) both; }
+
+@keyframes lib-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes lib-row-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes lib-icon-in { from { opacity: 0; transform: scale(.55); } to { opacity: 1; transform: none; } }
+
+/* light theme: darker tile icons and category text so they read on light panels */
+:root[data-theme="light"] #sfxTab .sound .play { color: color-mix(in srgb, var(--cat, var(--text)) 62%, #000); }
+:root[data-theme="light"] #sfxTab .sound .play:hover, :root[data-theme="light"] #sfxTab .sound.playing .play { color: var(--ink); }
+:root[data-theme="light"] #sfxTab .sound.playing .time { color: var(--accent-text); }
+:root[data-theme="light"] #sfxTab .sound .cat { color: color-mix(in srgb, var(--cat) 62%, #000); }
+:root[data-theme="light"] #sfxTab .lib-cat svg { color: color-mix(in srgb, var(--cat, var(--text)) 70%, #000); }
+:root[data-theme="light"] #sfxTab .lib-cat.cat-all svg, :root[data-theme="light"] #sfxTab .lib-cat.cat-playlists svg { color: currentColor; }
+:root[data-theme="light"] #sfxTab .lib-cat.cat-favorites svg, :root[data-theme="light"] #sfxTab .lib-cat.active.cat-all svg,
+:root[data-theme="light"] #sfxTab .lib-cat.active.cat-playlists svg { color: var(--accent-text); }
+:root[data-theme="light"] #sfxTab .lib-cat.cat-favorites svg { fill: var(--accent-text); }
+:root[data-theme="light"] #sfxTab .lib-out, :root[data-theme="light"] #sfxTab .pl-bar { box-shadow: inset 0 0 0 1px var(--line), 0 1px 2px rgba(0, 0, 0, .04); }
+
+/* narrower window: the rail turns into a row of categories above the list */
+#sfxTab { container: libpage / inline-size; }
+@container libpage (max-width: 880px) {
+  #sfxTab #sfxMain.lib-layout, #sfxTab #sfxMain.lib-layout.has-genres { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  #sfxTab .lib-rail { position: static; gap: 10px; }
+  #sfxTab .lib-cats { flex-direction: row; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+  #sfxTab .side-item.lib-cat { width: auto; flex: none; padding: 0 12px; gap: 8px; }
+  #sfxTab .lib-cat.cat-playlists { margin: 0 14px 0 0; }
+  #sfxTab .side-item.lib-cat .side-label { flex: none; }
+  #sfxTab .lib-genres { flex-direction: row; flex-wrap: wrap; gap: 4px; padding: 12px 0 0; }
+  #sfxTab .lib-genres-head { display: none; }
+  #sfxTab .side-item.lib-genre { width: auto; padding: 0 12px; gap: 8px; }
+  #sfxTab .side-item.lib-genre::before { display: none; }
+  #sfxTab .pl-side-label { display: none; }
+}
+@container (max-width: 560px) { #sfxTab .sound .sound-wave { display: none; } }
+
+/* ---------------------------------------------------------------- Projects: logged out */
+#projectsTab #pjOut { max-width: 520px; margin: 8px 0 0; padding: 30px 28px 26px; text-align: left; border: 0; border-radius: var(--r);
+  background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); }
+#projectsTab #pjOut:not([hidden]) { animation: lib-rise .55s var(--ease-out) both; }
+#projectsTab .pjo-art { position: relative; height: 96px; margin-bottom: 22px; }
+#projectsTab .pjo-art span { position: absolute; top: 0; width: 150px; height: 84px; border-radius: 12px; background: var(--panel2);
+  box-shadow: 0 0 0 1px var(--line); animation: lib-rise .5s var(--ease-out) both; }
+#projectsTab .pjo-art span::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 12px; height: 5px; border-radius: 3px;
+  background: linear-gradient(90deg, var(--accent) var(--p), color-mix(in srgb, var(--text) 10%, transparent) 0); }
+#projectsTab .pjo-art span:nth-child(1) { left: 0; --p: 100%; animation-delay: 80ms; }
+#projectsTab .pjo-art span:nth-child(2) { left: 120px; top: 8px; --p: 55%; animation-delay: 150ms; }
+#projectsTab .pjo-art span:nth-child(3) { left: 240px; top: 2px; --p: 20%; animation-delay: 220ms; }
+#projectsTab .pjo-title { margin: 0 0 6px; color: var(--text); font: 700 21px/1.2 var(--head); letter-spacing: -.02em; }
+#projectsTab #pjOut p { margin: 0 0 18px; font-size: 14px; }
+#projectsTab #pjOut .small-button { height: 42px; padding: 0 22px; transition: transform .35s var(--spring); }
+#projectsTab #pjOut .small-button:active { transform: scale(.97); }
+
+/* ---------------------------------------------------------------- Projects: the list (one row per video) */
+#projectsTab .pj-bar { margin: 6px 0 12px; }
+#projectsTab .pj-seg { position: relative; gap: 2px; background: var(--panel); border: 0; box-shadow: inset 0 0 0 1px var(--line); border-radius: 12px; padding: 3px; }
+#projectsTab .pj-seg-pill { position: absolute; left: 0; top: 3px; bottom: 3px; width: 0; border-radius: 9px; background: var(--panel2);
+  transition: transform .45s var(--vh-spring-soft, var(--ease)), width .3s var(--ease); pointer-events: none; }
+#projectsTab .pj-seg button { position: relative; z-index: 1; border-radius: 9px; padding: 7px 14px; transition: color .2s var(--ease); }
+#projectsTab .pj-seg button.on { background: transparent; }
+
+#projectsTab .pj-grid { display: flex; flex-direction: column; gap: 0; border-radius: var(--r); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); padding: 6px; }
+#projectsTab .pj-grid:empty { display: none; }
+#projectsTab .pj-grid:has(> .pj-empty:only-child) { background: none; box-shadow: none; }
+#projectsTab .pj-tile {
+  display: grid; grid-template-columns: 128px minmax(0, 1.4fr) minmax(150px, 1fr) minmax(0, 1.2fr); align-items: center; gap: 22px;
+  padding: 10px; border: 0; border-radius: 13px; background: transparent;
+  transition: background-color .25s var(--ease), transform .35s var(--spring);
+}
+#projectsTab .pj-tile + .pj-tile { box-shadow: 0 -1px 0 var(--line); }
+#projectsTab .pj-tile:hover, #projectsTab .pj-tile:hover + .pj-tile { box-shadow: none; }
+#projectsTab .pj-tile:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+#projectsTab .pj-tile:active { transform: scale(.99); }
+#projectsTab .pj-tile .pj-still { aspect-ratio: 16 / 9; border-radius: 9px; }
+#projectsTab .pj-tile .pj-still > svg { width: 22px; height: 22px; }
+#projectsTab .pj-tile .pj-still .pj-tag { display: none; }
+#projectsTab .pj-tile b.t { font-size: 15.5px; margin-bottom: 4px; transition: color .2s var(--ease); }
+#projectsTab .pj-tile:hover b.t { color: var(--text); }
+#projectsTab .pj-tile .pj-row { gap: 12px; }
+#projectsTab .pj-tile .pj-row .pj-small { margin-left: 0; }
+
+/* the stage, as steps */
+#projectsTab .pj-steps { display: grid; grid-template-columns: 1fr auto; row-gap: 8px; align-items: baseline; }
+#projectsTab .pj-step-name { font: 600 13px var(--head); color: var(--text); }
+#projectsTab .pj-step-of { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+#projectsTab .pj-step-dots { grid-column: 1 / -1; display: flex; gap: 4px; }
+#projectsTab .pj-step-dots i { flex: 1; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--text) 10%, transparent); }
+#projectsTab .pj-step-dots i.on { background: var(--accent); }
+#projectsTab .pj-steps.done .pj-step-name { color: var(--green); }
+#projectsTab .pj-steps.done .pj-step-dots i { background: var(--green); }
+
+/* the "new project" row */
+#projectsTab .pj-add-tile { min-height: 0; display: grid; text-align: left; place-items: initial; color: var(--muted); border: 0; }
+#projectsTab .pj-add-tile > div { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; }
+#projectsTab .pj-add-tile .pj-icon { width: 18px; height: 18px; padding: 9px; border-radius: 10px; box-sizing: content-box; color: var(--accent);
+  background: color-mix(in srgb, var(--text) 6%, transparent); transition: transform .35s var(--spring); }
+#projectsTab .pj-add-tile:hover .pj-icon { transform: rotate(90deg); }
+#projectsTab .pj-add-tile b { display: inline; margin: 0; }
+#projectsTab .pj-invite { border: 0; border-radius: var(--r); box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .35); background: rgba(var(--accent-rgb), .06);
+  animation: lib-rise .45s var(--ease-out) both; }
+
+@media (max-width: 1020px) {
+  #projectsTab .pj-tile { grid-template-columns: 112px minmax(0, 1fr) minmax(130px, .8fr); }
+  #projectsTab .pj-tile > .pj-row { display: none; }
+}
+
+/* ---------------------------------------------------------------- calm: no motion */
+html.no-gpu #sfxTab *:not(.eq i), html.no-gpu #projectsTab .pj-seg-pill, html.no-gpu #projectsTab .pj-tile, html.no-gpu #projectsTab #pjOut,
+html.no-gpu #projectsTab .pjo-art span, html.no-gpu #projectsTab .pj-invite { animation: none !important; }
+html.no-gpu #sfxTab .lib-cats-pill, html.no-gpu #projectsTab .pj-seg-pill { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  #sfxTab *, #projectsTab .pj-seg-pill, #projectsTab #pjOut, #projectsTab .pjo-art span, #projectsTab .pj-invite { animation: none !important; }
+  #sfxTab .lib-cats-pill, #projectsTab .pj-seg-pill, #sfxTab .sound .actions .extra { transition: none !important; }
+}
