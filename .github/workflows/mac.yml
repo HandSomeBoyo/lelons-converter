@@ -19,6 +19,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Which Mac downloads exist (playit, Bitwarden, Java)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view v2.1.0 -R playit-cloud/playit-agent --json assets --jq '.assets[].name' || true
+          gh api "repos/bitwarden/clients/releases?per_page=40" --jq '.[] | select(.tag_name|startswith("cli-")) | .assets[].name' | head -20 || true
+          curl -sI "https://api.adoptium.net/v3/binary/latest/21/ga/mac/aarch64/jre/hotspot/normal/eclipse" | grep -i "^location" || true
+
       - name: Build the .dmg
         env:
           GH_TOKEN: ${{ github.token }}
