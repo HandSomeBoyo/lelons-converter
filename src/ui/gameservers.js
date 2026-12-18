@@ -78,6 +78,50 @@ function gsPill(s) {
 const gsWhat = (s) => s.game === "ark" ? gsArkWhat(s) : !s.mc ? "" : `Minecraft ${gsEsc(s.mc)} · ${GS_KIND[s.kind] || ""}${s.mods ? ` · ${s.mods} ${s.kind === "paper" ? "plugin" : "mod"}${s.mods === 1 ? "" : "s"}` : ""}`;
 const gsAddr = (a, title = "Copy") => (a ? `<span class="gs-addr"><span class="v" title="${gsEsc(a)}">${gsEsc(a)}</span><button type="button" data-copy="${gsEsc(a)}" title="${title}">${GS_I.copy}</button></span>` : "");
 
+// ---------------------------------------------------------------- (3.22.0) motion between this page's views
+// A new view (list, a server, Mods) rises in; a new tab slides in from its side while the tab pill glides over;
+// a server that starts or stops pops its status; new console lines slide in; numbers count up when a server opens.
+// The page's own opening is pagemotion.js's rise. Polls that redraw the same view don't animate anything.
+const GSM = { key: "", sub: "", state: "", logT: 0, from: null, swFrom: null, cards: 0 };
+function gsmRect(sel) { const el = document.querySelector("#serversTab " + sel); return el ? el.getBoundingClientRect() : null; }
+function gsmGlide(el, from) {
+  if (!el || !from) return;
+  const to = el.getBoundingClientRect();
+  if (!to.width || !from.width) return;
+  el.animate([{ transform: `translateX(${from.left - to.left}px) scaleX(${from.width / to.width})` }, { transform: "none" }], { duration: 380, easing: VHM.SHEET, pseudoElement: "::before" });
+}
+// Call right after the page is redrawn. key: which view, sub: which tab in it, order: the tabs (for the slide's side).
+function gsmAfter(key, sub, order = []) {
+  const page = $("serversTab"), was = GSM.key, wasSub = GSM.sub, from = GSM.from, sw = GSM.swFrom;
+  GSM.key = key; GSM.sub = sub; GSM.from = null; GSM.swFrom = null;
+  if (!window.VHM || VHM.calm() || page.hidden) return "";
+  if (sw) gsmGlide(page.querySelector(".mp-switch button.on"), sw);
+  if (!was) return "open";
+  if (was !== key) {
+    const parts = [...page.children].map((el) => (el.classList.contains("mp-top") ? el.querySelector(".headline") : el)).filter(Boolean);
+    VHM.stagger(parts, { y: 12, step: 36, dur: 480 });
+    return "view";
+  }
+  if (wasSub !== sub) {
+    gsmGlide(page.querySelector(".gs-tabs button.on"), from);
+    const dir = Math.sign(order.indexOf(sub) - order.indexOf(wasSub)) || 0;
+    let el = page.querySelector(".gs-tabs");
+    while (el && (el = el.nextElementSibling)) el.animate([{ opacity: 0, transform: `translateX(${dir * 16}px)` }, { opacity: 1, transform: "none" }], { duration: 320, easing: VHM.EASE });
+    return "tab";
+  }
+  return "";
+}
+// The big numbers in "How it's doing" count up (only the plain ones: 18.4, 34%, 2.8 GB...)
+function gsmCount(page) {
+  page.querySelectorAll(".gs-stat b").forEach((b) => {
+    const tn = b.firstChild, m = tn && tn.nodeType === 3 && /^(\d+(?:\.\d+)?)(%| GB| MB)?$/.exec(tn.textContent);
+    if (!m) return;
+    const dec = (m[1].split(".")[1] || "").length, suf = m[2] || "", span = document.createElement("span");
+    b.replaceChild(span, tn);
+    VHM.countUp(span, +m[1], { from: 0, dur: 700, fmt: (n) => n.toFixed(dec) + suf });
+  });
+}
+
 // ---------------------------------------------------------------- the list
 
 async function gsLoadList() {
@@ -85,7 +129,7 @@ async function gsLoadList() {
   GS.listing = true;
   const res = await gsCall("list").finally(() => { GS.listing = false; });
   if (!res.ok) return;
-  GS.list = res.servers; GS.lan = res.lan;
+  GS.list = res.servers; GS.lan = res.lan; GS.listed = true;
   if (GS.view === "list") gsDrawList();
   if (Date.now() - GS.sharedAt > 6000) gsLoadShared();
   if (Date.now() - GS.oldAt > 6000) gsLoadOld();
@@ -153,14 +197,14 @@ function gsFirstSteps() {
     ["Get a free address", "Start the server and press Get a free address. Sign in to playit.gg (guest is fine, no card). You only do this once."],
     ["Send it to your friends", "They paste it in the game (Minecraft: Multiplayer > Add Server). Your PC and VaultHub need to be on while they play."],
   ];
-  return `<div class="gs-card gs-first"><b>How it works</b>
+  return `<div class="gs-card gs-first"><span class="gs-first-ico">${GS_I.cube}</span><b>No servers yet</b><small class="gs-muted">Your own server for you and your friends takes a few minutes. Here's how it works.</small>
     <ol>${steps.map(([h, p], i) => `<li><i>${i + 1}</i><div><b>${h}</b><span>${p}</span></div></li>`).join("")}</ol></div>`;
 }
 
 function gsDrawList() {
   const page = $("serversTab");
   const row = (s) => `
-    <div class="gs-card gs-srv" data-open="${s.id}">
+    <div class="gs-card gs-srv vh-lift st-${gsEsc(s.state)}" data-open="${s.id}">
       ${gsSrvIcon(s)}
       <div class="t"><b>${gsEsc(s.name)}</b><small>${gsPill(s)}${s.state === "running" ? `<span>${s.players.length} of ${s.maxPlayers} playing</span>` : ""}<span>${gsWhat(s)}</span></small></div>
       ${s.state === "running" ? gsAddr(s.address) : ""}
@@ -169,16 +213,21 @@ function gsDrawList() {
   const rows = GS.list.map(row).join("");
   const old = GS.old.map(row).join("");
   const shared = GS.shared.map((s) => `
-    <div class="gs-card gs-srv" data-open="${s.id}">
+    <div class="gs-card gs-srv vh-lift st-${gsEsc(s.state)}" data-open="${s.id}">
       <div class="gs-ico">${gsFace(s.owner)}</div>
       <div class="t"><b>${gsEsc(s.name)}</b><small>${gsPill(s)}<span>${gsEsc(s.owner)}'s server</span>${s.state === "running" ? `<span>${(s.players || []).length} of ${s.maxPlayers} playing</span>` : ""}</small></div>
       ${s.state === "running" ? gsAddr(s.address) : ""}
       <button type="button" class="gs-btn" data-open="${s.id}">Open</button>
     </div>`).join("");
   page.innerHTML = `${typeof mpHead === "function" ? mpHead("Game servers.", "Your own server for you and your friends.") : ""}
-    <div class="gs-list">${old ? `<p class="gs-sub">On your server PC <span class="gs-muted">${gsEsc(GS.oldPc || "Storage server")}</span></p>${old}${rows ? `<p class="gs-sub">On this PC</p>` : ""}` : ""}${rows || (shared || old ? "" : gsFirstSteps())}
-    <button type="button" class="gs-new" id="gsNew">${GS_I.plus}New server</button>
+    <div class="gs-list">${old ? `<p class="gs-sub">On your server PC <span class="gs-muted">${gsEsc(GS.oldPc || "Storage server")}</span></p>${old}${rows ? `<p class="gs-sub">On this PC</p>` : ""}` : ""}${rows || (shared || old || !GS.listed ? "" : gsFirstSteps())}
+    <button type="button" class="gs-new vh-press" id="gsNew">${GS_I.plus}New server</button>
     ${shared ? `<p class="gs-sub">Shared with you <span class="gs-muted">You're a manager</span></p>${shared}` : ""}</div>`;
+  // (3.22.0) the cards rise in when the list first fills (the page itself is already open)
+  const cards = page.querySelectorAll(".gs-srv, .gs-first");
+  const how = gsmAfter("list", "");
+  if (!how && !GSM.cards && cards.length && window.VHM) VHM.stagger(cards, { y: 10, step: 40, dur: 480 });
+  GSM.cards = cards.length;
 }
 
 // ---------------------------------------------------------------- making a server
@@ -216,6 +265,7 @@ function gsDrawGames() {
     </div>`;
   const i = $("gsGameSearch");
   if (typing) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+  gsmAfter("new:games", "");
 }
 
 function gsDrawNew() {
@@ -242,6 +292,7 @@ function gsDrawNew() {
       <div class="gs-foot"><span class="gs-muted">${f.game === "ark" ? "You can leave this page while it downloads." : "The first time takes a few minutes: VaultHub gets Java and the server."}</span>
         <button type="button" class="gs-btn" data-back>Cancel</button><button type="button" class="gs-btn go" id="gsMake">Make server</button></div>
     </div>`;
+  gsmAfter("new:" + f.game, "");
 }
 
 function gsKeepForm() {
@@ -309,6 +360,7 @@ function gsDrawServer() {
   if (!s) return;
   const page = $("serversTab");
   const keepSearch = document.activeElement && document.activeElement.id;
+  if (GSM.key === "server:" + s.id) GSM.from = gsmRect(".gs-tabs button.on");
   const tabs = gsIsArk(s) ? gsArkTabs() : [["console", "Console"], ["lag", "Lag finder"], ...(s.kind !== "vanilla" ? [["mods", s.kind === "paper" ? "Plugins" : "Mods"]] : []), ["players", "Players"],
     ...(s.kind !== "vanilla" ? [["map", "Map"]] : []), ["world", "World"], ["settings", "Settings"], ["backups", "Backups"]];
   if (!tabs.some((t) => t[0] === GS.tab)) GS.tab = "console";
@@ -337,12 +389,20 @@ function gsDrawServer() {
   else if (GS.tab === "world") body = gsWorldView(s);
   else body = gsBackupsView(s);
   page.innerHTML = `
-    <div class="gs-head"><button type="button" class="gs-btn icon" data-back title="Back">${GS_I.back}</button>${gsSrvIcon(s)}
+    <div class="gs-head st-${gsEsc(s.state)}"><button type="button" class="gs-btn icon vh-press" data-back title="Back">${GS_I.back}</button>${gsSrvIcon(s)}
       <div class="t"><h2>${gsEsc(s.name)}</h2><small>${sub}</small></div>${running ? gsAddr(s.address) : ""}${btn}</div>
     ${s.state === "error" ? gsCrashCard(s) : ""}
     ${s.state !== "setup" && s.state !== "offline" && !s.waiting ? `<div class="gs-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" class="${GS.tab === k ? "on" : ""}">${l}</button>`).join("")}</div>` : ""}
     ${body}`;
+  const sameSrv = GSM.key === "server:" + s.id, was = GSM.state;
+  if (!sameSrv) GSM.logT = 0;
   if (GS.tab === "console") gsDrawLog();
+  const how = gsmAfter("server:" + s.id, GS.tab, tabs.map((t) => t[0]));
+  GSM.state = s.state;
+  if (window.VHM && !VHM.calm()) {
+    if ((how === "open" || how === "view" || how === "tab") && GS.tab === "console") gsmCount(page);
+    if (sameSrv && was && was !== s.state) page.querySelectorAll(".gs-head .gs-pill, .gs-head > .gs-btn:last-child, .gs-head .gs-addr").forEach((el) => VHM.pop(el, { from: .9, dur: 420 }));
+  }
   if (["gsModSearch", "gsPackSearch", "gsSeed", "gsArkSearch"].includes(keepSearch) && $(keepSearch)) { const i = $(keepSearch); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
   if (keepSearch === "gsCmd" && $("gsCmd")) $("gsCmd").focus();
 }
@@ -360,9 +420,10 @@ function gsConsole(s) {
       ${s.players.length ? s.players.map((p) => `<div class="gs-pl">${gsFace(p)}<span>${gsEsc(p)}</span>${s.ops.some((o) => o.toLowerCase() === p.toLowerCase()) ? "<em>Op</em>" : ""}<button type="button" class="gs-link" data-kick="${gsEsc(p)}">Kick</button></div>`).join("")
         : `<small class="gs-muted">${running ? "Nobody yet." : "Start the server to play."}</small>`}</div>`;
   const stats = running ? gsStatsCard(s) : "";
-  return `<div class="gs-row"><div class="gs-con"><div class="lines" id="gsLines"></div>
+  // (3.22.0) the live numbers sit in one row above the console, where you see them at a glance
+  return `${stats ? `<div class="gs-statrow">${stats}</div>` : ""}<div class="gs-row"><div class="gs-con"><div class="lines" id="gsLines"></div>
       <input id="gsCmd" placeholder="${running ? "Type a command, like time set day" : "Start the server to type commands"}" ${running ? "" : "disabled"} autocomplete="off" spellcheck="false"></div>
-    <div class="gs-side">${knock}${join}${players}${stats}</div></div>`;
+    <div class="gs-side">${knock}${join}${players}</div></div>`;
 }
 
 // The "Anywhere" address while there isn't one yet: set up playit.gg once, or say what's going on.
@@ -472,8 +533,11 @@ function gsDrawLog() {
   const box = $("gsLines");
   if (!box) return;
   const at = (t) => new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-  box.innerHTML = GS.log.map(([t, text, kind]) => `<div class="${kind ? "k-" + kind : ""}"><span class="tm">${at(t)}</span>${gsEsc(text)}</div>`).join("")
+  // (3.22.0) lines newer than the last drawn ones slide in (not on the first draw of a server)
+  const last = GSM.logT, anim = last > 0 && window.VHM && !VHM.calm();
+  box.innerHTML = GS.log.map(([t, text, kind]) => `<div class="${kind ? "k-" + kind : ""}${anim && t > last ? " gs-new-line" : ""}"><span class="tm">${at(t)}</span>${gsEsc(text)}</div>`).join("")
     || `<div class="gs-muted">The server's messages show up here.</div>`;
+  if (GS.log.length) GSM.logT = GS.log[GS.log.length - 1][0];
   if (GS.stick) box.scrollTop = box.scrollHeight;
 }
 
@@ -1314,7 +1378,7 @@ document.addEventListener("scroll", (e) => {
 
 function serversTabChanged(tab) {
   clearInterval(GS.timer);
-  if (tab !== "servers") { GS.cfg = null; gsDrawConfig(); return; }
+  if (tab !== "servers") { GS.cfg = null; gsDrawConfig(); GSM.key = ""; GSM.cards = 0; return; }
   if (!GS.side) { try { GS.side = localStorage.getItem("vh.serversSide") || "servers"; } catch (e) { GS.side = "servers"; } }
   if (GS.side === "mods" && typeof mpOpen === "function") {
     GS.cfg = null; gsDrawConfig();
