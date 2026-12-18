@@ -1,0 +1,89 @@
+# (Mac version) Builds VaultHub-Mac.dmg on one of GitHub's Macs and tests it there: the app starts,
+# its window opens, and every page shown on a Mac is clicked through in WebKit (the Mac's web engine).
+# The .dmg and the pictures are kept with the run (Artifacts) and in a DRAFT release "Mac test build"
+# (drafts are private: only the repo's owner sees them, and the app's updater never does). Nothing is published.
+name: Mac test build
+
+on:
+  push:
+    branches: [claude/project-thread-7rmndl]
+    paths: [src/**, build/mac/**, assets/**, .github/workflows/mac.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write  # only for the private draft release below
+
+jobs:
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the .dmg
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash build/mac/build.sh
+
+      - name: Start the app (no window) and click through every page in WebKit
+        run: |
+          set -x
+          APPDIR="$RUNNER_TEMP/try"; mkdir -p "$APPDIR"
+          hdiutil attach dist/VaultHub-Mac.dmg -mountpoint "$RUNNER_TEMP/dmg" -nobrowse
+          cp -R "$RUNNER_TEMP/dmg/VaultHub.app" "$APPDIR/"
+          hdiutil detach "$RUNNER_TEMP/dmg"
+          DATA="$HOME/Library/Application Support/LelonsConverter"
+          VAULTHUB_NO_WINDOW=1 "$APPDIR/VaultHub.app/Contents/MacOS/VaultHub" > "$RUNNER_TEMP/app.log" 2>&1 &
+          for i in $(seq 1 60); do [ -f "$DATA/running.port" ] && break; sleep 1; done
+          cat "$DATA/running.port" || { cat "$RUNNER_TEMP/app.log"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/smoke" && cd "$RUNNER_TEMP/smoke"
+          npm init -y > /dev/null && npm i -s playwright > /dev/null && npx playwright install webkit > /dev/null
+          NODE_PATH="$RUNNER_TEMP/smoke/node_modules" node "$GITHUB_WORKSPACE/build/mac/smoke.js" "$DATA" "$GITHUB_WORKSPACE/dist/shots" webkit
+          P="$(cut -d' ' -f1 "$DATA/running.port")"; T="$(cut -d' ' -f2 "$DATA/running.port")"
+          curl -s -X POST -H "X-Lelons-Token: $T" -d '{}' "http://127.0.0.1:$P/api/quit" || true
+          sleep 5
+          cp "$RUNNER_TEMP/app.log" "$GITHUB_WORKSPACE/dist/app-nowindow.log"
+
+      - name: Mac downloads the app fetches by itself (Java for Minecraft servers, Bitwarden's tool)
+        if: always()
+        run: |
+          RES="$RUNNER_TEMP/try/VaultHub.app/Contents/Resources"
+          cd "$RES/app"
+          "$RES/runtime/bin/python3" -c "
+          import subprocess, gameservers, bitwarden
+          java = gameservers.java_exe(21)
+          print('java:', java); subprocess.run([java, '-version'], check=True)
+          bitwarden.install()
+          print('bw:', bitwarden.EXE); subprocess.run([bitwarden.EXE, '--version'], check=True)
+          " 2>&1 | tee "$GITHUB_WORKSPACE/dist/downloads.log"
+
+      - name: Open the real app with its window and take a picture
+        if: always()
+        run: |
+          APP="$RUNNER_TEMP/try/VaultHub.app"
+          open "$APP"
+          sleep 25
+          screencapture -x "$GITHUB_WORKSPACE/dist/shots/0-real-window.png" || echo "no screen picture"
+          pgrep -fl VaultHub || echo "VaultHub is NOT running"
+          osascript -e 'tell application "System Events" to get name of every window of (every process whose name is "VaultHub")' || true
+          pkill -f VaultHub.app || true
+
+      - name: Keep it in a draft release (private)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && zip -qr shots.zip shots *.log) || true
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" --jq '.[] | select(.draft and .name == "Mac test build") | .id'); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+          done
+          gh release create "mac-test-$GITHUB_RUN_ID" --draft --title "Mac test build" --target "$GITHUB_SHA" \
+            --notes "Mac test build from run $GITHUB_RUN_ID. Not published." dist/VaultHub-Mac.dmg dist/shots.zip
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: VaultHub-Mac-test
+          path: |
+            dist/VaultHub-Mac.dmg
+            dist/shots
+            dist/*.log

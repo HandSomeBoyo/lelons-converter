@@ -14,10 +14,12 @@ import hashlib
 import io
 import json
 import os
+import platform
 import re
 import shutil
 import socket
 import subprocess
+import sys
 import threading
 import time
 import urllib.error
@@ -43,7 +45,10 @@ FABRIC = "https://meta.fabricmc.net/v2"
 PAPER = "https://fill.papermc.io/v3/projects/paper"
 FORGE_PROMOS = "https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json"
 FORGE_MAVEN = "https://maven.minecraftforge.net/net/minecraftforge/forge"
-JAVA = "https://api.adoptium.net/v3/binary/latest/{major}/ga/windows/x64/{image}/hotspot/normal/eclipse"
+IS_MAC = sys.platform == "darwin"
+# (Mac version) a Mac gets the Mac Java (a .tar.gz) for its own chip
+JAVA = ("https://api.adoptium.net/v3/binary/latest/{major}/ga/mac/" + ("aarch64" if platform.machine() == "arm64" else "x64")
+        if IS_MAC else "https://api.adoptium.net/v3/binary/latest/{major}/ga/windows/x64") + "/{image}/hotspot/normal/eclipse"
 DEFAULTS = {"gamemode": "survival", "difficulty": "normal", "whitelist": True, "pvp": True, "maxPlayers": 10,
             "motd": "", "memoryGb": 4, "autoStop": True, "backupHours": 6, "keepBackups": 10, "share": True,
             "joinPopup": True, "packRequired": False}
@@ -246,21 +251,28 @@ def java_exe(major, step=None):
     if FAKE_JAVA:
         return FAKE_JAVA
     home = os.path.join(TOOLS, f"java-{major}")
-    exe = os.path.join(home, "bin", "java.exe")
+    # (Mac version) a Mac's Java keeps its bin folder in Contents/Home
+    exe = os.path.join(home, "Contents", "Home", "bin", "java") if IS_MAC else os.path.join(home, "bin", "java.exe")
     with _tool_lock:
         if os.path.isfile(exe):
             return exe
-        zpath = os.path.join(TOOLS, f"java-{major}.zip")
+        zpath = os.path.join(TOOLS, f"java-{major}.tar.gz" if IS_MAC else f"java-{major}.zip")
         try:
             download(JAVA.format(major=major, image="jre"), zpath, step)
         except Error:
             download(JAVA.format(major=major, image="jdk"), zpath, step)  # (not every version has a JRE)
         tmp = home + ".new"
         shutil.rmtree(tmp, ignore_errors=True)
-        with zipfile.ZipFile(zpath) as z:
-            z.extractall(tmp)
+        if IS_MAC:
+            import tarfile
+            with tarfile.open(zpath) as t:
+                t.extractall(tmp, filter="tar")  # (keeps java runnable; refuses paths outside tmp)
+        else:
+            with zipfile.ZipFile(zpath) as z:
+                z.extractall(tmp)
         os.remove(zpath)
-        inner = next((os.path.join(tmp, d) for d in os.listdir(tmp) if os.path.isdir(os.path.join(tmp, d, "bin"))), tmp)
+        has_bin = (lambda d: os.path.isdir(os.path.join(d, "Contents", "Home", "bin"))) if IS_MAC else (lambda d: os.path.isdir(os.path.join(d, "bin")))
+        inner = next((os.path.join(tmp, d) for d in os.listdir(tmp) if has_bin(os.path.join(tmp, d))), tmp)
         shutil.rmtree(home, ignore_errors=True)
         shutil.move(inner, home)
         shutil.rmtree(tmp, ignore_errors=True)
@@ -2043,6 +2055,16 @@ def _cpu_seconds(pid):
             return ft(kt) + ft(ut)
         finally:
             k32.CloseHandle(h)
+    if IS_MAC:  # (Mac version) ps says it as [[hh:]mm:]ss.xx
+        try:
+            text = subprocess.run(["ps", "-o", "time=", "-p", str(int(pid))], capture_output=True, timeout=3).stdout.decode().strip()
+            days, _, rest = text.rpartition("-")
+            total = 0.0
+            for part in rest.split(":"):
+                total = total * 60 + float(part)
+            return total + int(days or 0) * 86400 if text else None
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return None
     try:
         with open(f"/proc/{pid}/stat") as f:
             parts = f.read().rsplit(")", 1)[1].split()
@@ -2052,6 +2074,11 @@ def _cpu_seconds(pid):
 
 
 def _memory_mb(pid):
+    if IS_MAC:  # (Mac version)
+        try:
+            return int(subprocess.run(["ps", "-o", "rss=", "-p", str(int(pid))], capture_output=True, timeout=3).stdout or 0) // 1024
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return 0
     if os.name != "nt":
         try:
             with open(f"/proc/{pid}/status") as f:

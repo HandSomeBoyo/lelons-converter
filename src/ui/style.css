@@ -11393,3 +11393,6 @@ html.no-gpu .st-sweep, html.no-gpu .st-ticks, html.no-gpu .st-pk, html.no-gpu .s
 html.no-gpu .st-pk, html.no-gpu .st-pk2, html.no-gpu .st-scan, html.no-gpu .st-cursor { display: none; }
 html.no-gpu .st-page [class*="st-enter"] *, html.no-gpu .st-enter * { animation-duration: .01s !important; animation-delay: 0s !important; }
 @media (prefers-reduced-motion: reduce) { #storageTab *, #storageTab *::before, #storageTab *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .01s !important; } }
+
+/* (Mac version) what does not work on a Mac yet */
+html.mac [data-mac-off] { display: none !important; }
