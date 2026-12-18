@@ -17,13 +17,10 @@ R="$APP/Contents/Resources/runtime"
 
 echo "==> Getting Python $PY_MINOR for Mac ($ARCH)"
 # python-build-standalone: a Python that can live inside an app (the same one uv uses).
-URL="$(curl -sSL -H "Authorization: Bearer ${GH_TOKEN:-}" https://api.github.com/repos/astral-sh/python-build-standalone/releases/latest \
-  | python3 -c "import json,re,sys
-names=[a['browser_download_url'] for a in json.load(sys.stdin)['assets']]
-pick=[u for u in names if re.search(r'/cpython-$PY_MINOR\.\d+\+\d+-$ARCH-apple-darwin-install_only_stripped\.tar\.gz$', u)]
-print(pick[0])")"
-echo "    $URL"
-curl -sSL "$URL" | tar -xz -C "$WORK"
+# (gh comes with GitHub's Macs; elsewhere: brew install gh, and gh auth login)
+gh release download -R astral-sh/python-build-standalone -D "$WORK" \
+  --pattern "cpython-$PY_MINOR.*+*-$ARCH-apple-darwin-install_only_stripped.tar.gz"
+tar -xzf "$WORK"/cpython-*.tar.gz -C "$WORK"
 mv "$WORK/python" "$R"
 
 echo "==> Installing yt-dlp, ffmpeg, deno, Pillow and pywebview into it"
