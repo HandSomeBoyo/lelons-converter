@@ -125,14 +125,20 @@ function lvDrawWelcome() {
   $("lvBody").innerHTML = `
     <h1 class="headline">Live.<br><em>Your stream, chat and OBS in one place.</em></h1>
     <div class="lv-welcome">
-      <div class="lv-card">
-        <h3>Get going in two steps</h3>
-        <ol class="lv-wsteps">
-          <li><span class="lv-step-n">1</span><div><b>Sign in with Twitch</b><span>Your chat, viewers, title and game show up here.</span></div></li>
-          <li><span class="lv-step-n">2</span><div><b>Connect OBS</b><span>See if your stream is healthy, switch scenes and add alerts.</span></div></li>
-        </ol>
-        <button type="button" class="small-button" id="lvStartSetup">Set it up</button>
-        <p class="lv-muted" style="margin-top:12px">Free, and takes about a minute. Streaming on YouTube too? You can add it in the same place.</p>
+      <div class="lv-card lv-wcard">
+        <div class="lv-wmock" aria-hidden="true">
+          <div class="lv-wm-bar"><span class="lv-tally"><i></i></span><span class="lv-wm-l w1"></span><span class="lv-wm-l w2"></span><span class="sp"></span><span class="lv-wm-l w3"></span></div>
+          <div class="lv-wm-grid"><span class="lv-wm-c c1"></span><span class="lv-wm-c c2"></span><span class="lv-wm-c c3"></span><span class="lv-wm-c c4"></span></div>
+        </div>
+        <div class="lv-wtext">
+          <h3>Get going in two steps</h3>
+          <ol class="lv-wsteps">
+            <li><span class="lv-step-n">1</span><div><b>Sign in with Twitch</b><span>Your chat, viewers, title and game show up here.</span></div></li>
+            <li><span class="lv-step-n">2</span><div><b>Connect OBS</b><span>See if your stream is healthy, switch scenes and add alerts.</span></div></li>
+          </ol>
+          <button type="button" class="small-button vh-press" id="lvStartSetup">Set it up</button>
+          <p class="lv-muted" style="margin-top:12px">Free, and takes about a minute. Streaming on YouTube too? You can add it in the same place.</p>
+        </div>
       </div>
     </div>`;
   $("lvStartSetup").addEventListener("click", lvOpenSetup);
@@ -213,18 +219,24 @@ function lvDrawTopBar() {
   const live = s.session;
   const since = live ? Date.now() / 1000 - live.start : 0;
   const chip = (p, on, n, off) => `<span class="lv-pill ${on ? "" : "dim"}"><span class="lv-tiny ${p}">${LV_ICONS[p]}</span>${on ? `<b>${lvNum(n)}</b> watching` : off}</span>`;
-  // (3.9.0) One status strip on the left, two buttons on the right, the rest in the ··· menu.
+  // (3.22.0) An on-air header: a tally light, the uptime and how many watch, then each site and OBS as small chips.
   const seg = (inner, dim) => `<span class="lvs-seg ${dim ? "dim" : ""}">${inner}</span>`;
+  const onAir = !!(live || tw.live || yt.live || obs.streaming);
   const html = `
+    <div class="lv-air ${onAir ? "on" : "off"}">
+      <span class="lv-tally" aria-hidden="true"><i></i></span>
+      <span class="lv-air-word"><b>${onAir ? "On air" : "Off air"}</b><small>${onAir ? (live ? "Since " + lvTime(live.start) : "Live now") : (obs.connected ? "Ready when you are" : "Not streaming")}</small></span>
+      ${onAir ? `<span class="lv-air-stat"><small>Uptime</small><b id="lvClock"></b></span>` : ""}
+      <span class="lv-air-stat"><small>${onAir ? "Watching" : "Followers"}</small><b id="lvAirN">–</b></span>
+    </div>
     <div class="lv-status">
-      ${live || tw.live || yt.live ? `<span class="lvs-seg lvs-live"><i class="lvs-dot"></i>LIVE <b id="lvClock"></b></span>` : seg(`<i class="lv-off-dot"></i>Not live`, true)}
-      ${c.twitch ? seg(`<span class="lv-tiny tw">${LV_ICONS.tw}</span>${tw.live ? `<b>${lvNum(tw.viewers)}</b>&nbsp;watching` : tw.chat === "on" ? "Offline · chat on" : "Offline"}`, !tw.live) : ""}
-      ${c.youtube ? seg(`<span class="lv-tiny yt">${LV_ICONS.yt}</span>${yt.live ? `<b>${lvNum(yt.viewers)}</b>&nbsp;watching` : "Offline"}`, !yt.live) : ""}
+      ${c.twitch ? seg(`<span class="lv-tiny tw">${LV_ICONS.tw}</span>${tw.live ? "Live" : tw.chat === "on" ? "Chat on" : "Offline"}`, !tw.live) : ""}
+      ${c.youtube ? seg(`<span class="lv-tiny yt">${LV_ICONS.yt}</span>${yt.live ? "Live" : "Offline"}`, !yt.live) : ""}
       ${c.obsOn ? `<span class="lvs-seg ${obs.connected ? "" : "dim"}" title="${lvEsc(obs.error || (obs.connected ? (obs.streaming ? "Streaming" : "Connected") : ""))}"><i class="lv-obs-dot ${obs.connected ? (obs.streaming ? "on" : "ok") : ""}"></i>OBS${obs.connected ? "" : " not connected"}</span>` : ""}
     </div>
     ${typeof lvMsPills === "function" ? lvMsPills() : ""}
     <span class="sp"></span>
-    ${typeof lvgcButton === "function" ? lvgcButton() : ""}
+    <span class="lv-top-acts">${typeof lvgcButton === "function" ? lvgcButton() : ""}
     <button type="button" class="lv-ghost lv-primary" id="lvPreOpen" title="Check OBS, your mic, title, alerts and internet before you go live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4.5h6M9 4.5a1.5 1.5 0 0 0 0 3h6a1.5 1.5 0 0 0 0-3M9 4.5H7A1.5 1.5 0 0 0 5.5 6v13A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V6A1.5 1.5 0 0 0 17 4.5h-2"/><path d="m9 13.5 2 2 4-4.5"/></svg>Pre-stream check</button>
     <span class="lv-menu-wrap"><button type="button" class="lv-ghost lv-dots" id="lvMenuBtn" title="More" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18.5" cy="12" r="1.8"/></svg></button>
       <div class="lv-menu" id="lvMenu" role="menu" hidden>
@@ -234,11 +246,13 @@ function lvDrawTopBar() {
         <button type="button" role="menuitem" id="lvPop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4.5h5.5V10M19.5 4.5 12 12"/><path d="M18 14v4.5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1H10"/></svg>Pop out chat</button>
         <hr>
         <button type="button" role="menuitem" id="lvSetupOpen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Set up Twitch and OBS</button>
-      </div></span>`;
+      </div></span></span>`;
   // (3.0) Only redrawn when something in it changed: redrawing it every 2 seconds could swallow a click on its buttons.
   if ($("lvTop").dataset.html !== html) {
     const open = $("lvMenu") && !$("lvMenu").hidden;
+    const was = $("lvAirN") && $("lvTop").dataset.air === String(onAir) ? $("lvAirN").dataset.vhmN : null;
     $("lvTop").innerHTML = html;
+    if (was != null && $("lvAirN")) { $("lvAirN").dataset.vhmN = was; $("lvAirN").textContent = lvNum(+was); }
     $("lvTop").dataset.html = html;
     const menu = $("lvMenu"), btn = $("lvMenuBtn");
     const show = (on) => { menu.hidden = !on; btn.setAttribute("aria-expanded", on); btn.classList.toggle("on", on); };
@@ -253,7 +267,22 @@ function lvDrawTopBar() {
     if ($("lvPreOpen")) $("lvPreOpen").addEventListener("click", () => typeof preOpen === "function" && preOpen());
     $("lvSetupOpen").addEventListener("click", lvOpenSetup);
   }
-  if ($("lvClock")) $("lvClock").textContent = live ? lvClock(since) : "";
+  if ($("lvTop").dataset.air !== String(onAir)) {
+    // going live or off air: the tally springs in and the words slide up (not on the first draw)
+    if ($("lvTop").dataset.air && typeof VHM !== "undefined" && !VHM.calm()) {
+      $("lvTop").querySelector(".lv-air")?.classList.add("lv-air-go");
+      if ($("lvNums")) VHM.swap($("lvNums"), () => {}, { dir: 0 });
+    }
+    $("lvTop").dataset.air = String(onAir);
+  }
+  if ($("lvClock") && onAir) $("lvClock").textContent = live ? lvClock(since) : "Live";
+  const n = $("lvAirN");
+  if (n) {
+    const v = onAir ? (tw.viewers || 0) + (yt.viewers || 0) : tw.followers;
+    if (v == null) { n.textContent = "–"; delete n.dataset.vhmN; }
+    else if (typeof VHM !== "undefined") VHM.countUp(n, v, { fmt: (x) => lvNum(Math.round(x)) });
+    else n.textContent = lvNum(v);
+  }
 }
 
 function lvDrawNumbers() {
@@ -261,28 +290,44 @@ function lvDrawNumbers() {
   const t = (s.session && s.session.totals) || {};
   const now = (tw.viewers || 0) + (yt.viewers || 0);
   const box = (label, value, sub) => `<div class="lv-num"><small>${label}</small><b>${value}</b>${sub ? `<i>${sub}</i>` : ""}</div>`;
-  // (3.4.0) Offline: one calm strip instead of five boxes of dashes.
+  // (3.4.0) Offline: one calm strip instead of five boxes of dashes. (3.22.0) It reads like a standby screen:
+  // what's ready (chat, OBS, title) and what shows up here once you go live.
   const live = !!(s.session || tw.live || yt.live || (s.obs && s.obs.streaming));
   $("lvNums").classList.toggle("offline", !live);
   if (!live) {
-    const html = `<div class="lv-offline"><i class="lv-off-dot"></i><div><b>You're offline</b>
-      <small>Viewers, chat speed, followers and subs show up here when you go live.${tw.followers != null ? ` ${lvNum(tw.followers)} followers so far.` : ""}</small></div>
+    const obs = s.obs || {}, c = LV.cfg || {};
+    const ready = (ok, text) => `<span class="lv-ready ${ok ? "ok" : ""}"><i></i>${text}</span>`;
+    const html = `<div class="lv-offline"><span class="lv-standby" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2.5"/><path d="M8.5 20.5h7M12 17v3.5"/></svg></span><div><b>Standing by</b>
+      <small>Viewers, chat speed, followers and subs show up here the moment you go live.</small>
+      <span class="lv-readies">${c.twitch ? ready(tw.chat === "on", tw.chat === "on" ? "Chat connected" : "Chat not connected") : ""}${c.obsOn ? ready(obs.connected, obs.connected ? "OBS ready" : "OBS not open") : ""}${c.youtube ? ready(true, "YouTube set up") : ""}</span></div>
 </div>`;  // (3.12.2) the Pre-stream check button at the top is enough (it was there twice)
     if ($("lvNums").dataset.html !== html) {
       $("lvNums").dataset.html = html;
       $("lvNums").innerHTML = html;
-      const pre = $("lvNums").querySelector("[data-pre]"); if (pre) pre.onclick = () => (typeof preOpen === "function" ? preOpen() : $("lvPreOpen")?.click());
     }
   } else {
     $("lvNums").dataset.html = "";
+    // (3.22.0) The five boxes are made once; after that only their numbers change (and count up to the new value).
+    const rows = [
+      ["Watching now", s.session || tw.live || yt.live ? now : null, tw.live && yt.live ? `${lvNum(tw.viewers)} Twitch · ${lvNum(yt.viewers)} YouTube` : ""],
+      ["Most this stream", s.session ? t.peak || 0 : null, ""],
+      ["Chat per minute", s.speed || 0, s.session ? `${lvNum(t.chatters)} people chatted` : ""],
+      ["New followers", s.session ? t.followers || 0 : null, tw.followers != null ? `${lvNum(tw.followers)} in total` : ""],
+      ["Subs & members", s.session ? (t.subs || 0) + (t.members || 0) : null, t.money ? t.money + " in Super Chats" : t.bits ? `${lvNum(t.bits)} bits` : ""],
+    ];
+    if ($("lvNums").children.length !== rows.length || !$("lvNums").querySelector(".lv-num")) {
+      $("lvNums").innerHTML = rows.map(([label]) => `<div class="lv-num"><small>${label}</small><b>–</b><i></i></div>`).join("");
+      if (typeof VHM !== "undefined") VHM.stagger($("lvNums").children, { y: 8, step: 40 });
+    }
+    rows.forEach(([, v, sub], i) => {
+      const box = $("lvNums").children[i], b = box.querySelector("b"), it = box.querySelector("i");
+      if (v == null) { b.textContent = "–"; delete b.dataset.vhmN; }
+      else if (typeof VHM !== "undefined") VHM.countUp(b, v, { fmt: (x) => lvNum(Math.round(x)) });
+      else b.textContent = lvNum(v);
+      if (it.textContent !== sub) it.textContent = sub;
+      it.style.display = sub ? "" : "none";
+    });
   }
-  if (live) $("lvNums").innerHTML = [
-    box("Watching now", s.session || tw.live || yt.live ? lvNum(now) : "–", tw.live && yt.live ? `${lvNum(tw.viewers)} Twitch · ${lvNum(yt.viewers)} YouTube` : ""),
-    box("Most this stream", s.session ? lvNum(t.peak) : "–", ""),
-    box("Chat per minute", lvNum(s.speed || 0), s.session ? `${lvNum(t.chatters)} people chatted` : ""),
-    box("New followers", s.session ? lvNum(t.followers) : "–", tw.followers != null ? `${lvNum(tw.followers)} in total` : ""),
-    box("Subs & members", s.session ? lvNum((t.subs || 0) + (t.members || 0)) : "–", t.money ? lvEsc(t.money) + " in Super Chats" : t.bits ? `${lvNum(t.bits)} bits` : ""),
-  ].join("");
   $("lvSpeed").textContent = (s.speed || 0) + " / min";
   $("lvSpeed").className = "lv-speed" + ((s.speed || 0) >= 40 ? " hot" : "");
 }
@@ -319,9 +364,11 @@ function lvGraphSvg(series, events, start, opts = {}) {
   }
   const px = +x(peak.t), label = `Most: ${both(peak)} at ${hm(peak.t)}`;
   const flip = px > W - 150;
+  const cid = "lvClip" + (lvGraphSvg.n = (lvGraphSvg.n || 0) + 1);  // (3.22.0) a clip the stats pages wipe open from the left
   return `<svg viewBox="-2 -12 ${W + 44} ${H + 30}" class="lv-svg">${grid}
-    <path d="${area(tw, () => 0)}" class="a tw"/><path d="${line(tw)}" class="s tw"/>
-    ${hasYt ? `<path d="${area(both, tw)}" class="a yt"/><path d="${line(both)}" class="s yt"/>` : ""}
+    <clipPath id="${cid}"><rect class="lv-wipe" x="-2" y="-12" width="${W + 4}" height="${H + 14}"/></clipPath>
+    <g clip-path="url(#${cid})"><path d="${area(tw, () => 0)}" class="a tw"/><path d="${line(tw)}" class="s tw"/>
+    ${hasYt ? `<path d="${area(both, tw)}" class="a yt"/><path d="${line(both)}" class="s yt"/>` : ""}</g>
     ${marks}
     ${both(peak) ? `<circle cx="${px}" cy="${y(both(peak))}" r="4.5" class="peak"/><g transform="translate(${flip ? px - 12 : px + 12},${+y(both(peak)) - 4})"><rect x="${flip ? -(label.length * 6.4 + 12) : 0}" width="${label.length * 6.4 + 12}" height="22" rx="6" class="tip"/><text x="${flip ? -(label.length * 6.4 + 6) : 6}" y="15" class="tipt">${label}</text></g>` : ""}
     ${ticks}</svg>`;
@@ -332,7 +379,7 @@ function lvChatBars(series) {
   const W = 700, H = 50, n = series.length;
   const max = Math.max(5, ...series.map((p) => p.chat || 0));
   const avg = series.reduce((a, p) => a + (p.chat || 0), 0) / n;
-  return `<svg viewBox="-2 0 ${W + 44} ${H}" class="lv-svg">${series.map((p, i) => {
+  return `<svg viewBox="-2 0 ${W + 44} ${H}" class="lv-svg lv-bars">${series.map((p, i) => {
     const h = Math.max(1, (p.chat || 0) / max * H);
     return `<rect x="${(i / n * W).toFixed(1)}" y="${(H - h).toFixed(1)}" width="${Math.max(1, W / n - 1).toFixed(2)}" height="${h.toFixed(1)}" rx="1" class="${p.chat >= Math.max(10, avg * 2) ? "hot" : ""}"/>`;
   }).join("")}</svg>`;
@@ -543,11 +590,13 @@ function lvAppendChat(fresh) {
   if (!show.length) return;
   m.querySelector(".lv-chat-empty")?.remove();
   const words = lvMyWords();
-  for (const item of show) m.append(lvChatLine(item, { words, tools: lvChatTools }));
+  // (3.22.0) New lines slide up into place (a long burst only animates its last few).
+  show.forEach((item, i) => { const row = lvChatLine(item, { words, tools: lvChatTools }); if (show.length - i <= 12) row.classList.add("lv-in"); m.append(row); });
   while (m.children.length > 300) m.firstElementChild.remove();
   if (LV.stick) m.scrollTop = m.scrollHeight;
   else {
     LV.newBelow += show.length;
+    if ($("lvMore").hidden && typeof VHM !== "undefined") requestAnimationFrame(() => VHM.pop($("lvMore"), { from: .9 }));
     $("lvMore").hidden = false;
     $("lvMore").textContent = `${LV.newBelow} new message${LV.newBelow === 1 ? "" : "s"}`;
   }
@@ -956,6 +1005,12 @@ function lvPlayPad(i) {
   // (the Library's own link, if it's loaded: the one saved with the pad can be old)
   const lib = (typeof sfxSounds !== "undefined" ? sfxSounds : []).find((s) => String(s.id) === String(p.id));
   lvPlayUrl((lib && lib.url) || p.url, prefs.volume * (p.volume ?? 1), key, prefs.call);
+  // (3.22.0) The pad gives a little thump, from a click or its key alike.
+  const pad = document.querySelector(`#lvPads .lv-pad[data-i="${i}"]`);
+  if (pad && typeof VHM !== "undefined" && !VHM.calm()) {
+    pad.animate([{ transform: "scale(.94)" }, { transform: "none" }], { duration: 420, easing: VHM.SPRING });
+    pad.classList.remove("hit"); void pad.offsetWidth; pad.classList.add("hit");
+  }
 }
 function lvDrawPadsPlaying() {
   document.querySelectorAll(".lv-pad[data-i]").forEach((el) => el.classList.toggle("playing", !!(lvAudio && lvAudio.playing.has("pad" + el.dataset.i))));
@@ -976,6 +1031,7 @@ function lvDrawBoard() {
             <button type="button" class="lv-pad-edit" title="Change">⋯</button>
           </div>`).join("")}
           <button type="button" class="lv-pad add" id="lvPadAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add from Library</button>
+          ${pads.length ? "" : `<span class="lv-pad ghost" aria-hidden="true"></span><span class="lv-pad ghost" aria-hidden="true"></span>`}
         </div>
         <div id="lvPadPanel"></div>
       </div>
@@ -1138,6 +1194,21 @@ if (window.chrome && window.chrome.webview) {
 
 // ---------------------------------------------------------------- stream stats
 
+// (3.22.0) Stats pages arrive with a little motion: the boxes rise in one after another and their numbers
+// count up, the graphs wipe open from the left. Once per draw; nothing runs after that.
+function lvMotionIn(root) {
+  if (!root || typeof VHM === "undefined" || VHM.calm()) return;
+  const nums = root.querySelectorAll(".lv-num");
+  VHM.stagger(nums, { y: 10, step: 45 });
+  nums.forEach((box) => {
+    const b = box.querySelector("b"), txt = b ? b.textContent.trim() : "";
+    if (!/^[\d,]+(\.\d+)?$/.test(txt)) return;
+    const dec = (txt.split(".")[1] || "").length, to = parseFloat(txt.replace(/,/g, ""));
+    VHM.countUp(b, to, { from: 0, dur: 900, fmt: (n) => n.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec }) });
+  });
+  root.querySelectorAll(".lv-chart, .lts-chart").forEach((c) => { c.classList.remove("lv-reveal"); void c.offsetWidth; c.classList.add("lv-reveal"); });
+}
+
 async function lvDrawStats() {
   const box = $("lvStats");
   if (!LV.statsList) box.innerHTML = `<h1 class="headline">Your streams.<br><em>How they went.</em></h1><p class="lv-muted">Loading...</p>`;
@@ -1199,6 +1270,7 @@ async function lvDrawStats() {
       </div>
     </div>`; })()}`;
   if (typeof lvRecapWire === "function") lvRecapWire(box);
+  lvMotionIn(box);
   if ($("lvStatsRecap")) $("lvStatsRecap").onclick = () => lvRecapOpen(s.id, false);
   $("lvStatsPick").addEventListener("change", (e) => { LV.statsId = e.target.value; lvDrawStats(); });
   $("lvForget").addEventListener("click", async (e) => {
@@ -1226,7 +1298,10 @@ function liveTabChanged(tab) {
     if (typeof lvStopPreview === "function") lvStopPreview();  // (no video in the background: it would use your internet)
     if (typeof lvStopObs === "function") lvStopObs();
   }
-  if (tab === "lvboard") lvDrawBoard();
+  if (tab === "lvboard") {
+    lvDrawBoard();
+    if (typeof VHM !== "undefined") VHM.stagger(document.querySelectorAll("#lvPads > .lv-pad"), { y: 10, step: 30 });
+  }
   if (tab === "lvalerts") {
     lvDrawAlerts();
     if (typeof sfxSounds !== "undefined" && !sfxSounds.length && typeof loadSfx === "function") loadSfx({ quiet: true }).then(() => { if (!$("lvalertsTab").hidden) lvDrawAlerts(); }).catch(() => {});

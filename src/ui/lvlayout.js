@@ -315,24 +315,24 @@ document.addEventListener("keydown", (e) => {
 
 // Cards glide to their new places (note where they were, move, then slide from there).
 function lvFlip(move) {
+  // (3.22.0) FLIP with a soft spring: cards glide from their old spot to the new one, and a card that was
+  // just switched on rises in. Only transform and opacity; off with "reduce motion" and the flat look.
   const grid = $("lvGrid");
   const cards = [...grid.children];
-  const before = new Map(cards.map((el) => [el, el.getBoundingClientRect()]));
+  const before = new Map(cards.map((el) => [el, { r: el.getBoundingClientRect(), off: el.classList.contains("lv-off") || el.hidden }]));
   move();
   for (const el of cards) lvFit(el);
-  if (typeof reduceMotion !== "undefined" && reduceMotion.matches) return;
+  if (typeof VHM !== "undefined" ? VHM.calm() : (typeof reduceMotion !== "undefined" && reduceMotion.matches)) return;
   for (const el of cards) {
     const a = before.get(el), b = el.getBoundingClientRect();
-    if (!a.width || !b.width || el.classList.contains("lv-dragging")) continue;
-    const dx = a.left - b.left, dy = a.top - b.top;
+    if (!b.width || el.classList.contains("lv-dragging")) continue;
+    if ((a.off || !a.r.width) && !el.classList.contains("lv-off")) {
+      el.animate([{ opacity: 0, transform: "translateY(10px) scale(.98)" }, { opacity: 1, transform: "none" }], { duration: 420, easing: "cubic-bezier(.25, 1.15, .45, 1)" });
+      continue;
+    }
+    const dx = a.r.left - b.left, dy = a.r.top - b.top;
     if (!dx && !dy) continue;
-    el.style.transition = "none";
-    el.style.transform = `translate(${dx}px, ${dy}px)`;
-    requestAnimationFrame(() => {
-      el.style.transition = "transform .3s var(--ease-out)";
-      el.style.transform = "";
-      setTimeout(() => { el.style.transition = ""; }, 320);
-    });
+    el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 460, easing: "cubic-bezier(.25, 1.15, .45, 1)" });
   }
 }
 
