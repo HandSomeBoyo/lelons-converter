@@ -42,6 +42,11 @@ function copyRow(item) {
     <button type="button" class="icon-button copy-x" title="Remove">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>`;
   el.querySelector(".copy-icon").innerHTML = COPY_ICONS[kind];
+  // (3.22) A short verdict word above the details, so the answer reads at a glance.
+  const badge = document.createElement("span");
+  badge.className = "copy-badge";
+  badge.textContent = busy ? "Checking" : kind === "error" ? "Couldn't check" : kind === "match" ? "Copyrighted song" : "No match found";
+  el.querySelector(".copy-top").prepend(badge);
   el.querySelector(".copy-name").textContent = el.querySelector(".copy-name").title = item.name;
   el.querySelector(".copy-len").textContent = item.seconds ? clock(item.seconds, false) : "";
   const verdict = el.querySelector(".copy-verdict"), more = el.querySelector(".copy-more");
@@ -92,6 +97,7 @@ function drawCopyright() {
   for (const id of copyRows.keys()) if (!ids.has(id)) copyRows.delete(id);
   setChildren($("copyList"), copyItems.map(copyRow));
   $("copyHead").hidden = !copyItems.some((i) => i.status === "done" || i.status === "error");
+  $("copyrightTab").classList.toggle("copy-has", copyItems.length > 0);
 }
 
 async function addCopyFiles(files) {
