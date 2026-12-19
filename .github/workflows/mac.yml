@@ -10,6 +10,10 @@ on:
     paths: [src/**, build/mac/**, assets/**, .github/workflows/mac.yml]
   workflow_dispatch:
 
+concurrency:
+  group: mac-test
+  cancel-in-progress: true
+
 permissions:
   contents: write  # only for the private draft release below
 
@@ -71,8 +75,10 @@ jobs:
         if: always()
         run: |
           APP="$RUNNER_TEMP/try/VaultHub.app"
-          open "$APP"
+          rm -f "$HOME/Library/Application Support/LelonsConverter/running.port"
+          "$APP/Contents/MacOS/VaultHub" > "$GITHUB_WORKSPACE/dist/app-window.log" 2>&1 &
           sleep 25
+          [ -f "$HOME/Library/Application Support/LelonsConverter/running.port" ] || { echo "The app didn't start:"; cat "$GITHUB_WORKSPACE/dist/app-window.log"; }
           screencapture -x "$GITHUB_WORKSPACE/dist/shots/0-real-window.png" || echo "no screen picture"
           DATA="$HOME/Library/Application Support/LelonsConverter"
           P="$(cut -d' ' -f1 "$DATA/running.port")"; T="$(cut -d' ' -f2 "$DATA/running.port")"
