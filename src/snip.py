@@ -12,6 +12,7 @@ The key itself is one of the app's hotkeys (id 500, see appwindow.key_actions, u
 import ctypes
 import io
 import os
+import sys
 import threading
 import time
 
@@ -19,6 +20,7 @@ import settings
 import windows
 
 IS_WINDOWS = os.name == "nt"
+IS_MAC = sys.platform == "darwin"
 
 _lock = threading.Lock()
 _frozen = {"png": b"", "img": None, "w": 0, "h": 0, "wins": [], "at": 0}  # the screen when you pressed the key
@@ -138,6 +140,8 @@ def _mouse(ox, oy):
 def start(own=()):
     """The key was pressed. Returns False if it couldn't (no window of our own to cover the screens)."""
     global _busy
+    if IS_MAC:
+        return _mac_start()
     with _lock:
         if _busy and time.time() - _frozen["at"] < 120:
             return True  # (already showing; pressing again does nothing)
@@ -174,6 +178,44 @@ def cancel():
     _frozen.update(img=None, png=b"")
     if overlay:
         overlay(False)
+
+
+def _mac_start():
+    """(Mac version) The Mac's own picker (drag a box, or Space then click a window; Esc to stop),
+    then the same as on Windows: copied, maybe saved, then the editor or a notification."""
+    global _busy
+    with _lock:
+        if _busy:
+            return True
+        _busy = True
+
+    def run():
+        global _busy
+        import subprocess
+        import tempfile
+        fd, path = tempfile.mkstemp(suffix=".png")
+        os.close(fd)
+        try:
+            subprocess.run(["screencapture", "-i", "-x", path], timeout=300)
+            with open(path, "rb") as f:
+                png = f.read()
+            if png[:8] != b"\x89PNG\r\n\x1a\n":
+                return  # (Esc: nothing taken)
+            _keep(png)
+            if prefs()["after"] == "edit" and editor and editor():
+                return
+            if popup:
+                popup(True)
+        except Exception:  # noqa: BLE001
+            pass
+        finally:
+            _busy = False
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+    threading.Thread(target=run, daemon=True).start()
+    return True
 
 
 # ---- 2. you picked a part
@@ -250,6 +292,13 @@ def _check(png):
 def copy(png, image=None):
     """Put a picture on the clipboard (paste it in Discord, Paint, a doc...)."""
     _check(png)
+    if IS_MAC:  # (Mac version) onto the Mac's clipboard, as a PNG
+        from AppKit import NSPasteboard, NSPasteboardTypePNG
+        from Foundation import NSData
+        board = NSPasteboard.generalPasteboard()
+        board.clearContents()
+        board.setData_forType_(NSData.dataWithBytes_length_(png, len(png)), NSPasteboardTypePNG)
+        return
     if not IS_WINDOWS:
         return
     from PIL import Image

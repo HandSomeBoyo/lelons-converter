@@ -11,4 +11,8 @@ text = open(os.path.join(here, "..", "src", "ui", "whatsnew.js"), encoding="utf-
 block = re.search(r'\{ version: "' + re.escape(version) + r'", items: \[(.*?)\] \}', text, re.S)
 items = re.findall(r'^\s*("(?:[^"\\]|\\.)*"),\s*$', block[1], re.M) if block else []
 print("\n".join("- " + json.loads(item) for item in items) or f"Version {version}")
-print("\nDownload **VaultHub Setup.exe** below and run it. The app also updates itself.")
+print("\n**Windows:** download **VaultHub.Setup.exe** below and run it.")
+print("\n**Mac (Apple silicon, M1 or newer):** download **VaultHub-Mac.dmg**, open it and drag VaultHub into Applications. "
+      "The first time, right-click VaultHub and pick Open (or go to System Settings > Privacy & Security > Open Anyway), "
+      "since it isn't signed by Apple. The Mac file shows up here a few minutes after the Windows one.")
+print("\nThe app also updates itself.")

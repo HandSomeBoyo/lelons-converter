@@ -2,6 +2,11 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.22.0", items: [
+    "VaultHub is on Mac now! Download VaultHub-Mac.dmg from the same page as the Windows version (Apple silicon Macs). Almost every page works: Live, Clips, screenshots, Servers, Storage, Remote (control your PCs from the Mac), calls and more. The Audio page is Windows only for now.",
+    "Fixed: connecting Bitwarden in MyVault could fail, because Bitwarden renamed its download files.",
+    "Fixed: Storage's pick folder and upload buttons could fail.",
+  ] },
   { version: "3.21.0", items: [
     "Servers: mod settings are easy now. Each setting shows as a switch, slider or list with its name in plain words, plus search and a Reset button. The plain file is still there under File.",
     "Servers: Distant Horizons gets a setup guide. It shows what's done, the settings that matter, and a button that builds the far land ahead of time with a progress bar.",

@@ -119,7 +119,7 @@
       <button data-section="recording" data-tab="games" title="Recording"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/></svg><span>Recording</span><b class="tab-dot" hidden></b></button>
       <button data-section="youtube" data-tab="channel" title="YouTube"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10.5 9.5v5l4-2.5z"/></svg><span>YouTube</span><b class="tab-dot" hidden></b></button>
       <button data-section="live" data-tab="live" title="Live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.3 5.3a9.5 9.5 0 0 0 0 13.4M18.7 5.3a9.5 9.5 0 0 1 0 13.4"/></svg><span>Live</span><i class="lv-onair" id="lvOnAir" hidden>LIVE</i><b class="tab-dot" hidden></b></button>
-      <button data-section="audio" data-tab="audio" title="Audio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9.5v5M9.5 6v12M14 9v6M18.5 7.5v9"/></svg><span>Audio</span></button>
+      <button data-section="audio" data-tab="audio" data-mac-off title="Audio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9.5v5M9.5 6v12M14 9v6M18.5 7.5v9"/></svg><span>Audio</span></button>
       <button data-tab="servers" title="Servers/Mods: your own Minecraft server, and mods for your games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/></svg><span>Servers/Mods</span><i class="beta-tag" title="Still being worked on">Beta</i></button>
       <button data-tab="resolve" title="Resolve"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 6.8 6.5v6L12 15.5l5.2-3v-6z"/><path d="M6.8 12.5 3.5 14.4v3.8L6.8 20l3.3-1.9"/><path d="M17.2 12.5l3.3 1.9v3.8L17.2 20l-3.3-1.9"/></svg><span>Resolve</span><i class="beta-tag" title="Still being worked on">Beta</i><b class="tab-badge" id="resolveTabBadge" hidden></b></button>
       <button data-tab="storage" id="storageSideBtn" title="Storage: your server PC as your own storage server" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span>Storage</span><i class="beta-tag" title="Still being worked on">Beta</i></button>
@@ -2822,12 +2822,13 @@
   if (pages.indexOf(t) < 0 || !loadPref("homeSeen")) return home.classList.add("active");  // (the same list as images.js)
   var page = document.getElementById(t + "Tab"), sub = document.querySelector('.sub-tabs button[data-tab="' + t + '"]');
   var side = sub ? document.querySelector('#tabs button[data-section="' + sub.closest(".sub-tabs").dataset.section + '"]') : document.querySelector('#tabs button[data-tab="' + t + '"]');
-  if (!page || !side || side.hidden) return home.classList.add("active");
+  if (!page || !side || side.hidden || side.hasAttribute("data-mac-off") && document.documentElement.classList.contains("mac")) return home.classList.add("active");
   document.getElementById("homeTab").hidden = true;
   page.hidden = false;
   side.classList.add("active");
 })();
 </script>
+<script src="macos.js"></script>
 <script src="motion.js"></script>
 <script src="volume.js"></script>
 <script src="player.js"></script>

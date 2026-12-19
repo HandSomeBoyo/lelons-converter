@@ -34,6 +34,9 @@ _lock = threading.Lock()
 _rec = None
 
 
+IS_MAC = sys.platform == "darwin"
+
+
 class Error(Exception):
     pass
 
@@ -46,8 +49,30 @@ def seconds():
     return n if n in LENGTHS else 30
 
 
+def _avfoundation():
+    """(Mac version) ffmpeg's list of the Mac's cameras/screens and microphones: ([(index, name)], [(index, name)])."""
+    try:
+        out = subprocess.run([media.ffmpeg(), "-hide_banner", "-f", "avfoundation", "-list_devices", "true", "-i", ""],
+                             capture_output=True, timeout=15).stderr.decode("utf-8", "replace")
+    except (OSError, subprocess.SubprocessError):
+        return [], []
+    video, audio, part = [], [], None
+    for line in out.splitlines():
+        if "video devices" in line:
+            part = video
+        elif "audio devices" in line:
+            part = audio
+        else:
+            m = re.search(r"\[(\d+)\] (.+)$", line)
+            if m and part is not None:
+                part.append((m[1], m[2].strip()))
+    return video, audio
+
+
 def mics():
-    """The microphones ffmpeg can record from (DirectShow names)."""
+    """The microphones ffmpeg can record from (DirectShow names; on a Mac, AVFoundation names)."""
+    if IS_MAC:
+        return [name for _, name in _avfoundation()[1]]
     if os.name != "nt":
         return []
     try:
@@ -78,7 +103,7 @@ class Recorder:
         # copied every frame (60 a second) from the card to the processor and back, which can make games
         # stutter even with good FPS. Only for NVIDIA/AMD video makers (they take the card's frames as they are).
         zero_copy = not test_input and media.gpu_encoder() in ("h264_nvenc", "h264_amf")
-        modes = (["dda-gpu"] if zero_copy else []) + ["dda", "gdi"]
+        modes = (["dda-gpu"] if zero_copy else []) + ["dda", "gdi"] if not IS_MAC else ["mac"]
         while not self.stop_now.is_set():
             mode = modes[min(fails // 2, len(modes) - 1)]
             began = time.time()
@@ -101,6 +126,12 @@ class Recorder:
         height = 1080 if encoder else 720
         if test_input:
             return list(test_input), f"scale=-2:'min({height},ih)'"
+        if mode == "mac":  # (Mac version) the main screen through AVFoundation (the Mac asks once: Screen Recording)
+            screens = [i for i, name in _avfoundation()[0] if name.lower().startswith("capture screen")]
+            if not screens:
+                raise Error("VaultHub can't see your screen. Allow it in System Settings > Privacy & Security > Screen Recording.")
+            return (["-f", "avfoundation", "-capture_cursor", "1", "-framerate", str(fps), "-i", f"{screens[0]}:none"],
+                    f"scale=-2:'min({height},ih)':flags=bilinear,format=yuv420p")
         if mode == "dda-gpu":  # straight into the video maker, at the screen's own size
             return (["-f", "lavfi", "-i", f"ddagrab=output_idx=0:framerate={fps}:draw_mouse=1"], "null")
         if mode == "dda":
@@ -120,6 +151,8 @@ class Recorder:
                     "-maxrate", "30M", "-bufsize", "30M", "-g", g, "-bf", "0"]
         if encoder == "h264_qsv":
             return ["-c:v", encoder, "-preset", "veryfast", "-global_quality", "25", "-g", g]
+        if encoder == "h264_videotoolbox":  # (Mac version)
+            return ["-c:v", encoder, "-realtime", "1", "-b:v", "12M", "-g", g, "-bf", "0", "-allow_sw", "1"]
         if encoder == "h264_amf":
             return ["-c:v", encoder, "-quality", "speed", "-rc", "cqp", "-qp_i", "22", "-qp_p", "24", "-g", g]
         return ["-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-crf", "26", "-g", g]
@@ -144,6 +177,11 @@ class Recorder:
         if mic and os.name == "nt" and not test_input:
             args += ["-thread_queue_size", "1024", "-f", "dshow", "-audio_buffer_size", "50", "-i", f"audio={mic}"]
             inputs += 1
+        elif mic and IS_MAC and not test_input:  # (Mac version) your mic (a Mac can't record what you hear)
+            index = next((i for i, name in _avfoundation()[1] if name == mic), None)
+            if index is not None:
+                args += ["-thread_queue_size", "1024", "-f", "avfoundation", "-i", f":{index}"]
+                inputs += 1
         audio_in = [f"[{i}:a]" for i in range(1, inputs)]
         graph = f"[0:v]{vf}[v]"
         if len(audio_in) == 2:
@@ -185,6 +223,8 @@ class Recorder:
         """(format, the capture) for what you hear, or None."""
         if test_input:
             return ({"rate": 48000, "channels": 2, "kind": "f32"}, None)
+        if IS_MAC:  # (Mac version) Macs don't let apps record what you hear without an extra add-on
+            return None
         try:
             import loopback
             cap = loopback.capture(lambda: not self.stop_now.is_set() and self.proc is not None and self.proc.poll() is None)

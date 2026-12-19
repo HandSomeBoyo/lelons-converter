@@ -13,8 +13,10 @@ import hashlib
 import io
 import json
 import os
+import platform
 import re
 import subprocess
+import sys
 import threading
 import time
 import urllib.request
@@ -238,21 +240,30 @@ def _ver(v):
 GH = "https://api.github.com/repos/bitwarden/clients/releases"
 DL = "https://github.com/bitwarden/clients/releases/download"
 NPM = "https://registry.npmjs.org/@bitwarden/cli/latest"
-PLAT = "windows" if IS_WINDOWS else "linux"
+PLAT = "windows" if IS_WINDOWS else "macos" if sys.platform == "darwin" else "linux"  # (Mac version: macos)
+ARM_MAC = PLAT == "macos" and platform.machine() == "arm64"
 
 
 def _pick(assets, ver):
-    """The tool's zip and its checksum file among a release's files (Bitwarden also ships an "oss" build)."""
-    names = {a.get("name") or "": a.get("browser_download_url") for a in assets or [] if isinstance(a, dict)}
-    zips = [n for n in names if n.endswith(".zip") and f"bw-{PLAT}" in n and "sha" not in n]
+    """The tool's zip and its checksum among a release's files (Bitwarden also ships an "oss" build).
+
+    (Mac version) Bitwarden now names them bw-bit-windows-<ver>.zip / bw-oss-macos-arm64-<ver>.zip and has
+    stopped adding sha256 .txt files; GitHub itself lists each file's sha256 ("digest"), used instead."""
+    assets = [a for a in assets or [] if isinstance(a, dict)]
+    names = {a.get("name") or "": a.get("browser_download_url") for a in assets}
+    digests = {a.get("name") or "": str(a.get("digest") or "") for a in assets}
+    zips = [n for n in names if n.startswith("bw-") and n.endswith(".zip") and f"-{PLAT}-" in n + "-" and "sha" not in n]
+    if PLAT != "linux":
+        zips = [n for n in zips if f"-{PLAT}-arm64" in n or f"-{PLAT}-{ver}" in n] or zips
+    zips.sort(key=lambda n: ("oss" in n, ("arm64" in n) != ARM_MAC))  # Bitwarden's own build, for this chip
     sums = [n for n in names if n.endswith(".txt") and PLAT in n and "sha256" in n]
-    z = next((n for n in zips if "oss" not in n), zips[0] if zips else None)
-    if not z:
-        return None
-    s = next((n for n in sums if ("oss" in n) == ("oss" in z)), sums[0] if sums else None)
-    if not s:
-        return None
-    return ver, names[z], names[s]
+    for z in zips:
+        if digests.get(z, "").startswith("sha256:"):
+            return ver, names[z], digests[z]
+        s = next((n for n in sums if ("oss" in n) == ("oss" in z) and ("arm64" in n) == ("arm64" in z)), None)
+        if s:
+            return ver, names[z], names[s]
+    return None
 
 
 def _newest_version():
@@ -307,7 +318,8 @@ def install(want=None):
     """Downloads the tool, checks it against Bitwarden's checksum, and puts it in place."""
     ver, zip_url, sum_url = want or latest()
     try:
-        sums = _get(sum_url, 100_000).decode("utf-8", "replace")
+        # (a "sha256:<hex>" from GitHub's own list of the release's files, or the address of a checksum file)
+        sums = sum_url if sum_url.startswith("sha256:") else _get(sum_url, 100_000).decode("utf-8", "replace")
     except OSError as e:
         print("bitwarden: checksum file:", sum_url, e, flush=True)
         raise Error("Couldn't get Bitwarden's checksum file. Try again in a bit.", "net")

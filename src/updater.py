@@ -25,6 +25,10 @@ from settings import DATA_DIR
 from version import UPDATE_REPO, VERSION
 
 USER_AGENT = f"LelonsConverter/{VERSION}"
+IS_MAC = sys.platform == "darwin"
+# (Mac version) The release file this computer installs from.
+ASSET = "VaultHub-Mac.dmg" if IS_MAC else "VaultHub.Setup.exe"
+SUFFIX = ".dmg" if IS_MAC else ".exe"
 YT_DLP_DIR = os.path.join(DATA_DIR, "yt-dlp")
 
 
@@ -52,8 +56,8 @@ def _latest_from_page():
     tag = final.rstrip("/").rsplit("/tag/", 1)[-1] if "/tag/" in final else ""
     if not re.fullmatch(r"v?\d+\.\d+\.\d+", tag):
         raise OSError("no release found")
-    url = f"https://github.com/{UPDATE_REPO}/releases/download/{tag}/VaultHub.Setup.exe"
-    return {"tag_name": tag, "body": "", "assets": [{"name": "VaultHub.Setup.exe", "browser_download_url": url}]}
+    url = f"https://github.com/{UPDATE_REPO}/releases/download/{tag}/{ASSET}"
+    return {"tag_name": tag, "body": "", "assets": [{"name": ASSET, "browser_download_url": url}]}
 
 
 def check():
@@ -69,7 +73,8 @@ def check():
     latest = release.get("tag_name", "")
     if not latest or parse_version(latest)[:3] <= parse_version(VERSION)[:3]:
         return None
-    setup = next((a for a in release.get("assets", []) if a.get("name", "").lower().endswith("setup.exe")), None)
+    wanted = ASSET.lower() if IS_MAC else "setup.exe"
+    setup = next((a for a in release.get("assets", []) if a.get("name", "").lower().endswith(wanted)), None)
     if not setup:
         return None
     return {
@@ -88,7 +93,7 @@ def remove_old_setups():
     except OSError:
         return
     for name in names:
-        if name.startswith("VaultHub Setup ") and (name.endswith(".exe") or name.endswith(".exe.part")):
+        if name.startswith("VaultHub Setup ") and (name.endswith(SUFFIX) or name.endswith(SUFFIX + ".part")):
             try:
                 os.remove(os.path.join(folder, name))
             except OSError:
@@ -97,7 +102,7 @@ def remove_old_setups():
 
 def download(url, version, on_progress, size=0):
     """Download the new installer. Returns its path; run it with run_installer once the app has closed."""
-    path = os.path.join(tempfile.gettempdir(), f"VaultHub Setup {version}.exe")
+    path = os.path.join(tempfile.gettempdir(), f"VaultHub Setup {version}{SUFFIX}")
     with _get(url, timeout=30) as response, open(path + ".part", "wb") as out:
         total = int(response.headers.get("Content-Length") or 0)
         done = 0
@@ -115,6 +120,9 @@ def download(url, version, on_progress, size=0):
 
 
 def run_installer(path):
+    if IS_MAC:  # (Mac version) opens the new .dmg: drag VaultHub into Applications to replace the old one
+        subprocess.Popen(["open", path], close_fds=True)
+        return
     # /update makes the installer skip its welcome page.
     subprocess.Popen([path, "/update"], close_fds=True)
 

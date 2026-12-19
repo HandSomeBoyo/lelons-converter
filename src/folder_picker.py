@@ -6,7 +6,11 @@ nothing extra installed.
 
 import ctypes
 import os
-from ctypes import POINTER, byref, c_void_p, c_wchar_p, oledll, windll
+import sys
+from ctypes import POINTER, byref, c_void_p, c_wchar_p
+
+windll = getattr(ctypes, "windll", None)  # (Mac version) not there on a Mac: its own pickers are at the bottom
+oledll = getattr(ctypes, "oledll", None)
 from ctypes.wintypes import DWORD, HWND
 
 COINIT_APARTMENTTHREADED = 0x2
@@ -171,3 +175,7 @@ def pick_files(title, kinds):
         if dialog:
             release(dialog)
         windll.ole32.CoUninitialize()
+
+
+if sys.platform == "darwin":  # (Mac version) the Mac's own Open / Choose Folder windows
+    from macwindow import pick_files, pick_folder  # noqa: E402,F401,F811

@@ -11,11 +11,15 @@ app window like before.
 
 import ctypes
 import os
+import sys
 import urllib.parse
 import threading
 import time
 from ctypes import wintypes
 
+import macwindow  # noqa: E402  (Mac version: the same windows on a Mac)
+
+IS_MAC = sys.platform == "darwin"
 TITLE = "VaultHub"
 BACKGROUND = (0x14, 0x14, 0x14)  # the page's --bg, so opening it doesn't flash white
 SIZE = (960, 760)
@@ -169,6 +173,8 @@ def in_front():
 def toast(title, text, quiet=False, key=""):
     """A Windows notification in the corner of the screen (the kind other apps show).
     Clicking it brings the app to the front. Returns False when there's no window to show it from."""
+    if IS_MAC:  # (Mac version) a Mac notification
+        return macwindow.toast(title, text, quiet)
     window = _window
     if not (window and window.alive and window.hwnd):
         return False
@@ -322,6 +328,8 @@ def set_hotkeys(keys):
         if 1 <= kid <= 0xBFFF and 0 < vk < 256:
             clean.append((kid, mods, vk))
     _hotkeys = clean[:40]
+    if IS_MAC:
+        return macwindow.set_hotkeys(_hotkeys, key_actions)
     window = _window
     if window and window.alive and window.hwnd:
         window.user32.SendMessageW(window.hwnd, WM_HOTKEYS, 0, 0)  # waits until the window's thread did it
@@ -332,6 +340,8 @@ def popout(url, data_folder, icon, on_top=True, see=100, close=False, on_closed=
     """The Live chat in its own small window, on top of everything (a game too) if wanted.
     see: 100 = solid, lower = see-through. Returns False when there's no window of our own."""
     global _pop
+    if IS_MAC:
+        return macwindow.popout(url, on_top, see, close, on_closed, placement)
     if not available():
         return False
     with _lock:
@@ -384,6 +394,8 @@ def _monitor_list():
 def monitors():
     """The screens, as [{id, x, y, w, h, primary, here}] (pixels; "here" = the app's window is on it now).
     Empty when that can't be known (not Windows)."""
+    if IS_MAC:
+        return macwindow.monitors()
     if os.name != "nt":
         return []
     try:
@@ -409,6 +421,8 @@ def stage(device, part="whole"):
     (part: whole, top, bottom, left, right), so the rest stays free for Discord and such.
     Remembers where it was, for unstage(). Returns False when it can't."""
     global _staged_from
+    if IS_MAC:
+        return macwindow.stage(device, part)
     window = _window
     if os.name != "nt" or not (window and window.alive and window.hwnd):
         return False
@@ -457,6 +471,8 @@ def stage(device, part="whole"):
 def unstage():
     """Back to where the window was before Stream mode."""
     global _staged_from
+    if IS_MAC:
+        return macwindow.unstage()
     window, place = _window, _staged_from
     _staged_from = None
     if os.name != "nt" or not (window and window.alive and window.hwnd and place):
@@ -476,6 +492,8 @@ def game_chat(url, data_folder, icon, on=None, move=None, placement=None, on_clo
     (then it gets a dark background and a bar to grab), move=False locks it again.
     on=False closes it. Returns False when there's no window of our own."""
     global _game
+    if IS_MAC:
+        return macwindow.game_chat(url, on, move, placement, on_closed)
     if not available():
         return False
     with _lock:
@@ -502,6 +520,8 @@ def game_chat(url, data_folder, icon, on=None, move=None, placement=None, on_clo
 
 
 def game_chat_state():
+    if IS_MAC:
+        return macwindow.game_chat_state()
     g = _game if _game and _game.alive else None
     return {"on": bool(g), "move": bool(g and g.game_move), "shown": bool(g and g.game_shown), "keyTaken": _game_key_taken}
 
@@ -590,6 +610,8 @@ def snip_popup(url, data_folder, icon, show):
     """(3.13.0) The pop-up in the corner of the screen your mouse is on, with the screenshot you just took.
     On top of everything, and it never takes the keyboard from your game. False: no window of our own."""
     global _snippop
+    if IS_MAC:  # (Mac version) a notification instead
+        return not show or macwindow.toast("Screenshot copied", "Paste it anywhere. It's saved too, if that's on.", quiet=True)
     if not available():
         return False
     with _lock:
@@ -619,6 +641,8 @@ def snip_reveal():
 def snip_editor(url, data_folder, icon):
     """(3.13.0) The quick editor for the screenshot you just took (its own window, in the taskbar)."""
     global _snipedit
+    if IS_MAC:
+        return macwindow.snip_editor(url)
     if not available():
         return False
     with _lock:
@@ -637,6 +661,8 @@ def snip_editor(url, data_folder, icon):
 
 
 def snip_editor_close():
+    if IS_MAC:
+        return macwindow.snip_editor_close()
     e = _snipedit
     if e and e.alive:
         e.cancel()

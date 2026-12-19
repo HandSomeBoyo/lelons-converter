@@ -16,6 +16,7 @@ import base64
 import ctypes
 import io
 import os
+import sys
 import secrets
 import threading
 import time
@@ -263,6 +264,8 @@ def _app_name(exe):
 
 def sources(thumbs=True):
     """{"screens": [...], "windows": [...]} for the picker, with small pictures of each."""
+    if sys.platform == "darwin":  # (Mac version) the whole screen; the Mac itself asks which one, and for permission
+        return {"screens": [{"id": "screen:0", "name": "Your screen", "main": True, "w": 0, "h": 0, "thumb": ""}], "windows": []}
     if os.name != "nt":
         return {"screens": [], "windows": []}
     import remote

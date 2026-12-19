@@ -1,0 +1,140 @@
+# (Mac version) Builds VaultHub-Mac.dmg on one of GitHub's Macs and tests it there: the app starts,
+# its window opens, and every page shown on a Mac is clicked through in WebKit (the Mac's web engine).
+# The .dmg and the pictures are kept with the run (Artifacts) and in a DRAFT release "Mac test build"
+# (drafts are private: only the repo's owner sees them, and the app's updater never does). Nothing is published.
+name: Mac test build
+
+on:
+  push:
+    branches: [claude/project-thread-7rmndl]
+    paths: [src/**, build/mac/**, assets/**, .github/workflows/mac.yml]
+  workflow_dispatch:
+
+concurrency:
+  group: mac-test
+  cancel-in-progress: true
+
+permissions:
+  contents: write  # only for the private draft release below
+
+jobs:
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the .dmg
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash build/mac/build.sh
+
+      - name: Start the app (no window) and click through every page in WebKit
+        run: |
+          set -x
+          APPDIR="$RUNNER_TEMP/try"; mkdir -p "$APPDIR"
+          hdiutil attach dist/VaultHub-Mac.dmg -mountpoint "$RUNNER_TEMP/dmg" -nobrowse
+          cp -R "$RUNNER_TEMP/dmg/VaultHub.app" "$APPDIR/"
+          hdiutil detach "$RUNNER_TEMP/dmg"
+          DATA="$HOME/Library/Application Support/LelonsConverter"
+          VAULTHUB_NO_WINDOW=1 "$APPDIR/VaultHub.app/Contents/MacOS/VaultHub" > "$RUNNER_TEMP/app.log" 2>&1 &
+          for i in $(seq 1 60); do [ -f "$DATA/running.port" ] && break; sleep 1; done
+          cat "$DATA/running.port" || { cat "$RUNNER_TEMP/app.log"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/smoke" && cd "$RUNNER_TEMP/smoke"
+          npm init -y > /dev/null && npm i -s playwright > /dev/null && npx playwright install webkit > /dev/null
+          NODE_PATH="$RUNNER_TEMP/smoke/node_modules" node "$GITHUB_WORKSPACE/build/mac/smoke.js" "$DATA" "$GITHUB_WORKSPACE/dist/shots" webkit
+          P="$(cut -d' ' -f1 "$DATA/running.port")"; T="$(cut -d' ' -f2 "$DATA/running.port")"
+          curl -s -X POST -H "X-Lelons-Token: $T" -d '{}' "http://127.0.0.1:$P/api/quit" || true
+          sleep 5
+          pgrep -fl VaultHub && { echo "still running after quit: stopping it"; pkill -f VaultHub.app; sleep 2; } || true
+          cp "$RUNNER_TEMP/app.log" "$GITHUB_WORKSPACE/dist/app-nowindow.log"
+
+      - name: Mac downloads the app fetches by itself (Java for Minecraft servers, Bitwarden's tool)
+        if: always()
+        run: |
+          RES="$RUNNER_TEMP/try/VaultHub.app/Contents/Resources"
+          cd "$RES/app"
+          "$RES/runtime/bin/python3" -c "
+          import subprocess, downloader, gameservers, bitwarden
+          downloader.use_bundled_ffmpeg()
+          import settings; v = settings.lock_secret('sign-in test'); print('keychain lock:', v[:6], settings.open_secret(v) == 'sign-in test')
+          java = gameservers.java_exe(21)
+          print('java:', java); subprocess.run([java, '-version'], check=True)
+          try:
+              bitwarden.install(); print('bw:', bitwarden.EXE); subprocess.run([bitwarden.EXE, '--version'], check=True)
+          except Exception as e:
+              print('bw FAILED:', e)
+          p = gameservers.Playit(); exe = p.exe(); print('playit:', exe)
+          subprocess.run([exe, '--help'])
+          import streamoverlay, threading
+          job = {'done': threading.Event(), 'wav': b''}; streamoverlay._make_voice(job, 'Thanks for the follow')
+          print('voice wav bytes:', len(job['wav'])); assert job['wav'][:4] == b'RIFF'
+          import inputoverlay; print('keys reader:', bool(inputoverlay._mac_reader()))
+          import cliprec, media; print('screens/mics:', cliprec._avfoundation()); print('video maker:', media.gpu_encoder())
+          r = subprocess.run([media.ffmpeg(), '-hide_banner', '-y', '-f', 'avfoundation', '-capture_cursor', '1', '-framerate', '30', '-i',
+                              [i for i, n in cliprec._avfoundation()[0] if n.lower().startswith('capture screen')][0] + ':none', '-t', '3',
+                              *cliprec.Recorder._codec(None, media.gpu_encoder(), 30), '/tmp/clip.ts'], capture_output=True, timeout=60)
+          print('screen recording:', r.returncode, r.stderr.decode()[-400:])
+          " 2>&1 | tee "$GITHUB_WORKSPACE/dist/downloads.log"; test "${PIPESTATUS[0]}" = 0
+
+      - name: Open the real app with its window and take a picture
+        if: always()
+        run: |
+          APP="$RUNNER_TEMP/try/VaultHub.app"
+          rm -f "$HOME/Library/Application Support/LelonsConverter/running.port"
+          "$APP/Contents/MacOS/VaultHub" > "$GITHUB_WORKSPACE/dist/app-window.log" 2>&1 &
+          sleep 25
+          pgrep -fl VaultHub || echo "not running"
+          [ -f "$HOME/Library/Application Support/LelonsConverter/running.port" ] || {
+            echo "The app didn't start:"; pkill -USR1 -f VaultHub.app/Contents/MacOS/VaultHub; sleep 2; cat "$GITHUB_WORKSPACE/dist/app-window.log"; }
+          screencapture -x "$GITHUB_WORKSPACE/dist/shots/0-real-window.png" || echo "no screen picture"
+          DATA="$HOME/Library/Application Support/LelonsConverter"
+          P="$(cut -d' ' -f1 "$DATA/running.port")"; T="$(cut -d' ' -f2 "$DATA/running.port")"
+          api() { curl -s -X POST -H "X-Lelons-Token: $T" -H "Content-Type: application/json" -d "$2" "http://127.0.0.1:$P/api/$1"; echo; }
+          api live-stage '{"do":"screens"}'
+          api live-stage '{"do":"enter","screen":"0","part":"left"}'
+          api live-popout '{"onTop":true,"see":85}'
+          api live-gamechat '{"on":true,"move":true}'
+          sleep 6
+          screencapture -x "$GITHUB_WORKSPACE/dist/shots/0-windows.png" || true
+          api live-gamechat '{"move":false}'
+          api live-stage '{"do":"leave"}'
+          api live-popout '{"close":true}'
+          api live-gamechat '{"on":false}'
+          sleep 3
+          screencapture -x "$GITHUB_WORKSPACE/dist/shots/0-windows-closed.png" || true
+          pgrep -fl VaultHub || echo "VaultHub is NOT running"
+          osascript -e 'tell application "System Events" to get name of every window of (every process whose name is "VaultHub")' || true
+          # Quitting with the Live chat still open must really quit (nothing left running)
+          api live-popout '{"onTop":true,"see":100}'
+          sleep 3
+          osascript -e 'tell application "System Events" to tell process "VaultHub" to click button 1 of window "VaultHub"' \
+            || osascript -e 'quit app "VaultHub"' || true
+          sleep 4
+          osascript -e 'tell application "System Events" to get name of every window of (every process whose name is "VaultHub")' || true
+          screencapture -x "$GITHUB_WORKSPACE/dist/shots/0-after-close.png" || true
+          for i in $(seq 1 30); do pgrep -f VaultHub.app/Contents/MacOS/VaultHub >/dev/null || break; sleep 1; done
+          pgrep -f VaultHub.app/Contents/MacOS/VaultHub >/dev/null && { grep -i "window closed" "$GITHUB_WORKSPACE/dist/app-window.log"; } || true
+          pkill -USR1 -f VaultHub.app/Contents/MacOS/VaultHub && sleep 2 || true
+          if pgrep -fl VaultHub.app/Contents/MacOS/VaultHub; then echo "QUIT TEST: still running after closing"; else echo "QUIT TEST: quit OK"; fi
+          pkill -f VaultHub.app || true
+
+      - name: Keep it in a draft release (private)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && zip -qr shots.zip shots *.log) || true
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" --jq '.[] | select(.draft and .name == "Mac test build") | .id'); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+          done
+          gh release create "mac-test-$GITHUB_RUN_ID" --draft --title "Mac test build" --target "$GITHUB_SHA" \
+            --notes "Mac test build from run $GITHUB_RUN_ID. Not published." dist/VaultHub-Mac.dmg dist/shots.zip
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: VaultHub-Mac-test
+          path: |
+            dist/VaultHub-Mac.dmg
+            dist/shots
+            dist/*.log

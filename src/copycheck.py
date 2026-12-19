@@ -33,7 +33,7 @@ class Error(Exception):
 
 def fpcalc():
     """The fingerprint maker: next to the app on Windows, or one on PATH (for testing)."""
-    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fpcalc.exe")
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fpcalc.exe" if os.name == "nt" else "fpcalc")
     return here if os.path.isfile(here) else shutil.which("fpcalc")
 
 

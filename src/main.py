@@ -21,6 +21,21 @@ import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+if sys.platform == "darwin":  # (Mac version) `kill -USR1 <pid>` writes what the app is doing to its log
+    import faulthandler
+    import signal
+    faulthandler.register(signal.SIGUSR1, all_threads=True)
+
+    # A web server here asks the Mac for this computer's full network name when it starts (getfqdn), which can
+    # hang for half a minute on a Mac. The app's servers only answer on this computer: skip that.
+    import http.server
+    import socketserver
+
+    def _quick_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = str(self.server_address[0]), self.server_address[1]
+    http.server.HTTPServer.server_bind = _quick_bind
+
 import appwindow
 import updater
 
@@ -78,6 +93,7 @@ import sharepick  # noqa: E402
 import sfx  # noqa: E402
 import waveform  # noqa: E402
 import windows  # noqa: E402
+import macwindow  # noqa: E402  (Mac version: the window on a Mac)
 from version import VERSION  # noqa: E402
 
 downloader.use_bundled_ffmpeg()
@@ -335,8 +351,8 @@ docs_saved = set()  # files saved from the Docs tab (allowed for "show in folder
 
 
 def show_in_folder(path):
-    if os.name == "nt" and os.path.isfile(path):
-        subprocess.Popen(["explorer", "/select,", os.path.normpath(path)])
+    if windows.NATIVE_PICK and os.path.isfile(path):
+        windows.reveal(path)
     else:
         open_folder(os.path.dirname(path) or state.folder)
 
@@ -405,13 +421,13 @@ def drag_path(data):
 
 
 def open_folder(folder):
-    if hasattr(os, "startfile") and os.path.isdir(folder):
-        os.startfile(folder)
+    if windows.NATIVE_PICK and os.path.isdir(folder):
+        windows.open_path(folder)
 
 
 def pick_folder(current, title="Where should files be saved?"):
-    """Show the Windows folder picker; returns '' if cancelled."""
-    if os.name != "nt":
+    """Show the Windows (or Mac) folder picker; returns '' if cancelled."""
+    if not windows.NATIVE_PICK:
         return ""
     import folder_picker
     try:
@@ -667,6 +683,8 @@ class Handler(BaseHTTPRequestHandler):
             nonce = secrets.token_urlsafe(16)
             body = body.replace(b"<!--SAVED-->", f"<script nonce=\"{nonce}\">const LELONS_SAVED = {text};\nconst LELONS_CACHE = {cache};</script>".encode())
             body = body.replace(b"<script data-boot>", f"<script nonce=\"{nonce}\">".encode())  # (3.12.3) the page you were on, at once
+            if windows.IS_MAC:  # (Mac version) hides what doesn't work on a Mac yet (style.css: html.mac)
+                body = body.replace(b'<html lang="en">', b'<html lang="en" class="mac">', 1)
         content_type = CONTENT_TYPES.get(os.path.splitext(path)[1].lower(), "application/octet-stream")
         self.send_body(body, content_type, cookie, nonce=nonce if os.path.basename(path) == "index.html" else None)
 
@@ -1227,7 +1245,7 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path
         try:
             if path == "/api/rt-pick":
-                if os.name != "nt":
+                if not windows.NATIVE_PICK:
                     return self.send_json({"ok": False, "fallback": True})
                 import folder_picker
                 try:
@@ -1326,7 +1344,7 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "delete-me":
                 result = {"account": library.delete_me(data.get("password"))}
             elif action == "picture-pick":
-                if os.name != "nt":
+                if not windows.NATIVE_PICK:
                     return self.send_json({"ok": False, "fallback": True})
                 import folder_picker
                 try:
@@ -1404,7 +1422,7 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "chat-group":
                 result = library.chat_group(data.get("what"), data.get("group"), data.get("name"), data.get("usernames"))
             elif action == "group-picture-pick":
-                if os.name != "nt":
+                if not windows.NATIVE_PICK:
                     return self.send_json({"ok": False, "fallback": True})
                 import folder_picker
                 try:
@@ -1421,7 +1439,7 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "server":
                 result = library.server(data.get("what"), data.get("server"), data.get("data"))
             elif action == "server-picture-pick":
-                if os.name != "nt":
+                if not windows.NATIVE_PICK:
                     return self.send_json({"ok": False, "fallback": True})
                 import folder_picker
                 try:
@@ -1461,7 +1479,7 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "profile-save":
                 result = {"profile": library.set_profile(data.get("profile"))}
             elif action == "banner-pick":
-                if os.name != "nt":
+                if not windows.NATIVE_PICK:
                     return self.send_json({"ok": False, "fallback": True})
                 import folder_picker
                 try:
@@ -1517,7 +1535,7 @@ class Handler(BaseHTTPRequestHandler):
                     show_in_folder(path)
                 result = {}
             elif action == "pick":
-                if os.name != "nt":
+                if not windows.NATIVE_PICK:
                     return self.send_json({"ok": False, "fallback": True})
                 import folder_picker
                 try:
@@ -1649,7 +1667,7 @@ class Handler(BaseHTTPRequestHandler):
                 p.add_sound(pid, data.get("sound") or {})
                 result = {}
             elif action == "pick-footage":  # choose footage to upload (Windows' Open window)
-                if os.name != "nt":
+                if not windows.NATIVE_PICK:
                     return self.send_json({"ok": False, "fallback": True})
                 import folder_picker
                 try:
@@ -1660,7 +1678,7 @@ class Handler(BaseHTTPRequestHandler):
                     p.add_paths(pid, data.get("folder"), paths, shot=data.get("shot"))
                 result = {"added": len(paths)}
             elif action == "pick-file":  # the timeline or the video for a new cut
-                if os.name != "nt":
+                if not windows.NATIVE_PICK:
                     return self.send_json({"ok": False, "error": "Picking files only works on Windows."})
                 import folder_picker
                 video = data.get("kind") == "video"
@@ -1935,6 +1953,7 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "server-off":
                 result = {"server": storage.SERVER.turn_off()}
             elif action == "pick-root":
+                import folder_picker
                 folder = folder_picker.pick_folder(storage.SERVER.settings()["root"] or storage.SERVER.default_root(),
                                                    "Which folder should be your storage?")
                 result = {"root": folder or ""}
@@ -1953,6 +1972,7 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "do":
                 result = storage.call("POST", "/s/do", body={k: data.get(k) for k in ("what", "p", "name", "how", "pc", "on", "allow", "key")})
             elif action == "upload":
+                import folder_picker
                 paths = folder_picker.pick_files("Pick files to put on your storage", [("All files", "*.*")])
                 storage.TRANSFERS.upload_files(str(data.get("p") or ""), paths)
                 result = {"count": len(paths)}
@@ -2000,8 +2020,8 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "create":
                 result = {"server": gs.create(data)}
             elif action == "steam-join":  # (3.18.6) ARK: open Steam's server list (Favorites); +connect invites fail over playit
-                if os.name == "nt":
-                    os.startfile("steam://open/servers")
+                if windows.NATIVE_PICK:
+                    windows.open_path("steam://open/servers")
                 result = {}
             elif action == "retry":
                 gs.retry_setup(sid)
@@ -2150,7 +2170,7 @@ class Handler(BaseHTTPRequestHandler):
                 path = ""
                 if os.environ.get("VAULTHUB_TEST_PICK"):  # (tests: no Windows window to pick in)
                     path = str(data.get("path") or "")
-                elif os.name == "nt":
+                elif windows.NATIVE_PICK:
                     import folder_picker
                     try:
                         paths = folder_picker.pick_files("Pick your video", povs.PICK_KINDS)
@@ -2166,7 +2186,7 @@ class Handler(BaseHTTPRequestHandler):
                 path = ""
                 if os.environ.get("VAULTHUB_TEST_PICK"):  # (tests: no Windows window to pick in)
                     path = str(data.get("path") or "")
-                elif os.name == "nt":
+                elif windows.NATIVE_PICK:
                     import folder_picker
                     try:
                         paths = folder_picker.pick_files("Pick your recording", povs.PICK_KINDS)
@@ -2315,7 +2335,7 @@ class Handler(BaseHTTPRequestHandler):
                 result = {"path": mv.backup(folder, data.get("password"))}
             elif action == "restore":
                 path = ""
-                if os.name == "nt":
+                if windows.NATIVE_PICK:
                     import folder_picker
                     picked = folder_picker.pick_files("Pick your MyVault backup", [("MyVault backup", "*.vhvault"), ("All files", "*.*")])
                     path = picked[0] if picked else ""
@@ -2591,7 +2611,7 @@ class Handler(BaseHTTPRequestHandler):
     def handle_watch(self, data):
         """Watched folders in the Files tab (watchfolders.py)."""
         action = self.path[len("/api/watch-"):]
-        test_path = data.get("path") if isinstance(data.get("path"), str) and os.name != "nt" else ""
+        test_path = data.get("path") if isinstance(data.get("path"), str) and not windows.NATIVE_PICK else ""
         try:
             if action == "add":
                 folder = test_path or pick_folder(state.last_asked, "Pick a folder to watch")
@@ -2827,7 +2847,7 @@ class Handler(BaseHTTPRequestHandler):
             data = {}
 
         if self.path == "/api/clipboard-text":  # (3.0) the Link page's Paste button, and "Use the link you copied?"
-            if os.name != "nt":
+            if not windows.NATIVE_PICK:
                 return self.send_json({"ok": False, "fallback": True})
             try:
                 self.send_json({"ok": True, "text": windows.clipboard_text()})
@@ -3089,7 +3109,7 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/copyright-list":
             self.send_json({"ok": True, "items": copyright_check.checker.snapshot()})
         elif self.path == "/api/copyright-pick":
-            if os.name != "nt":
+            if not windows.NATIVE_PICK:
                 return self.send_json({"ok": False, "fallback": True})
             import folder_picker
             try:
@@ -3139,7 +3159,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"ok": True})
         elif self.path == "/api/files-pick":
             # The Windows Open window gives real paths, so nothing has to be copied.
-            if os.name != "nt":
+            if not windows.NATIVE_PICK:
                 return self.send_json({"ok": False, "fallback": True})
             import folder_picker
             try:
@@ -3155,7 +3175,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"ok": True, "files": added, "errors": errors})
         elif self.path == "/api/files-pick-folder":
             # A whole folder: everything in it (and its subfolders) is added where it is, nothing copied.
-            folder = data.get("path") if isinstance(data.get("path"), str) and os.name != "nt" else ""
+            folder = data.get("path") if isinstance(data.get("path"), str) and not windows.NATIVE_PICK else ""
             folder = folder or pick_folder(state.last_asked, "Pick a folder with videos or songs")
             if not folder:
                 return self.send_json({"ok": False})
@@ -3335,7 +3355,9 @@ def check_window_crash():
 
 
 def window_closed(placement):
-    if placement:
+    if placement and windows.IS_MAC:
+        settings.save(mac_window=placement)
+    elif placement:
         settings.save(window=placement)
     state.set(closed_at=time.time())
     # (2.39.0) Out of any call right away, so friends don't see you in a voice channel for half a minute
@@ -3407,6 +3429,9 @@ def remote_engine_watch():
 
 def show_window():
     """Bring the app's window to the front (a PC wants in and you need to answer)."""
+    if windows.IS_MAC:
+        macwindow.show()
+        return
     try:
         if appwindow._window and appwindow._window.alive:
             appwindow._window.show()
@@ -3423,6 +3448,9 @@ def start_clip_popup(port):
     url = f"http://127.0.0.1:{port}/clip-popup.html"
     folder = os.path.join(settings.DATA_DIR, "webview")
     replays.popup = lambda show: appwindow.clip_popup(url, folder, WINDOW_ICON, show)
+    if windows.IS_MAC:  # (Mac version) "Clipped!" as a Mac notification
+        replays.popup = lambda show: show and replays._last.get("ok") is not None and appwindow.toast(
+            replays._last.get("title") or ("Clipped!" if replays._last.get("ok") else "Clip failed"), replays._last.get("text") or "")
     replays.watch_start()
     # (3.14.0) "Alex joined your server": the same pop-up, or a Windows notification if it can't show
     gameservers.on_join = lambda server, who: replays.notice(f"{who} joined", server, "join") or \
@@ -3518,6 +3546,9 @@ def start_myvault_watch(port):
 
 def open_window(url):
     """Show the app's window (or bring it to the front if it's open)."""
+    if windows.IS_MAC:  # (Mac version) main() opens it on the main thread; here it can only come to the front
+        macwindow.show()
+        return
     shown = False
     saved = settings.load()
     if saved.get("own_window", True):
@@ -3668,7 +3699,30 @@ def main():
         appwindow.set_tray_keep(audiomix.prefs()["popup"], hidden="--tray" in sys.argv)
     except Exception:  # noqa: BLE001
         pass
-    open_window(f"http://127.0.0.1:{server.server_port}/?t={TOKEN}")
+    url = f"http://127.0.0.1:{server.server_port}/?t={TOKEN}"
+    if windows.IS_MAC:
+        # (Mac version) The Mac wants its window on this, the main thread, until it's closed:
+        # the rest of the app goes on on another one.
+        rest = threading.Thread(target=run_app, args=(server, started), daemon=True)
+        rest.start()
+        if os.environ.get("VAULTHUB_NO_WINDOW"):  # (tests on GitHub's Macs: no window, just the app)
+            rest.join()
+            return
+        saved = settings.load()
+        try:
+            macwindow.run(url, window_closed, saved.get("mac_window"))
+        finally:
+            # Closed: the app says bye, saves, lets game servers save their worlds and stops (it quits by itself now;
+            # a download that's still going finishes first, like on Windows).
+            state.set(closed_at=state.closed_at or time.time())
+            rest.join()
+        return
+    open_window(url)
+    run_app(server, started)
+
+
+def run_app(server, started):
+    """Everything after the window opened, until the app quits."""
     start_myvault_watch(server.server_port)
     start_clip_popup(server.server_port)
     start_snip(server.server_port)
@@ -3697,17 +3751,30 @@ def main():
     # Quit once the window is closed (the page says bye and stops checking in).
     # Minimized windows check in rarely, so the plain-silence timeout is long.
     last_tick = time.time()
+    waiting_said = False
     while True:
         time.sleep(0.5)
         now = time.time()
+        if windows.IS_MAC:
+            macwindow.remember()  # (where the window is, for next time)
+            if macwindow.alive():  # (a Mac can pause the page's timers while it's hidden: the window is still open)
+                state.set(last_ping=now)
         if now - last_tick > 30:
             # The PC was asleep, so the window couldn't check in. That's not closing it.
             state.set(last_ping=now)
         last_tick = now
-        closed = state.closed_at and state.last_ping < state.closed_at and now - state.closed_at > 3
+        # (Mac: a closed window's page can keep checking in for a while, so the window's own word counts)
+        closed = state.closed_at and (state.last_ping < state.closed_at or (windows.IS_MAC and macwindow.gone())) \
+            and now - state.closed_at > 3
         silent = now - state.last_ping > 180
         if state.quit or ((closed or silent) and not state.busy):
             break
+        if (closed or silent) and not waiting_said:  # (why it's still running with no window: in the log)
+            waiting_said = True
+            print("Window closed; finishing first:", {k: bool(v) for k, v in (
+                ("checking", state.checking), ("update", state.app_update_progress is not None), ("queue", queue.busy),
+                ("files", local_files.busy), ("resolve", resolvetools.get().busy), ("waveform", waveform.busy()),
+                ("library", sfx.library.busy), ("multistream", multistream.live()))}, flush=True)
 
     server.shutdown()
     try:
@@ -3715,6 +3782,7 @@ def main():
     except OSError:
         pass
     appwindow.close()
+    macwindow.close()
     sfx.presence.bye()  # not "online" any more
     windows.stop_helpers()  # ffmpeg can keep running after the app if it isn't told to stop
     gameservers.shut_down()  # (3.14.0) game servers save their worlds and stop
