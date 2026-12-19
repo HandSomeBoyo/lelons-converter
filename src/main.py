@@ -26,6 +26,16 @@ if sys.platform == "darwin":  # (Mac version) `kill -USR1 <pid>` writes what the
     import signal
     faulthandler.register(signal.SIGUSR1, all_threads=True)
 
+    # A web server here asks the Mac for this computer's full network name when it starts (getfqdn), which can
+    # hang for half a minute on a Mac. The app's servers only answer on this computer: skip that.
+    import http.server
+    import socketserver
+
+    def _quick_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = str(self.server_address[0]), self.server_address[1]
+    http.server.HTTPServer.server_bind = _quick_bind
+
 import appwindow
 import updater
 
