@@ -173,6 +173,8 @@ def in_front():
 def toast(title, text, quiet=False, key=""):
     """A Windows notification in the corner of the screen (the kind other apps show).
     Clicking it brings the app to the front. Returns False when there's no window to show it from."""
+    if IS_MAC:  # (Mac version) a Mac notification
+        return macwindow.toast(title, text, quiet)
     window = _window
     if not (window and window.alive and window.hwnd):
         return False
@@ -326,6 +328,8 @@ def set_hotkeys(keys):
         if 1 <= kid <= 0xBFFF and 0 < vk < 256:
             clean.append((kid, mods, vk))
     _hotkeys = clean[:40]
+    if IS_MAC:
+        return macwindow.set_hotkeys(_hotkeys, key_actions)
     window = _window
     if window and window.alive and window.hwnd:
         window.user32.SendMessageW(window.hwnd, WM_HOTKEYS, 0, 0)  # waits until the window's thread did it
@@ -606,6 +610,8 @@ def snip_popup(url, data_folder, icon, show):
     """(3.13.0) The pop-up in the corner of the screen your mouse is on, with the screenshot you just took.
     On top of everything, and it never takes the keyboard from your game. False: no window of our own."""
     global _snippop
+    if IS_MAC:  # (Mac version) a notification instead
+        return not show or macwindow.toast("Screenshot copied", "Paste it anywhere. It's saved too, if that's on.", quiet=True)
     if not available():
         return False
     with _lock:
@@ -635,6 +641,8 @@ def snip_reveal():
 def snip_editor(url, data_folder, icon):
     """(3.13.0) The quick editor for the screenshot you just took (its own window, in the taskbar)."""
     global _snipedit
+    if IS_MAC:
+        return macwindow.snip_editor(url)
     if not available():
         return False
     with _lock:
@@ -653,6 +661,8 @@ def snip_editor(url, data_folder, icon):
 
 
 def snip_editor_close():
+    if IS_MAC:
+        return macwindow.snip_editor_close()
     e = _snipedit
     if e and e.alive:
         e.cancel()

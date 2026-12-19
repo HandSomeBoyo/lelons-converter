@@ -356,3 +356,99 @@ def _game_lock(g):
 
 def game_chat_state():
     return {"on": bool(_game), "move": bool(_game and _game_move[0]), "shown": bool(_game), "keyTaken": False}
+
+
+# ---------------------------------------------------------------- (Mac version) keys that work in any app
+
+_hotkeys = []  # [(id, mods, mac key code)]
+_monitor = [None]
+
+
+def _vk_to_mac(vk):
+    """A Windows key code (how the page saves keys) -> the Mac's key code for the same key, or None."""
+    import inputoverlay
+    name = inputoverlay.KEYS.get(vk)
+    return next((code for code, n in inputoverlay.MAC_KEYS.items() if n == name and code < 1000), None)
+
+
+def set_hotkeys(keys, actions):
+    """keys: [(id, mods, vk)] (mods: 1 Alt/Option, 2 Ctrl, 4 Shift, 8 Windows/Cmd). While another app is in
+    front (a game), these still work: the Mac asks once for Accessibility for that. In VaultHub itself the
+    page sees them as normal key presses. actions: {id: fn()} run here instead of in the page."""
+    _hotkeys[:] = [(kid, mods, code) for kid, mods, vk in keys if (code := _vk_to_mac(vk)) is not None]
+    if not _hotkeys or _monitor[0] or not alive():
+        return []
+
+    def install():
+        from AppKit import (NSEvent, NSEventMaskKeyDown, NSEventModifierFlagCommand, NSEventModifierFlagControl,
+                            NSEventModifierFlagOption, NSEventModifierFlagShift)
+        try:  # ask for Accessibility once (keys pressed in other apps need it)
+            from ApplicationServices import AXIsProcessTrustedWithOptions, kAXTrustedCheckOptionPrompt
+            AXIsProcessTrustedWithOptions({kAXTrustedCheckOptionPrompt: True})
+        except Exception:  # noqa: BLE001
+            pass
+        flags = ((1, NSEventModifierFlagOption), (2, NSEventModifierFlagControl), (4, NSEventModifierFlagShift),
+                 (8, NSEventModifierFlagCommand))
+
+        def seen(event):
+            if event.isARepeat():
+                return
+            held = sum(bit for bit, flag in flags if event.modifierFlags() & flag)
+            for kid, mods, code in list(_hotkeys):
+                if code == event.keyCode() and mods == held:
+                    if kid in actions:
+                        threading.Thread(target=actions[kid], daemon=True).start()
+                    elif _window:
+                        _window.evaluate_js(f"typeof vhHotkey === 'function' && vhHotkey({int(kid)})")
+        _monitor[0] = NSEvent.addGlobalMonitorForEventsMatchingMask_handler_(NSEventMaskKeyDown, seen)
+    try:
+        _on_main(install)
+    except Exception:  # noqa: BLE001
+        pass
+    return []
+
+
+def toast(title, text, quiet=False):
+    """A Mac notification in the corner (through AppleScript: no Apple-signed app needed)."""
+    import json
+    import subprocess
+    title, text = str(title or "VaultHub")[:63], str(text or "")[:255]
+    script = f"display notification {json.dumps(text, ensure_ascii=False)} with title {json.dumps(title, ensure_ascii=False)}" + ("" if quiet else ' sound name "Glass"')
+    try:
+        subprocess.Popen(["osascript", "-e", script], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True
+    except OSError:
+        return False
+
+
+_snipedit = [None]
+
+
+def snip_editor(url):
+    """The screenshot editor in a window of its own."""
+    import webview
+    if not alive():
+        return False
+    e = _snipedit[0]
+    if e:
+        try:
+            e.evaluate_js("typeof load === 'function' && load()")
+            e.show()
+            return True
+        except Exception:  # noqa: BLE001
+            _snipedit[0] = None
+    e = _snipedit[0] = webview.create_window("Screenshot", url, width=1100, height=760, min_size=(640, 420),
+                                             background_color=BACKGROUND, text_select=False)
+
+    def gone():
+        _snipedit[0] = None
+    e.events.closed += gone
+    return True
+
+
+def snip_editor_close():
+    if _snipedit[0]:
+        try:
+            _snipedit[0].destroy()
+        except Exception:  # noqa: BLE001
+            pass

@@ -4,6 +4,7 @@ Used for both YouTube downloads (after downloading) and files from the PC.
 """
 
 import os
+import sys
 import re
 import subprocess
 import threading
@@ -94,7 +95,7 @@ def run(args, seconds, on_progress=None):
 
 # Video makers built into graphics cards: NVIDIA, Intel, AMD. Several times
 # faster than the normal (processor) way. Which one works is checked once.
-GPU_ENCODERS = ("h264_nvenc", "h264_qsv", "h264_amf")
+GPU_ENCODERS = ("h264_videotoolbox",) if sys.platform == "darwin" else ("h264_nvenc", "h264_qsv", "h264_amf")  # (Mac: Apple's own)
 _gpu = None  # None: not checked yet, "": none works on this PC
 _gpu_lock = threading.Lock()
 
@@ -157,6 +158,9 @@ def video_codec(encoder, kbps=None):
     if encoder == "h264_qsv":
         return ["-c:v", encoder, "-preset", "medium", *(rate if kbps else ["-global_quality", "23"]),
                 "-pix_fmt", "nv12", "-g", "60"]
+    if encoder == "h264_videotoolbox":  # (Mac version) the Mac's own video maker
+        return ["-c:v", encoder, *(rate if kbps else ["-q:v", "62"]), "-pix_fmt", "yuv420p", "-g", "60",
+                "-allow_sw", "1"]
     if encoder == "h264_amf":
         quality = ["-rc", "cqp", "-qp_i", "20", "-qp_p", "22", "-qp_b", "24"]
         return ["-c:v", encoder, "-quality", "balanced", *(["-rc", "vbr_peak", *rate] if kbps else quality),

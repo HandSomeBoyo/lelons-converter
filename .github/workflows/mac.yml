@@ -60,6 +60,11 @@ jobs:
           job = {'done': threading.Event(), 'wav': b''}; streamoverlay._make_voice(job, 'Thanks for the follow')
           print('voice wav bytes:', len(job['wav'])); assert job['wav'][:4] == b'RIFF'
           import inputoverlay; print('keys reader:', bool(inputoverlay._mac_reader()))
+          import cliprec, media; print('screens/mics:', cliprec._avfoundation()); print('video maker:', media.gpu_encoder())
+          r = subprocess.run([media.ffmpeg(), '-hide_banner', '-y', '-f', 'avfoundation', '-capture_cursor', '1', '-framerate', '30', '-i',
+                              [i for i, n in cliprec._avfoundation()[0] if n.lower().startswith('capture screen')][0] + ':none', '-t', '3',
+                              *cliprec.Recorder._codec(None, media.gpu_encoder(), 30), '/tmp/clip.ts'], capture_output=True, timeout=60)
+          print('screen recording:', r.returncode, r.stderr.decode()[-400:])
           " 2>&1 | tee "$GITHUB_WORKSPACE/dist/downloads.log"
 
       - name: Open the real app with its window and take a picture

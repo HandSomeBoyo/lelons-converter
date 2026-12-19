@@ -1107,8 +1107,9 @@ function lvVk(e) {
 }
 
 // The keys arrive from Windows through the app's window (they work even when a game is in front).
-if (window.chrome && window.chrome.webview) {
-  window.chrome.webview.addEventListener("message", (e) => {
+// (Mac version) The Mac app calls vhHotkey(n) itself for keys pressed while another app is in front.
+function vhHotkey(n) { lvHotkeyMessage({ data: "hotkey:" + n }); }
+function lvHotkeyMessage(e) {
     const m = /^hotkey:(\d+)$/.exec(String(e.data || ""));
     if (m && +m[1] === 500) api("/api/snip-now", {}).catch(() => {});  // (3.13.0) (normally Python takes this one itself)
     else if (m && +m[1] === 300) { if (typeof clHotkey === "function") clHotkey(); }
@@ -1117,7 +1118,9 @@ if (window.chrome && window.chrome.webview) {
     else if (m && +m[1] >= 200) lvoSceneKey(+m[1]);
     else if (m && +m[1] === 100) lvClipNow();
     else if (m) lvPlayPad(+m[1] - 1);
-  });
+}
+if (window.chrome && window.chrome.webview) {
+  window.chrome.webview.addEventListener("message", lvHotkeyMessage);
 } else {
   // (no app window of our own, like in Edge: the keys only work while VaultHub is in front)
   document.addEventListener("keydown", (e) => {

@@ -3433,6 +3433,9 @@ def start_clip_popup(port):
     url = f"http://127.0.0.1:{port}/clip-popup.html"
     folder = os.path.join(settings.DATA_DIR, "webview")
     replays.popup = lambda show: appwindow.clip_popup(url, folder, WINDOW_ICON, show)
+    if windows.IS_MAC:  # (Mac version) "Clipped!" as a Mac notification
+        replays.popup = lambda show: show and replays._last.get("ok") is not None and appwindow.toast(
+            replays._last.get("title") or ("Clipped!" if replays._last.get("ok") else "Clip failed"), replays._last.get("text") or "")
     replays.watch_start()
     # (3.14.0) "Alex joined your server": the same pop-up, or a Windows notification if it can't show
     gameservers.on_join = lambda server, who: replays.notice(f"{who} joined", server, "join") or \
