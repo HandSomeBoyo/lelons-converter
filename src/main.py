@@ -3763,7 +3763,9 @@ def run_app(server, started):
             # The PC was asleep, so the window couldn't check in. That's not closing it.
             state.set(last_ping=now)
         last_tick = now
-        closed = state.closed_at and state.last_ping < state.closed_at and now - state.closed_at > 3
+        # (Mac: a closed window's page can keep checking in for a while, so the window's own word counts)
+        closed = state.closed_at and (state.last_ping < state.closed_at or (windows.IS_MAC and macwindow.gone())) \
+            and now - state.closed_at > 3
         silent = now - state.last_ping > 180
         if state.quit or ((closed or silent) and not state.busy):
             break

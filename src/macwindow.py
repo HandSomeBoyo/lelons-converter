@@ -90,6 +90,11 @@ def remember():
             _last_where[0] = where
 
 
+def gone():
+    """The main window was opened and then closed."""
+    return _gone.is_set()
+
+
 def alive():
     return _window is not None and _ready.is_set() and not _gone.is_set()
 
