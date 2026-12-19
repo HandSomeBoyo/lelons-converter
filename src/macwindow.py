@@ -29,8 +29,25 @@ def run(url, on_closed, placement=None):
         background_color=BACKGROUND, text_select=True, zoomable=True)
     _window.events.closed += _closed
     _window.events.shown += lambda: _ready.set()
+    _allow_mic()
     # private_mode=False: the page's saved choices (localStorage) stay between starts.
     webview.start(private_mode=False)
+
+
+def _allow_mic():
+    """Calls: the app's own pages (127.0.0.1) may use the mic and camera without asking every time.
+    (The Mac itself still asks once, for VaultHub as a whole.) Other sites are refused."""
+    try:
+        import objc
+        from webview.platforms import cocoa
+        delegate = cocoa.BrowserView.BrowserDelegate
+
+        class _VaultHubMedia(objc.Category(delegate)):
+            def webView_requestMediaCapturePermissionForOrigin_initiatedByFrame_type_decisionHandler_(
+                    self, webview, origin, frame, kind, decide):
+                decide(1 if str(origin.host()) in ("127.0.0.1", "localhost") else 2)  # Grant / Deny
+    except Exception:  # noqa: BLE001 (older Mac or pywebview: WebKit asks instead)
+        pass
 
 
 def _placement(saved):

@@ -37,7 +37,7 @@ for (const [section, tabs] of Object.entries(TAB_SECTIONS)) {
 
 // (Mac version) Pages that don't work on a Mac yet: where you land instead.
 const IS_MAC = document.documentElement.classList.contains("mac");
-const MAC_OFF = {remote: "home", audio: "home", auobs: "home", audev: "home"};
+const MAC_OFF = {audio: "home", auobs: "home", audev: "home"};
 
 function showTab(tab) {
   if (IS_MAC && MAC_OFF[tab]) tab = MAC_OFF[tab];
