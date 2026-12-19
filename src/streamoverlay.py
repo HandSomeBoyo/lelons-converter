@@ -11,6 +11,7 @@ VaultHub opens and closes. It only shows alerts: nothing on it can change anythi
 import json
 import mimetypes
 import os
+import sys
 import re
 import threading
 import time
@@ -50,7 +51,7 @@ _mystery = {}  # gifter -> [subs still to come as single gifts, at]
 _seen = 0  # the last time the page in OBS asked for alerts
 _tts = {}  # alert id -> {"done": Event, "wav": bytes} (messages read out loud)
 _tts_lock = threading.Lock()  # one voice at a time
-VOICE = os.name == "nt"  # Windows has a voice built in
+VOICE = os.name == "nt" or sys.platform == "darwin"  # Windows and Macs have a voice built in
 
 
 # ---------------------------------------------------------------- settings
@@ -297,12 +298,16 @@ def _make_voice(job, text):
             fd, path = tempfile.mkstemp(suffix=".wav")
             os.close(fd)
             try:
-                ps = ("[Console]::InputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName System.Speech; "
-                      "$s=New-Object System.Speech.Synthesis.SpeechSynthesizer; $t=[Console]::In.ReadToEnd(); "
-                      "$s.SetOutputToWaveFile($env:VH_TTS_OUT); $s.Speak($t); $s.Dispose()")
-                subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], input=text.encode("utf-8"),
-                               env={**os.environ, "VH_TTS_OUT": path}, timeout=30, capture_output=True,
-                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                if sys.platform == "darwin":  # (Mac version) the Mac's own voice, straight to a .wav
+                    subprocess.run(["say", "-o", path, "--file-format=WAVE", "--data-format=LEI16@22050", "-f", "-"], input=text.encode("utf-8"),
+                                   timeout=30, capture_output=True)
+                else:
+                    ps = ("[Console]::InputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName System.Speech; "
+                          "$s=New-Object System.Speech.Synthesis.SpeechSynthesizer; $t=[Console]::In.ReadToEnd(); "
+                          "$s.SetOutputToWaveFile($env:VH_TTS_OUT); $s.Speak($t); $s.Dispose()")
+                    subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], input=text.encode("utf-8"),
+                                   env={**os.environ, "VH_TTS_OUT": path}, timeout=30, capture_output=True,
+                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
                 with open(path, "rb") as f:
                     job["wav"] = f.read()
             finally:

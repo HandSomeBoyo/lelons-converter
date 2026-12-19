@@ -273,6 +273,8 @@ def token():
 
 def _tailscale_exe():
     for path in (os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "Tailscale", "tailscale.exe"),
+                 "/Applications/Tailscale.app/Contents/MacOS/Tailscale",  # (Mac version) the Mac app is its own command line
+                 "/usr/local/bin/tailscale", "/opt/homebrew/bin/tailscale",
                  shutil.which("tailscale") or ""):
         if path and os.path.isfile(path):
             return path
@@ -849,8 +851,9 @@ def here(what, data):
     if what == "do" and data.get("what") in ("pc-set", "pc-do", "power"):
         return _do(root, {**data, "_here": True})
     if what == "open-folder":
-        if sys.platform == "win32" and os.path.isdir(root):
-            os.startfile(root)
+        if sys.platform in ("win32", "darwin") and os.path.isdir(root):
+            import windows
+            windows.open_path(root)
         return {}
     raise Error("That didn't work.")
 

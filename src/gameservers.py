@@ -2172,6 +2172,8 @@ PLAYIT_EXE = f"https://github.com/playit-cloud/playit-agent/releases/download/{P
 PLAYIT_API = os.environ.get("VH_PLAYIT_API", "https://api.playit.gg")  # (tests point this at a stand-in)
 PLAYIT_DIR = os.path.join(TOOLS, "playit")
 PLAYIT_PIPE = r"\\.\pipe\vaulthub-playit"
+# (Mac version) playit's Mac build (one file for Intel and Apple silicon), and a socket file instead of the pipe
+PLAYIT_MAC = f"https://github.com/playit-cloud/playit-agent/releases/download/{PLAYIT_VERSION}/playit-macos-universal.tar.gz"
 
 PLAYIT_ERRORS = {
     "RequiresVerifiedAccount": "playit.gg wants a verified account for this. Make a free account on playit.gg (or verify your email), then press Try again.",
@@ -2306,11 +2308,38 @@ class Playit:
     # ---- playit's program
 
     def exe(self):
+        if IS_MAC:
+            return self._mac_exe()
         path = os.path.join(PLAYIT_DIR, f"playitd-{PLAYIT_VERSION}.exe")
         with _tool_lock:
             if not os.path.isfile(path):
                 os.makedirs(PLAYIT_DIR, exist_ok=True)
                 download(PLAYIT_EXE, path)
+            return path
+
+    def _mac_exe(self):
+        """(Mac version) playit's own program for Macs, unpacked from its .tar.gz once."""
+        path = os.path.join(PLAYIT_DIR, f"playit-mac-{PLAYIT_VERSION}")
+        with _tool_lock:
+            if os.path.isfile(path):
+                return path
+            os.makedirs(PLAYIT_DIR, exist_ok=True)
+            tgz = path + ".tar.gz"
+            download(PLAYIT_MAC, tgz)
+            import tarfile
+            with tarfile.open(tgz) as t:
+                files = [m for m in t.getmembers() if m.isfile()]
+                # the agent itself: "playitd" if it's there, else "playit"
+                pick = (next((m for m in files if os.path.basename(m.name) == "playitd"), None)
+                        or next((m for m in files if os.path.basename(m.name) == "playit"), None))
+                if not pick:
+                    raise Error("playit's Mac download looked wrong. Try again later.")
+                with t.extractfile(pick) as src, open(path + ".new", "wb") as out:
+                    shutil.copyfileobj(src, out)
+            os.remove(tgz)
+            os.chmod(path + ".new", 0o755)
+            subprocess.run(["xattr", "-d", "com.apple.quarantine", path + ".new"], capture_output=True)
+            os.replace(path + ".new", path)
             return path
 
     def running(self):
@@ -2322,7 +2351,8 @@ class Playit:
                 return
             exe = self.exe() if not os.environ.get("VH_PLAYIT_FAKE_EXE") else os.environ["VH_PLAYIT_FAKE_EXE"]
             log = os.path.join(PLAYIT_DIR, "playitd.log")
-            self.proc = subprocess.Popen([exe, "--secret-path", self.secret_path, "--log-path", log, "--socket-path", PLAYIT_PIPE],
+            pipe = os.path.join(PLAYIT_DIR, "playit.sock") if IS_MAC else PLAYIT_PIPE
+            self.proc = subprocess.Popen([exe, "--secret-path", self.secret_path, "--log-path", log, "--socket-path", pipe],
                                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                          creationflags=NO_WINDOW)
 

@@ -126,3 +126,233 @@ def pick_folder(current, title="Where should files be saved?"):
     import os
     picked = _dialog("FOLDER", directory=current if current and os.path.isdir(current) else "")
     return str(picked[0]) if picked else ""
+
+
+# ---------------------------------------------------------------- (Mac version, step 2) more windows
+
+def _on_main(fn, wait=5):
+    """Run fn() on the main thread (where AppKit wants it) and return what it returned."""
+    from PyObjCTools import AppHelper
+    box, done = {}, threading.Event()
+
+    def go():
+        try:
+            box["v"] = fn()
+        except Exception as e:  # noqa: BLE001
+            box["e"] = e
+        done.set()
+    AppHelper.callAfter(go)
+    if not done.wait(wait):
+        raise OSError("The Mac didn't answer in time.")
+    if "e" in box:
+        raise box["e"]
+    return box.get("v")
+
+
+def _ns(window):
+    return getattr(window, "native", None)
+
+
+def _screens():
+    from AppKit import NSScreen
+    return list(NSScreen.screens() or [])
+
+
+def monitors():
+    """The screens as [{id, x, y, w, h, primary, here}], like appwindow.monitors() on Windows."""
+    if not alive():
+        return []
+
+    def read():
+        screens = _screens()
+        if not screens:
+            return []
+        top = screens[0].frame().origin.y + screens[0].frame().size.height  # (Macs count y from the bottom)
+        here = _ns(_window).screen() if _ns(_window) else None
+        out = []
+        for i, s in enumerate(screens):
+            f = s.frame()
+            out.append({"id": str(i), "x": int(f.origin.x), "y": int(top - f.origin.y - f.size.height),
+                        "w": int(f.size.width), "h": int(f.size.height), "primary": i == 0, "here": s == here})
+        return out
+    try:
+        return _on_main(read)
+    except Exception:  # noqa: BLE001
+        return []
+
+
+_staged_from = [None]
+
+
+def stage(device, part="whole"):
+    """Stream mode: the main window fills a screen, or half of it (part: whole, top, bottom, left, right)."""
+    if not alive():
+        return False
+
+    def go():
+        win = _ns(_window)
+        screens = _screens()
+        try:
+            screen = screens[int(device)]
+        except (ValueError, IndexError):
+            return False
+        if _staged_from[0] is None:
+            _staged_from[0] = win.frame()
+        f = screen.visibleFrame()
+        x, y, w, h = f.origin.x, f.origin.y, f.size.width, f.size.height
+        if part == "top":
+            h /= 2
+            y += h
+        elif part == "bottom":
+            h /= 2
+        elif part == "left":
+            w /= 2
+        elif part == "right":
+            w /= 2
+            x += w
+        from Foundation import NSMakeRect
+        win.setFrame_display_animate_(NSMakeRect(x, y, w, h), True, True)
+        win.makeKeyAndOrderFront_(None)
+        return True
+    try:
+        return bool(_on_main(go))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def unstage():
+    if not alive() or _staged_from[0] is None:
+        return False
+    frame, _staged_from[0] = _staged_from[0], None
+    try:
+        return bool(_on_main(lambda: _ns(_window).setFrame_display_animate_(frame, True, True) or True))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+_pop = None  # the Live chat in its own window
+_game = None  # the chat over your game
+_game_move = [False]
+
+
+def _see(window, see):
+    win = _ns(window)
+    if win:
+        _on_main(lambda: win.setAlphaValue_(max(30, min(100, int(see or 100))) / 100))
+
+
+def popout(url, on_top=True, see=100, close=False, on_closed=None, placement=None):
+    """The Live chat in a small window of its own, on top of everything if wanted; see < 100: see-through."""
+    global _pop
+    import webview
+    if not alive():
+        return False
+    if close:
+        if _pop:
+            _pop.destroy()
+        return True
+    if _pop:
+        _pop.on_top = bool(on_top)
+        _see(_pop, see)
+        _pop.show()
+        return True
+    left, top, width, height = _placement(placement) if placement else (None, None, 380, 620)
+    if placement and (width, height) == (1180, 800):
+        width, height = 380, 620
+    pop = _pop = webview.create_window("Live chat", url, width=width, height=height, x=left, y=top, min_size=(260, 300),
+                                       on_top=bool(on_top), background_color=BACKGROUND, text_select=True)
+
+    def gone():
+        global _pop
+        _pop = None
+        if on_closed:
+            on_closed(_last_pop[0])
+    pop.events.closed += gone
+    pop.events.shown += lambda: _see(pop, see)
+    pop.events.moved += lambda *a: _remember_pop(pop)
+    pop.events.resized += lambda *a: _remember_pop(pop)
+    return True
+
+
+_last_pop = [None]
+
+
+def _remember_pop(pop):
+    try:
+        _last_pop[0] = [int(pop.x), int(pop.y), int(pop.width), int(pop.height)]
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def game_chat(url, on=None, move=None, placement=None, on_closed=None):
+    """Your chat over the game: no frame, see-through, on top of everything (full-screen games too),
+    and clicks go through to the game. move=True lets you drag and size it, move=False locks it again."""
+    global _game
+    import webview
+    if not alive():
+        return False
+    if on is False:
+        if _game:
+            _game.destroy()
+        return True
+    if _game:
+        if move is not None:
+            _game_move[0] = bool(move)
+            _game_lock(_game)
+        return True
+    if on is None:
+        return True
+    _game_move[0] = bool(move)
+    left, top, width, height = _placement(placement) if placement else (40, 120, 360, 520)
+    if placement and (width, height) == (1180, 800):
+        width, height = 360, 520
+    g = _game = webview.create_window("Chat over game", url, width=width, height=height, x=left, y=top, min_size=(200, 160),
+                                      frameless=True, transparent=True, on_top=True, easy_drag=True, focus=False,
+                                      background_color="#000000")
+
+    def gone():
+        global _game
+        _game = None
+        if on_closed:
+            on_closed(_last_game[0])
+    g.events.closed += gone
+    g.events.shown += lambda: _game_lock(g)
+    g.events.moved += lambda *a: _remember_game(g)
+    g.events.resized += lambda *a: _remember_game(g)
+    return True
+
+
+_last_game = [None]
+
+
+def _remember_game(g):
+    try:
+        _last_game[0] = [int(g.x), int(g.y), int(g.width), int(g.height)]
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _game_lock(g):
+    """Locked: clicks go through to the game. Moving: it takes clicks, so it can be dragged and sized."""
+    win = _ns(g)
+    if not win:
+        return
+
+    def go():
+        from AppKit import NSWindowCollectionBehaviorCanJoinAllSpaces, NSWindowCollectionBehaviorFullScreenAuxiliary
+        win.setIgnoresMouseEvents_(not _game_move[0])
+        win.setLevel_(1000)  # above full-screen games
+        win.setCollectionBehavior_(NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary)
+        win.setHasShadow_(False)
+        from AppKit import NSColor
+        win.setOpaque_(False)  # moving: a dark see-through box to grab; locked: only the chat itself shows
+        win.setBackgroundColor_(NSColor.colorWithCalibratedRed_green_blue_alpha_(0.10, 0.11, 0.13, 0.82)
+                                if _game_move[0] else NSColor.clearColor())
+    try:
+        _on_main(go)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def game_chat_state():
+    return {"on": bool(_game), "move": bool(_game and _game_move[0]), "shown": bool(_game), "keyTaken": False}

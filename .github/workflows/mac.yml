@@ -54,6 +54,12 @@ jobs:
           print('java:', java); subprocess.run([java, '-version'], check=True)
           bitwarden.install()
           print('bw:', bitwarden.EXE); subprocess.run([bitwarden.EXE, '--version'], check=True)
+          p = gameservers.Playit(); exe = p.exe(); print('playit:', exe)
+          subprocess.run([exe, '--help'])
+          import streamoverlay, threading
+          job = {'done': threading.Event(), 'wav': b''}; streamoverlay._make_voice(job, 'Thanks for the follow')
+          print('voice wav bytes:', len(job['wav'])); assert job['wav'][:4] == b'RIFF'
+          import inputoverlay; print('keys reader:', bool(inputoverlay._mac_reader()))
           " 2>&1 | tee "$GITHUB_WORKSPACE/dist/downloads.log"
 
       - name: Open the real app with its window and take a picture
@@ -63,6 +69,21 @@ jobs:
           open "$APP"
           sleep 25
           screencapture -x "$GITHUB_WORKSPACE/dist/shots/0-real-window.png" || echo "no screen picture"
+          DATA="$HOME/Library/Application Support/LelonsConverter"
+          P="$(cut -d' ' -f1 "$DATA/running.port")"; T="$(cut -d' ' -f2 "$DATA/running.port")"
+          api() { curl -s -X POST -H "X-Lelons-Token: $T" -H "Content-Type: application/json" -d "$2" "http://127.0.0.1:$P/api/$1"; echo; }
+          api live-stage '{"do":"screens"}'
+          api live-stage '{"do":"enter","screen":"0","part":"left"}'
+          api live-popout '{"onTop":true,"see":85}'
+          api live-gamechat '{"on":true,"move":true}'
+          sleep 6
+          screencapture -x "$GITHUB_WORKSPACE/dist/shots/0-windows.png" || true
+          api live-gamechat '{"move":false}'
+          api live-stage '{"do":"leave"}'
+          api live-popout '{"close":true}'
+          api live-gamechat '{"on":false}'
+          sleep 3
+          screencapture -x "$GITHUB_WORKSPACE/dist/shots/0-windows-closed.png" || true
           pgrep -fl VaultHub || echo "VaultHub is NOT running"
           osascript -e 'tell application "System Events" to get name of every window of (every process whose name is "VaultHub")' || true
           pkill -f VaultHub.app || true

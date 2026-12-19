@@ -11,6 +11,7 @@ Only pages on this PC can read it: the address answers only to 127.0.0.1 and has
 import ctypes
 import json
 import re
+import sys
 import threading
 import time
 
@@ -33,6 +34,34 @@ KEYS.update({c: chr(c) for c in range(0x41, 0x5B)})  # A-Z
 KEYS.update({0x60 + i: f"Num {i}" for i in range(10)})
 KEYS.update({0x70 + i: f"F{i + 1}" for i in range(24)})
 VKS = tuple(KEYS)
+
+# (Mac version) Mac key codes -> the same names. Read with CGEventSourceKeyState (the Mac asks once for
+# "Input Monitoring"); mouse buttons are 1000 + the button's number.
+MAC_KEYS = {0: "A", 1: "S", 2: "D", 3: "F", 4: "H", 5: "G", 6: "Z", 7: "X", 8: "C", 9: "V", 11: "B", 12: "Q", 13: "W",
+            14: "E", 15: "R", 16: "Y", 17: "T", 18: "1", 19: "2", 20: "3", 21: "4", 22: "6", 23: "5", 24: "=", 25: "9",
+            26: "7", 27: "-", 28: "8", 29: "0", 30: "]", 31: "O", 32: "U", 33: "[", 34: "I", 35: "P", 36: "Enter", 37: "L",
+            38: "J", 39: "'", 40: "K", 41: ";", 42: "\\", 43: ",", 44: "/", 45: "N", 46: "M", 47: ".", 48: "Tab",
+            49: "Space", 50: "`", 51: "Backspace", 53: "Esc", 54: "Cmd", 55: "Cmd", 56: "Shift", 57: "Caps", 58: "Alt",
+            59: "Ctrl", 60: "Shift", 61: "Alt", 62: "Ctrl", 115: "Home", 116: "Page up", 117: "Delete", 119: "End",
+            121: "Page down", 123: "←", 124: "→", 125: "↓", 126: "↑",
+            122: "F1", 120: "F2", 99: "F3", 118: "F4", 96: "F5", 97: "F6", 98: "F7", 100: "F8", 101: "F9", 109: "F10",
+            103: "F11", 111: "F12", 1000: "LMB", 1001: "RMB", 1002: "MMB", 1003: "Mouse 4", 1004: "Mouse 5"}
+MAC_KEYS.update({c: f"Num {i}" for i, c in enumerate((82, 83, 84, 85, 86, 87, 88, 89, 91, 92))})
+
+
+def _mac_reader():
+    """(Mac version) fn() -> the names of the keys and mouse buttons down right now, or None if it can't."""
+    try:
+        import Quartz
+        state = Quartz.kCGEventSourceStateHIDSystemState
+        key, button = Quartz.CGEventSourceKeyState, Quartz.CGEventSourceButtonState
+    except Exception:  # noqa: BLE001
+        return None
+
+    def read():
+        return sorted({name for code, name in MAC_KEYS.items()
+                       if (button(state, code - 1000) if code >= 1000 else key(state, code))})
+    return read
 
 # XInput buttons -> names (the page draws them as Xbox or PlayStation buttons)
 PAD_BUTTONS = {0x0001: "Up", 0x0002: "Down", 0x0004: "Left", 0x0008: "Right", 0x0010: "Start", 0x0020: "Back",
@@ -131,15 +160,17 @@ def read_pad(get_state, slot):
 def _loop():
     """Runs while someone watches the page. Stops by itself a few seconds after the last one leaves."""
     global _thread
+    mac = _mac_reader() if sys.platform == "darwin" else None
     try:
-        user32 = ctypes.windll.user32
-        down = user32.GetAsyncKeyState
-        down.restype = ctypes.c_short
+        if not mac:
+            user32 = ctypes.windll.user32
+            down = user32.GetAsyncKeyState
+            down.restype = ctypes.c_short
     except (AttributeError, OSError):  # not Windows: nothing to read
         with _lock:
             _thread = None
         return
-    get_state = _xinput()
+    get_state = None if mac else _xinput()
     slot, next_look = None, 0.0
     idle_since = None
     while True:
@@ -152,7 +183,7 @@ def _loop():
                     return
             else:
                 idle_since = None
-        keys = sorted({KEYS[vk] for vk in VKS if down(vk) & 0x8000})
+        keys = mac() if mac else sorted({KEYS[vk] for vk in VKS if down(vk) & 0x8000})
         pad = None
         if get_state:
             if slot is not None:
@@ -193,7 +224,7 @@ def status():
         pad = _state["pad"]
         watching = _obs > 0 or time.time() - _seen < 10
     return {"url": f"http://127.0.0.1:{port}/input" if port else "", "prefs": prefs(), "watching": watching,
-            "pad": bool(pad), "windows": hasattr(ctypes, "windll")}
+            "pad": bool(pad), "windows": hasattr(ctypes, "windll") or sys.platform == "darwin"}
 
 
 # ---------------------------------------------------------------- the page and its live feed
