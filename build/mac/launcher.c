@@ -44,6 +44,7 @@ int main(int argc, char **argv) {
     PyConfig_InitPythonConfig(&config);
     config.user_site_directory = 0;  /* only what came with the app */
     config.use_environment = 0;      /* PYTHONPATH and co. on this Mac don't change the app */
+    config.buffered_stdio = 0;       /* its log lines get written straight away */
     PyStatus status;
     status = PyConfig_SetBytesString(&config, &config.home, home);
     if (PyStatus_Exception(status)) fail(&config, status);

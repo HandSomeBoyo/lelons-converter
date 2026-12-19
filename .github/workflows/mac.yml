@@ -45,6 +45,7 @@ jobs:
           P="$(cut -d' ' -f1 "$DATA/running.port")"; T="$(cut -d' ' -f2 "$DATA/running.port")"
           curl -s -X POST -H "X-Lelons-Token: $T" -d '{}' "http://127.0.0.1:$P/api/quit" || true
           sleep 5
+          pgrep -fl VaultHub && { echo "still running after quit: stopping it"; pkill -f VaultHub.app; sleep 2; } || true
           cp "$RUNNER_TEMP/app.log" "$GITHUB_WORKSPACE/dist/app-nowindow.log"
 
       - name: Mac downloads the app fetches by itself (Java for Minecraft servers, Bitwarden's tool)
@@ -53,7 +54,8 @@ jobs:
           RES="$RUNNER_TEMP/try/VaultHub.app/Contents/Resources"
           cd "$RES/app"
           "$RES/runtime/bin/python3" -c "
-          import subprocess, gameservers, bitwarden
+          import subprocess, downloader, gameservers, bitwarden
+          downloader.use_bundled_ffmpeg()
           java = gameservers.java_exe(21)
           print('java:', java); subprocess.run([java, '-version'], check=True)
           try:
@@ -80,6 +82,7 @@ jobs:
           rm -f "$HOME/Library/Application Support/LelonsConverter/running.port"
           "$APP/Contents/MacOS/VaultHub" > "$GITHUB_WORKSPACE/dist/app-window.log" 2>&1 &
           sleep 25
+          pgrep -fl VaultHub || echo "not running"
           [ -f "$HOME/Library/Application Support/LelonsConverter/running.port" ] || { echo "The app didn't start:"; cat "$GITHUB_WORKSPACE/dist/app-window.log"; }
           screencapture -x "$GITHUB_WORKSPACE/dist/shots/0-real-window.png" || echo "no screen picture"
           DATA="$HOME/Library/Application Support/LelonsConverter"
