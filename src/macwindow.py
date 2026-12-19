@@ -33,6 +33,8 @@ def run(url, on_closed, placement=None):
     _allow_mic()
     # private_mode=False: the page's saved choices (localStorage) stay between starts.
     webview.start(private_mode=False)
+    if not _gone.is_set():  # (quit from the menu or Dock: the window may not have said it closed)
+        _closed()
 
 
 def _allow_mic():

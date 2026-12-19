@@ -113,6 +113,7 @@ jobs:
           osascript -e 'tell application "System Events" to get name of every window of (every process whose name is "VaultHub")' || true
           screencapture -x "$GITHUB_WORKSPACE/dist/shots/0-after-close.png" || true
           for i in $(seq 1 30); do pgrep -f VaultHub.app/Contents/MacOS/VaultHub >/dev/null || break; sleep 1; done
+          pgrep -f VaultHub.app/Contents/MacOS/VaultHub >/dev/null && { grep -i "window closed" "$GITHUB_WORKSPACE/dist/app-window.log"; } || true
           pkill -USR1 -f VaultHub.app/Contents/MacOS/VaultHub && sleep 2 || true
           if pgrep -fl VaultHub.app/Contents/MacOS/VaultHub; then echo "QUIT TEST: still running after closing"; else echo "QUIT TEST: quit OK"; fi
           pkill -f VaultHub.app || true

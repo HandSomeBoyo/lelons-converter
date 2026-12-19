@@ -3751,6 +3751,7 @@ def run_app(server, started):
     # Quit once the window is closed (the page says bye and stops checking in).
     # Minimized windows check in rarely, so the plain-silence timeout is long.
     last_tick = time.time()
+    waiting_said = False
     while True:
         time.sleep(0.5)
         now = time.time()
@@ -3766,6 +3767,12 @@ def run_app(server, started):
         silent = now - state.last_ping > 180
         if state.quit or ((closed or silent) and not state.busy):
             break
+        if (closed or silent) and not waiting_said:  # (why it's still running with no window: in the log)
+            waiting_said = True
+            print("Window closed; finishing first:", {k: bool(v) for k, v in (
+                ("checking", state.checking), ("update", state.app_update_progress is not None), ("queue", queue.busy),
+                ("files", local_files.busy), ("resolve", resolvetools.get().busy), ("waveform", waveform.busy()),
+                ("library", sfx.library.busy), ("multistream", multistream.live()))}, flush=True)
 
     server.shutdown()
     try:
