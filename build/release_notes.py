@@ -13,6 +13,6 @@ items = re.findall(r'^\s*("(?:[^"\\]|\\.)*"),\s*$', block[1], re.M) if block els
 print("\n".join("- " + json.loads(item) for item in items) or f"Version {version}")
 print("\n**Windows:** download **VaultHub.Setup.exe** below and run it.")
 print("\n**Mac (Apple silicon, M1 or newer):** download **VaultHub-Mac.dmg**, open it and drag VaultHub into Applications. "
-      "The first time, right-click VaultHub and pick Open (or go to System Settings > Privacy & Security > Open Anyway), "
-      "since it isn't signed by Apple. The Mac file shows up here a few minutes after the Windows one.")
+      "The first time, the Mac says it \"could not verify\" VaultHub, since it isn't signed by Apple: click Done, then "
+      "go to System Settings > Privacy & Security, scroll down and click Open Anyway. The Mac file shows up here a few minutes after the Windows one.")
 print("\nThe app also updates itself.")
