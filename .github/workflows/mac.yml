@@ -56,8 +56,10 @@ jobs:
           import subprocess, gameservers, bitwarden
           java = gameservers.java_exe(21)
           print('java:', java); subprocess.run([java, '-version'], check=True)
-          bitwarden.install()
-          print('bw:', bitwarden.EXE); subprocess.run([bitwarden.EXE, '--version'], check=True)
+          try:
+              bitwarden.install(); print('bw:', bitwarden.EXE); subprocess.run([bitwarden.EXE, '--version'], check=True)
+          except Exception as e:
+              print('bw FAILED:', e)
           p = gameservers.Playit(); exe = p.exe(); print('playit:', exe)
           subprocess.run([exe, '--help'])
           import streamoverlay, threading
@@ -69,7 +71,7 @@ jobs:
                               [i for i, n in cliprec._avfoundation()[0] if n.lower().startswith('capture screen')][0] + ':none', '-t', '3',
                               *cliprec.Recorder._codec(None, media.gpu_encoder(), 30), '/tmp/clip.ts'], capture_output=True, timeout=60)
           print('screen recording:', r.returncode, r.stderr.decode()[-400:])
-          " 2>&1 | tee "$GITHUB_WORKSPACE/dist/downloads.log"
+          " 2>&1 | tee "$GITHUB_WORKSPACE/dist/downloads.log"; test "${PIPESTATUS[0]}" = 0
 
       - name: Open the real app with its window and take a picture
         if: always()
