@@ -79,8 +79,74 @@ def _dpapi(data, lock):
         kernel32.LocalFree(out.pbData)
 
 
+# (Mac version) On a Mac, sign-ins are locked with a key kept in the Mac's Keychain (made once, never in a
+# file): HMAC-SHA256 as the cipher stream, and an HMAC tag so a changed file is noticed.
+MAC_LOCKED = "mackc:"
+_mac_key = []
+
+
+def _mac_master():
+    if _mac_key:
+        return _mac_key[0]
+    import secrets as _secrets
+    import subprocess
+    find = ["security", "find-generic-password", "-s", "VaultHub", "-a", "sign-in key", "-w"]
+    try:
+        key = subprocess.run(find, capture_output=True, timeout=10).stdout.decode().strip()
+        if not re.fullmatch(r"[0-9a-f]{64}", key):
+            key = _secrets.token_hex(32)
+            subprocess.run(["security", "add-generic-password", "-U", "-s", "VaultHub", "-a", "sign-in key", "-w", key],
+                           capture_output=True, timeout=10, check=True)
+            if subprocess.run(find, capture_output=True, timeout=10).stdout.decode().strip() != key:
+                raise OSError("keychain")
+    except (OSError, subprocess.SubprocessError) as e:
+        raise OSError("keychain") from e
+    _mac_key.append(bytes.fromhex(key))
+    return _mac_key[0]
+
+
+def _mac_stream(key, nonce, n):
+    import hashlib
+    import hmac
+    out = b""
+    i = 0
+    while len(out) < n:
+        out += hmac.new(key, b"s" + nonce + i.to_bytes(8, "big"), hashlib.sha256).digest()
+        i += 1
+    return out[:n]
+
+
+def _mac_lock(value):
+    import base64
+    import hashlib
+    import hmac
+    import secrets as _secrets
+    key = _mac_master()
+    data, nonce = value.encode(), _secrets.token_bytes(16)
+    body = bytes(a ^ b for a, b in zip(data, _mac_stream(key, nonce, len(data))))
+    tag = hmac.new(key, b"t" + nonce + body, hashlib.sha256).digest()
+    return MAC_LOCKED + base64.b64encode(nonce + tag + body).decode()
+
+
+def _mac_open(value):
+    import base64
+    import hashlib
+    import hmac
+    raw = base64.b64decode(value[len(MAC_LOCKED):])
+    nonce, tag, body = raw[:16], raw[16:48], raw[48:]
+    key = _mac_master()
+    if not hmac.compare_digest(tag, hmac.new(key, b"t" + nonce + body, hashlib.sha256).digest()):
+        raise ValueError("changed")
+    return bytes(a ^ b for a, b in zip(body, _mac_stream(key, nonce, len(body)))).decode()
+
+
 def lock_secret(value):
-    """A sign-in as it's saved: locked on Windows (elsewhere, where the app only runs for tests, as it is)."""
+    """A sign-in as it's saved: locked on Windows and Macs (elsewhere, where the app only runs for tests, as it is)."""
+    if value and isinstance(value, str) and windows.IS_MAC:
+        try:
+            return _mac_lock(value)
+        except (OSError, ValueError):
+            return value
     if not value or not isinstance(value, str) or os.name != "nt":
         return value
     import base64
@@ -92,6 +158,13 @@ def lock_secret(value):
 
 def open_secret(value):
     """A saved sign-in as it was. A locked one from another PC or Windows account can't be opened: ""."""
+    if isinstance(value, str) and value.startswith(MAC_LOCKED):
+        if value not in _opened:
+            try:
+                _opened[value] = _mac_open(value)
+            except (OSError, ValueError, UnicodeDecodeError):
+                return ""
+        return _opened[value]
     if not isinstance(value, str) or not value.startswith(LOCKED):
         return value
     if value in _opened:
@@ -108,11 +181,12 @@ def open_secret(value):
 
 
 def lock_old_secrets():
-    """Sign-ins saved before 2.33.0 were plain text: lock them (once, at start)."""
-    if os.name != "nt":
+    """Sign-ins saved before 2.33.0 were plain text: lock them (once, at start). (Mac version: also on a Mac.)"""
+    if os.name != "nt" and not windows.IS_MAC:
         return
     raw = _raw()
-    plain = {k: raw[k] for k in SECRET_KEYS if isinstance(raw.get(k), str) and raw[k] and not raw[k].startswith(LOCKED)}
+    plain = {k: raw[k] for k in SECRET_KEYS if isinstance(raw.get(k), str) and raw[k]
+             and not raw[k].startswith((LOCKED, MAC_LOCKED))}
     if plain:
         save(**plain)
 

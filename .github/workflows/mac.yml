@@ -56,6 +56,7 @@ jobs:
           "$RES/runtime/bin/python3" -c "
           import subprocess, downloader, gameservers, bitwarden
           downloader.use_bundled_ffmpeg()
+          import settings; v = settings.lock_secret('sign-in test'); print('keychain lock:', v[:6], settings.open_secret(v) == 'sign-in test')
           java = gameservers.java_exe(21)
           print('java:', java); subprocess.run([java, '-version'], check=True)
           try:
@@ -83,7 +84,8 @@ jobs:
           "$APP/Contents/MacOS/VaultHub" > "$GITHUB_WORKSPACE/dist/app-window.log" 2>&1 &
           sleep 25
           pgrep -fl VaultHub || echo "not running"
-          [ -f "$HOME/Library/Application Support/LelonsConverter/running.port" ] || { echo "The app didn't start:"; cat "$GITHUB_WORKSPACE/dist/app-window.log"; }
+          [ -f "$HOME/Library/Application Support/LelonsConverter/running.port" ] || {
+            echo "The app didn't start:"; pkill -USR1 -f VaultHub.app/Contents/MacOS/VaultHub; sleep 2; cat "$GITHUB_WORKSPACE/dist/app-window.log"; }
           screencapture -x "$GITHUB_WORKSPACE/dist/shots/0-real-window.png" || echo "no screen picture"
           DATA="$HOME/Library/Application Support/LelonsConverter"
           P="$(cut -d' ' -f1 "$DATA/running.port")"; T="$(cut -d' ' -f2 "$DATA/running.port")"

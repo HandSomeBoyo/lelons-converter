@@ -21,6 +21,11 @@ import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+if sys.platform == "darwin":  # (Mac version) `kill -USR1 <pid>` writes what the app is doing to its log
+    import faulthandler
+    import signal
+    faulthandler.register(signal.SIGUSR1, all_threads=True)
+
 import appwindow
 import updater
 

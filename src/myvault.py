@@ -30,6 +30,7 @@ import os
 import re
 import secrets
 import struct
+import sys
 import threading
 import time
 import urllib.parse
@@ -112,7 +113,7 @@ def _read_file():
         return None
     except OSError:
         raise Error("Couldn't open MyVault's file.")
-    if text.startswith(settings.LOCKED):
+    if text.startswith((settings.LOCKED, settings.MAC_LOCKED)):
         text = settings.open_secret(text)
         if not text:
             raise Error("MyVault was made on another PC or Windows account, so it can't be opened here. Bring it over with a backup file instead.")
@@ -127,7 +128,7 @@ def _read_file():
 
 def _write_file(data):
     text = json.dumps(data, separators=(",", ":"))
-    text = settings.lock_secret(text) if IS_WINDOWS else text
+    text = settings.lock_secret(text) if IS_WINDOWS or sys.platform == "darwin" else text  # (Mac: Keychain key)
     os.makedirs(os.path.dirname(PATH), exist_ok=True)
     tmp = PATH + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
@@ -1652,7 +1653,7 @@ def _icon_cache():
         try:
             with open(ICONS, encoding="utf-8") as f:
                 text = f.read()
-            if text.startswith(settings.LOCKED):
+            if text.startswith((settings.LOCKED, settings.MAC_LOCKED)):
                 text = settings.open_secret(text) or "{}"
             _s["_icons"] = {k: v for k, v in json.loads(text).items() if isinstance(v, str)}
         except (OSError, ValueError, AttributeError):
@@ -1666,7 +1667,7 @@ def _save_icons():
         if i.get("site") and i.get("icon"):
             cache[i["site"]] = i["icon"]
     text = json.dumps(cache, separators=(",", ":"))
-    text = settings.lock_secret(text) if IS_WINDOWS else text
+    text = settings.lock_secret(text) if IS_WINDOWS or sys.platform == "darwin" else text  # (Mac: Keychain key)
     try:
         os.makedirs(os.path.dirname(ICONS), exist_ok=True)
         with open(ICONS + ".tmp", "w", encoding="utf-8") as f:
