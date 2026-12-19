@@ -104,6 +104,13 @@ jobs:
           screencapture -x "$GITHUB_WORKSPACE/dist/shots/0-windows-closed.png" || true
           pgrep -fl VaultHub || echo "VaultHub is NOT running"
           osascript -e 'tell application "System Events" to get name of every window of (every process whose name is "VaultHub")' || true
+          # Quitting with the Live chat still open must really quit (nothing left running)
+          api live-popout '{"onTop":true,"see":100}'
+          sleep 3
+          osascript -e 'tell application "System Events" to tell process "VaultHub" to click button 1 of window "VaultHub"' \
+            || osascript -e 'quit app "VaultHub"' || true
+          for i in $(seq 1 30); do pgrep -f VaultHub.app/Contents/MacOS/VaultHub >/dev/null || break; sleep 1; done
+          if pgrep -fl VaultHub.app/Contents/MacOS/VaultHub; then echo "QUIT TEST: still running after closing"; else echo "QUIT TEST: quit OK"; fi
           pkill -f VaultHub.app || true
 
       - name: Keep it in a draft release (private)

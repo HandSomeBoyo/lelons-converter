@@ -13,6 +13,7 @@ BACKGROUND = "#141414"  # the page's --bg, so opening it doesn't flash white
 _window = None
 _on_closed = None
 _ready = threading.Event()
+_gone = threading.Event()  # the main window was closed
 
 
 def run(url, on_closed, placement=None):
@@ -72,6 +73,8 @@ _last_where = [None]
 
 
 def _closed():
+    _gone.set()
+    _close_others()  # (the Live chat and such would keep the app open with nothing behind them)
     fn = _on_closed
     if fn:
         fn(_last_where[0])
@@ -86,7 +89,7 @@ def remember():
 
 
 def alive():
-    return _window is not None and _ready.is_set()
+    return _window is not None and _ready.is_set() and not _gone.is_set()
 
 
 def show():
@@ -104,11 +107,21 @@ def show():
 
 
 def close():
-    if _window:
+    _close_others()
+    if _window and not _gone.is_set():
         try:
             _window.destroy()
         except Exception:  # noqa: BLE001
             pass
+
+
+def _close_others():
+    for w in (_pop, _game, _snipedit[0]):
+        if w:
+            try:
+                w.destroy()
+            except Exception:  # noqa: BLE001
+                pass
 
 
 # ---------------------------------------------------------------- the Open / Choose Folder windows
@@ -378,7 +391,7 @@ def game_chat_state():
 # ---------------------------------------------------------------- (Mac version) keys that work in any app
 
 _hotkeys = []  # [(id, mods, mac key code)]
-_monitor = [None]
+_monitor = [None, None]  # [keys in other apps, keys in VaultHub itself]
 
 
 def _vk_to_mac(vk):
@@ -392,6 +405,7 @@ def set_hotkeys(keys, actions):
     """keys: [(id, mods, vk)] (mods: 1 Alt/Option, 2 Ctrl, 4 Shift, 8 Windows/Cmd). While another app is in
     front (a game), these still work: the Mac asks once for Accessibility for that. In VaultHub itself the
     page sees them as normal key presses. actions: {id: fn()} run here instead of in the page."""
+    # (The page turns Cmd into Ctrl, see macos.js, so a key saved as Ctrl+X works with Cmd+X or Ctrl+X.)
     _hotkeys[:] = [(kid, mods, code) for kid, mods, vk in keys if (code := _vk_to_mac(vk)) is not None]
     if not _hotkeys or _monitor[0] or not alive():
         return []
@@ -404,20 +418,32 @@ def set_hotkeys(keys, actions):
             AXIsProcessTrustedWithOptions({kAXTrustedCheckOptionPrompt: True})
         except Exception:  # noqa: BLE001
             pass
-        flags = ((1, NSEventModifierFlagOption), (2, NSEventModifierFlagControl), (4, NSEventModifierFlagShift),
-                 (8, NSEventModifierFlagCommand))
+        def held(event):
+            f = event.modifierFlags()
+            return ((1 if f & NSEventModifierFlagOption else 0) | (4 if f & NSEventModifierFlagShift else 0)
+                    | (2 if f & (NSEventModifierFlagControl | NSEventModifierFlagCommand) else 0))
 
         def seen(event):
             if event.isARepeat():
                 return
-            held = sum(bit for bit, flag in flags if event.modifierFlags() & flag)
+            mods_now = held(event)
             for kid, mods, code in list(_hotkeys):
-                if code == event.keyCode() and mods == held:
+                if code == event.keyCode() and mods == mods_now:
                     if kid in actions:
                         threading.Thread(target=actions[kid], daemon=True).start()
-                    elif _window:
+                    elif alive():
                         _window.evaluate_js(f"typeof vhHotkey === 'function' && vhHotkey({int(kid)})")
+
+        def seen_here(event):
+            # In VaultHub itself the page handles its own keys; only the ones Python runs (the screenshot key) go here.
+            if not event.isARepeat():
+                mods_now = held(event)
+                for kid, mods, code in list(_hotkeys):
+                    if kid in actions and code == event.keyCode() and mods == mods_now:
+                        threading.Thread(target=actions[kid], daemon=True).start()
+            return event
         _monitor[0] = NSEvent.addGlobalMonitorForEventsMatchingMask_handler_(NSEventMaskKeyDown, seen)
+        _monitor[1] = NSEvent.addLocalMonitorForEventsMatchingMask_handler_(NSEventMaskKeyDown, seen_here)
     try:
         _on_main(install)
     except Exception:  # noqa: BLE001

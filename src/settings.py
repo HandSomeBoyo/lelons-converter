@@ -92,8 +92,11 @@ def _mac_master():
     import subprocess
     find = ["security", "find-generic-password", "-s", "VaultHub", "-a", "sign-in key", "-w"]
     try:
-        key = subprocess.run(find, capture_output=True, timeout=10).stdout.decode().strip()
+        found = subprocess.run(find, capture_output=True, timeout=10)
+        key = found.stdout.decode().strip()
         if not re.fullmatch(r"[0-9a-f]{64}", key):
+            if found.returncode != 44:  # (44: there's no key yet. Anything else, like a locked Keychain: never
+                raise OSError("keychain")  # make a new key over the old one, or saved sign-ins couldn't be opened)
             key = _secrets.token_hex(32)
             subprocess.run(["security", "add-generic-password", "-U", "-s", "VaultHub", "-a", "sign-in key", "-w", key],
                            capture_output=True, timeout=10, check=True)

@@ -77,6 +77,13 @@ def stop_helpers(names=("ffmpeg.exe", "deno.exe")):
     (Windows doesn't stop a program's helpers when the program itself ends.)
     The window, Explorer and the update installer are left alone.
     """
+    if IS_MAC:  # (Mac version) the same: ffmpeg/deno started by this app (not other apps' copies)
+        for name in names:
+            try:
+                subprocess.run(["pkill", "-P", str(os.getpid()), "-x", name.removesuffix(".exe")], timeout=5)
+            except (OSError, subprocess.SubprocessError):
+                pass
+        return
     if not IS_WINDOWS:
         return
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)

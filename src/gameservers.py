@@ -2351,7 +2351,9 @@ class Playit:
                 return
             exe = self.exe() if not os.environ.get("VH_PLAYIT_FAKE_EXE") else os.environ["VH_PLAYIT_FAKE_EXE"]
             log = os.path.join(PLAYIT_DIR, "playitd.log")
-            pipe = os.path.join(PLAYIT_DIR, "playit.sock") if IS_MAC else PLAYIT_PIPE
+            # (Mac: a short path, since a Mac socket path can only be about 100 letters long)
+            import tempfile
+            pipe = os.path.join(tempfile.gettempdir(), f"vaulthub-playit-{os.getuid()}.sock") if IS_MAC else PLAYIT_PIPE
             self.proc = subprocess.Popen([exe, "--secret-path", self.secret_path, "--log-path", log, "--socket-path", pipe],
                                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                          creationflags=NO_WINDOW)

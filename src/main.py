@@ -3712,9 +3712,10 @@ def main():
         try:
             macwindow.run(url, window_closed, saved.get("mac_window"))
         finally:
-            # Closed: give the app a moment to say bye, save and stop (it quits by itself now).
+            # Closed: the app says bye, saves, lets game servers save their worlds and stops (it quits by itself now;
+            # a download that's still going finishes first, like on Windows).
             state.set(closed_at=state.closed_at or time.time())
-            rest.join(20)
+            rest.join()
         return
     open_window(url)
     run_app(server, started)
@@ -3755,6 +3756,8 @@ def run_app(server, started):
         now = time.time()
         if windows.IS_MAC:
             macwindow.remember()  # (where the window is, for next time)
+            if macwindow.alive():  # (a Mac can pause the page's timers while it's hidden: the window is still open)
+                state.set(last_ping=now)
         if now - last_tick > 30:
             # The PC was asleep, so the window couldn't check in. That's not closing it.
             state.set(last_ping=now)
