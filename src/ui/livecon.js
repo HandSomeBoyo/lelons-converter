@@ -1043,7 +1043,7 @@ function lvDrawBoard() {
           <div class="lv-plat"><div><b>One sound at a time</b><small>A new sound stops the one playing</small></div><span class="sp"></span><label class="check"><input type="checkbox" id="lvBOne" ${prefs.one ? "checked" : ""}></label></div>
         </div>
         <div class="lv-card"><h3>Volume</h3><input type="range" class="volume-slider" id="lvBVol" min="0" max="100" value="${Math.round(prefs.volume * 100)}"></div>
-        <div class="lv-card"><h3>Not on stream?</h3><p class="lv-muted">In OBS, check that <b style="color:var(--text)">Desktop Audio</b> is in the Audio Mixer. If you use separate audio tracks, add <b style="color:var(--text)">Application Audio Capture</b> and pick <b style="color:var(--text)">msedgewebview2.exe</b> (that's VaultHub's sound).</p></div>
+        <div class="lv-card"><h3>Not on stream?</h3><p class="lv-muted">${document.documentElement.classList.contains("mac") ? `In OBS, press + under Sources and add <b style="color:var(--text)">macOS Audio Capture</b>, so OBS can hear your Mac.` : `In OBS, check that <b style="color:var(--text)">Desktop Audio</b> is in the Audio Mixer. If you use separate audio tracks, add <b style="color:var(--text)">Application Audio Capture</b> and pick <b style="color:var(--text)">msedgewebview2.exe</b> (that's VaultHub's sound).`}</p></div>
       </div>
     </div>`;
   lvDrawPadsPlaying();
