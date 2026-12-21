@@ -6,8 +6,8 @@ name: Mac test build
 
 on:
   push:
-    branches: [claude/project-thread-7rmndl]
-    paths: [src/**, build/mac/**, assets/**, .github/workflows/mac.yml]
+    branches: [claude/project-thread-7rmndl, claude/project-thread-x0g6vz]
+    paths: [src/**, build/mac/**, build/test/**, assets/**, .github/workflows/mac.yml]
   workflow_dispatch:
 
 concurrency:
@@ -42,6 +42,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/smoke" && cd "$RUNNER_TEMP/smoke"
           npm init -y > /dev/null && npm i -s playwright > /dev/null && npx playwright install webkit > /dev/null
           NODE_PATH="$RUNNER_TEMP/smoke/node_modules" node "$GITHUB_WORKSPACE/build/mac/smoke.js" "$DATA" "$GITHUB_WORKSPACE/dist/shots" webkit
+          # Press every button on every page, three browsers at a time
+          for n in 1 2 3; do NODE_PATH="$RUNNER_TEMP/smoke/node_modules" node "$GITHUB_WORKSPACE/build/test/click.js" "$DATA" "$GITHUB_WORKSPACE/dist/shots" webkit $n/3 > "$RUNNER_TEMP/click$n.log" 2>&1 & W="${W:-} $!"; done
+          wait $W || true; cat "$RUNNER_TEMP"/click?.log
+          echo "== what the app itself logged"; grep -v '^$' "$RUNNER_TEMP/app.log" | tail -60 || true
           P="$(cut -d' ' -f1 "$DATA/running.port")"; T="$(cut -d' ' -f2 "$DATA/running.port")"
           curl -s -X POST -H "X-Lelons-Token: $T" -d '{}' "http://127.0.0.1:$P/api/quit" || true
           sleep 5
@@ -76,6 +80,12 @@ jobs:
           print('screen recording:', r.returncode, r.stderr.decode()[-400:])
           " 2>&1 | tee "$GITHUB_WORKSPACE/dist/downloads.log"; test "${PIPESTATUS[0]}" = 0
 
+      - name: Try the app's own parts (convert, sound, screenshots, storage, Java...)
+        if: always()
+        run: |
+          RES="$RUNNER_TEMP/try/VaultHub.app/Contents/Resources"
+          cd "$RES/app" && "$RES/runtime/bin/python3" "$GITHUB_WORKSPACE/build/test/parts_check.py" 2>&1 | tee "$GITHUB_WORKSPACE/dist/parts.log"
+
       - name: Open the real app with its window and take a picture
         if: always()
         run: |
@@ -87,6 +97,8 @@ jobs:
           [ -f "$HOME/Library/Application Support/LelonsConverter/running.port" ] || {
             echo "The app didn't start:"; pkill -USR1 -f VaultHub.app/Contents/MacOS/VaultHub; sleep 2; cat "$GITHUB_WORKSPACE/dist/app-window.log"; }
           screencapture -x "$GITHUB_WORKSPACE/dist/shots/0-real-window.png" || echo "no screen picture"
+          echo "== idle for 20 s: processor time used by the app and its web page"
+          use() { ps -Ao time,comm | grep -Ei "VaultHub|WebKit" ; }; use; sleep 20; echo "--"; use
           DATA="$HOME/Library/Application Support/LelonsConverter"
           P="$(cut -d' ' -f1 "$DATA/running.port")"; T="$(cut -d' ' -f2 "$DATA/running.port")"
           api() { curl -s -X POST -H "X-Lelons-Token: $T" -H "Content-Type: application/json" -d "$2" "http://127.0.0.1:$P/api/$1"; echo; }
