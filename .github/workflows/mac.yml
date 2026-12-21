@@ -42,7 +42,11 @@ jobs:
           mkdir -p "$RUNNER_TEMP/smoke" && cd "$RUNNER_TEMP/smoke"
           npm init -y > /dev/null && npm i -s playwright > /dev/null && npx playwright install webkit > /dev/null
           NODE_PATH="$RUNNER_TEMP/smoke/node_modules" node "$GITHUB_WORKSPACE/build/mac/smoke.js" "$DATA" "$GITHUB_WORKSPACE/dist/shots" webkit
-          # Press every button on every page, three browsers at a time
+          # Press every button on every page, three browsers at a time (the app quits by itself 3 seconds after its page
+          # closed, so it's started again first)
+          for i in $(seq 1 40); do [ -f "$DATA/running.port" ] || break; sleep 1; done; sleep 2
+          VAULTHUB_NO_WINDOW=1 "$RUNNER_TEMP/try/VaultHub.app/Contents/MacOS/VaultHub" >> "$RUNNER_TEMP/app.log" 2>&1 &
+          for i in $(seq 1 60); do [ -f "$DATA/running.port" ] && break; sleep 1; done
           for n in 1 2 3; do NODE_PATH="$RUNNER_TEMP/smoke/node_modules" node "$GITHUB_WORKSPACE/build/test/click.js" "$DATA" "$GITHUB_WORKSPACE/dist/shots" webkit $n/3 > "$RUNNER_TEMP/click$n.log" 2>&1 & W="${W:-} $!"; done
           wait $W || true; cat "$RUNNER_TEMP"/click?.log
           echo "== what the app itself logged"; grep -v '^$' "$RUNNER_TEMP/app.log" | tail -60 || true
