@@ -12,7 +12,7 @@ async function rhTick() {
   try {
     const info = await rdPost("/api/remote-info");
     if (info.ok) rh.me = info;
-    if (!info.ok || !info.host) {
+    if (!info.ok || !(info.host || info.storage)) { // (3.23.0) also on a storage server PC (see shSignal)
       wait = 5000;
     } else {
       if (!rh.keys) rh.keys = await rdKeys("host");
@@ -42,6 +42,7 @@ function rhParse(text) { try { const v = JSON.parse(text); return v && typeof v 
 async function rhSignal(s) {
   const body = rhParse(s.body);
   if (!body) return;
+  if (body.st) return shSignal(s, body); // (3.23.0) storage through your account, not Remote
   if (s.kind === "bye") {
     if (rh.sess && rh.sess.from === s.from && body.nonce === rh.sess.nonce) rhEnd("left");
     return;
@@ -64,6 +65,7 @@ async function rhSignal(s) {
 }
 
 async function rhOffer(s, body, release) {
+  if (!rh.me || !rh.me.host) return; // (3.23.0) the hidden page also runs for storage only: no screen then
   // A fresh, signed hello from one of your PCs.
   const now = Date.now() / 1000;
   if (typeof body.sdp !== "string" || typeof body.key !== "string" || typeof body.sig !== "string") return;

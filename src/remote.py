@@ -49,7 +49,7 @@ def sender_alive():
 
 def sender_stuck():
     """(3.9.1) The switch is on and the sender should be running, but it hasn't checked in for a minute."""
-    return bool(_this_pc().get("host")) and bool(_state["engine"]) and time.time() - _state["sender_seen"] > 60
+    return bool(_state["engine"]) and time.time() - _state["sender_seen"] > 60  # (3.23.0: also when it runs for storage)
 _held_keys = set()
 _held_buttons = set()
 
@@ -131,7 +131,7 @@ def _asking_public():
     a = _state["asking"]
     if a and time.time() - a["at"] > 120:
         _state["asking"] = a = None
-    return {k: a[k] for k in ("id", "name", "code")} if a else None
+    return {k: a.get(k, "remote") for k in ("id", "name", "code", "what")} if a else None
 
 
 def set_options(opts):
@@ -166,14 +166,17 @@ def set_options(opts):
 
 # ---- a PC that wants in for the first time: you allow it here, on this PC
 
-def ask(name, device, key, code):
-    """The sender page got a first-time knock (code checked on both PCs). Shows the question in the app."""
+def ask(name, device, key, code, what="remote"):
+    """The sender page got a first-time knock (code checked on both PCs). Shows the question in the app.
+    (3.23.0) what: "remote" (control this PC) or "storage" (open your storage through your account). The two
+    are allowed apart: letting a PC at your files doesn't let it control this PC, or the other way round."""
     with _lock:
         if not isinstance(code, str) or len(code) != 6 or not code.isdigit():
             raise Error("bad code")
         ask_id = secrets.token_hex(8)
         _state["asking"] = {"id": ask_id, "name": str(name or "PC")[:40], "device": str(device or "")[:40],
-                            "key": str(key or "")[:400], "code": code, "at": time.time()}
+                            "key": str(key or "")[:400], "code": code, "at": time.time(),
+                            "what": "storage" if what == "storage" else "remote"}
         return ask_id
 
 
@@ -187,8 +190,9 @@ def answer(ask_id, yes):
         _state["answer"][ask_id] = bool(yes)
         if yes and a["key"]:
             data = _this_pc()
-            data.setdefault("allowed", {})[a["key"]] = {"name": a["name"], "device": a["device"],
-                                                        "added": time.time(), "last": 0}
+            book = "stAllowed" if a.get("what") == "storage" else "allowed"
+            data.setdefault(book, {})[a["key"]] = {"name": a["name"], "device": a["device"],
+                                                   "added": time.time(), "last": 0}
             _save(data)
         return True
 
@@ -204,8 +208,36 @@ def answered(ask_id):
         return None
 
 
-def allowed(key):
-    return bool(key) and key in (_this_pc().get("allowed") or {})
+def allowed(key, what="remote"):
+    return bool(key) and key in (_this_pc().get("stAllowed" if what == "storage" else "allowed") or {})
+
+
+def st_seen(key):
+    """(3.23.0) A PC came in to your storage: remember when (shown in the list of PCs allowed in)."""
+    with _lock:
+        data = _this_pc()
+        one = (data.get("stAllowed") or {}).get(key)
+        if one and time.time() - one.get("last", 0) > 60:
+            one["last"] = time.time()
+            _save(data)
+
+
+def st_links():
+    """(3.23.0) The PCs allowed to open your storage through your account."""
+    book = _this_pc().get("stAllowed") or {}
+    return [{"id": hashlib.sha256(k.encode()).hexdigest()[:16], "name": v.get("name") or "PC",
+             "added": int(v.get("added") or 0), "last": int(v.get("last") or 0)}
+            for k, v in sorted(book.items(), key=lambda kv: -(kv[1].get("added") or 0))]
+
+
+def st_forget(link_id):
+    with _lock:
+        data = _this_pc()
+        book = data.get("stAllowed") or {}
+        for k in list(book):
+            if hashlib.sha256(k.encode()).hexdigest()[:16] == str(link_id):
+                book.pop(k)
+        _save(data)
 
 
 def key(role, pub=None, priv=None):
@@ -552,12 +584,14 @@ def nonce_fresh(nonce):
         return True
 
 
-def run_engine(url, icon, screen=None, fresh=False):
-    """Start (or stop) the hidden sender to match the "let my other PCs control this one" switch."""
+def run_engine(url, icon, screen=None, fresh=False, storage=False):
+    """Start (or stop) the hidden sender to match the "let my other PCs control this one" switch.
+    (3.23.0) It also runs on a storage server PC (storage=True), where it answers your other PCs' storage
+    requests through your account. It only sends the screen when the Remote switch is on."""
     import appwindow
     data = _this_pc()
     folder = os.path.join(settings.DATA_DIR, "webview-remote")
-    if not data.get("host"):
+    if not data.get("host") and not storage:
         _state["engine"] = ""
         # (3.0) Turned off while someone was using it: end that properly (the yellow frame, held keys,
         # and "in use" on your other PCs), since the hidden sender is closed without saying goodbye.

@@ -251,7 +251,7 @@ function stHero(target) {
     <div class="st-h-ring">${stRadarRing(i)}</div>
     <div class="st-h-mid">
       <div class="st-h-top"><div><div class="st-mute small">Your server</div><div class="st-big">${stEsc(i.name || target.name)}</div>
-        <div class="st-mute small">${[i.uptime ? stUp(i.uptime) : "", temp, direct ? "" : "through Tailscale's relay"].filter(Boolean).join(" · ")}</div></div>
+        <div class="st-mute small">${[i.uptime ? stUp(i.uptime) : "", temp, target.via === "account" || direct ? "" : "through Tailscale's relay"].filter(Boolean).join(" · ")}</div></div>
         <div class="st-row">${typeof rdConnect === "function" ? `<button type="button" class="st-btn sm" data-st-act="screen"${st.screenBusy ? " disabled" : ""}>${ST_ICONS.mon}${st.screenBusy ? "Opening…" : "See its screen"}</button>` : ""}<button type="button" class="st-btn sm" data-st-act="restart">${ST_ICONS.restart}Restart</button></div></div>
       <div class="st-cats">${cats}</div>${ticker}</div>
     <div class="st-h-link">
@@ -259,14 +259,31 @@ function stHero(target) {
       <div class="st-path${busy ? " busy" : ""}"><svg viewBox="0 0 200 64" aria-hidden="true"><path d="M10 28 C 66 -4, 134 60, 190 28"/><path d="M190 36 C 134 68, 66 4, 10 36"/><circle cx="10" cy="32" r="6"/><circle cx="190" cy="32" r="6"/></svg>
         ${packets("st-pk", 3, busy ? 1.6 : 3.2)}${packets("st-pk2", 2, busy ? 2.2 : 4.4)}</div>
       <div class="st-spd"><div><small>To it</small><b>${upS ? stSize(upS) + "/s" : "Quiet"}</b></div><div><small>From it</small><b>${downS ? stSize(downS) + "/s" : "Quiet"}</b></div></div>
-      ${spark(i.net, "var(--st-cy)")}<div class="st-mute small">${direct ? "Direct, at home" : "Through Tailscale"}</div></div>
+      ${spark(i.net, "var(--st-cy)")}<div class="st-mute small">${target.via === "account" ? "Direct, through your account" : direct ? "Direct, at home" : "Through Tailscale"}</div></div>
   </div>`;
 }
 
 function stMain(target) {
-  const head = `<div class="st-head"><div><h1 class="st-title">Storage.<span class="st-linked"><i></i>Linked</span></h1><div class="st-mute">Your files and game servers, on your server PC.</div></div>${stTabs()}</div>`;
+  const how = target.via === "account" ? "Linked, direct" : "Linked";
+  const head = `<div class="st-head"><div class="st-lk-anchor"><h1 class="st-title">Storage.<button type="button" class="st-linked" data-st-act="link-pop" aria-expanded="${!!st.linkPop}"><i></i>${how}</button></h1><div class="st-mute">Your files and game servers, on your server PC.</div>${st.linkPop ? stLinkPop(target) : ""}</div>${stTabs()}</div>`;
   const view = st.tab === "console" ? stConsoleView() : st.tab === "gs" ? stGsTab() : st.tab === "settings" ? stSettings() : stFiles();
   return head + stHero(target) + `<div class="st-view">${view}</div>`;
+}
+
+// (3.23.0) Press "Linked": how this PC reaches the server PC, and which PCs may come in through your account.
+function stLinkPop(target) {
+  const acct = target.via === "account";
+  const speed = acct ? Math.max(SL.bytes.inRate || 0, SL.bytes.outRate || 0) : 0;
+  const route = (on, title, text) => `<div class="st-lk-r${on ? " on" : ""}"><span class="k">${on ? ST_ICONS.check : ""}</span><div><b>${title}</b><small>${text}</small></div></div>`;
+  const links = st.links;
+  const list = !links ? `<div class="st-mute small">Loading…</div>` : !links.length ? `<div class="st-mute small">None yet.</div>`
+    : links.map((l) => `<div class="st-lk-pc sm"><span class="ic">${ST_ICONS.mon}</span><div class="n"><b>${stEsc(l.name)}</b><small>${l.last ? "Last in " + stEsc(stAgo(l.last).toLowerCase()) : "Allowed " + stEsc(stAgo(l.added).toLowerCase())}</small></div><button type="button" class="st-link" data-st-act="forget-link" data-key="${stEsc(l.id)}">Remove</button></div>`).join("");
+  return `<div class="st-lk-pop" role="dialog" aria-label="Connection">
+    <div class="st-lk-h"><b>Connection to ${stEsc(target.name)}</b><span class="st-pill ok">Good</span></div>
+    <div class="st-lk-route">${route(acct, "Through your VaultHub account", "PC to PC, locked. Works from anywhere.")}${route(!acct, "Through Tailscale", target.direct === false ? "Through Tailscale's relay." : "Direct, on Tailscale.")}</div>
+    ${acct ? `<div class="st-lk-kv"><div><small>Ping</small><b>${SL.ping ? SL.ping + " ms" : "…"}</b></div><div><small>Moving</small><b>${speed > 50000 ? stSize(speed) + "/s" : "Quiet"}</b></div><div><small>Locked</small><b>Yes</b></div></div>` : ""}
+    <div class="st-lk-h sm"><b>PCs allowed in through your account</b></div>${list}
+    ${acct ? `<div class="st-row st-lk-foot"><button type="button" class="st-btn sm" data-st-act="sl-disconnect">Disconnect</button></div>` : ""}</div>`;
 }
 
 // Picking a file: only the rows and the preview change (no full redraw).
@@ -321,7 +338,7 @@ function stTile(it, n) {
   const name = renaming ? `<input class="st-name-in" id="stRenameIn" value="${stEsc(it.name)}" maxlength="120" aria-label="New name">` : `<b title="${stEsc(it.name)}">${stEsc(it.name)}</b>`;
   const sub = it.dir ? `${it.count || 0} item${it.count === 1 ? "" : "s"}` : stEsc((stExt(it.name) || "file").toUpperCase());
   const actions = renaming ? `<div class="st-row"><button type="button" class="st-mini y" data-st-act="rename-ok" data-p="${stEsc(rel)}">Save</button><button type="button" class="st-mini" data-st-act="rename-no">Cancel</button></div>`
-    : `<div class="st-acts">${it.dir ? "" : `<button type="button" class="st-ico" data-st-act="download" data-p="${stEsc(rel)}" data-size="${it.size}" title="Download">${ST_ICONS.down}</button>`}<button type="button" class="st-ico" data-st-act="rename" data-p="${stEsc(rel)}" title="Rename">${ST_ICONS.pen}</button><button type="button" class="st-ico danger" data-st-act="delete" data-p="${stEsc(rel)}" title="Delete">${ST_ICONS.trash}</button></div>`;
+    : `<div class="st-acts">${it.dir ? `<button type="button" class="st-ico" data-st-act="download" data-p="${stEsc(rel)}" data-dir="1" title="Download the whole folder">${ST_ICONS.down}</button>` : `<button type="button" class="st-ico" data-st-act="download" data-p="${stEsc(rel)}" data-size="${it.size}" title="Download">${ST_ICONS.down}</button>`}<button type="button" class="st-ico" data-st-act="rename" data-p="${stEsc(rel)}" title="Rename">${ST_ICONS.pen}</button><button type="button" class="st-ico danger" data-st-act="delete" data-p="${stEsc(rel)}" title="Delete">${ST_ICONS.trash}</button></div>`;
   const pic = stHasThumb(it) ? `<img class="st-img" src="/st-thumb?p=${encodeURIComponent(rel)}&v=${it.mtime}-${it.size}" alt="" loading="lazy" decoding="async">` : "";
   const thumb = `<span class="st-fl-t ${it.dir ? "folder" : it.kind}">${it.dir ? ST_ICONS.folder : ST_ICONS[it.kind] || ST_ICONS.file}${pic}</span>`;
   const attrs = renaming ? "" : it.dir ? `data-st-go="${stEsc(rel)}"` : `data-st-file="${stEsc(rel)}" data-size="${it.size}"`;
@@ -607,8 +624,8 @@ function stHereHome() {
     return `<div class="sh-dev"><span class="ic">${ic}</span><div><b>${stEsc(c.name)}</b><small>${stEsc(c.what)}</small></div><span class="live${ago === "Now" ? "" : " off"}">${ago}</span></div>`;
   }).join("") || `<div class="st-mute small">Nobody yet. Open Storage on your main PC and it shows up here.</div>`;
   const status = running ? `${stEsc(i.name || srv.name || "This PC")} is online` : "Not running yet";
-  const lead = running ? "Your main PC can reach it from anywhere, through Tailscale. Keep VaultHub open here, it can sit in the tray."
-    : srv.error === "tailscale" ? "Waiting for Tailscale. Install it and sign in on this PC." : srv.error === "port" ? "Something else on this PC is using VaultHub's storage port. Restart the PC." : "Starting…";
+  const lead = running ? "Your other PCs can reach it from anywhere, through your VaultHub account. Keep VaultHub open here, it can sit in the tray."
+    : srv.error === "port" ? "Something else on this PC is using VaultHub's storage port. Restart the PC." : "Starting…";
   const stat = (label, value, sub, graph) => `<div class="sh-stat"><div class="row"><span>${label}</span><span>last hour</span></div><b>${value}</b><small>${stEsc(sub)}</small>${graph}</div>`;
   const memPct = i.mem ? i.mem.used / i.mem.total * 100 : 0;
   const gsList = (st.gs.list || []).slice(0, 3).map((s) => stGsCard(s)).join("")
@@ -794,30 +811,64 @@ async function stGsOpenFull(id, tab) {
 
 
 // ---- Setup (no server found yet)
+// (3.23.0) No Tailscale needed any more: your PCs find the server PC through your VaultHub account (stlink.js).
+// Tailscale still works the same when it's there.
+const ST_USER = stIc('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>');
+const ST_LAPTOP = stIc('<rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/>');
+
 function stSetup() {
   const s = st.status;
-  const ts = s.tailscale || {};
   const srv = s.server || {};
-  const tsLine = s.test ? `<span class="st-pill ok">Test mode</span>` : !ts.installed ? `<span class="st-pill">Not installed</span>` : !ts.running ? `<span class="st-pill warn">Installed, not signed in</span>` : `<span class="st-pill ok">On, as ${stEsc(ts.name)}</span>`;
-  const tsDone = s.test || (ts.installed && ts.running);
-  const step = (n, done, title, text, extra) => `<div class="st-card st-step${done ? " done" : ""}"><div class="st-num">${done ? ST_ICONS.check : n}</div><b>${title}</b><div class="st-mute small">${text}</div>${extra || ""}</div>`;
+  const me = (SL.devices || []).find((d) => d.me);
+  const who = typeof sfxUser === "function" && sfxUser() ? sfxUser().username : "";
+  const step = (n, title, text) => `<div class="st-lk-pc"><span class="st-num">${n}</span><div class="n"><b>${title}</b><small>${text}</small></div></div>`;
+  const pcs = (SL.devices || []).filter((d) => d.kind !== "phone").sort((a, b) => (SL.found.has(b.id) - SL.found.has(a.id)) || (b.me - a.me) || (b.online - a.online));
+  const row = (d) => {
+    const server = SL.found.has(d.id);
+    const ic = d.me ? (d.kind === "laptop" ? ST_LAPTOP : ST_ICONS.mon) : server ? ST_ICONS.pc : d.kind === "laptop" ? ST_LAPTOP : ST_ICONS.mon;
+    const sub = d.me ? "This PC" : server ? "Online · storage server" : d.online ? "Online · not a storage server" : `Offline${d.seen ? " · seen " + stAgo(d.seen).toLowerCase() : ""}`;
+    const busy = SL.conn && SL.conn.id === d.id;
+    const btn = d.me ? `<span class="st-pill">You're here</span>`
+      : server ? `<button type="button" class="st-btn y" data-st-act="sl-connect" data-id="${stEsc(d.id)}"${busy ? " disabled" : ""}>${busy ? "Connecting…" : ST_ICONS.link + "Connect"}</button>` : "";
+    return `<div class="st-lk-pc"><span class="ic">${ic}</span><div class="n"><b>${stEsc(server ? SL.found.get(d.id).name : d.name)}</b><small><span class="st-lk-dot${d.online || d.me ? "" : " off"}"></span>${stEsc(sub)}</small></div>${btn}</div>`;
+  };
+  const list = pcs.length ? pcs.map(row).join("") : `<div class="st-mute small">Looking for your PCs…</div>`;
   const thisPc = srv.on
-    ? `<div class="st-card st-self"><div class="st-row">${stTower(true)}<div class="grow"><b>This PC is your storage server</b><div class="st-mute small">${srv.running ? `Sharing ${stEsc(srv.root)}. Keep VaultHub open here, it can sit in the tray.` : srv.error === "tailscale" ? "Waiting for Tailscale. Install it and sign in on this PC." : srv.error === "port" ? "Something else on this PC is using VaultHub's storage port. Restart the PC." : "Starting…"}</div></div>
+    ? `<div class="st-card st-self"><div class="st-row">${stTower(true)}<div class="grow"><b>This PC is your storage server</b><div class="st-mute small">${srv.running ? `Sharing ${stEsc(srv.root)}. Keep VaultHub open here, it can sit in the tray.` : srv.error === "port" ? "Something else on this PC is using VaultHub's storage port. Restart the PC." : "Starting…"}</div></div>
         <span class="st-pill ${srv.running ? "ok" : "warn"}">${srv.running ? "Running" : "Not running"}</span><button type="button" class="st-btn" data-st-act="server-off">Stop</button></div></div>`
     : `<div class="st-card st-self"><div class="st-row">${stTower(true)}<div class="grow"><b>Is this the server PC?</b><div class="st-mute small">Make it your storage server. Your files go in this folder: <span class="st-path">${stEsc(srv.root || srv.suggest || "")}</span> <button type="button" class="st-link" data-st-act="pick-root">Change</button></div></div>
-        <button type="button" class="st-btn y" data-st-act="server-on"${tsDone ? "" : " disabled title=\"Set up Tailscale on this PC first\""}>Use this PC as the server</button></div></div>`;
+        <button type="button" class="st-btn y" data-st-act="server-on">Use this PC as the server</button></div></div>`;
   return `<div class="st-head"><h1 class="headline">Storage.<br><em>Turn a spare PC into your own private storage server.</em></h1></div>
     <div class="st-hero st-how"><div class="st-how-row">
-      <div class="st-how-pc"><span class="st-node big">${ST_ICONS.mon}</span><b>This PC</b></div>
-      <div class="st-how-line"><div class="st-flow"><b></b><b></b><b></b></div><span class="st-mute small">Tailscale, a private network for your own devices</span></div>
+      <div class="st-how-pc"><span class="st-node big">${me && me.kind === "laptop" ? ST_LAPTOP : ST_ICONS.mon}</span><b>This PC</b></div>
+      <div class="st-lk-mid"><div class="st-flow"><b></b><b></b><b></b></div><div class="st-how-pc"><span class="st-lk-acct">${ST_USER}</span><b>Your VaultHub account</b></div><div class="st-flow"><b></b><b></b><b></b></div></div>
       <div class="st-how-pc">${stTower(true)}<b>Server PC</b></div></div>
-      <div class="st-mute st-how-note">No router settings needed. Only your own devices can reach the server, and only while signed in to your VaultHub account.</div></div>
+      <div class="st-mute st-how-note">No Tailscale, no router settings. Your PCs find each other through your account, then talk straight to each other, locked.</div></div>
     ${s.canWake ? `<div class="st-card st-wake"><div class="t"><b>Is your server PC asleep or off?</b><small class="st-mute">If it's at home, this PC can try to wake it up over your home network.</small></div><button type="button" class="st-btn y" data-st-act="wake">${ST_ICONS.power}Wake it up</button></div>` : ""}
-    <div class="st-three">
-      ${step(1, tsDone, "Get Tailscale on both PCs", "It's free. Install it on this PC and on the server PC, and sign in with the same account on both.", `<div class="st-row sb st-step-foot">${tsLine}${tsDone ? "" : `<button type="button" class="st-btn sm" data-st-act="get-tailscale">${ST_ICONS.link}Get Tailscale</button>`}</div>`)}
-      ${step(2, false, "Turn on the server PC as a server", "On the server PC, install VaultHub, sign in to your account, open Storage and press “Use this PC as the server”.")}
-      ${step(3, false, "That's it", "This page finds the server PC by itself and shows your files here.", `<div class="st-row st-step-foot"><button type="button" class="st-btn sm" data-st-act="look">Look again</button></div>`)}
-    </div>${thisPc}`;
+    <div class="st-lk-two">
+      <div class="st-card"><div class="st-lk-h"><b>PCs on your account</b><span class="st-mute small">${stEsc(who)}</span></div><div>${list}</div>
+        <div class="st-lk-note">Only PCs signed in to your account show up here. The first time a PC connects, you allow it on the server PC.</div></div>
+      <div class="st-card"><div class="st-lk-h"><b>Server PC not there?</b></div>
+        ${step(1, "Open VaultHub on the server PC", `Signed in to the same account${who ? ` (${stEsc(who)})` : ""}`)}
+        ${step(2, "Storage › Use this PC as the server", "Leave VaultHub open there, it can sit in the tray")}
+        ${step(3, "It shows up here by itself", "Works from any home, on any Wi-Fi")}
+        <div class="st-lk-note">Already use Tailscale? That still works too, nothing to change.</div></div>
+    </div>${thisPc}${stLinkModal()}`;
+}
+
+// Connecting, waiting for Allow on the server PC (with the code to check), or what went wrong.
+function stLinkModal() {
+  const stt = SL.status;
+  if (!["connecting", "waiting", "failed"].includes(stt)) return "";
+  const name = stEsc(SL.name || "your server PC");
+  const code = SL.code ? `<div class="rd-code">${[...SL.code].map((c, i) => (i === 3 ? '<i class="gap"></i>' : "") + `<i>${c}</i>`).join("")}</div>` : "";
+  const body = stt === "failed" ? `<h2>Couldn't connect</h2><p class="sub">${stEsc(SL.error)}</p>
+      <div class="dialog-actions"><span class="spacer"></span><button type="button" class="ghost-button" data-st-act="sl-cancel">Close</button><button type="button" class="small-button" data-st-act="sl-connect" data-id="${stEsc((SL.conn && SL.conn.id) || slLast() || [...SL.found.keys()][0] || "")}">Try again</button></div>`
+    : stt === "waiting" ? `<h2>Allow it on ${name}</h2><p class="sub">The first time, ${name} asks if this PC may reach your storage. Press <b>Allow</b> there if it shows this same code:</p>${code}
+      <div class="dialog-actions"><span class="spacer"></span><button type="button" class="ghost-button" data-st-act="sl-cancel">Cancel</button></div>`
+    : `<h2>Connecting to ${name}…</h2><p class="sub">Finding the fastest way, straight from PC to PC.</p>
+      <div class="dialog-actions"><span class="spacer"></span><button type="button" class="ghost-button" data-st-act="sl-cancel">Cancel</button></div>`;
+  return `<div class="modal st-lk-modal"><div class="dialog st-lk-ask"><div class="big">${stt === "failed" ? ST_ICONS.x : ST_ICONS.pc}</div>${body}</div></div>`;
 }
 
 // ---- transfers (bottom right)
@@ -878,6 +929,7 @@ function stDrawKeep() {
 // ---- clicks
 function stWire(page) {
   page.onclick = async (e) => {
+    if (st.linkPop && !e.target.closest(".st-lk-pop, [data-st-act=link-pop]")) { st.linkPop = false; stDrawKeep(); }  // (3.23.0) a click outside closes it
     const htab = e.target.closest("[data-st-htab]");
     if (htab) {
       if (st.htab === htab.dataset.stHtab) return;
@@ -964,6 +1016,20 @@ async function stAct(what, el) {
   const d = (el && el.dataset) || {};
   if (what === "look") { st.status = null; stDraw(); return stRefresh(true); }
   if (what === "get-tailscale") return stPost("get-tailscale");
+  // (3.23.0) through your account (stlink.js)
+  if (what === "sl-connect") return slAct("connect", d.id);
+  if (what === "sl-cancel") return slAct("cancel");
+  if (what === "sl-disconnect") { st.linkPop = false; return slAct("disconnect"); }
+  if (what === "link-pop") {
+    st.linkPop = !st.linkPop; stDrawKeep();
+    if (st.linkPop) { const res = await stPost("links"); st.links = res.ok ? res.links : []; if (st.linkPop) stDrawKeep(); }
+    return;
+  }
+  if (what === "forget-link") {
+    const res = await stPost("do", { what: "forget-link", key: d.key });
+    if (res.ok) { st.links = res.links; stDrawKeep(); }
+    return;
+  }
   if (what === "pick-root") {
     const res = await stPost("pick-root");
     if (res.ok && res.root) { st.status.server.root = res.root; stDraw(); }
@@ -1007,7 +1073,7 @@ async function stAct(what, el) {
     });
   }
   if (what === "download") {
-    const res = await stPost("download", { p: d.p, size: Number(d.size) || 0 });
+    const res = await stPost("download", { p: d.p, size: Number(d.size) || 0, dir: d.dir === "1" });
     if (!res.ok) return callToast(stErr(res.error));
     return stRefresh(false);
   }
@@ -1057,6 +1123,24 @@ function stErr(code) {
 }
 
 // ---- dropping files on the page
+// (3.23.0) Every file in dropped folders, with the folder it's in (relative to what was dropped).
+async function stWalkDrop(entries) {
+  const out = [];
+  const walk = async (entry, dir, depth) => {
+    if (entry.isFile) { try { out.push({ f: await new Promise((ok, no) => entry.file(ok, no)), dir }); } catch (e) { /* unreadable: left out */ } return; }
+    if (!entry.isDirectory || depth > 30) return;
+    const inner = dir ? `${dir}/${entry.name}` : entry.name;
+    const reader = entry.createReader();
+    for (;;) {
+      const batch = await new Promise((ok) => reader.readEntries(ok, () => ok([])));
+      if (!batch.length) break;
+      for (const x of batch) await walk(x, inner, depth + 1);
+    }
+  };
+  for (const x of entries) await walk(x, "", 0);
+  return out;
+}
+
 (function stDropSetup() {
   let depth = 0;
   const onFiles = (e) => st.open && stTarget() && st.tab === "files" && e.dataTransfer && [...(e.dataTransfer.types || [])].includes("Files");
@@ -1069,12 +1153,16 @@ function stErr(code) {
     depth = 0;
     const d = $("stDrop");
     if (d) d.hidden = true;
-    const files = [...e.dataTransfer.files].filter((f) => f.size > 0 || f.type);
+    // (3.23.0) Whole folders too (a video project with its footage), with the folders inside them.
+    const entries = [...(e.dataTransfer.items || [])].map((it) => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
+    const loose = [...e.dataTransfer.files].filter((f) => f.size > 0 || f.type);
     const folder = st.path;
+    const files = entries.some((x) => x.isDirectory) ? await stWalkDrop(entries) : loose.map((f) => ({ f, dir: "" }));
     setTimeout(() => stRefresh(false), 600);
-    for (const f of files) {
+    for (const { f, dir } of files) {
       const res = await fetch("/api/st-drop", { method: "POST", body: f, headers: {
-        "X-File-Name": encodeURIComponent(f.name), "X-Folder": encodeURIComponent(folder), "X-Mtime": String(Math.round(f.lastModified / 1000)),
+        "X-File-Name": encodeURIComponent(f.name), "X-Folder": encodeURIComponent([folder, dir].filter(Boolean).join("/")),
+        "X-Mtime": String(Math.round(f.lastModified / 1000)), ...(dir ? { "X-Make-Folders": "1" } : {}),
       } }).then((r) => r.json()).catch(() => ({ ok: false }));
       if (!res.ok && res.error) callToast(stErr(res.error));
     }

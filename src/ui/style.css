@@ -11396,3 +11396,49 @@ html.no-gpu .st-page [class*="st-enter"] *, html.no-gpu .st-enter * { animation-
 
 /* (Mac version) what does not work on a Mac yet */
 html.mac [data-mac-off] { display: none !important; }
+
+/* (3.23.0) Storage through your VaultHub account: setup list, connecting box, the "Linked" connection box */
+.st-lk-mid { display: flex; align-items: center; gap: 14px; }
+.st-lk-mid .st-flow { width: 150px; flex: none; }
+.st-lk-acct { width: 64px; height: 64px; border-radius: 20px; background: var(--panel2); border: 1px solid var(--line); display: grid; place-items: center; color: var(--accent); }
+.st-lk-acct svg { width: 30px; height: 30px; }
+.st-lk-two { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px; }
+.st-lk-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 15px; margin-bottom: 6px; }
+.st-lk-h.sm { font-size: 13.5px; margin: 4px 0 2px; }
+.st-lk-pc { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+.st-lk-pc:first-of-type { border-top: 0; }
+.st-lk-pc .ic { width: 40px; height: 40px; border-radius: 12px; background: var(--panel2); display: grid; place-items: center; flex: none; }
+.st-lk-pc .ic svg { width: 20px; height: 20px; }
+.st-lk-pc .n { flex: 1; min-width: 0; }
+.st-lk-pc .n b { display: block; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-lk-pc .n small { color: var(--muted); font-size: 12.5px; }
+.st-lk-pc.sm { padding: 8px 0; gap: 12px; }
+.st-lk-pc.sm .ic { width: 32px; height: 32px; border-radius: 10px; }
+.st-lk-pc.sm .ic svg { width: 16px; height: 16px; }
+.st-lk-pc.sm .n b { font-size: 13.5px; }
+.st-lk-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--green); margin-right: 6px; vertical-align: 1px; }
+.st-lk-dot.off { background: var(--muted); }
+.st-lk-note { color: var(--muted); font-size: 13px; line-height: 1.55; margin-top: 10px; }
+.st-lk-modal { position: fixed; inset: 0; display: grid; place-items: center; }
+.st-lk-ask { width: 440px; max-width: calc(100vw - 40px); text-align: center; }
+.st-lk-ask .big { width: 72px; height: 72px; margin: 6px auto 14px; border-radius: 22px; background: var(--panel2); display: grid; place-items: center; }
+.st-lk-ask .big svg { width: 34px; height: 34px; }
+.st-lk-ask .rd-code { margin-top: 12px; }
+.st-lk-anchor { position: relative; }
+button.st-linked { cursor: pointer; background: none; margin-left: 12px; }
+button.st-linked:hover { background: color-mix(in srgb, var(--green) 10%, transparent); }
+.st-lk-pop { position: absolute; z-index: 40; top: 54px; left: 140px; width: 380px; background: var(--panel); border: 1px solid var(--line2); border-radius: 18px; padding: 18px; box-shadow: 0 24px 60px rgba(0, 0, 0, .45); font: 400 14px var(--body, inherit); letter-spacing: 0; animation: sheet-in .25s var(--ease) both; }
+.st-lk-route { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 14px; }
+.st-lk-r { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); font-size: 13.5px; color: var(--muted); }
+.st-lk-r b { color: var(--text); font-weight: 600; }
+.st-lk-r small { display: block; font-size: 12px; }
+.st-lk-r .k { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--panel2); flex: none; }
+.st-lk-r .k svg { width: 12px; height: 12px; }
+.st-lk-r.on { border-color: color-mix(in srgb, var(--green) 50%, transparent); background: color-mix(in srgb, var(--green) 8%, transparent); }
+.st-lk-r.on .k { background: rgba(95, 208, 122, .18); color: var(--green); }
+.st-lk-kv { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+.st-lk-kv div { background: var(--panel2); border-radius: 12px; padding: 9px 11px; }
+.st-lk-kv small { display: block; color: var(--muted); font-size: 11.5px; }
+.st-lk-kv b { font-size: 15px; font-weight: 600; }
+.st-lk-foot { justify-content: flex-end; margin-top: 10px; }
+@container page (max-width: 900px) { .st-lk-two { grid-template-columns: 1fr; } .st-lk-mid { flex-direction: column; } .st-lk-mid .st-flow { width: 2px; height: 30px; } }

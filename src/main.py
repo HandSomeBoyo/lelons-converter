@@ -87,6 +87,8 @@ import names  # noqa: E402
 import settings  # noqa: E402
 import gameservers  # noqa: E402
 import storage  # noqa: E402
+import stlink  # noqa: E402
+import http.client  # noqa: E402
 import gsshare  # noqa: E402
 import modpacks  # noqa: E402
 import sharepick  # noqa: E402
@@ -762,6 +764,39 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             conn.close()
 
+    def send_stlink(self, url):
+        """(3.23.0) Storage through your account. stl-body: the next piece of an upload, for the page to send to the
+        server PC. stl-out (on the server PC): the storage server's answer to a request that came across, as it comes."""
+        if not storage.is_owner():
+            return self.send_error(403)
+        q = urllib.parse.parse_qs(url.query)
+        if url.path == "/api/stl-body":
+            try:
+                piece = stlink.DOOR.body(q.get("id", ["0"])[0])
+            except (stlink.Gone, ValueError):
+                return self.send_error(410)
+            return self.send_body(piece, "application/octet-stream")
+        key = q.get("key", [""])[0]
+        try:
+            r = stlink.OUT.response(key)
+        except (stlink.Gone, OSError, http.client.HTTPException):
+            stlink.OUT.close(key)
+            return self.send_error(502)
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("X-Tun-Status", str(r.status))
+            self.send_header("X-Tun-Headers", stlink.head_json(r))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            while piece := r.read(256 * 1024):
+                self.wfile.write(piece)
+        except (OSError, http.client.HTTPException):
+            pass
+        finally:
+            self.close_connection = True
+            stlink.OUT.close(key)
+
     def do_GET(self):
         # The window opens /?t=TOKEN; the page gets a cookie with it for everything after.
         url = urllib.parse.urlsplit(self.path)
@@ -821,6 +856,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_body(body, "image/png") if body else self.send_error(404)
         if url.path in ("/st-thumb", "/st-file"):  # (3.17.0) Storage: a preview or a file from your server PC, passed through
             return self.send_storage(url)
+        if url.path in ("/api/stl-body", "/api/stl-out"):  # (3.23.0) Storage through your account (stlink.py)
+            return self.send_stlink(url)
         if self.path.startswith("/clip-thumb/"):
             path = replays.thumb(self.path[len("/clip-thumb/"):].split("?")[0])
             return self.send_file(path) if path and os.path.isfile(path) else self.send_error(404)
@@ -1950,6 +1987,7 @@ class Handler(BaseHTTPRequestHandler):
                           "canWake": not found and bool(storage._load().get("wakeMac"))}
             elif action == "server-on":
                 result = {"server": storage.SERVER.turn_on(str(data.get("root") or ""))}
+                threading.Thread(target=start_remote_engine, daemon=True).start()  # (3.23.0) it answers your other PCs
             elif action == "server-off":
                 result = {"server": storage.SERVER.turn_off()}
             elif action == "pick-root":
@@ -1977,7 +2015,10 @@ class Handler(BaseHTTPRequestHandler):
                 storage.TRANSFERS.upload_files(str(data.get("p") or ""), paths)
                 result = {"count": len(paths)}
             elif action == "download":
-                storage.TRANSFERS.download(str(data.get("p") or ""), int(data.get("size") or 0), storage.downloads_folder())
+                if data.get("dir"):  # (3.23.0) a whole folder
+                    storage.TRANSFERS.download_folder(str(data.get("p") or ""), storage.downloads_folder())
+                else:
+                    storage.TRANSFERS.download(str(data.get("p") or ""), int(data.get("size") or 0), storage.downloads_folder())
                 result = {}
             elif action == "transfers":
                 result = {"transfers": storage.TRANSFERS.list()}
@@ -1995,10 +2036,38 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "get-tailscale":
                 webbrowser.open("https://tailscale.com/download/windows")
                 result = {}
+            # ---- (3.23.0) through your account (stlink.py, ui/stlink.js and ui/remote-host.js)
+            elif action == "link":  # the page: the connection to the server PC is up, or dropped
+                result = stlink.DOOR.state(bool(data.get("up")), data.get("name"), data.get("device"))
+            elif action == "link-next":
+                result = {"jobs": stlink.DOOR.next(min(20, max(0, float(data.get("wait") or 15))))}
+            elif action == "link-head":
+                stlink.DOOR.answer_head(data.get("id"), data.get("s"), data.get("h"))
+                result = {}
+            elif action == "link-end":
+                stlink.DOOR.answer_end(data.get("id"), data.get("err") or "")
+                result = {}
+            elif action == "links":
+                result = storage.call("GET", "/s/links")
+            elif action == "link-open":  # (the server PC) a request came across from a PC allowed in
+                if not storage.SERVER.settings()["on"] or not remote.allowed(str(data.get("pc") or ""), "storage"):
+                    return self.send_json({"ok": False, "error": "not_allowed"})
+                remote.st_seen(str(data.get("pc") or ""))
+                stlink.OUT.open(data.get("key"), data.get("m"), data.get("p"), data.get("h"), data.get("n"),
+                                data.get("via"), storage.SERVER.port())
+                result = {}
+            elif action == "link-close":
+                if data.get("key"):
+                    stlink.OUT.close(data.get("key"))
+                if data.get("prefix"):
+                    stlink.OUT.close_all(data.get("prefix"))
+                result = {}
             else:
                 return self.send_json({"ok": False, "error": "no"})
         except storage.Error as e:
             return self.send_json({"ok": False, "error": str(e)})
+        except (stlink.Gone, OSError, http.client.HTTPException, ValueError, TypeError):
+            return self.send_json({"ok": False, "error": "gone"})
         if result.get("ok") is False:
             return self.send_json(result)
         self.send_json({"ok": True, **{k: v for k, v in result.items() if k != "ok"}})
@@ -2413,7 +2482,8 @@ class Handler(BaseHTTPRequestHandler):
         """(2.37.0) The Remote desktop: the Remote page, and the hidden sender page (ui/remote-host.html)."""
         try:
             if action == "info":
-                result = {**remote.info(), "startup": remote_startup_on()}
+                result = {**remote.info(), "startup": remote_startup_on(),
+                          "storage": storage.SERVER.settings()["on"] and storage.is_owner()}  # (3.23.0) this PC is a storage server
             elif action == "set":
                 if "startup" in data:  # (3.16) "Start VaultHub with Windows", the same switch as on the Audio page
                     import audiomix
@@ -2456,9 +2526,9 @@ class Handler(BaseHTTPRequestHandler):
                 if action == "forget" and device != me["device"]:
                     remote.forget_host(device)
             elif action == "allowed":
-                result = {"allowed": remote.allowed(str(data.get("key") or ""))}
+                result = {"allowed": remote.allowed(str(data.get("key") or ""), str(data.get("what") or "remote"))}
             elif action == "ask":
-                result = {"id": remote.ask(data.get("name"), data.get("device"), data.get("key"), data.get("code"))}
+                result = {"id": remote.ask(data.get("name"), data.get("device"), data.get("key"), data.get("code"), str(data.get("what") or "remote"))}
                 show_window()
             elif action == "answer":
                 result = {"done": remote.answer(str(data.get("id") or ""), bool(data.get("yes")))}
@@ -2661,13 +2731,26 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": False, "error": str(e)})
             except OSError:
                 return self.send_json({"ok": False, "error": "Couldn't open this file."})
+        if self.path in ("/api/stl-data", "/api/stl-in"):  # (3.23.0) Storage through your account: raw pieces
+            body = self.rfile.read(length) if 0 <= length <= 8 * 1024 * 1024 else b""
+            if not storage.is_owner():
+                return self.send_json({"ok": False, "error": "owner_only"})
+            try:
+                if self.path == "/api/stl-data":  # (the PC you use) a piece of the server PC's answer
+                    stlink.DOOR.answer_data(self.headers.get("X-Id") or "0", body)
+                else:  # (the server PC) a piece of what a request sends
+                    stlink.OUT.feed(self.headers.get("X-Id") or "", body)
+            except (stlink.Gone, ValueError, OSError):
+                return self.send_json({"ok": False, "error": "gone"})
+            return self.send_json({"ok": True})
         if self.path == "/api/st-drop":  # (3.17.0) Storage: a file dropped on the page, sent on to your server as it comes in
             if not storage.is_owner():
                 return self.send_json({"ok": False, "error": "owner_only"})
             try:
                 job = storage.TRANSFERS.upload_stream(urllib.parse.unquote(self.headers.get("X-Folder") or ""),
                                                       urllib.parse.unquote(self.headers.get("X-File-Name") or "file"),
-                                                      self.rfile, length, self.headers.get("X-Mtime") or None)
+                                                      self.rfile, length, self.headers.get("X-Mtime") or None,
+                                                      make=self.headers.get("X-Make-Folders") == "1")
             except storage.Error as e:
                 return self.send_json({"ok": False, "error": str(e)})
             return self.send_json({"ok": job["state"] == "done", "error": job["error"]})
@@ -3380,7 +3463,8 @@ def _quietly(fn, *args):
 def start_remote_engine(screen=None, fresh=False):
     """(2.37.0) The Remote desktop's hidden sender runs while "let my other PCs control this one" is on."""
     try:
-        remote.run_engine(f"http://127.0.0.1:{PORT[0]}/remote-host?t={TOKEN}", WINDOW_ICON, screen, fresh)
+        remote.run_engine(f"http://127.0.0.1:{PORT[0]}/remote-host?t={TOKEN}", WINDOW_ICON, screen, fresh,
+                          storage=storage.SERVER.settings()["on"] and storage.is_owner())
         remote.awake()
     except Exception:  # noqa: BLE001 (never stop the app over this)
         pass
@@ -3419,7 +3503,7 @@ def remote_engine_watch():
     time.sleep(8)
     while True:
         try:
-            if remote.info()["host"]:
+            if remote.info()["host"] or storage.SERVER.settings()["on"]:  # (3.23.0) also for storage through your account
                 # (3.9.1) Also when it's there but stopped checking in (its page froze or crashed).
                 start_remote_engine(fresh=remote.sender_stuck())
         except Exception:  # noqa: BLE001
