@@ -1,6 +1,6 @@
 """Tries the app's own parts on this computer (Windows or Mac), the way the app uses them. Run it with the app's own
 Python, from its app folder. Prints PASS or FAIL for each; nothing is changed outside a test folder."""
-import os, sys, tempfile, time, traceback
+import os, sys, tempfile, threading, time, traceback
 
 sys.path.insert(0, os.getcwd())
 WIN = sys.platform == "win32"
@@ -11,14 +11,25 @@ SKIP = {"main.py"} | ({"macwindow.py"} if WIN else set())
 
 def check(name, fn):
     t = time.time()
-    try:
-        out = fn()
-        results.append(True)
-        print(f"PASS {name} ({time.time() - t:.1f}s): {str(out)[:230]}", flush=True)
-    except BaseException as e:  # noqa: BLE001
-        results.append(False)
-        print(f"FAIL {name} ({time.time() - t:.1f}s): {type(e).__name__}: {e}", flush=True)
-        traceback.print_exc()
+    done = {}
+
+    def run():
+        try:
+            done["out"] = fn()
+        except BaseException as e:  # noqa: BLE001
+            done["error"], done["trace"] = e, traceback.format_exc()
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    thread.join(90)
+    took = f"{time.time() - t:.1f}s"
+    results.append("out" in done)
+    if "out" in done:
+        print(f"PASS {name} ({took}): {str(done['out'])[:230]}", flush=True)
+    elif "error" in done:
+        print(f"FAIL {name} ({took}): {type(done['error']).__name__}: {done['error']}\n{done['trace']}", flush=True)
+    else:
+        frame = sys._current_frames().get(thread.ident)
+        print(f"FAIL {name}: stuck for {took}\n{''.join(traceback.format_stack(frame)) if frame else ''}", flush=True)
 
 
 import downloader, media, settings, windows  # noqa: E402
@@ -104,3 +115,4 @@ check("150 requests at once, line of 5 (old)", lambda: burst(5))
 check("150 requests at once, line of 128 (new)", lambda: burst(128))
 
 print(f"PARTS: {sum(results)} of {len(results)} passed", flush=True)
+os._exit(0)  # (a stuck part must not keep this going)
