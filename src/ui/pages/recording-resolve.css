@@ -2,16 +2,7 @@
    Everything here is scoped to its own page(s). Owner: the recording-resolve page work. */
 
 /* ---------------------------------------------------------------- shared: logged-out cards, the detail-from-card motion */
-#gamesTab .rr-out, #povsTab .rr-out {
-  display: grid; justify-items: center; gap: 10px; max-width: 520px; margin: 28px auto 0; padding: 44px 32px 36px;
-  border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); text-align: center;
-}
-.rr-out-art { width: 64px; height: 64px; border-radius: 18px; display: grid; place-items: center; background: var(--panel2); color: var(--accent); margin-bottom: 6px;
-  animation: rr-pop .55s var(--spring) .12s both; }
-.rr-out-art svg { width: 30px; height: 30px; }
-.rr-out h2 { margin: 0; font: 700 21px/1.25 var(--head); letter-spacing: -.3px; color: var(--text); }
-.rr-out p { margin: 0 0 10px; max-width: 360px; font-size: 14px; line-height: 1.5; color: var(--muted); }
-.rr-out .small-button { height: 40px; padding: 0 22px; }
+
 @keyframes rr-pop { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: none; } }
 @keyframes rr-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .rec-from-card { transform-origin: 0 0; animation: none !important; transition: none !important; }
@@ -136,18 +127,7 @@
 @keyframes rr-ring { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
 #clipsTab .cl-info { padding-top: 10px; }
 
-#clipsTab .cl-empty { gap: 8px; padding: 72px 20px 64px; border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); }
-#clipsTab .cl-empty b { font: 700 19px var(--head); letter-spacing: -.3px; }
-.cl-empty-art { position: relative; width: 120px; height: 64px; margin-bottom: 14px; }
-.cl-empty-art i { position: absolute; left: 25px; top: 4px; width: 70px; height: 42px; border-radius: 9px; background: var(--panel2); border: 1px solid var(--line2);
-  animation: rr-fan .6s var(--vh-spring-soft) .1s both; }
-.cl-empty-art i:nth-child(1) { --r: -12deg; --x: -22px; }
-.cl-empty-art i:nth-child(2) { --r: 12deg; --x: 22px; }
-.cl-empty-art i:nth-child(3) { --r: 0deg; --x: 0px; background: var(--panel); border-color: var(--accent); }
-.cl-empty-art i:nth-child(3)::after { content: ""; position: absolute; inset: 0; margin: auto; width: 0; height: 0; border-style: solid; border-width: 7px 0 7px 11px;
-  border-color: transparent transparent transparent var(--accent); transform: translateX(2px); }
 @keyframes rr-fan { from { transform: translateY(8px) rotate(0deg); opacity: 0; } to { transform: translateX(var(--x)) rotate(var(--r)); opacity: 1; } }
-.cl-empty-art i { transform: translateX(var(--x)) rotate(var(--r)); }
 
 /* ---------------------------------------------------------------- Resolve: one clear tool, step by step */
 #resolveTab .rt-stepper { list-style: none; display: flex; align-items: center; gap: 0; margin: 4px 0 22px; padding: 0; counter-reset: none; }

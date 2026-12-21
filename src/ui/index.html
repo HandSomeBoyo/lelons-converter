@@ -17,6 +17,8 @@
 <link rel="stylesheet" href="pages/live.css">
 <link rel="stylesheet" href="pages/audio-servers.css">
 <link rel="stylesheet" href="pages/pcs.css">
+<link rel="stylesheet" href="pages/storage.css">
+<link rel="stylesheet" href="pages/shared.css">
 <link rel="stylesheet" href="pages/settings-chat.css">
 <!--SAVED-->
 <script src="theme.js"></script>
@@ -125,18 +127,18 @@
       <div class="tab-group"><span>Create</span></div>
       <button data-section="convert" data-tab="video" title="Convert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5h13l-3.5-3.5"/><path d="M20 15.5H7l3.5 3.5"/></svg><span>Convert</span><b class="tab-dot" hidden></b></button>
       <button data-section="library" data-tab="sfx" title="Library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg><span>Library</span><b class="tab-dot" hidden></b></button>
-      <button data-tab="projects" title="Projects: edit videos together"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M10.5 11.2v4.6l4-2.3z"/></svg><span>Projects</span><i class="beta-tag" title="Still being worked on">Beta</i><b class="tab-badge" id="projectsTabBadge" hidden></b></button>
+      <button data-tab="projects" title="Projects: edit videos together"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M10.5 11.2v4.6l4-2.3z"/></svg><span>Projects</span><b class="tab-badge" id="projectsTabBadge" hidden></b></button>
       <button data-tab="docs" title="Docs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/><path d="M9 12.5h6M9 16h4"/></svg><span>Docs</span><b class="tab-badge" id="docsTabBadge" hidden></b></button>
       <button data-tab="boards" title="Boards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M8 8v7M12 8v4M16 8v9"/></svg><span>Boards</span><b class="tab-badge" id="boardsTabBadge" hidden></b></button>
-      <button data-tab="resolve" title="Resolve"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 6.8 6.5v6L12 15.5l5.2-3v-6z"/><path d="M6.8 12.5 3.5 14.4v3.8L6.8 20l3.3-1.9"/><path d="M17.2 12.5l3.3 1.9v3.8L17.2 20l-3.3-1.9"/></svg><span>Resolve</span><i class="beta-tag" title="Still being worked on">Beta</i><b class="tab-badge" id="resolveTabBadge" hidden></b></button>
+      <button data-tab="resolve" title="Resolve"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 6.8 6.5v6L12 15.5l5.2-3v-6z"/><path d="M6.8 12.5 3.5 14.4v3.8L6.8 20l3.3-1.9"/><path d="M17.2 12.5l3.3 1.9v3.8L17.2 20l-3.3-1.9"/></svg><span>Resolve</span><b class="tab-badge" id="resolveTabBadge" hidden></b></button>
       <div class="tab-group"><span>Stream</span></div>
       <button data-section="recording" data-tab="games" title="Recording"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/></svg><span>Recording</span><b class="tab-dot" hidden></b></button>
       <button data-section="youtube" data-tab="channel" title="YouTube"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10.5 9.5v5l4-2.5z"/></svg><span>YouTube</span><b class="tab-dot" hidden></b></button>
       <button data-section="live" data-tab="live" title="Live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.3 5.3a9.5 9.5 0 0 0 0 13.4M18.7 5.3a9.5 9.5 0 0 1 0 13.4"/></svg><span>Live</span><i class="lv-onair" id="lvOnAir" hidden>LIVE</i><b class="tab-dot" hidden></b></button>
       <button data-section="audio" data-tab="audio" data-mac-off title="Audio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9.5v5M9.5 6v12M14 9v6M18.5 7.5v9"/></svg><span>Audio</span></button>
       <div class="tab-group"><span>Your PCs</span></div>
-      <button data-tab="servers" title="Servers/Mods: your own Minecraft server, and mods for your games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/></svg><span>Servers/Mods</span><i class="beta-tag" title="Still being worked on">Beta</i></button>
-      <button data-tab="storage" id="storageSideBtn" title="Storage: your server PC as your own storage server" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span>Storage</span><i class="beta-tag" title="Still being worked on">Beta</i></button>
+      <button data-tab="servers" title="Servers/Mods: your own Minecraft server, and mods for your games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/></svg><span>Servers/Mods</span></button>
+      <button data-tab="storage" id="storageSideBtn" title="Storage: your server PC as your own storage server" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span>Storage</span></button>
       <button data-tab="remote" id="remoteSideBtn" title="Remote" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M8.5 20h7M12 16v4"/><path d="m10 8.5 4 1.5-1.7.7-.7 1.7z" fill="currentColor"/></svg><span>Remote</span></button>
     </nav>
     <div id="subTabsHome" hidden>
@@ -198,8 +200,7 @@
 
   <section class="tab-page" id="homeTab">
     <div class="hw-top">
-      <p class="hm-date" id="hmDate"></p>
-      <h1 class="headline"><span id="homeHello">Hey there.</span><br><em>Here's what's up.</em></h1>
+      <h1 class="headline"><span id="homeHello">Hey there.</span><br><em id="hmDate">Here's what's up.</em></h1>
       <button type="button" class="outline-button hw-customize" id="homeCustomize" title="Pick which widgets are on Home and move them around">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><path d="M17 13.5v7M13.5 17h7"/></svg>
         <span>Customize</span>
@@ -269,19 +270,12 @@
 
       <div class="hw home-card home-out" data-w="login" id="homeCrewOut" hidden>
         <div class="hm-out-text">
-          <span class="hm-out-kicker">Your crew</span>
-          <h3>Everything your friends are up to, in one place.</h3>
-          <p>Log in to see who's online, calls, game sales, the newest sounds and what people are saying.</p>
+          <h3>See what your friends are up to</h3>
+          <p>Log in for who's online, chat, new sounds and game sales.</p>
           <div class="lib-out-buttons">
             <button type="button" class="convert" id="homeLogin">Log in</button>
             <button type="button" class="small-button" id="homeSignup">Create account</button>
           </div>
-        </div>
-        <div class="hm-out-tiles" aria-hidden="true">
-          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="18" cy="9" r="2.5"/><path d="M17 14.5a5 5 0 0 1 4.5 5"/></svg><b>Who's online</b></span>
-          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12z"/></svg><b>Live chat</b></span>
-          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg><b>New sounds</b></span>
-          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 13.5 13.5 20.5a2 2 0 0 1-2.8 0L3.5 13.3V3.5h9.8l7.2 7.2a2 2 0 0 1 0 2.8z"/><circle cx="8" cy="8" r="1.5"/></svg><b>Game sales</b></span>
         </div>
       </div>
 
@@ -446,7 +440,9 @@
 
   <section class="tab-page" id="feedTab" hidden>
     <h1 class="headline">What your friends made.<br><em>Videos, POVs, games, sounds and boards.</em></h1>
-    <div class="fx-out" id="fdOut" hidden>
+    <div class="nothing" id="fdOut" hidden>
+      <span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3 2.8-4.8 5.5-4.8s4.9 1.8 5.5 4.8"/><path d="M15.5 5.6a3.2 3.2 0 0 1 0 5.8M17.5 15c1.6.8 2.6 2.3 3 4.5"/></svg></span>
+      <h2>What your friends made</h2>
       <p>Log in to see what your friends uploaded, shared and recorded.</p>
       <button type="button" class="small-button" id="fdLogin">Log in</button>
     </div>
@@ -635,9 +631,9 @@
   <section class="tab-page" id="commentsTab" hidden>
     <h1 class="headline">Your comments.<br><em>Answer them fast.</em></h1>
 
-    <div class="home-card ch-start cm-start" id="cmStart" hidden>
-      <div class="yt-ghost cm-ghost" aria-hidden="true"><i></i><i></i><i></i></div>
-      <h3>See every comment in one place</h3>
+    <div class="nothing cm-start" id="cmStart" hidden>
+      <span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-11.2 6.5L4 19.5l1.5-4.3A7.5 7.5 0 1 1 20 11.5z"/><path d="M9 10h6M9 13.5h3.5"/></svg></span>
+      <h2>See every comment in one place</h2>
       <p class="home-muted">Sign in with Google and all comments on your channel show up here, the ones you haven't answered on top. Answer them right from VaultHub.</p>
       <button type="button" class="ch-google" id="cmStartGoogle"><i class="ch-g" aria-hidden="true"></i>Sign in with Google</button>
       <p class="home-muted ch-google-why">It's the same sign-in as Channel stats, and it's free.</p>
@@ -873,8 +869,8 @@
   <section class="tab-page mv-page" id="myvaultTab" hidden></section>
 
   <section class="tab-page" id="resolveTab" hidden>
-    <p class="rt-beta"><i class="beta-tag">Beta</i> Early version, still being worked on. Tell us what to fix.</p>
-    <h1 class="headline">Edit faster<br><em>in DaVinci Resolve.</em></h1>
+    
+    <h1 class="headline">Edit faster. <i class="beta-tag" title="Still being worked on">Beta</i><br><em>In DaVinci Resolve. Tell us what to fix.</em></h1>
     <ol class="rt-stepper" id="rtStepper" aria-label="Steps">
       <li data-step="1"><i>1</i><span>Add a video</span></li>
       <li data-step="2"><i>2</i><span>Pick a tool</span></li>
@@ -1177,15 +1173,14 @@
       <h1 class="headline">Sounds from the crew.<br><em>Play it. Grab it.</em></h1>
     </div>
 
-    <div class="lib-out" id="libLoggedOut" hidden>
-      <div class="lo-art" aria-hidden="true"><div class="lo-row cat-music" style="--i:0"><span class="lo-tile"></span><span class="lo-lines"><i style="width:62%"></i><i></i></span><span class="lo-wave"><i style="--h:0.49"></i><i style="--h:0.64"></i><i style="--h:0.49"></i><i style="--h:0.48"></i><i style="--h:0.35"></i><i style="--h:0.50"></i><i style="--h:0.76"></i><i style="--h:0.62"></i><i style="--h:0.75"></i><i style="--h:0.59"></i><i style="--h:0.62"></i><i style="--h:0.58"></i><i style="--h:0.21"></i><i style="--h:0.71"></i><i style="--h:0.64"></i><i style="--h:0.64"></i><i style="--h:0.20"></i><i style="--h:0.19"></i><i style="--h:0.36"></i><i style="--h:0.45"></i><i style="--h:0.60"></i><i style="--h:0.53"></i><i style="--h:0.64"></i><i style="--h:0.41"></i><i style="--h:0.60"></i><i style="--h:0.62"></i><i style="--h:0.41"></i><i style="--h:0.88"></i><i style="--h:0.65"></i><i style="--h:0.78"></i><i style="--h:0.42"></i><i style="--h:0.39"></i><i style="--h:0.47"></i><i style="--h:0.52"></i></span></div><div class="lo-row cat-sfx" style="--i:1"><span class="lo-tile"></span><span class="lo-lines"><i style="width:44%"></i><i></i></span><span class="lo-wave"><i style="--h:0.67"></i><i style="--h:0.59"></i><i style="--h:0.45"></i><i style="--h:0.35"></i><i style="--h:0.44"></i><i style="--h:0.78"></i><i style="--h:0.38"></i><i style="--h:0.59"></i><i style="--h:0.63"></i><i style="--h:0.24"></i><i style="--h:0.55"></i><i style="--h:0.80"></i><i style="--h:0.22"></i><i style="--h:0.48"></i><i style="--h:0.52"></i><i style="--h:0.38"></i><i style="--h:0.64"></i><i style="--h:0.53"></i><i style="--h:0.25"></i><i style="--h:0.71"></i><i style="--h:0.67"></i><i style="--h:0.73"></i><i style="--h:0.83"></i><i style="--h:0.61"></i><i style="--h:0.56"></i><i style="--h:0.28"></i><i style="--h:0.66"></i><i style="--h:0.42"></i><i style="--h:0.45"></i><i style="--h:0.29"></i><i style="--h:0.35"></i><i style="--h:0.43"></i><i style="--h:0.80"></i><i style="--h:0.23"></i></span></div><div class="lo-row cat-ambience" style="--i:2"><span class="lo-tile"></span><span class="lo-lines"><i style="width:54%"></i><i></i></span><span class="lo-wave"><i style="--h:0.25"></i><i style="--h:0.59"></i><i style="--h:0.83"></i><i style="--h:0.66"></i><i style="--h:0.20"></i><i style="--h:0.32"></i><i style="--h:0.61"></i><i style="--h:0.39"></i><i style="--h:0.32"></i><i style="--h:0.74"></i><i style="--h:0.76"></i><i style="--h:0.57"></i><i style="--h:0.59"></i><i style="--h:0.63"></i><i style="--h:0.86"></i><i style="--h:0.66"></i><i style="--h:0.64"></i><i style="--h:0.65"></i><i style="--h:0.23"></i><i style="--h:0.80"></i><i style="--h:0.73"></i><i style="--h:0.65"></i><i style="--h:0.21"></i><i style="--h:0.41"></i><i style="--h:0.71"></i><i style="--h:0.18"></i><i style="--h:0.50"></i><i style="--h:0.74"></i><i style="--h:0.28"></i><i style="--h:0.86"></i><i style="--h:0.65"></i><i style="--h:0.51"></i><i style="--h:0.60"></i><i style="--h:0.67"></i></span></div></div>
-      <h2 class="lo-title">The crew's sounds, all in one place</h2>
+    <div class="nothing" id="libLoggedOut" hidden>
+      <span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></span>
+      <h2>The crew's sounds, all in one place</h2>
       <p>Log in to hear, download and share everyone's sounds.</p>
       <div class="lib-out-buttons">
         <button type="button" class="convert" id="libOutLogin">Log in</button>
         <button type="button" class="small-button" id="libOutSignup">Create account</button>
       </div>
-      <p class="lib-out-hint">You can also use the account button at the top right.</p>
     </div>
 
     <p class="sfx-lead" id="sfxNotSetUp" hidden>The shared sound library isn't set up in this version yet. It comes in an update.</p>
@@ -1443,7 +1438,9 @@
         </aside>
         <div class="dbx-main">
           <div class="docs-invites" id="docsInvites" hidden></div>
-          <div class="lib-out docs-out" id="docsLoggedOut" hidden>
+          <div class="nothing docs-out" id="docsLoggedOut" hidden>
+          <span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5M9 12.5h6M9 16h4"/></svg></span>
+          <h2>Write together</h2>
           <p>Log in to write documents together with your friends.</p>
           <div class="lib-out-buttons">
           <button type="button" class="convert" id="docsOutLogin">Log in</button>
@@ -1464,6 +1461,11 @@
               <label class="input docs-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="docsSearch" placeholder="Search" autocomplete="off" spellcheck="false"></label>
             </div>
             <div class="docs-grid" id="docsGrid"></div>
+            <div class="nothing" id="docsNothing" hidden>
+              <span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5M9 12.5h6M9 16h4"/></svg></span>
+              <h2>No documents yet</h2>
+              <p id="docsNothingText"></p>
+            </div>
             <p class="docs-empty" id="docsEmpty" hidden></p>
           </div>
         </div>
@@ -1567,15 +1569,15 @@
   <section class="tab-page" id="projectsTab" hidden>
     <div id="pjHome">
       <div class="pj-top">
-        <h1 class="headline">Projects<br><em>Edit videos together. Footage, cuts, notes and music for each video in one shared folder.</em></h1>
+        <h1 class="headline">Projects. <i class="beta-tag" title="Still being worked on">Beta</i><br><em>Edit videos together. Footage, cuts, notes and music for each video in one shared folder.</em></h1>
         <button type="button" class="convert small-button pj-new-button" id="pjNew" hidden>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>New project</span>
         </button>
       </div>
       <p class="fx-status" id="pjStatus" hidden></p>
-      <div class="fx-out" id="pjOut" hidden>
-        <div class="pjo-art" aria-hidden="true"><span></span><span></span><span></span></div>
-        <h2 class="pjo-title">Edit videos with your friends</h2>
+      <div class="nothing" id="pjOut" hidden>
+        <span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M10.5 11.2v4.6l4-2.3z"/></svg></span>
+        <h2>Edit videos with your friends</h2>
         <p>Log in to see your projects and the ones friends invited you to.</p>
         <button type="button" class="small-button" id="pjLogin">Log in</button>
       </div>
@@ -1609,8 +1611,8 @@
   <section class="tab-page" id="gamesTab" hidden>
     <h1 class="headline">Games to record.<br><em>Pick the next video.</em></h1>
     <p class="fx-status" id="gmStatus" hidden></p>
-    <div class="fx-out rr-out" id="gmOut" hidden>
-      <span class="rr-out-art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r=".6" fill="currentColor"/><circle cx="17.5" cy="13.5" r=".6" fill="currentColor"/></svg></span>
+    <div class="nothing" id="gmOut" hidden>
+      <span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r=".6" fill="currentColor"/><circle cx="17.5" cy="13.5" r=".6" fill="currentColor"/></svg></span>
       <h2>Your friends' game wall</h2>
       <p>Log in to see the games your friends posted, vote on the next video and catch the sales.</p>
       <button type="button" class="small-button" id="gmLogin">Log in</button>
@@ -1661,8 +1663,8 @@
   <section class="tab-page" id="povsTab" hidden>
     <h1 class="headline">Everyone's POV.<br><em>Straight from their PC.</em></h1>
     <p class="fx-status" id="pvStatus" hidden></p>
-    <div class="fx-out rr-out" id="pvOut" hidden>
-      <span class="rr-out-art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.2-2.5z"/></svg></span>
+    <div class="nothing" id="pvOut" hidden>
+      <span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.2-2.5z"/></svg></span>
       <h2>Everyone's recordings, in one place</h2>
       <p>Log in to see your friends' recordings and get them straight from their PC.</p>
       <button type="button" class="small-button" id="pvLogin">Log in</button>
@@ -1726,6 +1728,11 @@
           <button type="button" id="historyClear">Clear history</button>
         </div>
       </div>
+    </div>
+    <div class="nothing" id="historyNothing" hidden>
+      <span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>
+      <h2>Nothing here yet</h2>
+      <p>Everything you make in Link, Files and Images shows up here.</p>
     </div>
     <p class="history-empty" id="historyEmpty">Nothing here yet. Everything you make in Link, Files and Images shows up here.</p>
     <div class="jobs history-list" id="historyList"></div>

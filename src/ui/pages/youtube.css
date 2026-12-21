@@ -19,16 +19,6 @@
 .ch-ghost i:nth-child(5) { height: 64%; animation-delay: .26s; }
 .ch-ghost i:nth-child(6) { height: 80%; animation-delay: .30s; }
 .ch-ghost i:nth-child(7) { height: 100%; animation-delay: .34s; background: var(--accent); }
-.cm-ghost { flex-direction: column; align-items: stretch; height: auto; gap: 7px; max-width: 290px; }
-.cm-ghost i { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 11px; border-radius: 10px; background: var(--panel2);
-  animation: yt-rise .5s var(--ease-out) backwards; }
-.cm-ghost i::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--line2); }
-.cm-ghost i::after { content: ""; height: 6px; width: 62%; border-radius: 3px; background: var(--line2); }
-.cm-ghost i:nth-child(1)::before { background: var(--accent); }
-.cm-ghost i:nth-child(2) { animation-delay: .07s; }
-.cm-ghost i:nth-child(2)::after { width: 44%; }
-.cm-ghost i:nth-child(3) { animation-delay: .14s; opacity: .6; }
-.cm-ghost i:nth-child(3)::after { width: 74%; }
 
 /* ---------------------------------------------------------------- Channel stats: a glanceable dashboard */
 #channelTab .ch-head { margin: 6px 0 10px; }
@@ -233,14 +223,14 @@
 
 /* ---------------------------------------------------------------- flat look and reduce motion: everything still */
 html.no-gpu #channelTab .ch-number, html.no-gpu #channelTab .ch-area, html.no-gpu #channelTab .ch-rank, html.no-gpu #channelTab .ch-rank-bar i,
-html.no-gpu .ch-ghost i, html.no-gpu .cm-ghost i, html.no-gpu #commentsTab .cm-card, html.no-gpu #commentsTab .cm-box, html.no-gpu #commentsTab .cm-empty,
+html.no-gpu .ch-ghost i, html.no-gpu #commentsTab .cm-card, html.no-gpu #commentsTab .cm-box, html.no-gpu #commentsTab .cm-empty,
 html.no-gpu #commentsTab .cm-empty-ico, html.no-gpu #copyrightTab .copy-card, html.no-gpu #copyrightTab .copy-icon, html.no-gpu #copyrightTab .copy-badge, html.no-gpu #copyrightTab .copy-verdict, html.no-gpu #copyrightTab .copy-more,
 html.no-gpu #channelTab .ch-chart-card .stats-lines path { animation: none !important; }
 html.no-gpu #commentsTab .cm-fold-pill, html.no-gpu #commentsTab .cm-card, html.no-gpu #commentsTab .cm-filters button, html.no-gpu #channelTab .ch-rank,
 html.no-gpu #titlesTab .tt-ring-fill, html.no-gpu #copyrightTab .dropzone, html.no-gpu #copyrightTab .copy-drop-ico { transition: none !important; }
 html.no-gpu #channelTab .ch-chart-card .stats-lines path { stroke-dashoffset: 0; }
 @media (prefers-reduced-motion: reduce) {
-  #channelTab .ch-number, #channelTab .ch-area, #channelTab .ch-rank, #channelTab .ch-rank-bar i, .ch-ghost i, .cm-ghost i,
+  #channelTab .ch-number, #channelTab .ch-area, #channelTab .ch-rank, #channelTab .ch-rank-bar i, .ch-ghost i,
   #commentsTab .cm-card, #commentsTab .cm-box, #commentsTab .cm-empty, #commentsTab .cm-empty-ico, #copyrightTab .copy-card, #copyrightTab .copy-icon, #copyrightTab .copy-badge, #copyrightTab .copy-verdict, #copyrightTab .copy-more { animation: none !important; }
   #commentsTab .cm-fold-pill, #commentsTab .cm-card, #commentsTab .cm-filters button, #channelTab .ch-rank,
   #titlesTab .tt-ring-fill, #copyrightTab .dropzone, #copyrightTab .copy-drop-ico { transition: none !important; }

@@ -150,11 +150,10 @@ function drawHistory() {
   setChildren(list, nodes);
   forgetNodes(historyEls, [...historyItems.map((item) => item.id), ...[...days.keys()].map((d) => "day:" + d)]);
   $("historyMoreWrap").hidden = !historyItems.length;
-  $("historyEmpty").hidden = shown.length > 0;
+  $("historyNothing").hidden = historyItems.length > 0;
+  $("historyEmpty").hidden = shown.length > 0 || !historyItems.length;
   const kindName = { link: "links", file: "files", image: "pictures" }[historyKind];
-  $("historyEmpty").textContent = !historyItems.length
-    ? "Nothing here yet. Everything you make in Link, Files and Images shows up here."
-    : words.length ? "Nothing matches that search."
+  $("historyEmpty").textContent = words.length ? "Nothing matches that search."
     : kindName ? `No ${kindName} yet.` : "Nothing matches that search.";
   $("historyKinds").hidden = !historyItems.length;
 }

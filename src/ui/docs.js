@@ -565,6 +565,11 @@ function drawDocsHome() {
   setChildren($("docsGrid"), list.map(docCard));
   docsDrawRecent(all, search);
   $("docsEmpty").hidden = list.length > 0 || (folders.length > 0 && !search);
+  // Nothing at all yet: the big friendly card. (A search, a folder or loading: one short line.)
+  const nothing = !list.length && !folders.length && !search && !here && !(collab && (docsCollabError || !docsCollab));
+  $("docsNothing").hidden = !nothing;
+  $("docsNothingText").textContent = collab ? "Start one above, then invite people with the Invite button." : "Start one above. It's saved on this computer, and only you can see it.";
+  if (nothing) $("docsEmpty").hidden = true;
   $("docsEmpty").textContent = search ? "Nothing with that name."
     : here ? "This folder is empty. Start a document above, or drag documents onto the folder."
     : collab && docsCollabError ? docsCollabError

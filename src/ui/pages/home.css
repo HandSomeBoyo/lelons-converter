@@ -1,15 +1,12 @@
 /* ================================================================ 3.22.0: home page design
    Everything here is scoped to its own page(s). Owner: the home page work.
-   Home is a calm, glanceable dashboard: a big hello with today's date, one focused paste box, and a
+   Home is a calm, glanceable dashboard: a hello with today's date, one focused paste box, and a
    bento grid of widgets with the same card, the same header and the same rhythm. Widgets are placed
    with transform (homewidgets.js), so adding, removing, resizing and dragging glide on the GPU. */
 
 /* ---------------------------------------------------------------- the hello */
-#homeTab .hw-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: 16px; margin: 4px 0 26px; }
-#homeTab .hm-date { grid-column: 1 / -1; margin: 0 0 6px; font: 600 12.5px var(--head); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-#homeTab .hw-top .headline { margin: 0; font: 700 44px/1.06 var(--head); letter-spacing: -.035em; }
-#homeTab .hw-top .headline br { display: inline; }
-#homeTab .hw-top .headline em { display: inline; margin: 0; font: inherit; letter-spacing: inherit; color: var(--muted); }
+#homeTab .hw-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px; margin: 0 0 20px; }
+#homeTab .hw-top .headline { margin: 0; }
 #homeTab .hw-customize { margin: 0 0 4px; height: 34px; padding: 0 14px; border-radius: 99px; transition: transform .35s var(--spring), background-color .2s var(--ease), border-color .2s var(--ease); }
 #homeTab .hw-customize:active { transform: scale(.97); transition-duration: .1s; }
 
@@ -118,19 +115,14 @@
 @container hw (max-width: 420px) { #homeTab .upload-grid { grid-template-columns: minmax(0, 1fr); } #homeTab .upload-card:nth-child(n+2) { display: none; } }
 
 /* ---------------------------------------------------------------- logged out: an invitation, not a gap */
-#homeTab .hw-grid > .hw.home-out { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; gap: 28px; padding: 26px 28px; }
+#homeTab .hw-grid > .hw.home-out { padding: 24px 26px; }
 #homeTab .hw-grid > .hw.home-out[hidden] { display: none; }
 #homeTab .hm-out-text { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
-#homeTab .hm-out-kicker { font: 600 12px var(--head); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
-:root[data-theme="light"] #homeTab .hm-out-kicker { color: var(--accent-text, var(--text)); }
+
 #homeTab .home-out h3 { margin: 0; font: 700 22px/1.2 var(--head); letter-spacing: -.02em; }
 #homeTab .home-out p { margin: 0 0 8px; font-size: 13.5px; line-height: 1.5; color: var(--muted); max-width: 46ch; }
 #homeTab .home-out .lib-out-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
-#homeTab .hm-out-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-#homeTab .hm-out-tiles span { display: flex; flex-direction: column; gap: 14px; padding: 14px; border-radius: var(--r-sm); background: var(--panel2); min-width: 0; }
-#homeTab .hm-out-tiles svg { width: 20px; height: 20px; color: var(--muted); }
-#homeTab .hm-out-tiles b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@container hw (max-width: 640px) { #homeTab .hw-grid > .hw.home-out { grid-template-columns: minmax(0, 1fr); } }
+
 
 /* ---------------------------------------------------------------- add widgets: an empty slot waiting */
 #homeTab .hw-add-hint {
@@ -168,10 +160,8 @@
 
 /* ---------------------------------------------------------------- narrow windows */
 @container page (max-width: 760px) {
-  #homeTab .hw-top .headline { font-size: 34px; }
 }
 @media (max-width: 1180px) {
-  #homeTab .hw-top .headline { font-size: 38px; }
 }
 
 /* ---------------------------------------------------------------- light theme */

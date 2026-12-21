@@ -166,7 +166,7 @@ function clDrawGrid() {
   if (!CL.loaded) { grid.innerHTML = ""; return; }
   if (!list.length) {
     const key = CL.prefs.key || {};
-    grid.innerHTML = `<div class="cl-empty"><span class="cl-empty-art" aria-hidden="true"><i></i><i></i><i></i></span><b>No clips yet</b><small>${key.vk ? `Play something and press <kbd>${clEsc(clKeyLabel(key))}</kbd> when it gets good.` : "Pick a clip key above, then press it when something good happens."}</small></div>`;
+    grid.innerHTML = `<div class="nothing"><span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></svg></span><h2>No clips yet</h2><p>${key.vk ? `Play something and press <kbd>${clEsc(clKeyLabel(key))}</kbd> when it gets good.` : "Pick a clip key above, then press it when something good happens."}</p></div>`;
     CL.shown = null;
     return;
   }

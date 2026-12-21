@@ -56,7 +56,7 @@ function mvSideState() {
   const pill = $("mvSideState");
   if (!pill || !mv.st) return;
   const open = !!mv.st.open;
-  pill.textContent = !mv.st.mode ? "New" : open ? "Open" : "Locked";
+  pill.textContent = !mv.st.mode ? "" : open ? "Open" : "Locked";
   pill.classList.toggle("open", open);
 }
 

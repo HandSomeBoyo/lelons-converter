@@ -488,7 +488,8 @@ function bdDrawHome() {
   else if (bdTeamError) box.append(head("people", "Team boards", "Shared with people you invite"), bdEl("p", { class: "bd-home-empty", text: bdTeamError }));
   else box.append(bdEl("p", { class: "bd-home-login" }, bdEl("span", { html: BD_ICONS.people }), bdEl("span", { text: "Want to plan with friends? " }),
     bdEl("button", { type: "button", text: "Log in for team boards", onclick: () => openLogin("login") })));  // (3.0) one line, not a big empty tile
-  if (!all.length && !bdInvites.length) box.append(bdEl("p", { class: "bd-home-empty", text: "Make a board for a video, a project or your week. Put lists on it (like To do, Doing, Done) and cards in the lists, then drag the cards along as things get done." }));
+  if (!all.length && !bdInvites.length) box.append(bdEl("div", { class: "nothing" }, bdEl("span", { class: "nothing-ico", html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M8 8v7M12 8v4M16 8v9"/></svg>' }),
+    bdEl("h2", { text: "No boards yet" }), bdEl("p", { text: "Make one for a video, a project or your week. Put cards in lists and drag them along as things get done." })));
 }
 
 function bdCreatePop(anchor, forTeam) {

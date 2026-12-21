@@ -22,7 +22,7 @@ function mpSwitch() {
 }
 
 function mpHead(title, sub) {
-  return `<div class="mp-top"><h1 class="headline">${title}<br><em>${sub}</em></h1>${mpSwitch()}</div>`;
+  return `<div class="mp-top"><h1 class="headline">${title} <i class="beta-tag" title="Still being worked on">Beta</i><br><em>${sub}</em></h1>${mpSwitch()}</div>`;
 }
 
 // ---------------------------------------------------------------- the games
