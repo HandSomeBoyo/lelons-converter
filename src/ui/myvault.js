@@ -32,12 +32,15 @@ const MV_I = {
   // (3.3.0) Bitwarden's shield, on its own blue tile
   bw: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 3H5a1 1 0 0 0-1 1v8c0 5 4.5 8.4 8 9.8 3.5-1.4 8-4.8 8-9.8V4a1 1 0 0 0-1-1Zm-2 9c0 3.3-2.8 5.7-5 6.8V5h5v7Z"/></svg>',
 };
+// (3.22) The lock on the lock screen: its shackle is its own part, so it can lift open when the PIN is right.
+const MV_LOCK2 = mvIc('<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path class="mv-shackle" d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/><path class="mv-keyhole" d="M12 14.5v2"/>');
 const mvEsc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const MV_COLORS = ["#e5484d", "#f76b15", "#e2a300", "#30a46c", "#12a594", "#0090ff", "#3e63dd", "#8e4ec6", "#d6409f", "#5d6370"];
 
 const mv = {
   st: null, open: false, items: [], codes: {}, codesAt: 0, pin: "", pinStep: 0, firstPin: "", busy: false,
   shown: {}, // id -> {value, until}
+  sel: "", // (3.22) the item open in the pane on the right
   copied: {}, // id+field -> until
   timer: 0, tick: 0, lastTouch: 0, search: "",
   // (3.3.0) folders, Bitwarden
@@ -120,11 +123,12 @@ function mvDrawLock(page, kind) {
     ? (mv.pinStep === 0
       ? `<div class="mv-steps"><i class="on"></i><i></i></div><div class="mv-lock-ic">${MV_I.shield}</div><h2>Pick a PIN for MyVault</h2><p>6 numbers. You type it each time you open MyVault.</p>`
       : `<div class="mv-steps"><i class="on"></i><i class="on"></i></div><div class="mv-lock-ic">${MV_I.shield}</div><h2>Type it once more</h2><p>Just to be sure you got it right.</p>`)
-    : `<div class="mv-lock-ic">${MV_I.lock}</div><h2>MyVault is locked</h2><p>Type your ${kind === "quick" ? "quick " : ""}PIN to open it.</p>`;
+    : `<div class="mv-lock-ic">${MV_LOCK2}</div><h2>MyVault is locked</h2><p>Type your ${kind === "quick" ? "quick " : ""}PIN to open it.</p>`;
   const hint = setup
     ? `<div class="mv-hint">Everything stays on this PC, locked with your PIN. Nothing is uploaded.<br><button type="button" class="link-button" id="mvRestore">Bring in a backup instead</button>${mv.st.mode ? "" : ` · <button type="button" class="link-button" id="mvUseBw">Use Bitwarden</button>`}</div>`
     : `<div class="mv-hint ${mv.lockError ? "bad" : ""}" id="mvHint">${mvEsc(mv.lockError || (wait ? `Too many wrong tries. Wait ${wait} seconds.` : "You can also just type on your keyboard."))}</div>`;
-  page.innerHTML = `<div class="mv-lock"><div class="mv-lock-box">${head}${mvDots(mv.pin.length, mv.lockError ? "bad" : "")}
+  const enter = !page.querySelector(".mv-lock");  // (3.22) rises in only when it first shows, not after a wrong PIN
+  page.innerHTML = `<div class="mv-lock${enter ? " enter" : ""}"><div class="mv-lock-box">${head}${mvDots(mv.pin.length, mv.lockError ? "bad" : "")}
     <div class="mv-pad" id="mvPad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" data-n="${n}">${n}</button>`).join("")}
       <button type="button" class="ghost" data-act="${setup ? (mv.pinStep ? "back" : "") : kind === "quick" ? "master" : "forgot"}">${setup ? (mv.pinStep ? "Back" : "") : kind === "quick" ? "Password" : "Forgot?"}</button>
       <button type="button" data-n="0">0</button><button type="button" class="ghost" data-act="del" title="Delete">${MV_I.back}</button></div>
@@ -188,7 +192,16 @@ async function mvPinDone() {
     return mvShake(r.error, true);
   }
   mv.lockError = ""; mv.st = r; mvSideState();
+  await mvUnlockAnim();
   await mvRefresh();
+}
+
+// (3.22) The right PIN: the dots fill in, the shackle lifts, then the lock screen steps back (about half a second).
+function mvUnlockAnim() {
+  const lock = document.querySelector("#myvaultTab .mv-lock");
+  if (!lock || (window.VHM && VHM.calm())) return Promise.resolve();
+  lock.classList.add("opening");
+  return new Promise((res) => setTimeout(res, 560));
 }
 
 function mvShake(text, keepDots) {
@@ -277,6 +290,7 @@ function mvDrawList(page) {
   const chips = `<div class="mv-chips" id="mvChips">${chip("all", "All", mv.items.length)}${favN || mv.folder === "fav" ? chip("fav", "Favorites", favN, MV_I.star) : ""}${mv.folders.map((f) => chip(f.id, f.name, f.count)).join("")}<button type="button" class="mv-chip add" id="mvNewFolder">${MV_I.plus}New folder</button></div>`;
   const label = mv.folder === "all" ? "" : mv.folder === "fav" ? "Favorites" : (mv.folders.find((f) => f.id === mv.folder) || {}).name || "";
   const group = (title, rows) => rows.length ? `<div class="mv-label">${mvEsc(title)}</div><div class="mv-group">${rows.map(mvRow).join("")}</div>` : "";
+  const fromLock = !!page.querySelector(".mv-lock");  // (3.22) just unlocked: the list rises in
   const body = mv.folder !== "all" ? group(label, [...acc, ...other])
     : favs.length ? group("Favorites", favs) + group("Everything else", [...acc, ...other])
       : group("Accounts", acc) + group("Codes & notes", other);
@@ -287,10 +301,12 @@ function mvDrawList(page) {
     ${empty ? `<div class="mv-empty"><div class="mv-lock-ic">${MV_I.shield}</div><h2>Nothing saved yet</h2><p>Add your first account, or bring your 2FA codes over from Google Authenticator.</p>
       <div class="mv-empty-acts"><button type="button" class="convert" id="mvAddFirst">${MV_I.plus}Add an account</button><button type="button" class="ghost-button" id="mvImportFirst">${MV_I.phone}Import from Google Authenticator</button></div></div>` : `
     ${health}
+    <div class="mv-split"><div class="mv-listcol">
     <label class="mv-search">${MV_I.search}<input id="mvSearch" placeholder="Search your accounts" value="${mvEsc(mv.search)}" autocomplete="off" spellcheck="false"></label>
     ${chips}${body}
     ${!list.length ? `<p class="mv-none">${q ? `Nothing matches "${mvEsc(mv.search)}".` : mv.folder === "fav" ? "No favorites yet. Open one and press the star." : "Nothing in this folder yet. Open something and pick this folder."}</p>` : ""}
-    <div class="mv-foot">${MV_I.clock}${mv.items.length} saved${bw ? " in Bitwarden" : ", only on this PC"}${bw && mv.st.bw.hidden ? ` (+${mv.st.bw.hidden} card${mv.st.bw.hidden === 1 ? "" : "s"} or ID${mv.st.bw.hidden === 1 ? "" : "s"})` : ""} · locks by itself after ${p.lockAfter || 5} minute${p.lockAfter === 1 ? "" : "s"} away<span style="flex:1"></span><button type="button" class="link-button" id="mvImportBtn">Import 2FA codes</button></div>`}`;
+    <div class="mv-foot">${MV_I.clock}${mv.items.length} saved${bw ? " in Bitwarden" : ", only on this PC"}${bw && mv.st.bw.hidden ? ` (+${mv.st.bw.hidden} card${mv.st.bw.hidden === 1 ? "" : "s"} or ID${mv.st.bw.hidden === 1 ? "" : "s"})` : ""} · locks by itself after ${p.lockAfter || 5} minute${p.lockAfter === 1 ? "" : "s"} away<span style="flex:1"></span><button type="button" class="link-button" id="mvImportBtn">Import 2FA codes</button></div>
+    </div><aside class="mv-detail" id="mvDetail" aria-live="polite"></aside></div>`}`;
   const s = $("mvSearch");
   if (s) {
     s.addEventListener("input", () => { mv.search = s.value; mvDrawList(page); });
@@ -306,14 +322,22 @@ function mvDrawList(page) {
   page.querySelectorAll(".mv-chip[data-f]").forEach((c) => c.addEventListener("click", (e) => {
     if (e.target.closest("[data-more]")) return mvFolderDialog(mv.folders.find((f) => f.id === c.dataset.f));
     mv.folder = c.dataset.f; mvDrawList(page);
+    if (window.VHM) VHM.stagger(page.querySelectorAll(".mv-label, .mv-row"), { y: 6, step: 18, dur: 380, max: 12 });
   }));
   if ($("mvAddFirst")) $("mvAddFirst").addEventListener("click", () => mvEdit(null));
   if ($("mvImportFirst")) $("mvImportFirst").addEventListener("click", () => mvImport());
   if ($("mvImportBtn")) $("mvImportBtn").addEventListener("click", () => mvImport());
+  // (3.22) The pane on the right shows the picked item; it stays on it while the list redraws.
+  const rows = [...page.querySelectorAll(".mv-row")];
+  if (rows.length && !rows.some((r) => r.dataset.id === mv.sel)) mv.sel = rows[0].dataset.id;
+  rows.forEach((r) => r.classList.toggle("sel", r.dataset.id === mv.sel));
+  mvDrawDetail(false);
+  if (window.VHM && fromLock) VHM.stagger(page.querySelectorAll(".mv-top, .mv-empty, .mv-health, .mv-search, .mv-chips, .mv-label, .mv-row, .mv-detail"), { y: 12, step: 26, max: 14 });
+  page.querySelectorAll(".mv-row").forEach((row) => row.addEventListener("dblclick", (e) => { if (!e.target.closest("button")) mvEdit(row.dataset.id); }));
   page.querySelectorAll(".mv-row").forEach((row) => row.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     const id = row.dataset.id;
-    if (!b) return mvEdit(id);
+    if (!b) return mvSelect(id);
     const act = b.dataset.act;
     if (act === "show") mvShow(id);
     else if (act === "copy") mvCopy(id, mv.items.find((i) => i.id === id).kind === "account" ? "password" : "text");
@@ -322,6 +346,95 @@ function mvDrawList(page) {
     else if (act === "edit") mvEdit(id);
   }));
 }
+
+// ---- (3.22) the pane on the right: one item, big and calm
+const MV_RING_C = 125.7; // 2 * pi * 20
+
+function mvDetailHtml(i) {
+  if (!i) return `<div class="mv-d-none"><div class="mv-lock-ic">${MV_I.lock}</div><b>Pick something on the left</b><span>Its username, password and 2FA code show here.</span></div>`;
+  const shown = mv.shown[i.id];
+  const field = i.kind === "account" ? "password" : "text";
+  const done = (f) => mv.copied[i.id + f] > Date.now();
+  const copy = (f, act) => `<button type="button" class="mv-d-btn copy ${done(f) ? "done" : ""}" data-act="${act}">${done(f) ? MV_I.check + "Copied" : MV_I.copy + "Copy"}</button>`;
+  const code = i.otp ? mvCode(i.id) : null;
+  const canShow = i.kind !== "account" || i.hasPass;
+  const folder = i.folder ? (mv.folders.find((f) => f.id === i.folder) || {}).name : "";
+  const sub = i.kind === "codes" ? `${i.count} backup code${i.count === 1 ? "" : "s"}` : i.kind === "note" ? "Note" : i.site || "";
+  const warn = { weak: "This password is weak. A longer one is much safer.", reused: "You use this password on another site too.", leaked: "This password showed up in a leak. Change it soon." };
+  const tag = (i.tags || []).find((t) => warn[t]);
+  const what = i.kind === "account" ? "Password" : i.kind === "codes" ? "Backup codes" : "Note";
+  const left = shown ? Math.max(0, Math.ceil((shown.until - Date.now()) / 1000)) : 0;
+  return `<div class="mv-d-head">${mvIconHtml(i, "big")}<div class="mv-d-name"><b>${mvEsc(i.name)}</b><span>${mvEsc(sub)}</span></div>${i.fav ? `<i class="mv-star">${MV_I.star}</i>` : ""}</div>
+    ${tag ? `<div class="mv-d-warn ${tag === "reused" ? "" : "red"}">${MV_I.shield}<span>${warn[tag]}</span><button type="button" data-act="health">Fix</button></div>` : ""}
+    <div class="mv-d-card">
+      ${i.kind === "account" && i.user ? `<div class="mv-d-field"><label>Username</label><div class="mv-d-row"><span class="v">${mvEsc(i.user)}</span>${copy("user", "user")}</div></div>` : ""}
+      ${canShow ? `<div class="mv-d-field"><label>${what}${shown ? `<em class="mv-timer">Hides in ${left}s</em>` : ""}</label><div class="mv-d-row"><span class="v mono ${shown ? "shown" : "hid"}">${shown ? mvEsc(shown.value) : "•".repeat(12)}</span>
+        <button type="button" class="mv-d-btn icon" data-act="show" title="${shown ? "Hide" : "Show"}">${shown ? MV_I.eyeoff : MV_I.eye}</button>${copy(field, "copy")}</div></div>`
+        : `<div class="mv-d-field"><label>Password</label><div class="mv-d-row"><span class="v muted">No password saved</span><button type="button" class="mv-d-btn" data-act="edit">${MV_I.plus}Add</button></div></div>`}
+      ${code ? `<button type="button" class="mv-d-otp ${done("otp") ? "done" : ""}" data-act="otp" title="Copy 2FA code">
+        <span class="mv-d-ring"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" class="bg"/><circle cx="24" cy="24" r="20" class="fg" stroke-dasharray="${(MV_RING_C * code.left / code.period).toFixed(1)} ${MV_RING_C}" transform="rotate(-90 24 24)"/></svg><i>${Math.ceil(code.left)}</i></span>
+        <span class="mv-d-code"><label>2FA code</label><b>${mvFmtCode(code.code)}</b></span><span class="mv-d-otp-copy">${done("otp") ? MV_I.check : MV_I.copy}</span></button>` : ""}
+    </div>
+    <div class="mv-d-foot"><span>${folder ? `<span>${MV_I.folder}${mvEsc(folder)}</span>` : ""}${i.changed ? `<span>${MV_I.clock}Changed ${mvAgo(i.changed)}</span>` : ""}</span><button type="button" class="mv-d-btn" data-act="edit">Edit</button></div>`;
+}
+
+function mvDrawDetail(anim) {
+  const d = $("mvDetail");
+  if (!d) return;
+  const i = mv.items.find((x) => x.id === mv.sel);
+  const c = i && i.otp ? mvCode(i.id) : null;
+  const codeWas = mv.dFor === mv.sel ? mv.dCode : "";
+  d.innerHTML = mvDetailHtml(i);
+  mv.dFor = mv.sel; mv.dCode = c ? c.code : "";
+  const calm = !window.VHM || VHM.calm();
+  if (anim && !calm) d.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 340, easing: VHM.EASE });
+  else if (!calm && codeWas && c && codeWas !== c.code) {  // a new 2FA code: the digits roll in
+    const b = d.querySelector(".mv-d-code b");
+    if (b) b.animate([{ opacity: 0, transform: "translateY(40%)" }, { opacity: 1, transform: "none" }], { duration: 420, easing: VHM.EASE });
+  }
+  d.onclick = (e) => {
+    const b = e.target.closest("[data-act]");
+    if (!b || !i) return;
+    const act = b.dataset.act;
+    if (act === "show") mvShow(i.id);
+    else if (act === "copy") mvCopy(i.id, i.kind === "account" ? "password" : "text");
+    else if (act === "user") mvCopy(i.id, "user");
+    else if (act === "otp") mvCopy(i.id, "otp");
+    else if (act === "edit") mvEdit(i.id);
+    else if (act === "health") mvHealth();
+  };
+}
+
+function mvSelect(id) {
+  if (!id) return;
+  const same = id === mv.sel;
+  mv.sel = id;
+  document.querySelectorAll("#myvaultTab .mv-row").forEach((r) => r.classList.toggle("sel", r.dataset.id === id));
+  if (!same) mvDrawDetail(true);
+}
+
+// (3.22) A copy button gives a small spring when it turns into "Copied".
+function mvBump(id, field) {
+  if (!window.VHM || VHM.calm()) return;
+  const act = field === "user" ? "user" : field === "otp" ? "otp" : "copy";
+  const sel = `#myvaultTab .mv-row[data-id="${CSS.escape(id)}"] [data-act="${act}"]` + (mv.sel === id ? `, #mvDetail [data-act="${act}"]` : "");
+  document.querySelectorAll(sel).forEach((b) => b.animate([{ transform: "scale(.92)" }, { transform: "scale(1.04)", offset: .55 }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.22, 1, .36, 1)" }));
+}
+
+// (3.22) Up and down arrows walk the list.
+document.addEventListener("keydown", (e) => {
+  if (!mv.open || !mv.st || !mv.st.open || document.querySelector(".mv-modal")) return;
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp" || e.ctrlKey || e.altKey || e.metaKey) return;
+  const t = e.target;
+  if (t && (t.tagName === "TEXTAREA" || t.isContentEditable || (t.tagName === "INPUT" && t.id !== "mvSearch"))) return;
+  const rows = [...document.querySelectorAll("#myvaultTab .mv-row")];
+  if (!rows.length) return;
+  e.preventDefault();
+  const at = rows.findIndex((r) => r.dataset.id === mv.sel);
+  const next = rows[Math.max(0, Math.min(rows.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)))];
+  mvSelect(next.dataset.id);
+  next.scrollIntoView({ block: "nearest", behavior: window.VHM && !VHM.calm() ? "smooth" : "auto" });
+});
 
 // ---- every second: codes count down, shown passwords hide again
 function mvStartTick() {
@@ -353,6 +466,14 @@ async function mvTickNow() {
     const s = mv.shown[row.dataset.id], t = row.querySelector(".mv-timer");
     if (s && t) t.textContent = `Hides in ${Math.ceil((s.until - now) / 1000)}s`;
   });
+  const d = $("mvDetail");
+  if (d && mv.sel) {
+    const c = mvCode(mv.sel), fg = d.querySelector(".mv-d-ring .fg"), n = d.querySelector(".mv-d-ring i");
+    if (c && fg) fg.setAttribute("stroke-dasharray", `${(MV_RING_C * c.left / c.period).toFixed(1)} ${MV_RING_C}`);
+    if (c && n) n.textContent = Math.ceil(c.left);
+    const s = mv.shown[mv.sel], t = d.querySelector(".mv-timer");
+    if (s && t) t.textContent = `Hides in ${Math.max(0, Math.ceil((s.until - now) / 1000))}s`;
+  }
 }
 
 function mvLive() { const on = $("lvOnAir"); return !!(on && !on.hidden); }
@@ -374,7 +495,7 @@ async function mvCopy(id, field) {
   const what = field === "user" ? "Username" : field === "otp" ? "2FA code" : field === "password" ? "Password" : "Copied";
   const after = r.clearIn ? (field === "otp" ? `New code in ${Math.ceil((mvCode(id) || { left: 30 }).left)}s` : `Clipboard clears in ${r.clearIn}s`) : "";
   mvToast(what === "Copied" ? "Copied" : what + " copied", after);
-  if (!document.querySelector(".mv-modal")) mvDrawList($("myvaultTab"));
+  if (!document.querySelector(".mv-modal")) { mvDrawList($("myvaultTab")); mvBump(id, field); }
 }
 
 async function mvLockNow() {

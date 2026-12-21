@@ -1,0 +1,149 @@
+/* ================================================================ 3.22.0: live page design
+   Everything here is scoped to its own page(s). Owner: the live page work. */
+
+/* ---------------------------------------------------------------- shared bits for the six Live pages */
+.lv-page .lv-card, .lv-page .lv-num, .lv-page .lv-offline { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 75%, transparent); }
+.lv-page .lv-card > h3 { font: 600 14.5px var(--head); letter-spacing: -.005em; min-height: 24px; margin-bottom: 14px; }
+.lv-page .lv-num { padding: 14px 16px; border-radius: var(--r); }
+.lv-page .lv-num small { font: 500 12px var(--head); margin-bottom: 9px; }
+.lv-page .lv-num b { font-size: 26px; }
+.lv-page .lv-ghost { transition: background-color .2s var(--ease), transform .35s var(--spring); }
+.lv-page .lv-ghost:active { transform: scale(.97); transition-duration: .1s; }
+
+/* ---------------------------------------------------------------- Console: the on-air header */
+#liveTab .lv-top { gap: 10px; margin-bottom: 18px; min-height: 64px; }
+#liveTab .lv-air { display: inline-flex; align-items: center; gap: 16px; height: 64px; padding: 0 20px 0 12px; border-radius: var(--r);
+  background: var(--panel); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 75%, transparent); white-space: nowrap; }
+.lv-tally { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--panel2); flex: none;
+  transition: background-color .4s var(--ease); }
+.lv-tally i { width: 12px; height: 12px; border-radius: 50%; background: var(--line2); transition: background-color .4s var(--ease); }
+.lv-air.on .lv-tally { background: color-mix(in srgb, var(--red) 18%, var(--panel2)); }
+.lv-air.on .lv-tally i { background: var(--red); animation: lv-blink 1.6s ease-in-out infinite; }
+.lv-air-word { display: grid; gap: 3px; min-width: 92px; }
+.lv-air-word b { font: 750 13.5px/1 var(--head); letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+.lv-air.on .lv-air-word b { color: color-mix(in srgb, var(--red) 85%, var(--text)); }
+.lv-air-word small { font: 500 12px var(--head); color: var(--muted); }
+.lv-air-stat { display: grid; gap: 4px; padding-left: 16px; border-left: 1px solid var(--line); }
+.lv-air-stat small { font: 500 11.5px var(--head); color: var(--muted); }
+.lv-air-stat b { font: 700 22px/1 var(--head); letter-spacing: -.02em; font-variant-numeric: tabular-nums; min-width: 3ch; }
+/* going live / off air */
+.lv-air-go .lv-tally { animation: lv-tally-in .6s var(--spring) both; }
+.lv-air-go .lv-air-word, .lv-air-go .lv-air-stat { animation: lv-air-rise .45s cubic-bezier(.2, .8, .2, 1) both; }
+.lv-air-go .lv-air-stat { animation-delay: .07s; }
+.lv-air-go .lv-air-stat + .lv-air-stat { animation-delay: .14s; }
+@keyframes lv-tally-in { from { opacity: .3; transform: scale(.7); } }
+@keyframes lv-air-rise { from { opacity: 0; transform: translateY(8px); } }
+/* each site and OBS as a small chip */
+#liveTab .lv-status { height: auto; padding: 0; background: none; gap: 6px; flex-wrap: wrap; }
+#liveTab .lvs-seg { height: 30px; padding: 0 12px; border-radius: 99px; background: var(--panel); font: 500 12.5px var(--head);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 75%, transparent); transition: color .3s var(--ease); }
+#liveTab .lvs-seg + .lvs-seg { border-left: 0; }
+#liveTab .lv-top .lv-ghost { height: 40px; border-radius: 12px; padding: 0 15px; }
+
+/* the five numbers while live */
+#liveTab .lv-num b { font-size: 28px; }
+/* off air: a calm standby panel */
+#liveTab .lv-offline { gap: 18px; padding: 20px 22px; align-items: center; }
+.lv-standby { width: 48px; height: 48px; border-radius: 14px; background: var(--panel2); display: grid; place-items: center; color: var(--muted); flex: none; }
+.lv-standby svg { width: 24px; height: 24px; }
+#liveTab .lv-offline b { font: 650 16px var(--head); margin-bottom: 3px; }
+.lv-readies { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+.lv-readies:empty { display: none; }
+.lv-ready { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 11px; border-radius: 99px; background: var(--panel2); font: 500 12px var(--head); color: var(--muted); }
+.lv-ready i { width: 7px; height: 7px; border-radius: 50%; background: var(--line2); }
+.lv-ready.ok { color: var(--text); }
+.lv-ready.ok i { background: var(--green); }
+.lvc-narrow .lv-standby { display: none; }
+
+/* cards */
+#lvGrid .lvo-sub, #lvGrid .lv-label { font: 650 11px var(--head); letter-spacing: .07em; text-transform: uppercase; }
+#lvGrid .lvo-scene { transition: background-color .25s var(--ease), box-shadow .25s var(--ease), transform .35s var(--spring); }
+#lvGrid .lvo-scene:active { transform: scale(.97); transition-duration: .1s; }
+#lvGrid .lvo-scene.on { position: relative; }
+#lvGrid .lvo-scene.on::after { content: ""; position: absolute; top: 8px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
+
+/* chat */
+#liveTab .lv-chat-head { padding: 14px 16px 12px; }
+#liveTab .lv-m.lv-in { animation: lv-chat-in .34s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes lv-chat-in { from { opacity: 0; transform: translateY(10px); } }
+#liveTab .lv-more { transition: transform .3s var(--spring); }
+
+/* not set up yet: a picture of the console and two steps */
+#liveTab .lv-welcome .lv-wcard { max-width: 900px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 30px; align-items: center; padding: 22px; }
+.lv-wtext h3 { font: 650 17px var(--head); }
+.lv-wmock { aspect-ratio: 4 / 3; border-radius: var(--r-sm); background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.lv-wm-bar { display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 9px; border-radius: 10px; background: var(--panel2); }
+.lv-wm-bar .lv-tally { width: 22px; height: 22px; border-radius: 7px; background: var(--panel); }
+.lv-wm-bar .lv-tally i { width: 7px; height: 7px; }
+.lv-wm-bar .sp { flex: 1; }
+.lv-wm-l { height: 7px; border-radius: 99px; background: var(--line2); }
+.lv-wm-l.w1 { width: 48px; } .lv-wm-l.w2 { width: 30px; opacity: .6; } .lv-wm-l.w3 { width: 40px; background: rgba(var(--accent-rgb), .55); }
+.lv-wm-grid { flex: 1; display: grid; grid-template-columns: 1.5fr 1fr; grid-template-rows: .8fr 1fr; gap: 9px; }
+.lv-wm-c { border-radius: 10px; background: var(--panel2); animation: lv-air-rise .5s cubic-bezier(.2, .8, .2, 1) both; }
+.lv-wm-c.c2 { grid-row: 1 / span 2; grid-column: 2; }
+.lv-wm-c.c1 { animation-delay: .05s; } .lv-wm-c.c2 { animation-delay: .12s; } .lv-wm-c.c3 { animation-delay: .19s; }
+.lv-wm-c.c4 { display: none; }
+@container page (max-width: 760px) {
+  #liveTab .lv-welcome .lv-wcard { grid-template-columns: minmax(0, 1fr); }
+  .lv-wmock { display: none; }
+}
+
+/* ---------------------------------------------------------------- Soundboard: a grid of pads */
+#lvboardTab .lv-pads { grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); gap: 12px; }
+#lvboardTab .lv-pad { aspect-ratio: 1 / .88; min-height: 0; padding: 14px; border-radius: var(--r); border: 0; overflow: hidden;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 75%, transparent), inset 0 -3px 0 rgba(0, 0, 0, .22);
+  transition: transform .45s var(--spring), box-shadow .2s var(--ease), background-color .2s var(--ease); }
+#lvboardTab .lv-pad[data-i]:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px var(--line2), inset 0 -3px 0 rgba(0, 0, 0, .22); }
+#lvboardTab .lv-pad[data-i]:active { transform: scale(.95); transition-duration: .08s; }
+#lvboardTab .lv-pad .emo { width: 48px; height: 48px; border-radius: 14px; font-size: 25px; }
+#lvboardTab .lv-pad b { font: 600 14.5px var(--head); }
+#lvboardTab .lv-pad kbd { top: 12px; right: 12px; min-width: 14px; text-align: center; padding: 3px 7px 4px; border-radius: 7px; color: var(--text);
+  background: var(--panel2); box-shadow: inset 0 0 0 1px var(--line2), inset 0 -2px 0 rgba(0, 0, 0, .3); }
+#lvboardTab .lv-pad kbd.taken { color: var(--red); }
+#lvboardTab .lv-pad::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--accent); opacity: 0; pointer-events: none; }
+#lvboardTab .lv-pad.hit::after { animation: lv-pad-flash .55s cubic-bezier(.2, .8, .2, 1); }
+@keyframes lv-pad-flash { from { opacity: .2; } to { opacity: 0; } }
+#lvboardTab .lv-pad.playing { background: var(--panel); box-shadow: inset 0 0 0 2px var(--accent), inset 0 -3px 0 rgba(0, 0, 0, .22); }
+#lvboardTab .lv-pad.add { box-shadow: none; border: 1.5px dashed var(--line2); }
+#lvboardTab .lv-pad.add:hover { color: var(--text); border-color: var(--muted); }
+#lvboardTab .lv-pad.add:active { transform: scale(.96); transition-duration: .08s; }
+#lvboardTab .lv-pad.ghost { cursor: default; background: none; box-shadow: none; border: 1.5px dashed var(--line); opacity: .55; }
+@container page (max-width: 760px) { #lvboardTab .lv-pad.ghost { display: none; } }
+
+/* ---------------------------------------------------------------- Alerts: an editor next to a live preview */
+#lvalertsTab .lva-row { transition: background-color .2s var(--ease), box-shadow .2s var(--ease); }
+#lvalertsTab .lva-row:hover { background: color-mix(in srgb, var(--panel2) 85%, var(--text) 5%); }
+#lvalertsTab .lva-row.open { box-shadow: inset 0 0 0 1px var(--line2); background: var(--panel2); }
+#lvalertsTab .lva-top { padding: 10px 12px; }
+#lvalertsTab .lva-pic { width: 40px; height: 40px; border-radius: 12px; }
+#lvalertsTab .lva-try { transition: transform .35s var(--spring), background-color .2s var(--ease); }
+#lvalertsTab .lva-try:active { transform: scale(.88); transition-duration: .08s; }
+#lvalertsTab .lva-stage { border-radius: var(--r-sm); }
+.lva-idle { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  color: rgba(255, 255, 255, .72); font: 500 13px var(--head); pointer-events: none; transition: opacity .35s var(--ease); }
+.lva-idle svg { width: 16px; height: 16px; padding: 11px; border-radius: 50%; background: rgba(255, 255, 255, .12); }
+.lva-stage.played .lva-idle { opacity: 0; }
+
+/* ---------------------------------------------------------------- Input overlay */
+#lvinputTab .lvi-st { transition: transform .35s var(--spring), box-shadow .2s var(--ease); }
+#lvinputTab .lvi-st:active { transform: scale(.97); transition-duration: .1s; }
+
+/* ---------------------------------------------------------------- Stream stats + Twitch stats: glanceable */
+#lvstatsTab .lv-num b, #lvtwitchTab .lv-num b { font-size: 30px; }
+#lvstatsTab .lv-num i, #lvtwitchTab .lv-num i { margin-top: 8px; }
+.lv-reveal .lv-wipe { transform-box: fill-box; transform-origin: left center; animation: lv-wipe 1s cubic-bezier(.3, .7, .15, 1) .1s both; }
+@keyframes lv-wipe { from { transform: scaleX(0); } }
+.lv-reveal .lv-bars { transform-origin: 50% 100%; animation: lv-bars .6s cubic-bezier(.2, .8, .2, 1) .25s both; }
+@keyframes lv-bars { from { opacity: 0; transform: scaleY(.1); } }
+.lv-reveal.lts-chart svg { animation: lv-air-rise .55s cubic-bezier(.2, .8, .2, 1) .1s both; }
+
+/* ---------------------------------------------------------------- calm: no motion in the flat look or with reduce motion */
+html.no-gpu .lv-air-go *, html.no-gpu #liveTab .lv-m.lv-in, html.no-gpu .lv-wm-c, html.no-gpu .lv-reveal *, html.no-gpu .lv-reveal.lts-chart svg,
+html.no-gpu #lvboardTab .lv-pad.hit::after { animation: none !important; }
+html.no-gpu .lv-page .lv-ghost, html.no-gpu #lvboardTab .lv-pad, html.no-gpu #lvGrid .lvo-scene, html.no-gpu #lvalertsTab .lva-try { transition: none; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .lv-air-go *, #liveTab .lv-m.lv-in, .lv-wm-c, .lv-reveal *, .lv-reveal.lts-chart svg, #lvboardTab .lv-pad.hit::after { animation: none !important; }
+  .lv-page .lv-ghost, #lvboardTab .lv-pad, #lvGrid .lvo-scene, #lvalertsTab .lva-try { transition: none !important; transform: none !important; }
+}
+#liveTab .lv-top-acts { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+#lvGrid .lvo-sub button, #lvGrid .lvo-sub a { font: 600 12.5px var(--head); letter-spacing: 0; text-transform: none; }

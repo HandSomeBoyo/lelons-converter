@@ -1,0 +1,199 @@
+/* ================================================================ 3.22.0: settings-chat page design
+   Everything here is scoped to its own page(s). Owner: the settings-chat page work. */
+
+/* ---------------------------------------------------------------- shared: dialogs open like an Apple sheet
+   The card scales up from just below the middle with a soft spring, and drops away quickly when it closes. */
+.modal > .dialog { animation: scx-sheet-in .5s var(--vh-spring-soft) both; transform-origin: 50% 58%; }
+.modal.leaving > .dialog { animation: scx-sheet-out .2s cubic-bezier(.4, 0, 1, 1) both; }
+@keyframes scx-sheet-in { from { opacity: 0; transform: translateY(14px) scale(.94); } 55% { opacity: 1; } }
+@keyframes scx-sheet-out { to { opacity: 0; transform: translateY(6px) scale(.96); } }
+
+/* ================================================================ Settings: a calm preferences window */
+#settingsModal .settings-dialog.set2 { width: min(880px, calc(100vw - 48px)); height: min(620px, calc(100vh - 48px));
+  grid-template-columns: 224px minmax(0, 1fr); border-radius: var(--r); }
+#settingsModal .set-nav { position: relative; gap: 2px; padding: 24px 12px 18px; }
+#settingsModal .set-nav h2 { position: relative; margin: 0 10px 16px; font-size: 21px; }
+#settingsModal .set-nav button { position: relative; z-index: 1; gap: 11px; padding: 6px 10px 6px 6px; border-radius: 10px;
+  transition: color .2s var(--ease), background-color .2s var(--ease), transform .35s var(--spring); }
+#settingsModal .set-nav button:active { transform: scale(.98); transition-duration: .1s; }
+/* each page has a small rounded icon tile, like System Settings; the picked one takes the accent */
+#settingsModal .set-nav button svg { width: 28px; height: 28px; padding: 5.5px; box-sizing: border-box; border-radius: 8px;
+  background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text);
+  transition: background-color .3s var(--ease), color .3s var(--ease); }
+#settingsModal .set-nav button.active, :root[data-theme="light"] #settingsModal .set-nav button.active { background: transparent; box-shadow: none; }
+#settingsModal .set-nav button.active svg, :root[data-theme="light"] #settingsModal .set-nav button.active svg { background: var(--accent); color: var(--ink); }
+/* one pill slides to the picked page (settings.js moves it) */
+#settingsModal .set-pill { position: absolute; left: 12px; right: 12px; top: 0; height: 40px; border-radius: 10px; pointer-events: none;
+  background: color-mix(in srgb, var(--text) 9%, transparent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06); will-change: transform; }
+#settingsModal .set-pill.slide { transition: transform .42s var(--vh-spring-soft), height .3s var(--ease); }
+#settingsModal .set-pill[hidden] { display: none; }
+:root[data-theme="light"] #settingsModal .set-pill { background: #fff; box-shadow: 0 1px 3px rgba(20, 25, 40, .12); }
+#settingsModal .set-about { position: relative; }
+
+#settingsModal .set-main { padding: 26px 32px 32px; scroll-behavior: auto; }
+#settingsModal .set-title { margin: 2px 44px 20px 0; font-size: 26px; letter-spacing: -.025em; }
+#settingsModal .set-label { margin: 22px 6px 8px; font-size: 12.5px; }
+#settingsModal .set-group { border-radius: var(--r-sm); }
+#settingsModal .set-row { min-height: 56px; }
+/* A page swap: the old page goes, the new one's parts come in one after another, from the side of the list you moved to */
+#settingsModal .set-page:not([hidden]) { animation: none; }
+#settingsModal .set-page:not([hidden]) > * { animation: scx-set-in .44s var(--ease-out) both; }
+#settingsModal .set-main[data-dir="up"] .set-page:not([hidden]) > * { animation-name: scx-set-in-up; }
+#settingsModal .set-page:not([hidden]) > :nth-child(2) { animation-delay: .025s; }
+#settingsModal .set-page:not([hidden]) > :nth-child(3) { animation-delay: .05s; }
+#settingsModal .set-page:not([hidden]) > :nth-child(4) { animation-delay: .075s; }
+#settingsModal .set-page:not([hidden]) > :nth-child(5) { animation-delay: .1s; }
+#settingsModal .set-page:not([hidden]) > :nth-child(6) { animation-delay: .125s; }
+#settingsModal .set-page:not([hidden]) > :nth-child(7) { animation-delay: .15s; }
+#settingsModal .set-page:not([hidden]) > :nth-child(8) { animation-delay: .175s; }
+#settingsModal .set-page:not([hidden]) > :nth-child(n+9) { animation-delay: .2s; }
+#settingsModal .set-page:not([hidden]) > .set-group.glow { animation: glow 1.6s var(--ease); }
+@keyframes scx-set-in { from { opacity: 0; transform: translateY(10px); } }
+@keyframes scx-set-in-up { from { opacity: 0; transform: translateY(-10px); } }
+
+/* ================================================================ Account: a clear profile page */
+#accountTab .acct { max-width: 900px; }
+/* the tabs: a segmented control with a sliding pill (account.js moves it) */
+#accountTab .acct-tabs { position: relative; display: inline-flex; gap: 2px; margin-bottom: 22px; padding: 3px; border: 0;
+  border-radius: var(--r-sm); background: color-mix(in srgb, var(--text) 6%, transparent); }
+#accountTab .acct-tabs button { position: relative; z-index: 1; padding: 7px 16px; margin: 0; border: 0; border-radius: 9px;
+  font-size: 13.5px; transition: color .2s var(--ease), transform .35s var(--spring); }
+#accountTab .acct-tabs button:active { transform: scale(.97); transition-duration: .1s; }
+#accountTab .acct-tabs button.active { border: 0; color: var(--text); }
+#accountTab .acct-pill { position: absolute; left: 0; top: 3px; bottom: 3px; width: 0; border-radius: 9px; pointer-events: none;
+  background: var(--panel2); box-shadow: 0 1px 2px rgba(0, 0, 0, .25), inset 0 1px 0 rgba(255, 255, 255, .05); }
+#accountTab .acct-pill.slide { transition: transform .42s var(--vh-spring-soft), width .3s var(--ease); }
+:root[data-theme="light"] #accountTab .acct-pill { background: #fff; box-shadow: 0 1px 3px rgba(20, 25, 40, .14); }
+#accountTab .acct-pane:not([hidden]) { animation: scx-pane-in .4s var(--ease-out) both; }
+@keyframes scx-pane-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* Profile: the card people see on top, then Look and what shows side by side, then the showcase */
+#accountTab form.pe { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px;
+  grid-template-areas: "hero hero" "look show" "case case" "save save"; align-items: start; }
+#accountTab form.pe > * { margin: 0; }
+#accountTab form.pe > .ap-hero { grid-area: hero; }
+#accountTab form.pe > .ap-look { grid-area: look; align-self: stretch; }
+#accountTab form.pe > .acct-card:has(#peShow) { grid-area: show; align-self: stretch; }
+#accountTab form.pe > .acct-card:has(#peShowcase) { grid-area: case; }
+#accountTab form.pe > .ap-savebar { grid-area: save; }
+#accountTab form.pe > :not(.ap-hero):not(.ap-look):not(.ap-savebar):not(:has(#peShow)):not(:has(#peShowcase)) { grid-column: 1 / -1; }
+#accountTab .ap-look .ap-look-row { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+#accountTab .ap-hero.pe-preview { border-radius: var(--r); }
+#accountTab .ap-hero .pf-banner.ap-banner { border-radius: var(--r) var(--r) 0 0; }
+#accountTab .acct-card { border-radius: var(--r); padding: 20px 22px; }
+#accountTab .acct-pane[data-pane="account"], #accountTab .acct-pane[data-pane="invites"] { max-width: 680px; }
+@media (max-width: 1000px) {
+  #accountTab form.pe { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "look" "show" "case" "save"; }
+}
+
+/* Logged out: one calm card that says what an account gives you */
+#accountTab .acct-out { max-width: 420px; padding: 34px 32px 30px; border-radius: var(--r); text-align: center;
+  display: flex; flex-direction: column; align-items: center; animation: scx-pane-in .45s var(--ease-out) both; }
+#accountTab .acct-out::before { content: ""; width: 64px; height: 64px; margin-bottom: 16px; border-radius: 50%;
+  background: color-mix(in srgb, var(--text) 8%, transparent) var(--scx-person) center / 30px no-repeat; }
+#accountTab .acct-out p { font: 600 17px var(--head); letter-spacing: -.01em; }
+#accountTab .acct-out p::after { content: "Log in to set your picture, chat with friends and keep your stuff in sync."; display: block; margin: 6px 0 20px;
+  font-size: 13.5px; font-weight: 400; line-height: 1.45; font-family: inherit; color: var(--muted); letter-spacing: 0; }
+#accountTab .acct-out .lib-out-buttons { justify-content: center; }
+:root { --scx-person: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='8.5' r='3.8'/%3E%3Cpath d='M4.5 20c1-4 4-6 7.5-6s6.5 2 7.5 6'/%3E%3C/svg%3E");
+  --scx-bubble: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M4 5.5h16v10H9.5L5 19.5v-4H4z'/%3E%3C/svg%3E"); }
+
+/* ================================================================ Chat: a modern messenger */
+#chatPanel { animation: scx-chat-in .5s var(--vh-spring-soft) both; transform-origin: 50% 55%; }
+#chatPanel.leaving { animation: scx-chat-out .2s cubic-bezier(.4, 0, 1, 1) both; pointer-events: none; }
+@keyframes scx-chat-in { from { opacity: 0; transform: translateY(12px) scale(.965); } 50% { opacity: 1; } }
+@keyframes scx-chat-out { to { opacity: 0; transform: translateY(6px) scale(.98); } }
+
+/* the list of conversations */
+#chatPanel .chat-side-head h3 { font-size: 24px; }
+#chatPanel .chat-row { gap: 11px; padding: 7px 10px; border-radius: var(--r-sm);
+  transition: background-color .2s var(--ease), color .2s var(--ease), transform .35s var(--spring); }
+#chatPanel .chat-row:active { transform: scale(.98); transition-duration: .1s, .1s, .1s; }
+#chatPanel .chat-row > .avatar, #chatPanel .chat-row > .who-face > .avatar { width: 38px; height: 38px; font-size: 14px; }
+#chatPanel .chat-row-text b { font-size: 14px; }
+#chatPanel .chat-row-text small { margin-top: 1px; }
+#chatPanel .chat-row.active { background: color-mix(in srgb, var(--text) 10%, transparent); }
+:root[data-theme="light"] #chatPanel .chat-row.active { background: #fff; box-shadow: 0 1px 3px rgba(20, 25, 40, .1); }
+#chatPanel .chat-row.unread::before { left: -8px; width: 4px; height: 18px; margin-top: -9px; border-radius: 0 3px 3px 0; background: var(--accent); }
+
+/* the conversation: bubbles, grouped by who sent them; yours on the right in your accent color */
+#chatList { padding: 18px 24px 10px; gap: 0; }
+#chatList > .chat-msg { gap: 10px; margin-top: 12px; padding: 1px 0; border-radius: 0; background: none; }
+#chatList > .chat-msg:hover { background: none; }
+#chatList > .chat-msg.follow { margin-top: 2px; padding-top: 0; }
+#chatList > .chat-msg.pinned, #chatList > .chat-msg.mentions-me { background: none; box-shadow: none; }
+#chatList > .chat-msg > .avatar { width: 32px; height: 32px; margin-top: 19px; flex: none; }
+#chatList > .chat-msg > .body { display: flex; flex-direction: column; align-items: flex-start; }
+#chatList > .chat-msg > .body > * { max-width: 100%; }
+#chatList > .chat-msg .who-line { padding: 0 12px 3px; }
+#chatList > .chat-msg .who-line .name { font-size: 12.5px; }
+#chatList > .chat-msg .who-line .when { font-size: 11px; }
+#chatList > .chat-msg > .body > .text { box-sizing: border-box; width: fit-content; max-width: min(580px, 100%); padding: 8px 14px;
+  border-radius: 18px; background: color-mix(in srgb, var(--text) 8%, transparent); line-height: 1.42; }
+:root[data-theme="light"] #chatList > .chat-msg > .body > .text { background: #fff; box-shadow: 0 1px 2px rgba(20, 25, 40, .08); }
+#chatList > .chat-msg.follow > .body > .text { border-top-left-radius: 5px; }
+#chatList > .chat-msg:has(+ .chat-msg.follow) > .body > .text { border-bottom-left-radius: 5px; }
+#chatList > .chat-msg.mentions-me > .body > .text { box-shadow: inset 0 0 0 1.5px var(--accent); }
+#chatList > .chat-msg .reactions { margin-top: 5px; }
+#chatList > .chat-msg .msg-tools { top: -14px; }
+#chatList > .chat-msg .chat-quote { margin: 0 12px 4px; }
+
+#chatList > .chat-msg.mine { flex-direction: row-reverse; }
+#chatList > .chat-msg.mine > .avatar { display: none; }
+#chatList > .chat-msg.mine > .body { align-items: flex-end; }
+#chatList > .chat-msg.mine .who-line .name { display: none; }
+#chatList > .chat-msg.mine > .body > .text, :root[data-theme="light"] #chatList > .chat-msg.mine > .body > .text { background: var(--accent); color: var(--ink); box-shadow: none; }
+#chatList > .chat-msg.mine.follow > .body > .text { border-top-left-radius: 18px; border-top-right-radius: 5px; }
+#chatList > .chat-msg.mine:has(+ .chat-msg.follow) > .body > .text { border-bottom-left-radius: 18px; border-bottom-right-radius: 5px; }
+#chatList > .chat-msg.mine > .body > .text a, #chatList > .chat-msg.mine > .body > .text .mention { color: inherit; font-weight: 600; text-decoration: underline; background: none; }
+#chatList > .chat-msg.mine > .body > .text .chat-edited { color: inherit; opacity: .6; }
+#chatList > .chat-msg.mine .msg-tools { right: auto; left: 0; }
+#chatList > .chat-msg.mine .chat-quote::before { display: none; }
+
+/* a new message rises out of the composer side with a soft spring */
+#chatList > .chat-msg.new { animation: scx-msg-in .45s var(--vh-spring-soft) both; transform-origin: 0 100%; }
+#chatList > .chat-msg.mine.new { transform-origin: 100% 100%; }
+@keyframes scx-msg-in { from { opacity: 0; transform: translateY(14px) scale(.96); } 60% { opacity: 1; } }
+#chatList > .chat-day { margin: 18px 0 2px; padding: 3px 11px; border-radius: 999px; font-weight: 600; font-size: 11px;
+  background: color-mix(in srgb, var(--text) 6%, transparent); }
+
+/* Logged out: the sign-in sits in the middle of the conversation area */
+#chatPanel #chatOut:not([hidden]) { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 80px; }
+#chatPanel #chatOut::before { content: ""; width: 64px; height: 64px; margin-bottom: 16px; border-radius: 50%;
+  background: color-mix(in srgb, var(--text) 8%, transparent) var(--scx-bubble) center / 30px no-repeat; }
+#chatPanel #chatOut p { font: 600 16px var(--head); color: var(--text); }
+
+/* the composer: a round field and a round send button that sinks when pressed */
+#chatPanel .chat-form .chat-box { height: 46px; border-radius: 23px; padding: 0 8px; }
+#chatPanel .chat-form #chatSend { width: 46px; height: 46px; border-radius: 50%; transition: transform .35s var(--spring), filter .15s; }
+#chatPanel .chat-form #chatSend:active { transform: scale(.92); transition-duration: .1s; }
+
+/* ================================================================ Search (Ctrl+K): a Spotlight-like popup */
+#quickModal .quick-box { max-width: 660px; border-radius: 22px; transform-origin: 50% 0;
+  animation: scx-quick-in .42s var(--vh-spring-soft) both; }
+#quickModal.leaving .quick-box { animation: scx-quick-out .15s ease-in both; }
+@keyframes scx-quick-in { from { opacity: 0; transform: translateY(-8px) scale(.95); } 50% { opacity: 1; } }
+@keyframes scx-quick-out { to { opacity: 0; transform: scale(.97); } }
+#quickModal .quick-field { height: 64px; padding: 0 16px 0 22px; gap: 14px; }
+#quickModal .quick-field svg { width: 21px; height: 21px; }
+#quickModal .quick-field input { font-size: 19px; letter-spacing: -.015em; }
+#quickModal .qk-hl { border-radius: var(--r-sm); }
+#quickModal .qk-hl.slide { transition: transform .34s var(--vh-spring-soft), height .22s var(--ease); }
+#quickModal .qk-item { min-height: 46px; }
+#quickModal .qk-item i { transition: color .2s var(--ease), background-color .2s var(--ease), transform .35s var(--spring); }
+#quickModal .qk-item.on i { transform: scale(1.06); }
+#quickModal .qk-item:active { transform: scale(.985); }
+
+/* ---------------------------------------------------------------- flat look and "reduce motion": nothing moves */
+html.no-gpu .modal > .dialog, html.no-gpu .modal.leaving > .dialog,
+html.no-gpu #settingsModal .set-page:not([hidden]) > *, html.no-gpu #accountTab .acct-pane:not([hidden]),
+html.no-gpu #chatPanel, html.no-gpu #chatPanel.leaving, html.no-gpu #chatList > .chat-msg.new,
+html.no-gpu #quickModal .quick-box, html.no-gpu #quickModal.leaving .quick-box { animation: none; }
+html.no-gpu #settingsModal .set-pill, html.no-gpu #accountTab .acct-pill, html.no-gpu #quickModal .qk-hl,
+html.no-gpu #settingsModal .set-nav button, html.no-gpu #accountTab .acct-tabs button, html.no-gpu #chatPanel .chat-row { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .modal > .dialog, .modal.leaving > .dialog,
+  #settingsModal .set-page:not([hidden]) > *, #accountTab .acct-pane:not([hidden]),
+  #chatPanel, #chatPanel.leaving, #chatList > .chat-msg.new, #quickModal .quick-box, #quickModal.leaving .quick-box { animation: none !important; }
+  #settingsModal .set-pill, #accountTab .acct-pill, #quickModal .qk-hl, #chatPanel .chat-row { transition: none !important; }
+}

@@ -105,7 +105,9 @@ function rdDraw() {
   const me = rd.info;
   // (3.0) Only PCs you can control get a card. A PC with "let my other PCs control this one" off (like a
   // laptop you only use to control) is just named in a quiet line under them. (3.16) Phones get their own row.
-  const others = rd.devices.filter((d) => !d.me && d.host);
+  // (3.22) Ready ones first, then on but busy/off, then asleep (each keeps the server's order).
+  const rank = (d) => (d.online && d.host ? (d.busy ? 1 : 0) : 2);
+  const others = rd.devices.filter((d) => !d.me && d.host).map((d, i) => [d, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([d]) => d);
   const quiet = rd.devices.filter((d) => !d.me && !d.host && d.kind !== "phone");
   const phones = rd.devices.filter((d) => !d.me && d.kind === "phone");
   const card = (d) => {
@@ -116,14 +118,14 @@ function rdDraw() {
     if (d.width && d.height) meta.push(`${RD_ICONS.size}${d.width} × ${d.height}`);
     if (shot && shot.at) meta.push(`${RD_ICONS.clock}Used ${rdAgo(shot.at / 1000)}`);
     else if (!ready && d.seen) meta.push(`${RD_ICONS.clock}Seen ${rdAgo(d.seen)}`);
-    return `<div class="rd-pc${ready ? "" : " off"}" data-id="${rdEsc(d.id)}">
+    return `<div class="rd-pc${ready ? " vh-lift" : " off"}" data-id="${rdEsc(d.id)}">
       <div class="rd-shot${ready ? "" : " sleep"}">${ready
         ? (shot && shot.img ? `<img src="${rdEsc(shot.img)}" alt=""><span class="rd-shot-tag">Last time you used it</span>` : `<div class="rd-shot-ic">${d.kind === "laptop" ? RD_ICONS.laptop : RD_ICONS.pc}</div>`)
         : `<div>${RD_ICONS.moon}${d.online ? "Controlling is off there" : "Asleep, off or VaultHub closed"}</div>`}</div>
       <div class="rd-name"><div><b>${rdEsc(d.name)}</b><span class="rd-stat"><i class="rd-dot${ready ? (d.busy ? " warn" : "") : " off"}"></i>${status}</span></div>
         <button type="button" class="icon-button rd-more" title="More" data-more="${rdEsc(d.id)}">${RD_ICONS.dots}</button></div>
       ${meta.length ? `<div class="rd-meta">${meta.map((m) => `<span>${m}</span>`).join("")}</div>` : ""}
-      ${ready ? `<button type="button" class="convert" data-connect="${rdEsc(d.id)}">${RD_ICONS.play}Connect</button>`
+      ${ready ? `<button type="button" class="convert vh-press" data-connect="${rdEsc(d.id)}">${RD_ICONS.play}Connect</button>`
         : `<button type="button" class="ghost-button" data-why="${rdEsc(d.id)}">What can I do?</button>`}
     </div>`;
   };
@@ -138,7 +140,7 @@ function rdDraw() {
       </div></div>
     ${rd.error ? `<p class="rd-error">${rdEsc(rd.error)}</p>` : ""}
     <div class="rd-grid">${others.map(card).join("")}
-      <button type="button" class="rd-pc rd-add" id="rdAdd"><span class="plus">${RD_ICONS.plus}</span><b>${others.length ? "Add a PC" : "No PCs to control yet"}</b><span>${RD_ADD_SHORT}</span></button></div>
+      <button type="button" class="rd-pc rd-add vh-press${others.length ? "" : " first"}" id="rdAdd"><span class="plus">${RD_ICONS.plus}</span><b>${others.length ? "Add a PC" : "No PCs to control yet"}</b><span>${RD_ADD_SHORT}</span></button></div>
     ${quiet.length ? `<p class="rd-quiet">Not shown: ${quiet.map((d) => rdEsc(d.name)).join(", ")} (controlling is off there)</p>` : ""}
     ${phones.length ? `<h3 class="rd-sec">Also on your account</h3>${phones.map((d) => `<div class="rd-phone">
       <span class="rd-phone-ic">${RD_ICONS.phone}</span><span class="t"><b>${rdEsc(d.name)}</b><small>Can control your PCs from the VaultHub phone app</small></span>
@@ -149,8 +151,18 @@ function rdDraw() {
   // each time could swallow a click (the button under the mouse was swapped for a new one).
   if (html === rd.drawn && page.firstElementChild) return;
   rd.drawn = html;
+  // (3.22) A PC that changed (woke up, went to sleep, got used) cross-fades; the rest stay still.
+  const before = new Map([...page.querySelectorAll(".rd-pc[data-id]")].map((el) => [el.dataset.id, el.outerHTML]));
+  const had = before.size > 0 || !!page.querySelector(".rd-add");
   page.innerHTML = html;
-  page.querySelectorAll("[data-connect]").forEach((b) => b.addEventListener("click", () => rdConnect(b.dataset.connect)));
+  if (had && window.VHM && !VHM.calm()) page.querySelectorAll(".rd-pc[data-id]").forEach((el) => {
+    if (before.get(el.dataset.id) !== el.outerHTML) el.animate([{ opacity: 0, transform: "scale(.98)" }, { opacity: 1, transform: "none" }], { duration: 360, easing: VHM.EASE });
+  });
+  page.querySelectorAll("[data-connect]").forEach((b) => b.addEventListener("click", () => {
+    const card = b.closest(".rd-pc");
+    rd.from = card ? card.getBoundingClientRect() : null;  // (3.22) the connecting screen grows out of this card
+    rdConnect(b.dataset.connect);
+  }));
   page.querySelectorAll("[data-more]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); rdMore(b, b.dataset.more); }));
   page.querySelectorAll("[data-why]").forEach((b) => b.addEventListener("click", () => rdWhyOff(b.dataset.why)));
   if ($("rdStopHere")) $("rdStopHere").addEventListener("click", async () => { await rdPost("/api/remote-stop"); rdLoop(true); });
@@ -360,7 +372,7 @@ function rdStepsHtml(c, failAt = -1) {
   return `<div class="rd-steps2">${steps.map(([t, s], i) => {
     const st = i === failAt ? "bad" : i < done ? "done" : i === done && failAt < 0 ? "now" : "wait";
     const ms = i < done ? (c.t[i] < 1000 ? "0." + Math.max(1, Math.round(c.t[i] / 100)) : (c.t[i] / 1000).toFixed(1)) + " s" : i === failAt && c.failMs ? Math.round(c.failMs / 1000) + " s" : "";
-    return `<div class="rd-step ${st}"><span class="c">${st === "done" ? RD_ICONS.check : st === "bad" ? RD_ICONS.x : ""}</span>
+    return `<div class="rd-step ${st}${i === done - 1 && st === "done" ? " new" : ""}"><span class="c">${st === "done" ? RD_ICONS.check : st === "bad" ? RD_ICONS.x : ""}</span>
       <span class="t">${st === "bad" && i === 1 ? `${n} didn't answer` : t}${(st === "now" || st === "bad") && s ? `<small>${i === failAt && c.failNote ? rdEsc(c.failNote) : s}</small>` : ""}</span><span class="tm">${ms}</span></div>`;
   }).join("")}</div>`;
 }
@@ -376,6 +388,8 @@ function rdShowSteps(c) {
   if (!p || rd.conn !== c) return;
   c.showSteps = true;
   p.hidden = false;
+  const steps = p.querySelector(".rd-flow:not(.fail) .rd-steps2");  // (3.22) already showing: only the steps change
+  if (steps && p.querySelector("h2") && /^Connecting/.test(p.querySelector("h2").textContent)) { steps.outerHTML = rdStepsHtml(c); return; }
   p.innerHTML = `<div class="rd-flow"><div class="rd-flow-pc">${rdShotImg(c.id, c.dev)}</div>
     <h2>Connecting to ${rdEsc(c.dev.name)}</h2><p class="rd-sub">This usually takes 2 to 5 seconds.</p>
     ${rdStepsHtml(c)}<div class="rd-acts"><button type="button" class="ghost-button" id="rdCancel">Cancel</button></div></div>`;
@@ -640,6 +654,11 @@ function rdSession() {
     <video id="rdVideo" autoplay playsinline></video><div class="rd-input" id="rdInput" tabindex="0"></div>
     <div class="rd-phase" id="rdPhase" hidden></div><div class="rd-hint" id="rdHint" hidden></div></div>`;
   document.body.appendChild(s);
+  const from = rd.from; rd.from = null;
+  if (from && window.VHM && !VHM.calm()) {
+    s.style.transformOrigin = `${Math.round(from.left + from.width / 2)}px ${Math.round(from.top + from.height / 2)}px`;
+    s.animate([{ opacity: 0, transform: "scale(.9)" }, { opacity: 1, transform: "none" }], { duration: 440, easing: VHM.SHEET });
+  }
   rdToolbar();
   rdInputs();
   // (3.16) The bar shows while the mouse is near the top (or a pop-up of it is open), and hides after.
@@ -662,7 +681,13 @@ function rdSession() {
 
 function rdSessionClose() {
   const s = $("rdSession");
-  if (s) s.remove();
+  // (3.22) It fades back into the page instead of vanishing (its ids go at once, so a new one can start).
+  if (s && window.VHM && !VHM.calm()) {
+    s.id = ""; s.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+    s.style.pointerEvents = "none";
+    const v = s.querySelector("video"); if (v) v.srcObject = null;
+    s.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.98)" }], { duration: 240, easing: VHM.SHEET, fill: "forwards" }).onfinish = () => s.remove();
+  } else if (s) s.remove();
   if (document.pointerLockElement) document.exitPointerLock();
   if (navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock();
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});

@@ -158,8 +158,8 @@ function hwRender(list = hwShown()) {
   hwPos = hwPack(visible, hwCols, (id) => heights.get(id));
   for (const it of visible) {
     const el = hwSlot(it.id), p = hwPos.get(it.id);
-    el.style.left = p.x * (hwColW + HW_GAP) + "px";
-    el.style.top = p.top + "px";
+    // (3.22) placed with transform, so moving glides on the GPU (home.css springs it)
+    el.style.transform = `translate3d(${p.x * (hwColW + HW_GAP)}px, ${p.top}px, 0)`;
   }
   grid.style.height = hwPos.height + "px";
   if (!grid.classList.contains("hw-ready")) requestAnimationFrame(() => grid.classList.add("hw-ready")); // glide from now on
@@ -209,6 +209,7 @@ function hwSetEditing(on) {
   $("hwTray").hidden = !on;
   $("homeCustomize").hidden = on;
   $("hwAddHint").hidden = on;
+  if (on) $("hwTrayList").replaceChildren(); // (3.22) so the tray's cards rise in each time it opens
   if (!on) document.querySelectorAll("#homeWidgets .hw-tools").forEach((t) => t.remove());
   hwApply();
   if (on) $("hwBar").scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -256,9 +257,11 @@ function hwDrawEdit(layout) {
     }
   }
   bar.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.p === layout.preset));
+  hmPresetPill(bar);
   // The tray: the widgets that aren't on Home.
   const off = HW_WIDGETS.filter((w) => hwThere(w.id) && !layout.items.some((it) => it.id === w.id));
   $("hwTrayEmpty").hidden = off.length > 0;
+  const trayWas = new Set($("hwTrayList").children);
   setChildren($("hwTrayList"), off.map((w) => {
     const b = document.createElement("button");
     b.type = "button";
@@ -267,8 +270,11 @@ function hwDrawEdit(layout) {
     b.querySelector("b").textContent = w.name;
     b.querySelector("small").textContent = w.desc + (w.login && !hwLoggedIn() ? " (when you're logged in)" : "");
     b.addEventListener("click", () => hwAdd(w.id));
+    b.classList.add("vh-press");
     return b;
   }));
+  // (3.22) the tray's cards rise in one after another when it opens
+  if (!trayWas.size && window.VHM) VHM.stagger($("hwTrayList").children, { y: 8, step: 22, max: 20 });
 }
 
 function hwChange(change) {
@@ -283,9 +289,24 @@ function hwChange(change) {
 function hwAdd(id) {
   hwChange((l) => { l.items = [...l.items.filter((it) => it.id !== id), { id, size: HW_BY_ID[id].size, x: null }]; l.preset = ""; });
   const slot = hwSlot(id);
-  if (slot) { slot.classList.add("hw-new"); setTimeout(() => slot.classList.remove("hw-new"), 900); setTimeout(() => slot.scrollIntoView({ block: "nearest", behavior: "smooth" }), 380); }
+  if (slot) {
+    slot.classList.add("hw-new"); setTimeout(() => slot.classList.remove("hw-new"), 900);
+    // (3.22) the new widget springs in where it lands (scale/opacity: its place is the transform)
+    if (window.VHM && !VHM.calm()) slot.animate([{ opacity: 0, scale: .92 }, { opacity: 1, scale: 1 }], { duration: 480, easing: VHM.SPRING });
+    setTimeout(() => slot.scrollIntoView({ block: "nearest", behavior: "smooth" }), 380);
+  }
 }
-function hwRemove(id) { hwChange((l) => { l.items = l.items.filter((it) => it.id !== id); l.preset = ""; }); }
+let hwLeaving = new Set();
+function hwRemove(id) {
+  const go = () => { hwLeaving.delete(id); hwChange((l) => { l.items = l.items.filter((it) => it.id !== id); l.preset = ""; }); };
+  const slot = hwSlot(id);
+  if (hwLeaving.has(id)) return;
+  // (3.22) it shrinks away first, then the others glide into its place
+  if (!slot || !window.VHM || VHM.calm() || !slot.getClientRects().length) return go();
+  hwLeaving.add(id);
+  slot.animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: .9 }], { duration: 200, easing: "cubic-bezier(.4, 0, 1, 1)", fill: "forwards" })
+    .finished.then(() => { go(); slot.getAnimations().forEach((a) => a.cancel()); }, go);
+}
 function hwSetSize(id, size) {
   hwChange((l) => { const it = l.items.find((x) => x.id === id); if (it && it.size !== size) { it.size = size; l.preset = ""; } });
 }
@@ -302,6 +323,20 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && hwEditing && !$("homeTab").hidden && !document.querySelector(".modal:not([hidden])")) hwSetEditing(false);
 });
 
+// (3.22) The ready-made layouts: a pill slides under the one in use.
+function hmPresetPill(bar) {
+  let pill = bar.querySelector(":scope > .hm-pill");
+  if (!pill) { pill = hwEl("span", "hm-pill"); pill.setAttribute("aria-hidden", "true"); bar.prepend(pill); }
+  const on = bar.querySelector("button.active");
+  if (!on || !on.offsetWidth) { pill.classList.remove("on"); return; }
+  const was = pill.classList.contains("on");
+  pill.classList.toggle("hm-pill-jump", !was); // where it first shows it doesn't slide in from the left
+  pill.style.width = on.offsetWidth + "px";
+  pill.style.height = on.offsetHeight + "px";
+  pill.style.transform = `translate(${on.offsetLeft}px, ${on.offsetTop}px)`;
+  pill.classList.add("on");
+}
+
 // ---------------------------------------------------------------- dragging a widget by its handle
 
 // While you drag, the widget's spot (a dashed box) moves to where it would go, and the others slide out
@@ -316,6 +351,7 @@ function hwDragStart(e, slot) {
   ghost.removeAttribute("id");
   ghost.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
   ghost.className = slot.className + " hw-ghost";
+  ghost.style.transform = ""; // (its place in the grid; the ghost is placed by left/top)
   Object.assign(ghost.style, { width: r.width + "px", height: r.height + "px", left: r.left + "px", top: r.top + "px" });
   document.body.append(ghost);
   slot.classList.add("hw-dragging");
@@ -500,6 +536,7 @@ async function hwDrawChannel() {
   const num = (label, n, change) => {
     const el = hwEl("div");
     el.append(hwEl("b", "", n == null ? "–" : shortNumber(n)), hwEl("span", "", label));
+    if (typeof n === "number") el.firstChild.dataset.n = n;
     if (change) el.append(hwEl("small", change > 0 ? "up" : "down", (change > 0 ? "+" : "−") + shortNumber(Math.abs(change))));
     return el;
   };
@@ -507,6 +544,7 @@ async function hwDrawChannel() {
     num("views", t.views && t.views.value, t.views && t.views.change),
     ...(t.watch ? [num("hours watched, 28 days", t.watch.value)] : [])); // (watch time needs Google sign-in)
   setChildren(box, [head, nums]);
+  hmCountIn(nums, "ch");
 }
 $("hwChOpen").addEventListener("click", () => showTab("channel"));
 
@@ -746,6 +784,7 @@ async function hwDrawTwitch() {
   const num = (label, n, sub, cls) => {
     const el = hwEl("div");
     el.append(hwEl("b", "", n == null ? "–" : typeof n === "number" ? shortNumber(n) : n), hwEl("span", "", label));
+    if (typeof n === "number") el.firstChild.dataset.n = n;
     if (sub) el.append(hwEl("small", cls || "up", sub));
     return el;
   };
@@ -781,6 +820,7 @@ async function hwDrawTwitch() {
   }
   if (followers == null && !hwTw.signedIn) out.push(hwEl("p", "home-muted hw-note", "Sign in with Twitch on the Live page to see your followers."));
   setChildren(box, out);
+  hmCountIn(nums, "tw");
 }
 $("hwTwOpen").addEventListener("click", () => showTab("lvtwitch"));
 

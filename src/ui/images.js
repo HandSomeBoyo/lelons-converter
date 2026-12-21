@@ -285,8 +285,12 @@ function renderImageRow(el, item) {
         <div class="title"></div>
         <div class="line"><span class="badge"></span><span class="msg"></span></div>
       </div>
-      <div class="actions"></div>`;
+      <div class="actions"></div>
+      <span class="cv-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>`;
   }
+  // (3.22) Just saved: the check mark pops in.
+  if (item.status === "done" && el.dataset.status && el.dataset.status !== "done") VHM.pop(el.querySelector(".cv-check"), { from: .3, dur: 520 });
+  el.dataset.status = item.status;
   // Saved, but the choices changed since: it looks ready again (not "Saved as" the old one).
   const madeOther = item.status === "done" && !converting && !imageMade(item);
   el.className = "image-row " + (madeOther ? "ready" : item.status);
@@ -340,11 +344,17 @@ function renderImages() {
   const o = imageOptions;
   const list = $("imageList");
   const rows = new Map([...list.children].map((el) => [el._item, el]));
+  const animate = !!list.offsetParent && !VHM.calm();
+  let fresh = 0;
   imageItems.forEach((item, i) => {
+    const isNew = !rows.has(item);
     const el = renderImageRow(rows.get(item), item);
     el._item = item;
     rows.delete(item);
     if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null);
+    // (3.22) New pictures scale into the grid one after another.
+    if (isNew && animate) el.animate([{ opacity: 0, transform: "scale(.94)" }, { opacity: 1, transform: "none" }],
+      { duration: 460, delay: Math.min(fresh++, 8) * 45, easing: VHM.SPRING, fill: "backwards" });
   });
   for (const el of rows.values()) el.remove();
 
@@ -380,6 +390,9 @@ function renderImages() {
 }
 
 renderImages();
+// (3.22) The choice chips get a sliding pill.
+cvSeg($("imgFormat"));
+cvSeg($("imgSize"));
 
 // Home's start buttons: straight to the place.
 document.querySelectorAll("#homeStart button").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.go)));

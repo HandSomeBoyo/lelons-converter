@@ -1,0 +1,185 @@
+/* ================================================================ 3.22.0: docs-boards page design
+   Everything here is scoped to its own page(s). Owner: the docs-boards page work. */
+
+/* ---------------------------------------------------------------- Docs home: a calm writing app
+   Left: Local/Collab, folders as a quiet side list, Trash. Right: a big New document, then your pages. */
+#docsHome .dbx-docs { display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 44px; align-items: start; }
+#docsHome .dbx-side { position: sticky; top: 24px; display: flex; flex-direction: column; min-width: 0; }
+#docsHome .dbx-main { min-width: 0; }
+#docsHome .docs-switch { display: flex; width: 100%; box-sizing: border-box; margin-bottom: 10px; }
+#docsHome .docs-switch button { flex: 1; justify-content: center; padding: 8px 10px; font-size: 13.5px; }
+#docsHome .docs-where { align-items: flex-start; margin: 0 4px 26px; font-size: 12px; line-height: 1.45; }
+#docsHome .docs-where > span { flex: none; margin-top: 1px; }
+#docsHome .docs-where svg { width: 13px; height: 13px; }
+
+#docsHome .dbx-side-head { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 6px 4px; }
+#docsHome .dbx-side-head .docs-label { margin: 0; }
+#docsHome .dbx-side-add {
+  all: unset; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); cursor: pointer;
+  transition: background-color .2s var(--ease), color .2s var(--ease), transform .3s var(--spring);
+}
+#docsHome .dbx-side-add svg { width: 16px; height: 16px; }
+#docsHome .dbx-side-add:hover { background: var(--panel); color: var(--text); }
+#docsHome .dbx-side-add:active { transform: scale(.9); transition-duration: .1s; }
+#docsHome .dbx-side-add:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+#docsHome .dbx-side-empty { margin: 2px 4px 0; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+#docsHome .dbx-side-group:has(#docsFolders:not([hidden])) .dbx-side-empty { display: none; }
+#docsHome:has(#docsMain[hidden]) .dbx-side-group, #docsHome:has(#docsMain[hidden]) #docsTrash { display: none; }
+
+/* folders: rows in the side list */
+#docsHome .docs-folders { display: flex; flex-direction: column; gap: 1px; margin: 0; }
+#docsHome .docs-folders[hidden] { display: none; }
+#docsHome .folder-card { gap: 10px; padding: 6px 4px 6px 6px; border-radius: var(--r-xs); background: none; box-shadow: none; }
+#docsHome .folder-card:hover, #docsHome .folder-card:focus-visible { background: var(--panel); transform: none; }
+#docsHome .folder-card:focus-visible { box-shadow: inset 0 0 0 2px rgba(var(--accent-rgb), .8); }
+#docsHome .folder-card:active { transform: scale(.98); }
+#docsHome .folder-card.drop-in { background: rgba(var(--accent-rgb), .14); box-shadow: inset 0 0 0 1.5px var(--accent); transform: translateX(3px); }
+#docsHome .folder-icon { width: 28px; height: 28px; border-radius: 8px; background: none; }
+#docsHome .folder-icon svg { width: 18px; height: 18px; }
+#docsHome .folder-card b { font-size: 13.5px; font-weight: 500; }
+#docsHome .folder-card small { font-size: 11.5px; }
+#docsHome .folder-card .doc-card-more { width: 26px; height: 26px; padding: 0; }
+#docsHome #docsTrash { align-self: flex-start; margin: 18px 0 0; padding: 7px 10px 7px 8px; border-radius: var(--r-xs); }
+#docsHome #docsTrash:hover { background: var(--panel); }
+
+/* the big New document, with Import a PDF next to it (New folder lives in the side list now) */
+#docsHome .docs-new-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; margin: 0 0 34px; }
+#docsHome .docs-new:nth-child(2) { display: none; }
+#docsHome .docs-new .dbx-new-note { display: none; }
+#docsHome .docs-new.main {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 16px; row-gap: 2px; align-items: center;
+  height: auto; padding: 16px 20px 16px 16px; border-radius: var(--r); background: var(--panel); color: var(--text); box-shadow: inset 0 0 0 1px var(--line);
+  font: 700 17px var(--head); letter-spacing: -.01em;
+}
+#docsHome .docs-new.main svg {
+  grid-row: 1 / 3; box-sizing: border-box; width: 46px; height: 46px; padding: 12px; border-radius: 14px; background: var(--accent); color: #111;
+  transition: transform .4s var(--spring);
+}
+#docsHome .docs-new.main .dbx-new-note { display: block; font: 400 13px Inter, "Segoe UI", sans-serif; color: var(--muted); letter-spacing: 0; }
+#docsHome .docs-new.main:hover { background: var(--panel2); filter: none; transform: translateY(-2px); }
+#docsHome .docs-new.main:hover svg { transform: rotate(90deg); }
+#docsHome .docs-new.main:active { transform: scale(.985); }
+#docsHome .docs-new:not(.main) { height: auto; padding: 0 22px 0 18px; border-radius: var(--r); }
+
+/* Jump back in: quiet rows */
+#docsHome .docs-recent { margin: 0 0 34px; }
+#docsHome .docs-recent-item { background: none; box-shadow: inset 0 0 0 1px var(--line); border-radius: var(--r-sm); }
+#docsHome .docs-recent-item:hover { background: var(--panel); }
+
+/* the list: page-like previews on the desk */
+#docsHome .docs-list-head { margin-bottom: 18px; }
+#docsHome #docsListTitle { font: 700 15px var(--head); color: var(--text); letter-spacing: -.01em; }
+#docsHome .docs-grid { grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 30px 22px; }
+#docsHome .doc-thumb { padding: 0; background: none; border-radius: 6px; overflow: visible; transition: transform .45s var(--spring); }
+#docsHome .doc-thumb-page {
+  border-radius: 6px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .05), 0 1px 2px rgba(0, 0, 0, .3), 0 10px 24px -8px rgba(0, 0, 0, .45);
+  transition: box-shadow .35s var(--ease);
+}
+:root[data-theme="light"] #docsHome .doc-thumb-page { box-shadow: 0 0 0 1px rgba(0, 0, 0, .07), 0 1px 2px rgba(0, 0, 0, .06), 0 10px 22px -10px rgba(0, 0, 0, .2); }
+#docsHome .doc-card:hover .doc-thumb, #docsHome .doc-card:focus-visible .doc-thumb { transform: translateY(-5px); box-shadow: none; }
+#docsHome .doc-card:hover .doc-thumb-page { box-shadow: 0 0 0 1px rgba(0, 0, 0, .05), 0 2px 4px rgba(0, 0, 0, .25), 0 22px 40px -12px rgba(0, 0, 0, .55); }
+:root[data-theme="light"] #docsHome .doc-card:hover .doc-thumb-page { box-shadow: 0 0 0 1px rgba(0, 0, 0, .07), 0 2px 4px rgba(0, 0, 0, .06), 0 20px 36px -14px rgba(0, 0, 0, .28); }
+#docsHome .doc-card:focus-visible .doc-thumb-page { box-shadow: 0 0 0 2px var(--accent), 0 18px 34px -12px rgba(0, 0, 0, .5); }
+#docsHome .doc-card:active .doc-thumb { transform: scale(.97); transition-duration: .12s; }
+#docsHome .doc-card-info { margin-top: 12px; align-items: flex-start; }
+#docsHome .doc-card-icon { width: 22px; height: 22px; border-radius: 7px; background: none; margin-top: 1px; }
+#docsHome .doc-card-info b { font-size: 13.5px; }
+#docsHome .doc-card-info small { font-size: 12px; }
+#docsHome .doc-card-more { width: 26px; height: 26px; padding: 0; }
+
+@container page (max-width: 900px) {
+  #docsHome .dbx-docs { grid-template-columns: 184px minmax(0, 1fr); gap: 28px; }
+}
+@container page (max-width: 700px) {
+  #docsHome .dbx-docs { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  #docsHome .dbx-side { position: static; }
+  #docsHome .docs-new-row { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------------------------------------------------------------- the editor: just you and the paper */
+#docEditor .doc-toolbar { box-shadow: inset 0 0 0 1px var(--line); border-radius: 16px; }
+#docEditor .doc-outline { opacity: .6; transition: opacity .35s var(--ease); }
+#docEditor .doc-outline:hover, #docEditor .doc-outline:focus-within { opacity: 1; }
+#docEditor .doc-outline-item { transition: background-color .2s var(--ease), color .2s var(--ease); }
+#docEditor .doc-page { border-radius: 3px; }
+
+/* ---------------------------------------------------------------- Boards home: a wall of board covers */
+#boardsTab .bd-grid { grid-template-columns: repeat(auto-fill, minmax(214px, 1fr)); gap: 26px 20px; }
+#boardsTab .bd-home-head { margin: 34px 0 14px; }
+#boardsTab .bd-home-head:first-child { margin-top: 6px; }
+#boardsTab .bd-tile.dbx-cover {
+  height: auto; padding: 0; gap: 0; justify-content: flex-start; border-radius: var(--r-sm); background: none; color: var(--text); box-shadow: none; overflow: visible;
+  transition: transform .45s var(--spring);
+}
+#boardsTab .dbx-cover::after, #boardsTab .bd-tile-new.dbx-cover::before { display: none; }
+#boardsTab .dbx-cover-art {
+  position: relative; display: flex; align-items: flex-start; gap: 6px; aspect-ratio: 16 / 9.5; padding: 12px; box-sizing: border-box; border-radius: var(--r-sm);
+  overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06), 0 1px 2px rgba(0, 0, 0, .25); transition: box-shadow .35s var(--ease);
+}
+/* three little lists on the cover */
+#boardsTab .dbx-cover-art i { display: block; width: 22%; border-radius: 5px; background: rgba(255, 255, 255, .26); }
+#boardsTab .dbx-cover-art i:nth-child(1) { height: 52%; }
+#boardsTab .dbx-cover-art i:nth-child(2) { height: 36%; }
+#boardsTab .dbx-cover-art i:nth-child(3) { height: 24%; }
+#boardsTab .dbx-cover-info { display: flex; flex-direction: column; gap: 2px; height: 50px; padding: 10px 2px 0; box-sizing: border-box; min-width: 0; }
+#boardsTab .dbx-cover .bd-tile-title { font: 600 14.5px var(--head); letter-spacing: -.01em; text-shadow: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#boardsTab .dbx-cover .bd-tile-foot { padding-right: 0; }
+#boardsTab .dbx-cover .bd-tile-count { opacity: 1; color: var(--muted); font-size: 12.5px; }
+#boardsTab .dbx-cover .bd-tile-faces .bd-face { box-shadow: 0 0 0 2px var(--bg); }
+#boardsTab .bd-tile.dbx-cover:hover { transform: translateY(-4px); box-shadow: none; }
+#boardsTab .dbx-cover:hover .dbx-cover-art { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), 0 18px 36px -14px rgba(0, 0, 0, .6); }
+:root[data-theme="light"] #boardsTab .dbx-cover:hover .dbx-cover-art { box-shadow: 0 16px 30px -14px rgba(0, 0, 0, .3); }
+#boardsTab .bd-tile.dbx-cover:active { transform: scale(.97); transition-duration: .12s; }
+#boardsTab .bd-tile.dbx-cover:focus-visible { outline: none; }
+#boardsTab .dbx-cover:focus-visible .dbx-cover-art { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+#boardsTab .dbx-cover .bd-tile-star { bottom: 58px; right: 8px; }
+#boardsTab .dbx-cover .bd-tile-delete { top: 8px; right: 8px; }
+/* New board: an empty cover with a + */
+#boardsTab .bd-tile-new.dbx-cover { border: 0; background: none; color: var(--text); align-items: stretch; }
+#boardsTab .dbx-cover-plus { align-items: center; justify-content: center; background: none; box-shadow: inset 0 0 0 1.5px var(--line2); color: var(--accent); transition: background-color .25s var(--ease); }
+#boardsTab .dbx-cover-plus svg { width: 28px; height: 28px; transition: transform .45s var(--spring); }
+#boardsTab .bd-tile-new.dbx-cover:hover .dbx-cover-plus { background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--line2); }
+#boardsTab .bd-tile-new.dbx-cover:hover .dbx-cover-plus svg { transform: rotate(90deg) scale(1.08); }
+#boardsTab .bd-tile-new .bd-tile-title { font-weight: 600; }
+#boardsTab .bd-tile-new .dbx-cover-info { align-items: flex-start; text-align: left; }
+#boardsTab .dbx-count { flex: none; margin: 6px 2px 0 0; min-width: 22px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; display: grid; place-items: center;
+  background: var(--bd-btn); color: var(--bd-muted); font: 600 11.5px Inter, "Segoe UI", sans-serif; }
+#boardsTab .bd-list.colored .dbx-count { color: var(--list-ink); background: rgba(0, 0, 0, .12); }
+#boardsTab .bd-home-login { margin-top: 30px; }
+
+/* ---------------------------------------------------------------- the board: clean columns, cards that lift */
+#boardsTab .bd-board { border-radius: var(--r); }
+#boardsTab .bd-canvas { gap: 14px; padding: 14px 14px 12px; }
+#boardsTab .bd-list { border-radius: 16px; box-shadow: 0 1px 2px rgba(0, 0, 0, .2); }
+#boardsTab .bd-list-head { padding: 9px 8px 5px 10px; }
+#boardsTab .bd-cards { gap: 8px; padding: 3px 8px 4px; }
+#boardsTab .bd-card {
+  border-radius: 10px; box-shadow: 0 1px 1px rgba(0, 0, 0, .22), 0 0 0 1px rgba(255, 255, 255, .03);
+  transition: transform .4s var(--spring), box-shadow .3s var(--ease), background-color .2s var(--ease);
+}
+:root[data-theme="light"] #boardsTab .bd-card { box-shadow: 0 1px 1px rgba(9, 30, 66, .2), 0 0 1px rgba(9, 30, 66, .3); }
+#boardsTab .bd-card:hover { transform: translateY(-2px); background: var(--bd-card-hover); box-shadow: 0 10px 22px -8px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .05); }
+:root[data-theme="light"] #boardsTab .bd-card:hover { box-shadow: 0 10px 20px -10px rgba(9, 30, 66, .35), 0 0 1px rgba(9, 30, 66, .3); }
+#boardsTab .bd-card:active { transform: scale(.98); transition-duration: .12s; }
+#boardsTab .bd-card:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+body.bd-dragging #boardsTab .bd-card:hover { transform: none; box-shadow: 0 1px 1px rgba(0, 0, 0, .22); }
+#boardsTab .bd-card-ph { border-radius: 10px; background: rgba(0, 0, 0, .2); box-shadow: inset 0 0 0 1.5px var(--bd-line); }
+:root[data-theme="light"] #boardsTab .bd-card-ph { background: rgba(9, 30, 66, .06); }
+#boardsTab .bd-list-ph { border-radius: 16px; background: rgba(0, 0, 0, .22); }
+.bd-ghost.bd-card { border-radius: 10px; box-shadow: 0 22px 44px -12px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 255, 255, .06) !important; opacity: 1; }
+.bd-ghost.bd-list { border-radius: 16px; box-shadow: 0 26px 50px -16px rgba(0, 0, 0, .6) !important; opacity: 1; }
+
+/* the card window: a sheet that grows out of its card (boards.js moves it) */
+#bdCardModal > .bd-card-dialog, #bdCardModal.leaving > .bd-card-dialog { animation: none; transform-origin: 0 0; }
+#bdCardModal > .bd-card-dialog { border-radius: var(--r); }
+
+@media (prefers-reduced-motion: reduce) {
+  #docsHome .doc-thumb, #docsHome .docs-new.main svg, #boardsTab .bd-tile.dbx-cover, #boardsTab .bd-card, #boardsTab .dbx-cover-plus svg { transition: none; }
+  #docsHome .doc-card:hover .doc-thumb, #boardsTab .bd-tile.dbx-cover:hover, #boardsTab .bd-card:hover { transform: none; }
+}
+html.no-gpu #docsHome .doc-card:hover .doc-thumb, html.no-gpu #boardsTab .bd-tile.dbx-cover:hover, html.no-gpu #boardsTab .bd-card:hover { transform: none; }
+/* the paper slides up into place when a document opens */
+@keyframes dbx-paper { from { opacity: 0; transform: translateY(16px) scale(.99); } }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.no-gpu) #docEditor:not([hidden]) .doc-page { animation: dbx-paper .55s var(--ease-out) .05s backwards; }
+}

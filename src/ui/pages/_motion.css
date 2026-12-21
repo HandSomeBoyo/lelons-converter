@@ -1,0 +1,19 @@
+/* ================================================================ 3.22.0: shared motion for the per-page designs
+   Every page file in pages/ can use these. Only opacity and transform; nothing loops.
+   Off in the flat look (html.no-gpu) and with "reduce motion". */
+:root {
+  --vh-spring-soft: cubic-bezier(.25, 1.15, .45, 1);  /* gentle overshoot, for cards and sheets */
+  --vh-quick: .18s; --vh-med: .32s; --vh-slow: .55s;
+}
+/* Press: anything with .vh-press sinks a little while held, then springs back */
+.vh-press { transition: transform .35s var(--spring); }
+.vh-press:active { transform: scale(.97); transition-duration: .1s; }
+/* Lift: cards that rise a touch under the mouse */
+.vh-lift { transition: transform .45s var(--vh-spring-soft), box-shadow .35s var(--ease), border-color .25s var(--ease); }
+.vh-lift:hover { transform: translateY(-2px); box-shadow: 0 14px 30px -18px rgba(0, 0, 0, .6); }
+html.no-gpu .vh-press, html.no-gpu .vh-lift { transition: none; }
+html.no-gpu .vh-lift:hover { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .vh-press, .vh-lift { transition: none !important; }
+  .vh-press:active, .vh-lift:hover { transform: none !important; }
+}

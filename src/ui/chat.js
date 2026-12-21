@@ -783,7 +783,7 @@ function chatMessageEl(m, follow, shownUpTo, canDeleteAll) {
   const el = document.createElement("div");
   const me = sfxUser();
   const answersMe = !m.mine && m.reply && !m.reply.gone && me && m.reply.username === me.username;
-  el.className = "chat-msg" + (follow ? " follow" : "") + ((!m.mine && mentionsMe(m.message)) || answersMe ? " mentions-me" : "")
+  el.className = "chat-msg" + (m.mine ? " mine" : "") + (follow ? " follow" : "") + ((!m.mine && mentionsMe(m.message)) || answersMe ? " mentions-me" : "")
     + (m.id > shownUpTo ? " new" : "") + (m.pinned ? " pinned" : "") + (m.sticker && !m.message ? " has-sticker" : "");
   el.dataset.id = m.id;
   const auto = !!m.auto && typeof srvBotFace === "function"; // (servers) posted by VaultHub itself

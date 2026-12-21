@@ -103,13 +103,33 @@ async function changeSettings(changes) {
   if (s) syncSettings(s);
 }
 
+// (3.22) One soft pill slides to the picked page in the list on the left.
+const setxPill = Object.assign(document.createElement("i"), { className: "set-pill", ariaHidden: "true" });
+$("setNav").prepend(setxPill);
+function setxMovePill(slide) {
+  const on = $("setNav").querySelector("button.active");
+  setxPill.hidden = !on;
+  if (!on || !on.offsetHeight) return; // (the window is closed: placed when it opens)
+  setxPill.classList.toggle("slide", !!slide);
+  setxPill.style.transform = `translateY(${on.offsetTop}px)`;
+  setxPill.style.height = on.offsetHeight + "px";
+}
+new ResizeObserver(() => setxMovePill(false)).observe($("setNav"));
+
 // The pages on the left of the Settings window.
 function showSettingsPage(page) {
   // (3.0) Notifications and Performance are part of General now; old saved pages land there.
   if (page === "notes" || page === "speed") page = "general";
   if (!document.querySelector(`#setNav button[data-set="${page}"]`)) page = "general";
-  document.querySelectorAll("#setNav button").forEach((b) => b.classList.toggle("active", b.dataset.set === page));
+  // (3.22) The new page comes in from the side of the list you moved to, and starts at its top.
+  const navs = [...document.querySelectorAll("#setNav button")];
+  const was = navs.findIndex((b) => b.classList.contains("active"));
+  const now = navs.findIndex((b) => b.dataset.set === page);
+  const main = document.querySelector("#settingsModal .set-main");
+  if (was !== now) { main.dataset.dir = now < was ? "up" : "down"; main.scrollTop = 0; }
+  navs.forEach((b) => b.classList.toggle("active", b.dataset.set === page));
   document.querySelectorAll(".set-page").forEach((p) => { p.hidden = p.dataset.set !== page; });
+  setxMovePill(true);
   if (page === "general") drawNoteSettings();
   if (page === "trash" && typeof loadTrash === "function") loadTrash();
   if (page === "sound" || page === "voice") listSoundDevices();
@@ -130,6 +150,7 @@ function openSettings(part) {
   drawSettings();
   showSettingsPage(part === "save" || part === "notes" ? "general" : part === "trash" ? "trash" : loadPref("settingsPage") || "general");
   $("settingsModal").hidden = false;
+  setxMovePill(false);
   $("setSaveBlock").classList.toggle("glow", part === "save");
   if (part === "save") setTimeout(() => $("setSaveBlock").classList.remove("glow"), 1600);
   if (part === "notes") {  // (from the bell) Notifications sit at the bottom of General now: show them

@@ -12,7 +12,7 @@ const LVA_SAMPLE = {
   raid: { name: "BigStreamer", amount: 48 }, bits: { name: "nightowl_k", amount: 500, message: "cheer500 great play" },
   superchat: { name: "Kari", money: "NOK 50", message: "Hi from Bergen!" }, member: { name: "Tor" },
 };
-const LVAS = { ov: null, open: "", busy: false, error: "", obsMsg: "", peek: false };
+const LVAS = { ov: null, open: "", busy: false, error: "", obsMsg: "", peek: true, opening: "" };  // (3.22.0) the preview shows from the start
 
 async function lvaLoad() {
   const [res, chat] = await Promise.all([api("/api/live-ov", {}).catch(() => null), api("/api/live-chat-ov", {}).catch(() => null)]);
@@ -43,6 +43,9 @@ function lvaPreview(kind, open) {
   }
   const f = $("lvaFrame"), ov = LVAS.ov;
   if (!f || !ov) return;
+  const stage = f.closest(".lva-stage");
+  if (stage && !stage.classList.contains("played")) stage.classList.add("played");
+  if (stage && typeof VHM !== "undefined") VHM.pop(stage, { from: .97, dur: 420 });
   const kinds = {};
   for (const [k, v] of Object.entries(ov.prefs.kinds)) kinds[k] = { ...v, emoji: ov.kinds[k].emoji };
   f.contentWindow.postMessage({ type: "vh-alert", kinds, style: { color: ov.prefs.color, seconds: ov.prefs.seconds, volume: ov.prefs.volume, tts: ov.prefs.tts },
@@ -116,7 +119,8 @@ function lvDrawAlerts() {
       <div class="lv-col">
         ${LVAS.peek ? `<div class="lv-card">
           <h3>Preview<span class="sp"></span><span class="lv-muted" style="font-weight:500">only you see this</span><button type="button" class="link" id="lvaHide" style="margin-left:12px">Hide</button></h3>
-          <div class="lva-stage"><iframe id="lvaFrame" title="Alert preview" allow="autoplay" src="${lvEsc(ov.url)}?preview=1"></iframe></div>
+          <div class="lva-stage"><iframe id="lvaFrame" title="Alert preview" allow="autoplay" src="${lvEsc(ov.url)}?preview=1"></iframe>
+            <span class="lva-idle"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>Press play on an alert to see it here</span></div>
         </div>` : ""}
         <div class="lv-card">
           <h3>In OBS<span class="sp"></span>${ov.watching ? `<span class="lva-ok">Showing</span>` : ""}</h3>
@@ -146,6 +150,12 @@ function lvDrawAlerts() {
     </div>
     <input type="file" id="lvaFile" hidden>`;
   lvaWire();
+  // (3.22.0) An editor that just opened unfolds once (a redraw while it's open doesn't replay it).
+  if (LVAS.opening) {
+    const box = document.querySelector(`.lva-row[data-k="${LVAS.opening}"] .lva-edit-box`);
+    if (box && typeof VHM !== "undefined" && !VHM.calm()) box.animate([{ opacity: 0, transform: "translateY(-6px)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: "cubic-bezier(.2, .8, .2, 1)" });
+    LVAS.opening = "";
+  }
   // The preview is the real 1920 x 1080 page, made small
   const stage = document.querySelector(".lva-stage");
   if (!stage) return;
@@ -163,7 +173,7 @@ function lvaWire() {
     r.querySelector(".lva-on").onchange = async (e) => { r.classList.toggle("off", !e.target.checked); await lvaSet({ kinds: { [k]: { on: e.target.checked } } }); };
     r.querySelector(".lva-try").onclick = () => lvaPreview(k, true);
     r.querySelector(".lva-obs").onclick = (e) => lvaTestObs(k, e.currentTarget);
-    r.querySelector(".lva-edit").onclick = () => { LVAS.open = LVAS.open === k ? "" : k; lvDrawAlerts(); };
+    r.querySelector(".lva-edit").onclick = () => { LVAS.open = LVAS.open === k ? "" : k; LVAS.opening = LVAS.open; lvDrawAlerts(); };
     const text = r.querySelector(".lva-text");
     if (!text) return;
     text.onchange = async () => { await lvaSet({ kinds: { [k]: { text: text.value } } }); lvDrawAlerts(); lvaPreview(k); };

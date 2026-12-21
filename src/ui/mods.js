@@ -47,12 +47,16 @@ function mpDrawGames() {
     <div class="mp-games">${games.map((g) => {
       const packs = g.packs || [];
       const shared = packs.find((p) => p.code);
-      return `<button type="button" class="mp-game gs-card" data-mp-game="${g.id}">
+      return `<button type="button" class="mp-game gs-card vh-press" data-mp-game="${g.id}">
         <span class="mp-cover">${mpImg(g.cover, "mp-cimg")}<b>${gsEsc(g.name)}</b>
           ${shared ? `<i class="mp-tag ok">${gsEsc(shared.name)}</i>` : packs.length ? `<i class="mp-tag">${packs.length} pack${packs.length > 1 ? "s" : ""}</i>` : ""}</span>
         <span class="mp-gfoot"><small>${g.installed ? "On this PC" : "Not installed on Steam"}${packs.length ? ` · ${packs.reduce((n, p) => n + p.mods, 0)} mods` : ""}</small>
           <span class="gs-btn ${packs.length ? "go" : ""}">${packs.length ? "Open" : "Mod it"}</span></span></button>`;
     }).join("") || `<div class="gs-empty"><b>No game called that</b><span>VaultHub can mod these games for now. More can come later.</span></div>`}</div>`;
+  // (3.22.0) the game covers rise in when they first come (the view itself: gsmAfter)
+  const covers = page.querySelectorAll(".mp-game"), how = gsmAfter("mods:games", "");
+  if (!how && !MP.drawnGames && covers.length && window.VHM) VHM.stagger(covers, { y: 10, step: 34, dur: 480 });
+  MP.drawnGames = covers.length;
   if (keep && $(keep)) { const el = $(keep); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
 }
 
@@ -138,9 +142,19 @@ function mpDrawPack() {
   else body = mpGroupView(p);
   const keep = document.activeElement && document.activeElement.id;
   const caret = keep && $(keep) && $(keep).selectionStart;
+  const key = "mods:pack:" + MP.packId;
+  if (GSM.key === key) GSM.from = gsmRect(".gs-tabs button.on");
   page.innerHTML = `<div class="mp-top slim"><div></div>${mpSwitch()}</div>${mpBanner(p)}${mpNotes(p)}
     <div class="gs-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" data-mp-tab="${k}" class="${MP.tab === k ? "on" : ""}">${l}${k === "installed" && ups ? ` <i class="mp-dot"></i>` : ""}</button>`).join("")}</div>
     ${body}`;
+  // (3.22.0) a new view rises, a new tab slides, and new search results rise in one after another
+  const how = gsmAfter(key, MP.tab, tabs.map((t) => t[0]));
+  if (MP.tab === "browse") {
+    const q = MP.query + "|" + MP.cat + "|" + MP.sort, cards = [...page.querySelectorAll(".mp-grid .mp-mod")];
+    const seen = MP.drawnQ === q ? MP.drawnN || 0 : 0;
+    if (!how && cards.length > seen && window.VHM) VHM.stagger(cards.slice(seen), { y: 10, step: 24, dur: 440 });
+    MP.drawnQ = q; MP.drawnN = cards.length;
+  }
   if (keep && $(keep)) { const el = $(keep); el.focus(); try { el.setSelectionRange(caret, caret); } catch (e) { /* (not a text box) */ } }
 }
 
@@ -263,6 +277,7 @@ document.addEventListener("click", async (e) => {
   let b;
   if ((b = t("[data-side]"))) {
     e.stopPropagation();
+    if (b.dataset.side !== GS.side) GSM.swFrom = gsmRect(".mp-switch button.on");
     GS.side = b.dataset.side;
     try { localStorage.setItem("vh.serversSide", GS.side); } catch (x) { /* (private mode) */ }
     return serversTabChanged("servers");

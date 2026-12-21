@@ -1,0 +1,181 @@
+/* ================================================================ 3.22.0: pcs page design
+   Everything here is scoped to its own page(s). Owner: the pcs page work. */
+
+/* ================================================================ MyVault (#myvaultTab)
+   Lock screen: calm, centered; the PIN dots fill with a spring, the shackle lifts when it's right.
+   Open: a list on the left, the picked item big and calm in a pane on the right. */
+
+/* ---- lock screen */
+#myvaultTab .mv-lock-box { animation: none; width: 336px; }
+#myvaultTab .mv-lock.enter .mv-lock-box > * { animation: pcs-rise .5s var(--ease-out) both; }
+#myvaultTab .mv-lock.enter .mv-lock-box > :nth-child(2) { animation-delay: .04s; }
+#myvaultTab .mv-lock.enter .mv-lock-box > :nth-child(3) { animation-delay: .08s; }
+#myvaultTab .mv-lock.enter .mv-lock-box > :nth-child(4) { animation-delay: .12s; }
+#myvaultTab .mv-lock.enter .mv-lock-box > :nth-child(5) { animation-delay: .16s; }
+#myvaultTab .mv-lock.enter .mv-lock-box > :nth-child(6) { animation-delay: .2s; }
+#myvaultTab .mv-lock-ic { width: 72px; height: 72px; border-radius: 22px; background: var(--panel); border: 1px solid var(--line); margin-bottom: 22px; transition: background .35s var(--ease), color .35s var(--ease), border-color .35s var(--ease); }
+#myvaultTab .mv-lock-ic svg { width: 30px; height: 30px; overflow: visible; }
+#myvaultTab .mv-shackle { transform-box: fill-box; transform-origin: 100% 100%; transition: transform .42s var(--spring); }
+#myvaultTab .mv-keyhole { transition: opacity .2s; }
+#myvaultTab .mv-lock h2 { font-size: 26px; }
+#myvaultTab .mv-lock p { margin-bottom: 26px; }
+#myvaultTab .mv-dots { gap: 16px; margin-bottom: 30px; }
+#myvaultTab .mv-dots i { position: relative; width: 13px; height: 13px; background: none !important; border: 1.5px solid var(--line2); transition: border-color .2s var(--ease); }
+#myvaultTab .mv-dots i::after { content: ""; position: absolute; inset: -1.5px; border-radius: 50%; background: var(--text); transform: scale(0); transition: transform .34s var(--spring), background .25s var(--ease); }
+#myvaultTab .mv-dots i.on { border-color: var(--text); }
+#myvaultTab .mv-dots i.on::after { transform: scale(1); }
+#myvaultTab .mv-dots i.pop { animation: none; }
+#myvaultTab .mv-dots.bad i.on { border-color: var(--red); }
+#myvaultTab .mv-dots.bad i::after { background: var(--red); }
+#myvaultTab .mv-pad { grid-template-columns: repeat(3, 76px); gap: 12px 16px; }
+#myvaultTab .mv-pad button { height: 58px; border-radius: 18px; transition: background .2s var(--ease), transform .35s var(--spring); }
+#myvaultTab .mv-pad button:active, #myvaultTab .mv-pad button.press { transform: scale(.93); transition-duration: .08s; }
+#myvaultTab .mv-hint { min-height: 20px; transition: color .2s; }
+/* the right PIN: dots go accent one by one, the shackle lifts, then the screen steps back */
+#myvaultTab .mv-lock.opening .mv-dots i { border-color: var(--accent); }
+#myvaultTab .mv-lock.opening .mv-dots i::after { background: var(--accent); animation: pcs-dot .36s var(--spring) both; }
+#myvaultTab .mv-lock.opening .mv-dots i:nth-child(2)::after { animation-delay: .03s; }
+#myvaultTab .mv-lock.opening .mv-dots i:nth-child(3)::after { animation-delay: .06s; }
+#myvaultTab .mv-lock.opening .mv-dots i:nth-child(4)::after { animation-delay: .09s; }
+#myvaultTab .mv-lock.opening .mv-dots i:nth-child(5)::after { animation-delay: .12s; }
+#myvaultTab .mv-lock.opening .mv-dots i:nth-child(6)::after { animation-delay: .15s; }
+#myvaultTab .mv-lock.opening .mv-lock-ic { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+#myvaultTab .mv-lock.opening .mv-shackle { transform: translateY(-3.2px); }
+#myvaultTab .mv-lock.opening .mv-keyhole { opacity: 0; }
+#myvaultTab .mv-lock.opening .mv-lock-box { animation: pcs-away .26s var(--ease) .3s both; }
+:root[data-theme="light"] #myvaultTab .mv-lock.opening .mv-lock-ic { color: #8a6a00; }
+@keyframes pcs-rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes pcs-dot { 0% { transform: scale(1); } 45% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@keyframes pcs-away { to { opacity: 0; transform: scale(.96); } }
+
+/* ---- the open vault: list + pane */
+#myvaultTab .mv-split { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+#myvaultTab .mv-listcol { min-width: 0; }
+#myvaultTab .mv-split .mv-tag { white-space: nowrap; }
+@media (max-width: 1240px) { #myvaultTab .mv-split { grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; } #myvaultTab .mv-detail { padding: 16px; } }
+#myvaultTab .mv-row { position: relative; animation: none; gap: 12px; padding: 10px 12px 10px 14px; transition: background .2s var(--ease); }
+#myvaultTab .mv-row::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); transform: scaleY(0); opacity: 0; transition: transform .38s var(--spring), opacity .2s var(--ease); }
+#myvaultTab .mv-row.sel { background: color-mix(in srgb, var(--text) 5%, transparent); }
+#myvaultTab .mv-row.sel::before { transform: none; opacity: 1; }
+#myvaultTab .mv-row:active:not(:has(button:active)) { background: color-mix(in srgb, var(--text) 7%, transparent); }
+/* the row keeps only the quick ones (2FA code, copy); show and username live in the pane */
+#myvaultTab .mv-row .mv-btns [data-act="show"], #myvaultTab .mv-row .mv-btns [data-act="user"] { display: none; }
+#myvaultTab .mv-row .mv-btns { opacity: 0; transform: translateX(6px); transition: opacity .2s var(--ease), transform .3s var(--ease-out); }
+#myvaultTab .mv-row:hover .mv-btns, #myvaultTab .mv-row.sel .mv-btns, #myvaultTab .mv-row:focus-within .mv-btns, #myvaultTab .mv-row .mv-btns:has(.done) { opacity: 1; transform: none; }
+#myvaultTab .mv-btns button, #myvaultTab .mv-otp { transition: background .2s, color .2s, transform .35s var(--spring); }
+#myvaultTab .mv-btns button:active, #myvaultTab .mv-otp:active, #myvaultTab .mv-icon-btn:active { transform: scale(.94); transition-duration: .08s; }
+#myvaultTab .mv-ring .fg { transition: stroke-dasharray 1s linear; }
+
+#myvaultTab .mv-detail { position: sticky; top: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 20px; max-height: calc(100vh - 120px); overflow: auto; }
+#myvaultTab .mv-d-head { display: flex; align-items: center; gap: 14px; }
+#myvaultTab .mv-ic.big { width: 52px; height: 52px; border-radius: 15px; font-size: 21px; }
+#myvaultTab .mv-ic.big svg { width: 24px; height: 24px; }
+#myvaultTab .mv-ic.big.img img { width: 32px; height: 32px; }
+#myvaultTab .mv-d-name { flex: 1; min-width: 0; }
+#myvaultTab .mv-d-name b { display: block; font: 700 19px var(--head); letter-spacing: -.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#myvaultTab .mv-d-name span { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#myvaultTab .mv-d-head .mv-star svg { width: 16px; height: 16px; }
+#myvaultTab .mv-d-warn { display: flex; align-items: center; gap: 10px; margin-top: 16px; padding: 10px 10px 10px 12px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--text); font-size: 13px; line-height: 1.4; }
+#myvaultTab .mv-d-warn > svg { width: 17px; height: 17px; flex: none; color: var(--accent); }
+#myvaultTab .mv-d-warn.red { background: color-mix(in srgb, var(--red) 10%, transparent); }
+#myvaultTab .mv-d-warn.red > svg { color: var(--red); }
+#myvaultTab .mv-d-warn span { flex: 1; }
+#myvaultTab .mv-d-warn button { height: 28px; padding: 0 12px; border-radius: var(--r-xs); border: 0; background: var(--panel2); color: var(--text); font: 500 12.5px Inter, sans-serif; cursor: pointer; }
+#myvaultTab .mv-d-card { margin-top: 18px; background: var(--panel2); border-radius: var(--r-sm); overflow: hidden; }
+#myvaultTab .mv-d-field { padding: 12px 12px 12px 14px; border-top: 1px solid var(--line); }
+#myvaultTab .mv-d-field:first-child { border-top: 0; }
+#myvaultTab .mv-d-field label { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+#myvaultTab .mv-d-field .mv-timer { font-style: normal; font-size: 12px; color: var(--muted); }
+#myvaultTab .mv-d-row { display: flex; align-items: center; gap: 6px; min-height: 32px; }
+#myvaultTab .mv-d-row .v { flex: 1; min-width: 0; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: text; }
+#myvaultTab .mv-d-row .v.mono { font-family: ui-monospace, Consolas, monospace; letter-spacing: .3px; }
+#myvaultTab .mv-d-row .v.hid { color: var(--muted); letter-spacing: 2px; }
+#myvaultTab .mv-d-row .v.muted { color: var(--muted); }
+#myvaultTab .mv-d-row .v.shown { white-space: pre-wrap; word-break: break-all; max-height: 150px; overflow: auto; animation: pcs-fade .3s var(--ease-out) both; }
+#myvaultTab .mv-d-btn { height: 32px; min-width: 32px; padding: 0 11px; flex: none; border-radius: var(--r-xs); border: 0; background: var(--panel); color: var(--text); display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: 500 13px Inter, sans-serif; cursor: pointer; transition: background .2s, color .2s, transform .35s var(--spring); }
+#myvaultTab .mv-d-btn.icon { padding: 0; }
+#myvaultTab .mv-d-btn:hover { background: var(--line2); }
+#myvaultTab .mv-d-btn:active { transform: scale(.94); transition-duration: .08s; }
+#myvaultTab .mv-d-btn svg { width: 15px; height: 15px; }
+#myvaultTab .mv-d-btn.done, #myvaultTab .mv-d-otp.done .mv-d-otp-copy { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+:root[data-theme="light"] #myvaultTab .mv-d-btn.done, :root[data-theme="light"] #myvaultTab .mv-d-otp.done .mv-d-otp-copy { color: #8a6a00; }
+#myvaultTab .mv-d-otp { width: 100%; display: flex; align-items: center; gap: 14px; padding: 14px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--text); text-align: left; cursor: pointer; font: inherit; transition: background .2s; }
+#myvaultTab .mv-d-otp:first-child { border-top: 0; }
+#myvaultTab .mv-d-otp:hover { background: color-mix(in srgb, var(--text) 3%, transparent); }
+#myvaultTab .mv-d-ring { position: relative; width: 46px; height: 46px; flex: none; display: grid; place-items: center; }
+#myvaultTab .mv-d-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#myvaultTab .mv-d-ring circle { fill: none; stroke-width: 3.2; }
+#myvaultTab .mv-d-ring .bg { stroke: var(--line2); }
+#myvaultTab .mv-d-ring .fg { stroke: var(--accent); stroke-linecap: round; transition: stroke-dasharray 1s linear; }
+#myvaultTab .mv-d-ring i { font: 600 12.5px var(--head); font-style: normal; font-variant-numeric: tabular-nums; color: var(--muted); }
+#myvaultTab .mv-d-code { flex: 1; min-width: 0; overflow: hidden; }
+#myvaultTab .mv-d-code label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 2px; cursor: pointer; }
+#myvaultTab .mv-d-code b { display: block; font: 600 25px ui-monospace, Consolas, monospace; letter-spacing: 1.5px; white-space: nowrap; }
+#myvaultTab .mv-d-otp-copy { width: 32px; height: 32px; justify-content: center; border-radius: var(--r-xs); background: var(--panel); display: inline-flex; align-items: center; gap: 6px; font: 500 13px Inter, sans-serif; flex: none; transition: background .2s, color .2s; }
+#myvaultTab .mv-d-otp-copy svg { width: 15px; height: 15px; }
+#myvaultTab .mv-d-otp:active .mv-d-otp-copy { transform: scale(.94); }
+#myvaultTab .mv-d-foot { display: flex; align-items: center; gap: 10px; margin-top: 16px; color: var(--muted); font-size: 12.5px; }
+#myvaultTab .mv-d-foot > span { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+#myvaultTab .mv-d-foot > span, #myvaultTab .mv-d-foot > span > span { align-items: center; }
+#myvaultTab .mv-d-foot > span > span { display: inline-flex; gap: 6px; }
+#myvaultTab .mv-d-foot svg { width: 14px; height: 14px; flex: none; }
+#myvaultTab .mv-d-foot .mv-d-btn { background: var(--panel2); }
+#myvaultTab .mv-d-none { text-align: center; padding: 40px 10px; color: var(--muted); font-size: 13px; }
+#myvaultTab .mv-d-none .mv-lock-ic { width: 52px; height: 52px; border-radius: 16px; margin-bottom: 14px; color: var(--muted); }
+#myvaultTab .mv-d-none .mv-lock-ic svg { width: 22px; height: 22px; }
+#myvaultTab .mv-d-none b { display: block; color: var(--text); font: 600 15px var(--head); margin-bottom: 4px; }
+@keyframes pcs-fade { from { opacity: 0; } }
+/* nothing saved yet: a calm, centered start */
+#myvaultTab .mv-empty { padding: 70px 20px; border: 1px dashed var(--line2); border-radius: var(--r); margin-top: 6px; }
+@media (max-width: 1180px) {
+  #myvaultTab .mv-split { grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; }
+  /* tighter: only the picked row keeps its copy button (the pane has them all) */
+  #myvaultTab .mv-row:not(.sel) .mv-btns:not(:has(.done)) { display: none; }
+}
+/* the shown password lives in the pane, not twice */
+#myvaultTab .mv-split .mv-row .mv-txt span.shown, #myvaultTab .mv-split .mv-row > .mv-timer { display: none; }
+#myvaultTab .mv-row.hl { background: none; }
+#myvaultTab .mv-row.hl.sel { background: color-mix(in srgb, var(--text) 5%, transparent); }
+
+/* ================================================================ Remote (#remoteTab)
+   A device picker: each PC is a tile with its last picture edge to edge, its state, and one button.
+   Adding a PC is a slim row under them (or a calm, centered start when there are none). */
+#remoteTab .rd-grid { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; }
+#remoteTab .rd-pc[data-id] { padding: 0; gap: 0; overflow: hidden; border-radius: var(--r); }
+#remoteTab .rd-pc[data-id] .rd-shot { border-radius: 0; border-bottom: 1px solid var(--line); }
+#remoteTab .rd-pc[data-id] .rd-shot img { transition: transform .6s var(--ease); }
+#remoteTab .rd-pc.vh-lift:hover .rd-shot img { transform: scale(1.025); }
+#remoteTab .rd-pc[data-id] .rd-name { padding: 14px 10px 0 16px; }
+#remoteTab .rd-pc[data-id] .rd-name b { font-size: 15.5px; }
+#remoteTab .rd-pc[data-id] .rd-stat { margin-top: 3px; }
+#remoteTab .rd-pc[data-id] .rd-meta { padding: 8px 16px 0; }
+#remoteTab .rd-pc[data-id] > .convert, #remoteTab .rd-pc[data-id] > .ghost-button { width: auto; margin: 14px 16px 16px; }
+#remoteTab .rd-pc.off { opacity: 1; }
+#remoteTab .rd-pc.off .rd-shot, #remoteTab .rd-pc.off .rd-name b { opacity: .62; }
+#remoteTab .rd-dot { transition: background .3s var(--ease); }
+#remoteTab .rd-pc:not(.off) .rd-dot:not(.warn) { box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 18%, transparent); }
+/* add a PC: a slim row when you already have PCs */
+#remoteTab .rd-add:not(.first) { grid-column: 1 / -1; min-height: 0; flex-direction: row; justify-content: flex-start; text-align: left; gap: 14px; padding: 14px 18px; border-radius: var(--r); transition: background .2s var(--ease), border-color .2s var(--ease), transform .35s var(--spring); }
+#remoteTab .rd-add:not(.first) .plus { width: 34px; height: 34px; margin: 0; flex: none; }
+#remoteTab .rd-add:not(.first) .plus svg { width: 17px; height: 17px; }
+#remoteTab .rd-add:not(.first) b { flex: none; }
+#remoteTab .rd-add:hover { background: var(--panel); border-color: var(--line2); }
+/* no PCs yet: an intentional start, not an empty box */
+#remoteTab .rd-add.first { grid-column: 1 / -1; min-height: 300px; gap: 8px; padding: 40px 20px; }
+#remoteTab .rd-add.first .plus { width: 54px; height: 54px; border-radius: 18px; margin-bottom: 8px; }
+#remoteTab .rd-add.first .plus svg { width: 24px; height: 24px; }
+#remoteTab .rd-add.first b { font-size: 18px; }
+#remoteTab .rd-add.first > span:last-child { max-width: 340px; }
+
+/* connecting (the screen over the whole window): the newest finished step's check pops */
+.rd-step.new .c { animation: pcs-dot .42s var(--spring); }
+.rd-step.new .c svg { animation: pcs-check .42s var(--ease-out) both; }
+.rd-step .t { transition: color .25s var(--ease); }
+@keyframes pcs-check { from { opacity: 0; transform: scale(.4); } }
+
+/* ================================================================ flat look / reduce motion: no motion on these pages */
+html.no-gpu #myvaultTab *, html.no-gpu #myvaultTab *::before, html.no-gpu #myvaultTab *::after,
+html.no-gpu #remoteTab *, html.no-gpu .rd-step .c, html.no-gpu .rd-step .c svg { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  #myvaultTab *, #myvaultTab *::before, #myvaultTab *::after, #remoteTab *, .rd-step .c, .rd-step .c svg { animation: none !important; transition: none !important; }
+}
