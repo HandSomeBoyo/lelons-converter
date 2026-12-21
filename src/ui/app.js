@@ -1263,6 +1263,7 @@ function renderUpdatePopup(s) {
 }
 
 function render(s) {
+  if (!s || !s.quality) return; // (an answer that's only an error)
   $("version").textContent = "Version " + s.version;
   $("sideVersion").textContent = "Version " + s.version;
   if (typeof checkWhatsNew === "function") checkWhatsNew(s);
