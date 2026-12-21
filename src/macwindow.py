@@ -31,10 +31,62 @@ def run(url, on_closed, placement=None):
     _window.events.closed += _closed
     _window.events.shown += lambda: _ready.set()
     _allow_mic()
+    _quit_is_close()
     # private_mode=False: the page's saved choices (localStorage) stay between starts.
     webview.start(private_mode=False)
+    _vanish()
     if not _gone.is_set():  # (quit from the menu or Dock: the window may not have said it closed)
         _closed()
+
+
+def _quit_is_close():
+    """Cmd+Q, the app menu's Quit and the Dock's Quit do what closing the window does, so the
+    app still says bye, stops its helpers and lets game servers save (the Mac would just end it)."""
+    try:
+        import objc
+        from webview.platforms import cocoa
+
+        class _VaultHubQuit(objc.Category(cocoa.BrowserView.AppDelegate)):
+            def applicationShouldTerminate_(self, app):
+                i = cocoa.BrowserView.instances.get(_window.uid) if _window else None
+                if i is None or _gone.is_set():
+                    return 1  # NSTerminateNow
+                i.window.performClose_(None)
+                return 0  # NSTerminateCancel: the window's own close takes it from here
+    except Exception:  # noqa: BLE001 (older pywebview: the Mac quits it the old way)
+        pass
+
+
+def _vanish():
+    """The window is closed: hide everything and leave the Dock right away, while the app finishes
+    in the background (it used to sit in the Dock, not answering, for a few seconds)."""
+    try:
+        from AppKit import NSApplication
+        app = NSApplication.sharedApplication()
+        for w in list(app.windows() or ()):
+            w.orderOut_(None)
+        app.setActivationPolicy_(2)  # NSApplicationActivationPolicyProhibited: no Dock icon, no menu bar
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def wait_for(thread):
+    """Wait for the rest of the app to finish, still answering the Mac meanwhile
+    (a main thread that just waits makes macOS show the spinning wheel)."""
+    try:
+        from AppKit import NSApplication, NSDate, NSDefaultRunLoopMode
+        app = NSApplication.sharedApplication()
+    except Exception:  # noqa: BLE001
+        thread.join()
+        return
+    while thread.is_alive():
+        try:
+            event = app.nextEventMatchingMask_untilDate_inMode_dequeue_(
+                0xFFFFFFFFFFFFFFFF, NSDate.dateWithTimeIntervalSinceNow_(0.2), NSDefaultRunLoopMode, True)
+            if event is not None:
+                app.sendEvent_(event)
+        except Exception:  # noqa: BLE001
+            thread.join(0.2)
 
 
 def _allow_mic():
