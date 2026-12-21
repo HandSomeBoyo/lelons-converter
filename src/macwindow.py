@@ -48,13 +48,14 @@ def _quit_is_close():
 
         class _VaultHubQuit(objc.Category(cocoa.BrowserView.AppDelegate)):
             def applicationShouldTerminate_(self, app):
+                print("Quit asked: closing the window instead", flush=True)
                 i = cocoa.BrowserView.instances.get(_window.uid) if _window else None
                 if i is None or _gone.is_set():
                     return 1  # NSTerminateNow
                 i.window.performClose_(None)
                 return 0  # NSTerminateCancel: the window's own close takes it from here
-    except Exception:  # noqa: BLE001 (older pywebview: the Mac quits it the old way)
-        pass
+    except Exception as e:  # noqa: BLE001 (older pywebview: the Mac quits it the old way)
+        print("Quit can't close the window first:", e, flush=True)
 
 
 def _vanish():
