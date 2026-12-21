@@ -332,11 +332,15 @@ function rdAsking(asking) {
   const was = rd.asking;
   rd.asking = asking;
   if (asking && (!was || was.id !== asking.id)) {
-    const m = rdModal(`<div class="rd-big-ic">${RD_ICONS.remote}</div><h2>Let ${rdEsc(asking.name)} control this PC?</h2>
-      <p>One of your PCs, logged in as <b>${rdEsc(sfxUser() ? sfxUser().username : "you")}</b>, wants to use this PC's screen, mouse, keyboard and sound.</p>
+    const who = rdEsc(sfxUser() ? sfxUser().username : "you");
+    // (3.23.0) A PC that wants to open your storage through your account (not control this PC)
+    const isSt = asking.what === "storage";
+    const m = rdModal(`<div class="rd-big-ic">${RD_ICONS.remote}</div><h2>${isSt ? `Let ${rdEsc(asking.name)} reach your storage?` : `Let ${rdEsc(asking.name)} control this PC?`}</h2>
+      <p>${isSt ? `One of your PCs, logged in as <b>${who}</b>, wants to open your files and game servers on this PC, from anywhere. It can't control this PC.`
+        : `One of your PCs, logged in as <b>${who}</b>, wants to use this PC's screen, mouse, keyboard and sound.`}</p>
       <p style="margin-bottom:6px">Only press Allow if <b>${rdEsc(asking.name)}</b> shows this same code:</p>
       ${rdCodeHtml(asking.code)}
-      <p class="rd-small-note">It will be remembered, so you only do this once. You can take it off in Remote > Safety settings.</p>
+      <p class="rd-small-note">${isSt ? "It will be remembered, so you only do this once. You can take it off on your other PC, in Storage: press Linked." : "It will be remembered, so you only do this once. You can take it off in Remote > Safety settings."}</p>
       <div class="rd-acts"><button type="button" class="ghost-button" id="rdNo">Don't allow</button><button type="button" class="convert" id="rdYes">Allow</button></div>`);
     const answer = async (yes) => { await rdPost("/api/remote-answer", { id: asking.id, yes }); rdModalClose(); };
     m.querySelector("#rdNo").addEventListener("click", () => answer(false));

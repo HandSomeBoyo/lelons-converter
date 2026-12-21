@@ -32,6 +32,7 @@ import urllib.request
 
 import settings
 import sfx
+import stlink
 import version
 
 PORT = 47821
@@ -623,7 +624,7 @@ def clients():
     names = {p["ip"]: (p["name"], p.get("os", "")) for p in tailscale().get("peers", [])}
     out = []
     for ip, c in sorted(_clients.items(), key=lambda kv: -kv[1]["at"]):
-        name, os_ = names.get(ip, ("This PC" if ip.startswith("127.") else ip, ""))
+        name, os_ = names.get(ip, (ip[4:] + " (through your account)" if ip.startswith("via:") else "This PC" if ip.startswith("127.") else ip, ""))
         out.append({"name": name, "os": os_, "at": int(c["at"]), "what": c["what"]})
     return out[:4]
 
@@ -651,7 +652,9 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
     def _gate(self):
         addr = ipaddress.ip_address(self.client_address[0])
-        if not (addr in TAILNET or (TEST and addr.is_loopback)):
+        # (3.23.0) Loopback too: requests that came through your account arrive from this PC's hidden page
+        # (stlink.Outbound). They still need your sign-in, checked just below, like every other one.
+        if not (addr in TAILNET or addr.is_loopback):
             self._json({"ok": False, "error": "no"}, 403)
             return False
         if not _allowed(self.headers.get("X-VaultHub-Token") or ""):
@@ -659,7 +662,8 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             return False
         path, q = self._query()
         if path != "/s/hello":
-            _seen(self.client_address[0], self.command, path, q)
+            via = self.headers.get("X-VaultHub-Via") if addr.is_loopback and not TEST else ""
+            _seen("via:" + urllib.parse.unquote(via)[:40] if via else self.client_address[0], self.command, path, q)
         return True
 
     def _query(self):
@@ -678,6 +682,8 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 return self._json({"ok": True, **HEALTH.snapshot(root)})
             if path == "/s/pc":
                 return self._json({"ok": True, "pc": pc_get()})
+            if path == "/s/links":  # (3.23.0) the PCs allowed in through your account
+                return self._json({"ok": True, "links": links()})
             if path == "/s/list":
                 return self._json({"ok": True, **_list(root, q.get("p", ""))})
             if path == "/s/file":
@@ -730,6 +736,8 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length") or 0)
         try:
             target = _safe(SERVER.root, q.get("p", ""))
+            if q.get("mk") == "1" and target != os.path.normpath(SERVER.root):  # (3.23.0) a dropped folder: make its folders
+                os.makedirs(os.path.dirname(target), exist_ok=True)
             if not os.path.isdir(os.path.dirname(target)):
                 raise Error("That folder isn't there any more.")
             if shutil.disk_usage(os.path.dirname(target)).free < length + 200 * 1024 * 1024:
@@ -1061,8 +1069,18 @@ def _list(root, rel):
     return {"path": str(rel or "").strip("/"), "items": items}
 
 
+def links():
+    """(3.23.0) The PCs that may open this storage through your account (remote.json, "stAllowed")."""
+    import remote
+    return remote.st_links()
+
+
 def _do(root, data):
     what = data.get("what")
+    if what == "forget-link":  # (3.23.0) take a PC off "allowed in through your account"
+        import remote
+        remote.st_forget(str(data.get("key") or ""))
+        return {"links": links()}
     if what == "mkdir":
         path = _free_name(_safe(root, f"{data.get('p', '')}/{_clean(data.get('name'))}"))
         os.makedirs(path)
@@ -1125,6 +1143,7 @@ class Server:
 
     def __init__(self):
         self.httpd = None
+        self.local = None  # (3.23.0) the same server on 127.0.0.1, for requests through your account
         self.ip = ""
         self.root = ""
         self.error = ""
@@ -1184,21 +1203,34 @@ class Server:
             threading.Timer(45, _autostart_game_servers).start()
         self._bind()
 
+    def port(self):
+        return int(os.environ.get("VH_STORAGE_PORT") or PORT)
+
     def _bind(self):
-        ip = "127.0.0.1" if TEST else tailscale(fresh=True)["ip"]
+        # (3.23.0) Always on 127.0.0.1 too: your other PCs reach it through your account (stlink), with no
+        # Tailscale needed. On the Tailscale address as well when Tailscale is there.
+        if not self.local:
+            try:
+                self.local = _Threaded(("127.0.0.1", self.port()), _Handler)
+                threading.Thread(target=self.local.serve_forever, daemon=True).start()
+            except OSError:
+                self.local = None
+                self.error = "port"
+                return
+        ip = "" if TEST else tailscale(fresh=True)["ip"]
         if self.httpd and ip == self.ip:
+            self.error = ""
             return
-        self.stop(keep_awake=True)
+        self._stop_ts()
+        self.error = ""
         if not ip:
-            self.error = "tailscale"
             return
         try:
-            self.httpd = _Threaded((ip, int(os.environ.get("VH_STORAGE_PORT") or PORT)), _Handler)
+            self.httpd = _Threaded((ip, self.port()), _Handler)
         except OSError:
-            self.error = "port"
             self.httpd = None
             return
-        self.ip, self.error = ip, ""
+        self.ip = ip
         self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
         self.thread.start()
 
@@ -1217,7 +1249,7 @@ class Server:
                 except Exception:
                     pass
 
-    def stop(self, keep_awake=False):
+    def _stop_ts(self):
         if self.httpd:
             try:
                 self.httpd.shutdown()
@@ -1225,12 +1257,22 @@ class Server:
             except OSError:
                 pass
         self.httpd, self.ip = None, ""
+
+    def stop(self, keep_awake=False):
+        self._stop_ts()
+        if self.local:
+            try:
+                self.local.shutdown()
+                self.local.server_close()
+            except OSError:
+                pass
+        self.local = None
         if not keep_awake:
             _keep_awake(False)
 
     def status(self):
         cfg = self.settings()
-        return {"on": cfg["on"], "root": cfg["root"], "running": bool(self.httpd), "ip": self.ip, "error": self.error,
+        return {"on": cfg["on"], "root": cfg["root"], "running": bool(self.local or self.httpd), "ip": self.ip, "error": self.error,
                 "name": pc_name(), "suggest": self.default_root() if not cfg["root"] else ""}
 
 
@@ -1278,6 +1320,7 @@ def _empty_trash(root):
 # ---- the client (on your main PC)
 
 _found = {"at": 0, "list": []}
+stlink.DOOR.on_change = lambda: _found.update(at=0)
 
 
 def _probe(ip, port=PORT):
@@ -1307,6 +1350,8 @@ def servers(fresh=False):
         for t in threads:
             t.join(3)
         found = sorted(hits, key=lambda p: p["name"].lower())
+    if not found and stlink.DOOR.linked():  # (3.23.0) no Tailscale: through your account, PC to PC
+        found = [stlink.DOOR.target()]
     if found:
         _save(last=found[0]["name"])
     _found.update(at=time.time(), list=found)
@@ -1332,6 +1377,9 @@ def call(method, path, query=None, body=None, target=None, timeout=20):
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as e:
+        if e.code in (502, 504) and t.get("via") == "account":  # (3.23.0) the link to it dropped on the way
+            _found["at"] = 0
+            raise Error("offline") from None
         try:
             return json.loads(e.read() or b"{}")
         except ValueError:
@@ -1584,13 +1632,16 @@ class Transfers:
         if job["cancel"]:
             raise Error("cancelled")
 
-    def upload_stream(self, folder, name, stream, length, mtime=None):
-        """Sends a file to the server as it comes in (from a page drop or a file on this PC)."""
+    def upload_stream(self, folder, name, stream, length, mtime=None, make=False):
+        """Sends a file to the server as it comes in (from a page drop or a file on this PC).
+        make: (3.23.0) it's in a dropped folder, so the server makes the folders it needs."""
         job = self._new("up", name, length)
         t = _target()
         query = {"p": f"{folder}/{name}".strip("/")}
         if mtime:
             query["mtime"] = str(mtime)
+        if make:
+            query["mk"] = "1"
         import http.client
         conn = http.client.HTTPConnection(t["ip"], t["port"], timeout=60)
         try:
@@ -1634,27 +1685,78 @@ class Transfers:
         job = self._new("down", name, size)
 
         def go():
-            t = _target()
-            target = _free_name(os.path.join(folder, name))
-            part = target + ".vhpart"
             try:
-                req = urllib.request.Request(f"http://{t['ip']}:{t['port']}/s/file?" + urllib.parse.urlencode({"p": rel}),
-                                             headers={"X-VaultHub-Token": token()})
-                with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as f:
-                    while chunk := r.read(CHUNK):
-                        f.write(chunk)
-                        self._tick(job, len(chunk))
-                os.replace(part, target)
-                job["state"], job["path"] = "done", target
-            except Error:
-                job["state"] = "cancelled"
+                job["path"] = self._get(_target(), rel, _free_name(os.path.join(folder, name)), job)
+                job["state"] = "done"
+            except Error as e:
+                job["state"], job["error"] = ("cancelled", "") if str(e) == "cancelled" else ("failed", "Can't reach your server right now.")
             except (OSError, ValueError):
                 job["state"], job["error"] = "failed", "The connection to your server dropped."
-            if job["state"] != "done":
-                try:
-                    os.remove(part)
-                except OSError:
-                    pass
+        threading.Thread(target=go, daemon=True).start()
+        return job
+
+    def _get(self, t, rel, target, job):
+        """One file from the server into target (through a .vhpart file, so a half one is never left)."""
+        part = target + ".vhpart"
+        try:
+            req = urllib.request.Request(f"http://{t['ip']}:{t['port']}/s/file?" + urllib.parse.urlencode({"p": rel}),
+                                         headers={"X-VaultHub-Token": token()})
+            with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as f:
+                while chunk := r.read(CHUNK):
+                    f.write(chunk)
+                    self._tick(job, len(chunk))
+            os.replace(part, target)
+            return target
+        except BaseException:
+            try:
+                os.remove(part)
+            except OSError:
+                pass
+            raise
+
+    def download_folder(self, rel, dest):
+        """(3.23.0) A whole folder from the server (a video project, say), with every folder in it, into dest."""
+        rel = rel.strip("/")
+        name = _clean(os.path.basename(rel) or "Storage")
+        job = self._new("down", name, 0)
+
+        def go():
+            try:
+                t = _target()
+                files = []
+
+                def walk(p, depth=0):
+                    res = call("GET", "/s/list", {"p": p}, target=t, timeout=60)
+                    if not res.get("ok"):
+                        raise Error(res.get("error") or "offline")
+                    for it in res.get("items") or []:
+                        part = str(it.get("name") or "")
+                        if part in ("", ".", "..") or "/" in part or "\\" in part:
+                            continue
+                        sub = f"{p}/{part}" if p else part
+                        if it.get("dir"):
+                            if depth < 30:
+                                walk(sub, depth + 1)
+                        else:
+                            files.append((sub, int(it.get("size") or 0)))
+
+                walk(rel)
+                job["total"] = sum(size for _, size in files) or 1
+                base = _free_name(os.path.join(dest, name))
+                os.makedirs(base, exist_ok=True)
+                for sub, _ in files:
+                    inner = sub[len(rel) + 1:] if rel else sub
+                    try:
+                        local = os.path.join(base, *[_clean(x) for x in inner.split("/")])
+                    except Error:  # (a name Windows can't have: left out)
+                        continue
+                    os.makedirs(os.path.dirname(local), exist_ok=True)
+                    self._get(t, sub, local, job)
+                job["state"], job["path"] = "done", base
+            except Error as e:
+                job["state"], job["error"] = ("cancelled", "") if str(e) == "cancelled" else ("failed", "Can't reach your server right now.")
+            except (OSError, ValueError):
+                job["state"], job["error"] = "failed", "The connection to your server dropped."
         threading.Thread(target=go, daemon=True).start()
         return job
 

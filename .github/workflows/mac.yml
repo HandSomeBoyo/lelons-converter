@@ -109,7 +109,11 @@ jobs:
           sleep 3
           osascript -e 'tell application "System Events" to tell process "VaultHub" to click button 1 of window "VaultHub"' \
             || osascript -e 'quit app "VaultHub"' || true
-          sleep 4
+          sleep 1
+          # Closing must look instant: after 1 second it's out of the Dock (no longer a visible app)
+          if osascript -e 'tell application "System Events" to get name of every process whose background only is false' | grep -q VaultHub; then
+            echo "CLOSE TEST: still in the Dock 1s after closing"; else echo "CLOSE TEST: gone from the Dock within 1s"; fi
+          sleep 3
           osascript -e 'tell application "System Events" to get name of every window of (every process whose name is "VaultHub")' || true
           screencapture -x "$GITHUB_WORKSPACE/dist/shots/0-after-close.png" || true
           for i in $(seq 1 30); do pgrep -f VaultHub.app/Contents/MacOS/VaultHub >/dev/null || break; sleep 1; done
@@ -117,6 +121,18 @@ jobs:
           pkill -USR1 -f VaultHub.app/Contents/MacOS/VaultHub && sleep 2 || true
           if pgrep -fl VaultHub.app/Contents/MacOS/VaultHub; then echo "QUIT TEST: still running after closing"; else echo "QUIT TEST: quit OK"; fi
           pkill -f VaultHub.app || true
+          # Cmd+Q / Quit must also quit cleanly (bye, helpers stopped), and quickly
+          rm -f "$HOME/Library/Application Support/LelonsConverter/running.port"
+          "$APP/Contents/MacOS/VaultHub" > "$GITHUB_WORKSPACE/dist/app-quit.log" 2>&1 &
+          for i in $(seq 1 40); do [ -f "$HOME/Library/Application Support/LelonsConverter/running.port" ] && break; sleep 1; done
+          sleep 8
+          osascript -e 'quit app "VaultHub"' || true
+          sleep 1
+          if osascript -e 'tell application "System Events" to get name of every process whose background only is false' | grep -q VaultHub; then
+            echo "QUIT KEY TEST: still in the Dock 1s after Quit"; else echo "QUIT KEY TEST: gone from the Dock within 1s"; fi
+          for i in $(seq 1 30); do pgrep -f VaultHub.app/Contents/MacOS/VaultHub >/dev/null || break; sleep 1; done
+          if pgrep -fl VaultHub.app/Contents/MacOS/VaultHub; then echo "QUIT KEY TEST: still running"; pkill -f VaultHub.app; else echo "QUIT KEY TEST: quit OK after ${i}s"; fi
+          [ -f "$HOME/Library/Application Support/LelonsConverter/running.port" ] && echo "QUIT KEY TEST: didn't clean up (port file left)" || echo "QUIT KEY TEST: cleaned up"
 
       - name: Keep it in a draft release (private)
         if: always()
