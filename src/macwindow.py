@@ -46,9 +46,8 @@ def _quit_is_close():
         import objc
         from webview.platforms import cocoa
 
-        class _VaultHubQuit(objc.Category(cocoa.BrowserView.AppDelegate)):
+        class AppDelegate(objc.Category(cocoa.BrowserView.AppDelegate)):
             def applicationShouldTerminate_(self, app):
-                print("Quit asked: closing the window instead", flush=True)
                 i = cocoa.BrowserView.instances.get(_window.uid) if _window else None
                 if i is None or _gone.is_set():
                     return 1  # NSTerminateNow
@@ -98,12 +97,12 @@ def _allow_mic():
         from webview.platforms import cocoa
         delegate = cocoa.BrowserView.BrowserDelegate
 
-        class _VaultHubMedia(objc.Category(delegate)):
+        class BrowserDelegate(objc.Category(delegate)):  # (pyobjc: a category is named after its class)
             def webView_requestMediaCapturePermissionForOrigin_initiatedByFrame_type_decisionHandler_(
                     self, webview, origin, frame, kind, decide):
                 decide(1 if str(origin.host()) in ("127.0.0.1", "localhost") else 2)  # Grant / Deny
-    except Exception:  # noqa: BLE001 (older Mac or pywebview: WebKit asks instead)
-        pass
+    except Exception as e:  # noqa: BLE001 (older Mac or pywebview: WebKit asks instead)
+        print("Mic permission helper not added:", e, flush=True)
 
 
 def _placement(saved):
