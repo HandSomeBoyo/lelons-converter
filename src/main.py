@@ -3799,7 +3799,7 @@ def main():
             # Closed: the app says bye, saves, lets game servers save their worlds and stops (it quits by itself now;
             # a download that's still going finishes first, like on Windows).
             state.set(closed_at=state.closed_at or time.time())
-            rest.join()
+            macwindow.wait_for(rest)  # (the window is already hidden and out of the Dock)
         return
     open_window(url)
     run_app(server, started)

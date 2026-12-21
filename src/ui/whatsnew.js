@@ -5,6 +5,7 @@ const CHANGES = [
   { version: "3.23.0", items: [
     "Storage works without Tailscale now. Your PCs find your server PC through your VaultHub account and connect straight to it. Open Storage on any PC, press Connect, and allow it once on the server PC.",
     "Storage: drop whole folders on Files (like a video project with its footage), and download a whole folder with the download button on it.",
+    "Mac: closing VaultHub or pressing Cmd+Q no longer freezes for a few seconds. It disappears right away and finishes up in the background.",
   ] },
   { version: "3.22.0", items: [
     "VaultHub is on Mac now! Download VaultHub-Mac.dmg from the same page as the Windows version (Apple silicon Macs). Almost every page works: Live, Clips, screenshots, Servers, Storage, Remote (control your PCs from the Mac), calls and more. The Audio page is Windows only for now.",
