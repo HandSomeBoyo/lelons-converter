@@ -11442,3 +11442,16 @@ button.st-linked:hover { background: color-mix(in srgb, var(--green) 10%, transp
 .st-lk-kv b { font-size: 15px; font-weight: 600; }
 .st-lk-foot { justify-content: flex-end; margin-top: 10px; }
 @container page (max-width: 900px) { .st-lk-two { grid-template-columns: 1fr; } .st-lk-mid { flex-direction: column; } .st-lk-mid .st-flow { width: 2px; height: 30px; } }
+
+/* Side bar categories (Create, Stream, Your PCs). The rows get a little tighter on a normal laptop window so every
+   place fits without scrolling; on a short one the names become a thin line. */
+@media (max-height: 940px) {
+  .sidebar .tabs button, html.side-small .sidebar .tabs button { padding-top: 7px; padding-bottom: 7px; }
+  .sidebar .tab-group { height: 30px; padding-top: 13px; padding-bottom: 5px; }
+  html.side-small .sidebar .tab-group { height: 1px; padding: 0; margin: 6px 8px; }
+}
+@media (max-height: 770px) {
+  .sidebar .tabs button, html.side-small .sidebar .tabs button { padding-top: 4px; padding-bottom: 4px; }
+  .sidebar .tab-group, html.side-small .sidebar .tab-group { height: 1px; padding: 0; margin: 3px 8px; color: transparent; background: var(--gl-line); }
+}
+@media (max-height: 620px) { .sidebar .tabs button, html.side-small .sidebar .tabs button { padding-top: 2px; padding-bottom: 2px; } }
