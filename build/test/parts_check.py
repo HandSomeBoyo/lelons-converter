@@ -64,4 +64,43 @@ check("this PC's address", gameservers.lan_ip)
 check("Java for game servers", lambda: gameservers.java_exe(21))
 check("game server versions", lambda: len(gameservers.versions_for("paper")))
 check("update check", lambda: __import__("updater").check())
+def burst(queue):
+    """150 small requests at once against a server like the app's: how many are turned away or wait over 0.9 s."""
+    import http.server
+    import threading
+    import time
+    import urllib.request
+
+    class Quiet(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"x" * 20000)
+
+        def log_message(self, *_):
+            pass
+
+    server = type("S", (http.server.ThreadingHTTPServer,), {"request_queue_size": queue})(("127.0.0.1", 0), Quiet)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    out, opener = [], urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+    def get():
+        t = time.time()
+        try:
+            opener.open(f"http://127.0.0.1:{server.server_port}/", timeout=20).read()
+            out.append("slow" if time.time() - t > 0.9 else "ok")
+        except OSError:
+            out.append("refused")
+    threads = [threading.Thread(target=get) for _ in range(150)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    server.shutdown()
+    return {k: out.count(k) for k in ("ok", "slow", "refused")}
+
+
+check("150 requests at once, line of 5 (old)", lambda: burst(5))
+check("150 requests at once, line of 128 (new)", lambda: burst(128))
+
 print(f"PARTS: {sum(results)} of {len(results)} passed", flush=True)

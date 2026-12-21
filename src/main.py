@@ -12,6 +12,7 @@ import os
 import re
 import secrets
 import shutil
+import socketserver
 import subprocess
 import sys
 import threading
@@ -21,6 +22,10 @@ import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+# The page asks for about 100 small files at once when it opens. Only 5 may wait in line by default: Windows then
+# turns the rest away (a page with parts missing) and other systems make them wait a second. For all the app's servers.
+socketserver.TCPServer.request_queue_size = 128
+
 if sys.platform == "darwin":  # (Mac version) `kill -USR1 <pid>` writes what the app is doing to its log
     import faulthandler
     import signal
@@ -29,7 +34,6 @@ if sys.platform == "darwin":  # (Mac version) `kill -USR1 <pid>` writes what the
     # A web server here asks the Mac for this computer's full network name when it starts (getfqdn), which can
     # hang for half a minute on a Mac. The app's servers only answer on this computer: skip that.
     import http.server
-    import socketserver
 
     def _quick_bind(self):
         socketserver.TCPServer.server_bind(self)

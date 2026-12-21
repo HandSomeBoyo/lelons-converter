@@ -17,9 +17,11 @@ const NATIVE = /\/api\/(ask-folder|pick|.*pick|.*-pick-folder|open-|.*open|.*-sh
   page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|ERR_|status of/.test(m.text())) err("console: " + m.text()); });
   page.on("dialog", (d) => { err("native box: " + d.message()); d.dismiss().catch(() => {}); });
   page.on("response", (r) => { if (r.status() >= 500 || (r.status() === 404 && /127\.0\.0\.1/.test(r.url()))) bad.set(`${r.status()} ${new URL(r.url()).pathname}`, at); });
+  page.on("requestfailed", (r) => { const why = (r.failure() || {}).errorText || ""; if (/127\.0\.0\.1/.test(r.url()) && !/abort|cancel/i.test(why)) bad.set(`${why} ${new URL(r.url()).pathname}`, at); });
   page.on("popup", (p) => p.close().catch(() => {}));
   await page.route((u) => NATIVE.test(u.pathname), (r) => r.fulfill({ json: { ok: false, error: "Not in this test" } }));
   await page.goto(url); await page.waitForTimeout(2500);
+  if (!(await page.evaluate(() => typeof showTab === "function" && typeof $ === "function"))) { console.log("CLICKS the page didn't load whole:", JSON.stringify([...bad.keys()])); await page.reload(); await page.waitForTimeout(3000); }
   for (let i = 0; i < 4; i++) { await page.keyboard.press("Escape"); await page.waitForTimeout(150); }
   let tabs = await page.evaluate(() => [...new Set([...document.querySelectorAll("#tabs button[data-tab], .sub-tabs button[data-tab]")].map((b) => b.dataset.tab))]);
   tabs.push("#settings", "#chat", "#account");
