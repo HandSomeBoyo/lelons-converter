@@ -6,7 +6,7 @@ name: Mac test build
 
 on:
   push:
-    branches: [claude/project-thread-7rmndl, claude/project-thread-uqbnbk]
+    branches: [claude/project-thread-7rmndl]
     paths: [src/**, build/mac/**, assets/**, .github/workflows/mac.yml]
   workflow_dispatch:
 
