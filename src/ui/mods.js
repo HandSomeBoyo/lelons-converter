@@ -1,6 +1,7 @@
 // (3.15.0) Servers/Mods > Mods: mod packs for Thunderstore games (R.E.P.O., Lethal Company, Valheim...), shared
-// with friends by a code. The backend is modpacks.py (/api/mp-*). It shares the Servers page (#serversTab):
-// gameservers.js draws the Servers side, this file the Mods side, and the switch at the top picks one.
+// with friends by a code. The backend is modpacks.py (/api/mp-*). It shares the Servers page (#serversTab).
+// (3.25.0) One page, no switch: gameservers.js draws the page (your servers on top), this file the "Modded games"
+// part under them (mpGamesHtml) and a game's own page (GS.side = "mods" while one is open).
 
 const MP = { view: "games", games: [], gameId: "", packId: "", pack: null, tab: "browse", mods: [], total: 0, cats: [],
   query: "", cat: "", sort: "downloads", busySearch: false, joinCode: "", playAfter: false, gameQuery: "", searchSeq: 0 };
@@ -12,17 +13,15 @@ function mpCall(action, body = {}) {
 
 const mpNum = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : n >= 1e3 ? Math.round(n / 1e3) + "K" : String(n || 0));
 const mpGame = () => MP.games.find((g) => g.id === MP.gameId) || {};
-const mpImg = (url, cls) => (/^https:\/\//.test(url || "") ? `<img class="${cls}" src="${gsEsc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="${cls} gone"></span>`);
+// (3.25.0) a picture that failed once isn't tried again (the page redraws; a picture still loading would hide the name)
+const MP_BAD = new Set();
+const mpImg = (url, cls) => (/^https:\/\//.test(url || "") && !MP_BAD.has(url) ? `<img class="${cls}" src="${gsEsc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="${cls} gone"></span>`);
 
-// The switch at the top of the page (Servers | Mods)
-function mpSwitch() {
-  const side = GS.side || "servers";
-  return `<div class="mp-switch" role="tablist">${[["servers", "Servers"], ["mods", "Mods"]].map(([k, l]) =>
-    `<button type="button" data-side="${k}" class="${side === k ? "on" : ""}" role="tab" aria-selected="${side === k}">${l}</button>`).join("")}</div>`;
-}
-
-function mpHead(title, sub) {
-  return `<div class="mp-top"><h1 class="headline">${title} <i class="beta-tag" title="Still being worked on">Beta</i><br><em>${sub}</em></h1>${mpSwitch()}</div>`;
+// Back to the page's start (your servers, and the modded games under them)
+function mpHome() {
+  GS.side = "servers"; GS.view = "list"; MP.view = "games"; MP.pack = null; MP.packId = "";
+  try { localStorage.setItem("vh.serversSide", "servers"); } catch (e) { /* (private mode) */ }
+  gsDrawList(); gsLoadList(); mpLoadGames();
 }
 
 // ---------------------------------------------------------------- the games
@@ -30,34 +29,31 @@ function mpHead(title, sub) {
 async function mpLoadGames() {
   const res = await mpCall("games");
   if (!res.ok) return gsToast(res.error);
+  const was = JSON.stringify(MP.games);
   MP.games = res.games;
-  if (MP.view === "games") mpDrawGames();
+  if (was !== JSON.stringify(MP.games)) mpDrawGames();
 }
 
-function mpDrawGames() {
-  const page = $("serversTab");
-  const q = MP.gameQuery.trim().toLowerCase();
-  const games = MP.games.filter((g) => !q || g.name.toLowerCase().includes(q));
-  const keep = document.activeElement && document.activeElement.id;
-  page.innerHTML = `${mpHead("Mods.", "Pick a game and mod it with your friends.")}
-    <div class="mp-join gs-card"><div><b>Got a code from a friend?</b><small>Type it here. VaultHub gets the same mods for you.</small></div>
-      <input class="gs-input" id="mpCode" maxlength="12" placeholder="Like K7M2Q9XA" value="${gsEsc(MP.joinCode)}" spellcheck="false" autocomplete="off">
-      <button type="button" class="gs-btn go" data-mp-join>Join</button></div>
-    <div class="gs-searchbox mp-gsearch">${GS_I.search || ""}<input id="mpGameSearch" placeholder="Search games" value="${gsEsc(MP.gameQuery)}"></div>
-    <div class="mp-games">${games.map((g) => {
-      const packs = g.packs || [];
-      const shared = packs.find((p) => p.code);
-      return `<button type="button" class="mp-game gs-card vh-press" data-mp-game="${g.id}">
-        <span class="mp-cover">${mpImg(g.cover, "mp-cimg")}<b>${gsEsc(g.name)}</b>
+// (3.25.0) The "Modded games" part of the page's start, under your servers. A game with no picture gets its own color.
+function mpGamesHtml() {
+  const covers = MP.games.map((g) => {
+    const packs = g.packs || [];
+    const shared = packs.find((p) => p.code);
+    return `<button type="button" class="mp-game gs-card vh-press" data-mp-game="${g.id}">
+        <span class="mp-cover" style="--gc:${gsColor(g.id)}">${mpImg(g.cover, "mp-cimg")}<b>${gsEsc(g.name)}</b>
           ${shared ? `<i class="mp-tag ok">${gsEsc(shared.name)}</i>` : packs.length ? `<i class="mp-tag">${packs.length} pack${packs.length > 1 ? "s" : ""}</i>` : ""}</span>
-        <span class="mp-gfoot"><small>${g.installed ? "On this PC" : "Not installed on Steam"}${packs.length ? ` · ${packs.reduce((n, p) => n + p.mods, 0)} mods` : ""}</small>
+        <span class="mp-gfoot"><small>${g.installed ? "On this PC" : "Not on this PC"}${packs.length ? ` · ${packs.reduce((n, p) => n + p.mods, 0)} mods` : ""}</small>
           <span class="gs-btn ${packs.length ? "go" : ""}">${packs.length ? "Open" : "Mod it"}</span></span></button>`;
-    }).join("") || `<div class="gs-empty"><b>No game called that</b><span>VaultHub can mod these games for now. More can come later.</span></div>`}</div>`;
-  // (3.22.0) the game covers rise in when they first come (the view itself: gsmAfter)
-  const covers = page.querySelectorAll(".mp-game"), how = gsmAfter("mods:games", "");
-  if (!how && !MP.drawnGames && covers.length && window.VHM) VHM.stagger(covers, { y: 10, step: 34, dur: 480 });
-  MP.drawnGames = covers.length;
-  if (keep && $(keep)) { const el = $(keep); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+  }).join("");
+  return `<div class="gsx-sec"><div><h3>Modded games</h3><small>Pick a game, add mods, and share them with friends by a code.</small></div>
+      <div class="mp-join"><input class="gs-input" id="mpCode" maxlength="12" placeholder="Friend's code" value="${gsEsc(MP.joinCode)}" spellcheck="false" autocomplete="off" title="Got a code from a friend? VaultHub gets the same mods for you.">
+      <button type="button" class="gs-btn" data-mp-join>Join</button></div></div>
+    <div class="mp-games">${covers || `<small class="gs-muted">Loading games...</small>`}</div>`;
+}
+
+// The games changed: redraw the page's start if it's showing (it keeps the box you're typing in)
+function mpDrawGames() {
+  if (GS.side === "servers" && GS.view === "list" && !$("serversTab").hidden) gsDrawList();
 }
 
 async function mpOpenGame(id) {
@@ -70,6 +66,8 @@ async function mpOpenGame(id) {
     pack = res.pack;
     g.packs = [pack];
   }
+  GS.side = "mods";
+  try { localStorage.setItem("vh.serversSide", "mods"); } catch (e) { /* (private mode) */ }
   MP.gameId = id; MP.packId = pack.id; MP.pack = null; MP.view = "pack";
   MP.tab = pack.mods ? "installed" : "browse"; MP.mods = []; MP.query = ""; MP.cat = ""; MP.cats = [];
   mpDrawPack();
@@ -82,7 +80,7 @@ async function mpOpenGame(id) {
 async function mpLoadPack() {
   if (!MP.packId) return;
   const res = await mpCall("get", { id: MP.packId });
-  if (!res.ok) { gsToast(res.error); MP.view = "games"; return mpOpen(); }
+  if (!res.ok) { gsToast(res.error); return mpHome(); }
   const was = MP.pack;
   MP.pack = res.pack;
   if (MP.playAfter && was && was.busy && !res.pack.busy) {
@@ -97,8 +95,8 @@ function mpBanner(p) {
   const g = mpGame();
   const packs = g.packs || [];
   const busy = p && p.busy;
-  return `<div class="mp-banner">${mpImg(g.hero, "mp-hero")}<div class="mp-shade"></div>
-    <div class="mp-btitle"><button type="button" class="mp-back" data-mp-back>${GS_I.back}All games</button>
+  return `<div class="mp-banner" style="--gc:${gsColor(g.id || "")}">${mpImg(g.hero, "mp-hero")}<div class="mp-shade"></div>
+    <div class="mp-btitle"><button type="button" class="mp-back" data-mp-back>${GS_I.back}Servers/Mods</button>
       <b>${gsEsc(g.name || "")}</b>
       <span>${p ? `<span class="mp-packname">${gsEsc(p.name)}</span> · ${p.mods} mod${p.mods === 1 ? "" : "s"}${p.code && !p.busy ? ` · ${p.synced ? `<i class="ok">Everyone has the same mods</i>` : "Changes not shared yet"}` : ""}` : "Loading..."}</span></div>
     <div class="mp-bbtns">
@@ -144,7 +142,7 @@ function mpDrawPack() {
   const caret = keep && $(keep) && $(keep).selectionStart;
   const key = "mods:pack:" + MP.packId;
   if (GSM.key === key) GSM.from = gsmRect(".gs-tabs button.on");
-  page.innerHTML = `<div class="mp-top slim"><div></div>${mpSwitch()}</div>${mpBanner(p)}${mpNotes(p)}
+  page.innerHTML = `${mpBanner(p)}${mpNotes(p)}
     <div class="gs-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" data-mp-tab="${k}" class="${MP.tab === k ? "on" : ""}">${l}${k === "installed" && ups ? ` <i class="mp-dot"></i>` : ""}</button>`).join("")}</div>
     ${body}`;
   // (3.22.0) a new view rises, a new tab slides, and new search results rise in one after another
@@ -266,6 +264,7 @@ async function mpJoin() {
   if (!res.ok) return gsToast(res.error);
   MP.joinCode = "";
   await mpLoadGames();
+  GS.side = "mods";
   MP.gameId = res.pack.game; MP.packId = res.pack.id; MP.view = "pack"; MP.tab = "installed"; MP.pack = null;
   mpDrawPack(); mpLoadPack(); mpSearch();
 }
@@ -275,17 +274,10 @@ document.addEventListener("click", async (e) => {
   if (!page || page.hidden || !page.contains(e.target)) return;
   const t = (sel) => e.target.closest(sel);
   let b;
-  if ((b = t("[data-side]"))) {
-    e.stopPropagation();
-    if (b.dataset.side !== GS.side) GSM.swFrom = gsmRect(".mp-switch button.on");
-    GS.side = b.dataset.side;
-    try { localStorage.setItem("vh.serversSide", GS.side); } catch (x) { /* (private mode) */ }
-    return serversTabChanged("servers");
-  }
-  if (GS.side !== "mods") return;
   if ((b = t("[data-mp-game]"))) return mpOpenGame(b.dataset.mpGame);
   if (t("[data-mp-join]")) return mpJoin();
-  if (t("[data-mp-back]")) { MP.view = "games"; MP.pack = null; MP.packId = ""; mpDrawGames(); return mpLoadGames(); }
+  if (GS.side !== "mods") return;
+  if (t("[data-mp-back]")) return mpHome();
   if ((b = t("[data-mp-tab]"))) { MP.tab = b.dataset.mpTab; mpDrawPack(); if (MP.tab === "browse" && !MP.mods.length) mpSearch(); return; }
   if ((b = t("[data-mp-cat]"))) { MP.cat = b.dataset.mpCat; return mpSearch(); }
   if (t("[data-mp-more]")) return mpSearch(true);
@@ -317,7 +309,7 @@ document.addEventListener("click", async (e) => {
     const res = await mpCall("delete", { id: MP.packId });
     if (!res.ok) return gsToast(res.error);
     gsToast("Pack deleted.");
-    MP.view = "games"; MP.packId = ""; MP.pack = null; mpDrawGames(); return mpLoadGames();
+    return mpHome();
   }
 });
 
@@ -336,7 +328,6 @@ document.addEventListener("change", async (e) => {
 
 let mpTyping = 0;
 document.addEventListener("input", (e) => {
-  if (e.target.id === "mpGameSearch") { MP.gameQuery = e.target.value; return mpDrawGames(); }
   if (e.target.id === "mpCode") { MP.joinCode = e.target.value; return; }
   if (e.target.id === "mpSearch") {
     MP.query = e.target.value;
@@ -346,8 +337,9 @@ document.addEventListener("input", (e) => {
 });
 
 document.addEventListener("keydown", async (e) => {
-  if (GS.side !== "mods" || e.key !== "Enter" && e.key !== "Escape") return;
+  if (e.key !== "Enter" && e.key !== "Escape") return;
   if (e.target.id === "mpCode" && e.key === "Enter") return mpJoin();
+  if (GS.side !== "mods") return;
   if (e.target.id === "mpRename") {
     if (e.key === "Enter" && e.target.value.trim()) await mpDo("rename", { name: e.target.value.trim() });
     await mpLoadGames();
@@ -355,11 +347,10 @@ document.addEventListener("keydown", async (e) => {
   }
 });
 
-// Called by serversTabChanged when the Mods side is showing, and every 1.5s while it is
+// Called by serversTabChanged when a game's page is open
 function mpOpen() {
-  if (MP.view === "pack" && MP.packId) { mpDrawPack(); mpLoadPack(); if (!MP.mods.length) mpSearch(); }
-  else { MP.view = "games"; mpDrawGames(); }
-  mpLoadGames();
+  if (MP.view === "pack" && MP.packId) { mpDrawPack(); mpLoadPack(); if (!MP.mods.length) mpSearch(); mpLoadGames(); }
+  else mpHome();
 }
 
 function mpTick(tick) {
@@ -373,7 +364,7 @@ function mpTick(tick) {
 // (a picture that doesn't load: show the plain color box instead)
 document.addEventListener("error", (e) => {
   const el = e.target;
-  if (el && el.tagName === "IMG" && /\bmp-/.test(el.className)) el.classList.add("gone");
+  if (el && el.tagName === "IMG" && /\bmp-/.test(el.className)) { el.classList.add("gone"); MP_BAD.add(el.getAttribute("src")); }
 }, true);
 
 if (!$("serversTab").hidden && GS.side === "mods") serversTabChanged("servers");
