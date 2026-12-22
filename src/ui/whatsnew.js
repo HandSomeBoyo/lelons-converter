@@ -5,6 +5,9 @@ const CHANGES = [
   { version: "3.24.1", items: [
     "Storage without Tailscale is a lot faster. Folders with many pictures and the Game servers tab no longer get stuck loading.",
     "Storage: it no longer disconnects during big uploads on slow internet, and if the connection drops it comes back by itself. Update your server PC too.",
+    "Storage: a download that gets cut off goes on where it was. Before, half a file could be saved as if it was done.",
+    "Storage: files you delete really stay 30 days in the server's bin now. Older files were removed right away.",
+    "Fixed in Storage: jumping back to the folder you just left, uploads that hung with no server, false \"server PC is offline\" alerts, and videos not playing on Mac.",
   ] },
   { version: "3.24.0", items: [
     "Home does more now. One box converts a link or searches your docs, boards, games and pages, and you pick your own shortcut buttons under it. Changed your Home before? Press Customize and pick Everyday to get the new one.",

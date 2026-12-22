@@ -224,11 +224,12 @@ class _DoorHandler(http.server.BaseHTTPRequestHandler):
                 piece = self.rfile.read(min(PIECE, left))
                 if not piece:
                     return  # (3.24.1) stopped halfway: the server PC is told, instead of taking it as the whole file
-                job.inq.put(piece, timeout=120)
+                job.inq.put(piece, timeout=300)
                 left -= len(piece)
             if length:
                 job.inq.put(b"", timeout=120)
-            if not job.head_ev.wait(90):
+            # (3.24.1) An upload still has its last part on the way at this point: slow internet needs minutes for it.
+            if not job.head_ev.wait(600 if length > PIECE else 90):
                 return self.send_error(504)
             status, head = job.head
             self.send_response(status)
