@@ -210,6 +210,9 @@ function hwPlaceScene(on, below) {
 addEventListener("resize", () => hwRelayout());
 // The sand moves (dunes.js, shared with Convert), and the wind blows harder while something is converting.
 const hwDunes = VHDunes.attach($("hmScene"), { blowing: () => !!document.querySelector("#queue .job.active") });
+// A little dust blows off a shortcut when the mouse gets there.
+$("homeStart").addEventListener("pointerover", (e) => hwDunes.puff(e.pointerType === "mouse" ? e.target.closest(".hm-key") : null));
+$("homeStart").addEventListener("pointerleave", () => hwDunes.puff(null));
 
 let hwPos = new Map(), hwCols = 3, hwColW = 0, hwList = [];
 function hwRender(list = hwShown()) {

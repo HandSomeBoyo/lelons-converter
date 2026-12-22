@@ -457,6 +457,7 @@ function homeConvert(text, fromBox = true) {
   } else {
     $("form").requestSubmit();
   }
+  VHDunes.gust();
   if (fromBox) $("homeUrl").value = "";
 }
 

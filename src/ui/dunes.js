@@ -3,7 +3,8 @@
 // the ripples creep along, loose sand blows over the ground and off the ridges, and the light drifts.
 // The scene/ files were baked from the same 3D dunes as the still picture: flat-*.jpg (without ripples),
 // ripples.jpg (their cosine on top, sine below), depth.png (how far away each spot is; last row = the skyline).
-// The wind picks up while the page is busy (see blowing in attach).
+// The wind picks up while the page is busy (see blowing in attach). VHDunes.gust() lets the wind pick up for
+// a moment (press Convert), and puff(button) blows a little dust off a button when the mouse gets there.
 // Easy on the PC: 30 pictures a second at most, a capped size, and it stands still when the page isn't
 // showing, when another window is in front (a game), with "reduce motion" and in the flat look (html.no-gpu).
 const VHDunes = (() => {
@@ -15,6 +16,8 @@ in vec2 at; out vec4 color;
 uniform sampler2D flatPic, ripples, depth, skyline;
 uniform vec4 crop;   // the part of the picture that shows: x, y, width, height
 uniform float t, light, gale;
+uniform vec2 size;     // of the scene, in page pixels
+uniform vec4 pour;     // the button with sand on it: left, right, bottom, how much
 const float TOP = .358915;  // ripples.jpg starts here
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float noise(vec2 p) {
@@ -55,18 +58,36 @@ void main() {
   float blow = smoothstep(.3, .7, noise(vec2(uv.x * 3.2 - t * .11, t * .07)));
   float plume = (1. - sand) * exp(-up / .016) * smoothstep(.3, .75, puff) * mix(blow, 1., gale * .6) * (1. + .5 * gale);
 
+  // a breath of dust off the bottom of a button, gone in a second
+  float spill = 0.;
+  if (pour.w > .01) {
+    vec2 q = at * size;
+    float d = q.y - pour.z;
+    for (float i = 0.; i < 3.; i++) {
+      vec2 cell = vec2(8. + i * 2., 7. + i);
+      vec2 g = vec2(q.x - d * 2.2 - t * (16. + i * 9.), d - t * (7. + i * 4.)) / cell + i * 37.;
+      vec2 id = floor(g), off = vec2(hash(id), hash(id + 71.)) * .6 + .2, away = (fract(g) - off) * cell;
+      spill += step(hash(id + 13.), .3) * smoothstep(1.1, .2, length(away)) * (.3 + .7 * hash(id + 29.));
+    }
+    float x = q.x - d * 1.2;
+    spill *= pour.w * step(-6., d) * exp(-max(d, 0.) / 20.) * smoothstep(pour.x, pour.x + 40., x) * smoothstep(pour.y + 10., pour.y - 30., x);
+  }
+
   float lit = dot(c, vec3(.333));
   if (light < .5) {
     c = (c + ripple) * shade;
-    c += vec3(1., .985, .96) * (streak * (.035 + .26 * lit) + plume * .15);
+    c += vec3(1., .985, .96) * (streak * (.035 + .26 * lit) + plume * .15 + spill * .4);
   } else {
     c = (c + ripple * .4) * mix(1., shade, .22);
     c = mix(c, vec3(.945, .932, .91), streak * .42);
+    c = mix(c, vec3(.5, .475, .43), spill * .5);
     c = mix(c, vec3(.80, .785, .755), plume * .5);
   }
   color = vec4(c + (hash(gl_FragCoord.xy + fract(t) * 91.) - .5) / 255., 1);
 }`;
-  const PIC = 2400 / 1733, MAX_PIXELS = 2.2e6, FRAME = 1000 / 30;
+  const PIC = 2400 / 1733, MAX_PIXELS = 2.2e6, FRAME = 1000 / 30, GUST = 1500;
+  let gustAt = -1e9;   // shared, so a gust keeps going when the page changes
+  const all = [];
   const reduce = matchMedia("(prefers-reduced-motion: reduce)"), root = document.documentElement;
   const calm = () => reduce.matches || root.classList.contains("no-gpu");
   const picture = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = "scene/" + src; });
@@ -74,7 +95,7 @@ void main() {
   // scene: the element with the still picture as its background (background-position 50% 34%, cover).
   // blowing: says if the page is busy (converting), then the wind blows harder.
   function attach(scene, { blowing = () => false } = {}) {
-    let gl, canvas, u, theme = "", raf = 0, last = 0, clock = 0, speed = 0, wind = 0, looked = 0, busy = false, state = "off";
+    let gl, canvas, u, theme = "", raf = 0, last = 0, clock = 0, speed = 0, wind = 0, looked = 0, busy = false, state = "off", from = null, sandy = 0, spot = [0, 0, 0];
     const lightTheme = () => root.dataset.theme === "light";
     const wanted = () => !calm() && !document.hidden && document.hasFocus() && scene.offsetWidth > 0;
 
@@ -98,7 +119,7 @@ void main() {
         const p = gl.getAttribLocation(prog, "p");
         gl.enableVertexAttribArray(p); gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
         u = {};
-        for (const n of ["crop", "t", "light", "gale"]) u[n] = gl.getUniformLocation(prog, n);
+        for (const n of ["crop", "t", "light", "gale", "size", "pour"]) u[n] = gl.getUniformLocation(prog, n);
         ["flatPic", "ripples", "depth", "skyline"].forEach((n, i) => {
           gl.uniform1i(gl.getUniformLocation(prog, n), i);
           gl.activeTexture(gl.TEXTURE0 + i);
@@ -124,6 +145,7 @@ void main() {
         await setTheme();
         if (state !== "loading") return;
         state = "on";
+        if (performance.now() - gustAt < GUST) gustAt = performance.now(); // it was waiting for this page
         draw();
         scene.append(canvas);
         if (canvas.animate) canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: "ease-out" });
@@ -154,6 +176,12 @@ void main() {
       gl.uniform4f(u.crop, (1 - cropW) * .5, (1 - cropH) * .34, cropW, cropH);
       gl.uniform1f(u.t, clock);
       gl.uniform1f(u.gale, wind);
+      gl.uniform2f(u.size, w, h);
+      if (from && from.isConnected) {
+        const b = from.getBoundingClientRect(), s = scene.getBoundingClientRect();
+        spot = [b.left - s.left, b.right - s.left, b.bottom - s.top];
+      }
+      gl.uniform4f(u.pour, ...spot, sandy * sandy * (3 - 2 * sandy) * Math.min(1, (1 - sandy) * 6));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     function frame(now) {
@@ -164,7 +192,7 @@ void main() {
       last = now;
       // the wind picks up and dies down instead of stopping dead
       const go = wanted();
-      if (now - looked > 400) { looked = now; busy = blowing(); }
+      if (now - looked > 400) { looked = now; busy = blowing() || now - gustAt < GUST; }
       step(dt, go);
       if (go || (speed > .02 && !document.hidden && !calm() && scene.offsetWidth)) raf = requestAnimationFrame(frame);
       else speed = 0;
@@ -172,6 +200,7 @@ void main() {
     function step(dt, go = true) {
       speed += ((go ? 1 : 0) - speed) * Math.min(1, dt * 3);
       wind += ((busy ? 1 : 0) - wind) * Math.min(1, dt * (busy ? 1.6 : .9)); // up quickly, down slowly
+      sandy = Math.max(0, sandy - dt / 1.1);
       clock += dt * speed * (1 + wind * 1.4);
       draw();
     }
@@ -188,7 +217,9 @@ void main() {
     new MutationObserver(() => { if (state === "on") setTheme().then(wake).catch(() => {}); else wake(); })
       .observe(root, { attributes: true, attributeFilter: ["data-theme", "class"] });
     wake();
-    return { get state() { return state; }, get clock() { return clock; }, get running() { return !!raf; }, get wind() { return wind; }, step(dt) { busy = blowing(); step(dt); } };
+    all.push(wake);
+    return { puff(el) { if (el && el !== from) sandy = 1; from = el; }, get state() { return state; }, get clock() { return clock; }, get running() { return !!raf; }, get wind() { return wind; }, step(dt) { busy = blowing() || performance.now() - gustAt < GUST; step(dt); } };
   }
-  return { attach };
+  function gust() { gustAt = performance.now(); all.forEach((wake) => wake()); }
+  return { attach, gust };
 })();
