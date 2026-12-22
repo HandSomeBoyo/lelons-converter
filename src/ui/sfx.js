@@ -422,7 +422,7 @@ function drawGenres() {
   const head = box._head || (box._head = document.createElement("h3"));
   head.className = "lib-genres-head";
   head.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${GENRE_ICONS[sfxCategory] || ""}</svg>`;
-  head.append(label);
+  head.append("Genres");
   const pick = (value, text, count) => sideButton(text, count, sfxGenre === value, () => { sfxGenre = value; },
     "lib-genre", "genre|" + sfxCategory + "|" + value);
   setChildren(box, [head, pick("", "All " + label.toLowerCase().replace("sfx", "SFX"), all),
@@ -555,6 +555,16 @@ function drawSfx() {
     rows.push(more);
   }
   setChildren($("sfxList"), rows);
+  // (every row's buttons get the same room, so the waveforms and lengths line up down the list)
+  // (the buttons that only show on hover make room for themselves on that row alone)
+  let always = 3;
+  for (const r of rows) {
+    const acts = r.querySelector(".actions");
+    if (!acts) continue;
+    acts.style.setProperty("--all", acts.childElementCount);
+    always = Math.max(always, acts.querySelectorAll(":scope > :not(.extra)").length);
+  }
+  $("sfxList").style.setProperty("--acts", always);
   const ids = new Set(sfxSounds.map((s) => s.id));
   for (const id of sfxRows.keys()) if (!ids.has(id)) sfxRows.delete(id);
   if (typeof drawPlaylistBar === "function") drawPlaylistBar();
@@ -1228,3 +1238,17 @@ $("editSoundName").addEventListener("keydown", (e) => { if (e.key === "Enter") s
 $("editSoundCancel").addEventListener("click", closeEditSound);
 $("editSoundModal").addEventListener("click", (e) => { if (e.target === $("editSoundModal")) closeEditSound(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("editSoundModal").hidden) closeEditSound(); });
+
+// (3.25) The dunes behind the Library, as big as the window (like Home and Convert). The wind picks up while a sound plays.
+function libPlaceScene() {
+  const tab = $("sfxTab"), scene = $("libScene");
+  if (!tab || tab.hidden) return;
+  const box = tab.getBoundingClientRect(), top = box.top + scrollY;
+  scene.style.left = -box.left + "px";
+  scene.style.top = -top + "px";
+  scene.style.width = document.documentElement.clientWidth + "px";
+  scene.style.height = Math.round(Math.max(innerHeight, top + tab.offsetHeight + 40)) + "px";
+}
+addEventListener("resize", libPlaceScene);
+new ResizeObserver(libPlaceScene).observe($("sfxTab"));
+const libDunes = VHDunes.attach($("libScene").firstElementChild, { blowing: () => !!sfxPlaying && !sfxAudio.paused });
