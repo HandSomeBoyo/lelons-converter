@@ -2,6 +2,10 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.24.2", items: [
+    "Storage without Tailscale: big files download and upload several times faster. Update both this PC and your server PC to get it.",
+    "Storage: folders with many small files are much quicker too, because a few files come at the same time.",
+  ] },
   { version: "3.24.1", items: [
     "Storage without Tailscale is a lot faster. Folders with many pictures and the Game servers tab no longer get stuck loading.",
     "Storage: it no longer disconnects during big uploads on slow internet, and if the connection drops it comes back by itself. Update your server PC too.",

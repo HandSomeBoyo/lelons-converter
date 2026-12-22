@@ -143,17 +143,19 @@ function slMessage(c, data) {
   if (msg.waiting) { c.state = SL.status = "waiting"; return slRedraw(); }
   if (msg.no) return slFail(c, msg.no === "declined" ? "The server PC didn't allow this PC." : "Not allowed.");
   if (msg.ok) { c.v = Number(msg.v) || 1; return slUp(c, msg.name); }
+  if (msg.sdp && c.lanes) return lnNote(c.lanes, msg, false).catch(() => {});
   if (Number.isInteger(msg.r)) {
     const rx = c.rx.get(msg.r);
     if (!rx) return; // (3.24.1) stopped on this side already
+    if (msg.o) { rx.open = true; if (rx.wake) rx.wake(); return; } // (3.24.2) it's ready for pieces on the lanes
     if (msg.a) { rx.saved += Number(msg.a) || 0; if (rx.wake) rx.wake(); return; }
     if (msg.s) rx.chain = rx.chain.then(() => rdSidePost(0, "/api/st-link-head", { id: msg.r, s: msg.s, h: msg.h }));
-    if (msg.end) {
+    if (msg.end) lnEnd(rx.order, msg.err ? 0 : Number(msg.b) || 0, () => {
       rx.over = true;
       if (rx.wake) rx.wake();
       rx.chain = rx.chain.then(() => slFlush(rx, msg.r)).then(() => rdSidePost(0, "/api/st-link-end", { id: msg.r, err: msg.err || "" }));
       c.rx.delete(msg.r);
-    }
+    });
   }
 }
 
@@ -161,10 +163,13 @@ function slPiece(c, buf) {
   if (!(buf instanceof ArrayBuffer) || buf.byteLength < 4) return;
   const r = new DataView(buf).getUint32(0);
   const rx = c.rx.get(r);
-  if (!rx) return;
-  SL.bytes.in += buf.byteLength - 4;
-  rx.parts.push(new Uint8Array(buf, 4));
-  rx.size += buf.byteLength - 4;
+  if (rx) lnPut(rx.order, rx.order.at, new Uint8Array(buf, 4), (b) => slGot(rx, r, b));
+}
+
+function slGot(rx, r, bytes) {
+  SL.bytes.in += bytes.byteLength;
+  rx.parts.push(bytes);
+  rx.size += bytes.byteLength;
   // (3.24.1) Handed over as soon as the last piece is through (was: only per 1 MB, so a video started late).
   if (!rx.queued) { rx.queued = true; rx.chain = rx.chain.then(() => { rx.queued = false; return slFlush(rx, r); }); }
 }
@@ -193,6 +198,12 @@ async function slUp(c, name) {
     b.in = 0; b.out = 0; b.at = now;
   }, 4000);
   if (c.dc.readyState === "open") c.dc.send(JSON.stringify({ ping: Date.now() }));
+  if (c.v >= 3) { // (3.24.2) big files go over several connections at once (stlanes.js)
+    c.lanes = lnMake((msg) => { if (c.dc.readyState === "open") c.dc.send(JSON.stringify(msg)); },
+      (r, at, bytes) => { c.last = Date.now(); const rx = c.rx.get(r); if (rx) lnPut(rx.order, at, bytes, (b) => slGot(rx, r, b)); },
+      () => slDrop(c));
+    lnOpen(c.lanes);
+  }
   slPump(c);
   if (typeof stRefresh === "function") stRefresh(true);
 }
@@ -215,27 +226,36 @@ async function slPump(c) {
 }
 
 async function slRun(c, job) {
-  const rx = { chain: Promise.resolve(), parts: [], size: 0, queued: false, saved: 0, sent: 0, over: false, wake: null };
+  const rx = { chain: Promise.resolve(), parts: [], size: 0, queued: false, saved: 0, sent: 0, over: false, wake: null,
+    open: false, order: lnOrder() };
   c.rx.set(job.id, rx);
-  c.dc.send(JSON.stringify({ r: job.id, m: job.m, p: job.p, h: job.h, n: job.n, f: 1 }));
+  const fast = job.n > LN_FROM && lnReady(c.lanes);
+  c.dc.send(JSON.stringify({ r: job.id, m: job.m, p: job.p, h: job.h, n: job.n, f: 1, l: fast ? 1 : 0 }));
   if (!job.n) return;
   const get = () => fetch(rdSideUrl(job.id, `/api/stl-body?id=${job.id}`))
     .then((res) => { if (!res.ok) throw new Error("gone"); return res.arrayBuffer(); });
   let next = get();
+  const nap = () => new Promise((ok) => { rx.wake = ok; setTimeout(ok, 1000); });
+  while (fast && !rx.open && !rx.over && SL.conn === c) await nap();
   for (;;) {
     const buf = new Uint8Array(await next);
     if (!buf.byteLength) break;
     next = get(); // (the next piece comes while this one goes out)
     next.catch(() => {});
-    for (let at = 0; at < buf.byteLength; at += SL_FRAME - 4) {
-      const part = buf.subarray(at, Math.min(buf.byteLength, at + SL_FRAME - 4));
+    const step = fast ? LN_FRAME : SL_FRAME - 4;
+    for (let at = 0; at < buf.byteLength; at += step) {
+      const part = buf.subarray(at, Math.min(buf.byteLength, at + step));
+      while (c.v >= 2 && rx.sent - rx.saved > SL_AHEAD && !rx.over && SL.conn === c) await nap();
+      if (rx.over) return; // (3.24.1) stopped, or the server PC answered already (it's full, say)
+      if (fast) {
+        await lnSend(c.lanes, job.id, rx.sent, part, () => rx.over);
+        rx.sent += part.byteLength;
+        SL.bytes.out += part.byteLength;
+        continue;
+      }
       const out = new Uint8Array(part.byteLength + 4);
       new DataView(out.buffer).setUint32(0, job.id);
       out.set(part, 4);
-      while (c.v >= 2 && rx.sent - rx.saved > SL_AHEAD && !rx.over && SL.conn === c) {
-        await new Promise((ok) => { rx.wake = ok; setTimeout(ok, 1000); });
-      }
-      if (rx.over) return; // (3.24.1) stopped, or the server PC answered already (it's full, say)
       if (c.dc.readyState !== "open") throw new Error("closed");
       c.dc.send(out);
       rx.sent += part.byteLength;
@@ -243,7 +263,7 @@ async function slRun(c, job) {
       if (c.dc.bufferedAmount > SL_HIGH) await slRoom(c);
     }
   }
-  c.dc.send(JSON.stringify({ r: job.id, e: 1 }));
+  c.dc.send(JSON.stringify({ r: job.id, e: 1, b: rx.sent }));
 }
 
 function slRoom(c) {
@@ -260,6 +280,7 @@ function slClose(c) {
   clearTimeout(c.giveUp);
   clearInterval(c.ticker);
   try { if (c.dc.readyState === "open") c.dc.send(JSON.stringify({ bye: 1 })); } catch (e) { /* fine */ }
+  lnClose(c.lanes);
   try { c.pc.close(); } catch (e) { /* fine */ }
   for (const rx of c.rx.values()) { rx.over = true; if (rx.wake) rx.wake(); }
   if (SL.conn === c) SL.conn = null;
