@@ -660,14 +660,15 @@ function hwDrawNowChips() {
       () => live.length === 1 && typeof liveWatch === "function" ? liveWatch(live[0]) : $("homeLive") && $("homeLive").scrollIntoView({ block: "center", behavior: "smooth" }), true);
   }
   const online = (homeData && homeData.online) || { online: 0, people: [] };
-  chip("online", hwNowIcons.online, online.online ? `${online.online} online` : "Nobody online", () => openChat(""));
+  // (3.25) what has its own box on Home isn't shown here a second time
+  if (!hwOn("online")) chip("online", hwNowIcons.online, online.online ? `${online.online} online` : "Nobody online", () => openChat(""));
   if (typeof unreadIn === "function" && typeof chatPrivate !== "undefined") {
     const unread = (unreadIn("") ? 1 : 0) + chatPrivate.filter((p) => unreadIn(p.username)).length + chatGroups.filter((g) => unreadIn("g:" + g.id)).length;
     if (unread) chip("chat", hwNowIcons.chat, unread === 1 ? "1 unread chat" : `${unread} unread chats`, () => openChat(""), true);
   }
   const calls = typeof callLiveGroups !== "undefined" ? callLiveGroups.length : 0;
   if (calls) chip("call", hwNowIcons.call, calls === 1 ? "A call is going on" : `${calls} calls going on`, () => openChat(""), true);
-  if (hwDue) {
+  if (hwDue && !hwOn("due")) {
     const soon = hwDue.filter((c) => new Date(c.due.length <= 10 ? c.due + "T23:59" : c.due) - Date.now() < 86400000).length;
     if (soon) chip("due", hwNowIcons.due, soon === 1 ? "1 card due today" : `${soon} cards due today`, () => showTab("boards"), true);
   }
@@ -691,7 +692,7 @@ function hwDrawNowChips() {
     b.addEventListener("click", (e) => { e.stopPropagation(); c.onclick(); });
     nodes.push(b);
   }
-  if (chips.length === 1) nodes.push(hwEl("span", "home-muted hw-now-quiet", "All quiet. Nothing new right now."));
+  if (chips.length <= (chips.some((c) => c.kind === "online") ? 1 : 0)) nodes.push(hwEl("span", "home-muted hw-now-quiet", "All quiet. Nothing new right now."));
   setChildren(box, nodes);
 }
 // Live friends and unread chats change outside Home: the row follows.
@@ -914,7 +915,7 @@ $("hwPjOpen").addEventListener("click", () => showTab("projects"));
 
 // A shortcut is an action (below) or a page ("p:docs"). Kept on this PC.
 const HW_KEYS_MAX = 8;
-const HW_KEYS_FIRST = ["file", "doc", "board", "shot", "p:sfx", "p:live"];
+const HW_KEYS_FIRST = ["file", "doc", "board", "shot"];
 function hwKeysAll() {
   const icon = (name) => QK_ICONS[name];
   const acts = [

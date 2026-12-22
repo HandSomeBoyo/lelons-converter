@@ -51,7 +51,7 @@
 /* ---------------------------------------------------------------- right now: a quiet strip */
 #homeTab .hw-grid > .hw.hw-now-card { padding: 10px 12px 10px 18px; }
 #homeTab .hw-now { gap: 8px; }
-#homeTab .hw-now-title { font: 600 12.5px var(--head); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin-right: 8px; }
+#homeTab .hw-now-title { font: 600 13.5px var(--head); color: var(--muted); margin-right: 8px; }
 #homeTab .hw-chip { height: 32px; border-radius: 99px; transition: transform .35s var(--spring), background-color .2s var(--ease); }
 #homeTab .hw-chip:active { transform: scale(.96); transition-duration: .1s; }
 
@@ -79,27 +79,29 @@
 #homeTab .hw-editing > .hw[data-w="channels"] { padding-top: 54px; }
 #homeTab [data-w="channels"] .home-head { align-items: center; margin: 0 0 6px; min-height: 24px; }
 #homeTab [data-w="channels"] .home-head h2 { font: 600 14px var(--head); letter-spacing: -.01em; }
-#homeTab .home-total { align-items: baseline; gap: 12px; margin: 0 0 18px; }
-#homeTab .roll.big { font-size: clamp(44px, 5.4vw, 60px); letter-spacing: -.04em; font-feature-settings: "tnum"; }
+#homeTab .home-total { align-items: baseline; gap: 10px; margin: 0 0 14px; }
+#homeTab .roll.big { font-size: clamp(32px, 3.6vw, 40px); letter-spacing: -.04em; font-feature-settings: "tnum"; }
 #homeTab .roll { font-feature-settings: "tnum"; }
 #homeTab .roll-digit i { text-align: center; }
 #homeTab .roll-digit > span { transition-timing-function: cubic-bezier(.22, 1, .36, 1); }
 #homeTab .home-total-note { font-size: 14px; }
 
-#homeTab .channel-grid { gap: 10px; }
+#homeTab .channel-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@container hw (max-width: 420px) { #homeTab .channel-grid { grid-template-columns: minmax(0, 1fr); } }
 #homeTab .channel-card {
-  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 12px; row-gap: 14px; align-items: center;
-  padding: 14px; background: var(--panel2); box-shadow: none; animation: none;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; align-items: center;
+  padding: 10px 14px; background: var(--panel2); box-shadow: none; animation: none;
   transition: transform .45s var(--vh-spring-soft), background-color .25s var(--ease);
 }
 #homeTab .channel-card:hover { transform: translateY(-2px); background: color-mix(in srgb, var(--text) 6%, var(--panel2)); box-shadow: none; }
 #homeTab .channel-card:active { transform: scale(.98); transition-duration: .1s; }
 #homeTab .channel-card:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
-#homeTab .channel-face .avatar.big { width: 38px; height: 38px; min-width: 38px; font-size: 15px; }
-#homeTab .channel-subs { grid-column: 1 / -1; gap: 2px; }
-#homeTab .channel-subs .roll { font-size: 26px; letter-spacing: -.03em; }
+#homeTab .channel-face .avatar.big { width: 32px; height: 32px; min-width: 32px; font-size: 13px; }
+#homeTab .channel-subs { grid-column: auto; align-items: flex-end; }
+#homeTab .channel-subs .roll { font-size: 18px; letter-spacing: -.02em; }
+#homeTab .channel-subs small { display: none; }
 
-#homeTab .home-sub { margin: 22px 0 12px; font: 600 12.5px var(--head); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+#homeTab .home-sub { margin: 22px 0 12px; font: 600 14px var(--head); color: var(--text); }
 #homeTab .upload-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 #homeTab .upload-card { flex-direction: column; gap: 10px; padding: 0; background: none; box-shadow: none; animation: none; }
 #homeTab .upload-card:hover { background: none; box-shadow: none; transform: none; }
@@ -187,7 +189,6 @@ html.no-gpu #homeTab .hw-add-hint:hover svg, html.no-gpu #homeTab .hw-pick:hover
 
 /* ---------------------------------------------------------------- shortcuts: the things you do most, one click away */
 #homeTab .hm-keys { display: flex; flex-wrap: wrap; gap: 8px; }
-@container page (max-width: 860px) { #homeTab .hm-keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } }
 #homeTab .hm-key { all: unset; box-sizing: border-box; flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 12px; cursor: pointer;
   border-radius: var(--r); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); font: 600 13.5px var(--head); color: var(--text); white-space: nowrap;
   transition: background-color .2s var(--ease), box-shadow .2s var(--ease), transform .35s var(--spring); }
@@ -195,7 +196,8 @@ html.no-gpu #homeTab .hw-add-hint:hover svg, html.no-gpu #homeTab .hw-pick:hover
 #homeTab .hm-key:hover { background: var(--panel2); box-shadow: inset 0 0 0 1px var(--line2); }
 #homeTab .hm-key:active { transform: scale(.97); transition-duration: .1s; }
 #homeTab :is(.hm-key, .hm-pick):focus-visible { box-shadow: 0 0 0 2px var(--accent); }
-#homeTab .hm-key-edit { color: var(--muted); }
+#homeTab .hm-keys > .hm-key { flex: 1 1 140px; }
+#homeTab .hm-keys > .hm-key-edit { flex: 0 0 auto; padding: 0 18px; color: var(--muted); }
 #homeTab .hm-key-edit svg { color: var(--muted); }
 #homeTab .hm-keys-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; padding: 16px; border-radius: var(--r); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
 #homeTab .hm-keys-pick[hidden] { display: none; }
