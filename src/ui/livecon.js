@@ -1219,7 +1219,10 @@ async function lvDrawStats() {
   LV.statsList = (res && res.streams) || [];
   if (!LV.statsList.length) {
     box.innerHTML = `<h1 class="headline">Your streams.<br><em>How they went.</em></h1>
-      <div class="lv-card"><p class="lv-muted">Your streams show up here after you stream with VaultHub open. Twitch and YouTube don't save a viewer graph, so VaultHub writes the numbers down while you're live.</p></div>`;
+      <div class="nothing"><span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5h16"/><path d="M6.5 16v-4M11 16V7M15.5 16v-6M20 16V5"/></svg></span><h2>No streams yet</h2>
+        <p>Stream with VaultHub open and your viewers, chat and best moments show up here afterwards.</p>
+        <button type="button" class="small-button" id="lvStatsGo">Open the Console</button></div>`;
+    $("lvStatsGo").onclick = () => showTab("live");
     return;
   }
   if (!LV.statsList.some((s) => s.id === LV.statsId)) LV.statsId = LV.statsList[0].id;

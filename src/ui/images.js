@@ -55,6 +55,7 @@ function showTab(tab) {
   for (const name of ["home", "feed", "stats", "video", "files", "images", "resolve", "remote", "myvault", "sfx", "projects", "docs", "boards", "games", "povs", "clips", "channel", "comments", "titles", "copyright", "history", "account", "live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch", "audio", "auobs", "audev", "servers", "storage"]) $(name + "Tab").hidden = tab !== name;
   if (tab === "home" && typeof openHome === "function") openHome();
   if (tab === "stats" && typeof openStats === "function") openStats();
+  if (tab === "video" && typeof cvDrawLatest === "function") cvDrawLatest();
   if (tab === "history" && typeof loadHistory === "function") loadHistory();
   if (tab === "sfx" && typeof openSfx === "function") openSfx();
   if (tab === "account" && typeof openAccount === "function") openAccount();
@@ -395,4 +396,3 @@ cvSeg($("imgFormat"));
 cvSeg($("imgSize"));
 
 // Home's start buttons: straight to the place.
-document.querySelectorAll("#homeStart button").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.go)));

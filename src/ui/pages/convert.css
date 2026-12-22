@@ -319,3 +319,10 @@ html.no-gpu #imagesTab .image-row:hover { transform: none; box-shadow: none; }
 /* Light theme: the accent text on a pale accent badge needs to be darker to read */
 :root[data-theme="light"] #queue .job.active .badge, :root[data-theme="light"] #filesTab .image-row.active .badge,
 :root[data-theme="light"] #imagesTab .image-row.working .badge { color: color-mix(in srgb, var(--accent) 55%, #000); }
+
+/* ---------------------------------------------------------------- Convert: your latest files */
+#cvLatest { margin-top: 34px; }
+#cvLatest[hidden] { display: none; }
+#cvLatest .queue-head { padding: 0 4px; margin-bottom: 10px; }
+#cvLatest .queue-head h2 { font: 700 13px var(--head); color: var(--text); }
+#cvLatest .job .msg { color: var(--muted); }

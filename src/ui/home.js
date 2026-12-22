@@ -443,8 +443,18 @@ function homeConvert(text, fromBox = true) {
 
 $("homeForm").addEventListener("submit", (e) => {
   e.preventDefault();
-  homeConvert($("homeUrl").value);
+  const text = $("homeUrl").value.trim();
+  if (!text || homeIsLink(text)) return homeConvert(text);
+  openQuick(text); // not a link: look for it in your docs, boards, sounds, games and pages
+  $("homeUrl").value = "";
+  homeGoLabel();
 });
+const homeIsLink = (text) => typeof qkLinks !== "function" || qkLinks(text).length > 0;
+function homeGoLabel() {
+  const text = $("homeUrl").value.trim();
+  $("homeGoText").textContent = text && !homeIsLink(text) ? "Search" : "Convert";
+}
+$("homeUrl").addEventListener("input", homeGoLabel);
 $("homeUrl").addEventListener("paste", (e) => {
   const text = (e.clipboardData || window.clipboardData).getData("text");
   if (linksIn(text).length < 2) return;

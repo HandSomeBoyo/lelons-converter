@@ -21,8 +21,33 @@ async function loadHistory() {
   historyLoading = false;
 }
 
+// (Convert) Your latest files, under the link box while nothing is converting.
+let cvLatestSeen = null, cvLatestVersion = 0;
+async function cvDrawLatest(version = cvLatestVersion) {
+  cvLatestVersion = version;
+  const box = $("cvLatest"), busy = $("queue").classList.contains("show");
+  if ($("videoTab").hidden) return;
+  box.hidden = busy || !$("cvLatestList").children.length;
+  if (busy || version === cvLatestSeen) return;
+  cvLatestSeen = version;
+  const res = await api("/api/history").catch(() => null);
+  if (!res) { cvLatestSeen = null; return; }
+  const latest = (res.items || []).filter((i) => i.exists).slice(0, 5);
+  setChildren($("cvLatestList"), latest.map((item) => {
+    const row = historyRow(item);
+    const time = row.querySelector(".cv-time"), msg = row.querySelector(".msg");
+    msg.textContent = [msg.textContent, whenText(item.date)].filter(Boolean).join(" · ");
+    time.remove();
+    row.querySelectorAll('.actions .icon-button[title="Remove from history"], .actions .again').forEach((b) => b.remove());
+    return row;
+  }));
+  box.hidden = $("queue").classList.contains("show") || !latest.length;
+}
+$("cvLatestAll").addEventListener("click", () => showTab("history"));
+
 // Called by app.js with the app's state: fetch the list again when it changed.
 function renderHistoryVersion(version) {
+  cvDrawLatest(version);
   if (version !== historyVersion && !$("historyTab").hidden) loadHistory();
   else if (version !== historyVersion) historyVersion = null; // load when the tab is opened
 }

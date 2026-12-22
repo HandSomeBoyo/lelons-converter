@@ -184,3 +184,40 @@ html.no-gpu #homeTab .hw-add-hint:hover svg, html.no-gpu #homeTab .hw-pick:hover
   #homeTab .channel-card:hover, #homeTab .upload-card:hover .upload-thumb img, #homeTab .hw-add-hint:hover svg,
   #homeTab .hw-pick:hover .hw-pick-plus, #homeTab .home-paste:focus-within .hm-paste-icon { transform: none !important; }
 }
+
+/* ---------------------------------------------------------------- shortcuts: the things you do most, one click away */
+#homeTab .hm-keys { display: flex; flex-wrap: wrap; gap: 8px; }
+@container page (max-width: 860px) { #homeTab .hm-keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } }
+#homeTab .hm-key { all: unset; box-sizing: border-box; flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 12px; cursor: pointer;
+  border-radius: var(--r); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); font: 600 13.5px var(--head); color: var(--text); white-space: nowrap;
+  transition: background-color .2s var(--ease), box-shadow .2s var(--ease), transform .35s var(--spring); }
+#homeTab .hm-key svg { flex: none; width: 18px; height: 18px; color: var(--accent); }
+#homeTab .hm-key:hover { background: var(--panel2); box-shadow: inset 0 0 0 1px var(--line2); }
+#homeTab .hm-key:active { transform: scale(.97); transition-duration: .1s; }
+#homeTab :is(.hm-key, .hm-pick):focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+#homeTab .hm-key-edit { color: var(--muted); }
+#homeTab .hm-key-edit svg { color: var(--muted); }
+#homeTab .hm-keys-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; padding: 16px; border-radius: var(--r); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+#homeTab .hm-keys-pick[hidden] { display: none; }
+#homeTab .hm-keys-pick p { flex: 0 0 100%; margin: 0 0 6px; }
+#homeTab .hm-pick { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: 99px; background: var(--panel2); font: 500 12.5px var(--head); color: var(--muted); cursor: pointer; }
+#homeTab .hm-pick svg { width: 15px; height: 15px; }
+#homeTab .hm-pick:hover { color: var(--text); }
+#homeTab .hm-pick.on { background: rgba(var(--accent-rgb), .16); color: var(--text); }
+#homeTab .hm-pick.on svg { color: var(--accent); }
+#homeTab .hm-pick:disabled { opacity: .4; cursor: default; }
+
+/* pick up where you left off, game servers */
+#homeTab .hm-jump-ico { flex: none; display: grid; place-items: center; width: 48px; height: 32px; border-radius: var(--r-xs); background: var(--panel2); color: var(--muted); }
+#homeTab .hm-jump-ico svg { width: 17px; height: 17px; }
+#homeTab #hwJump .hw-pic { width: 48px; height: 32px; border-radius: var(--r-xs); }
+#homeTab [data-w="jump"][data-size="l"] #hwJump { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
+#homeTab .hm-srv-dot { flex: none; width: 9px; height: 9px; margin: 0 2px; border-radius: 50%; background: var(--line2); }
+#homeTab .hm-srv-dot.on { background: #3ecf7a; }
+#homeTab .hm-srv-dot.wait { background: var(--accent); }
+:root[data-theme="light"] #homeTab :is(.hm-key:not(.hm-key-edit), .hm-pick.on) svg { color: var(--accent-text, var(--accent)); }
+/* short lists stay short */
+#homeTab #homeWidgets > .hw.home-card:is([data-w="servers"], [data-w="online"], [data-w="due"], [data-w="jump"]) { min-height: 0; }
+#homeTab #hwServers .hw-row-button { background: var(--panel2); color: var(--text); box-shadow: none; }
+#homeTab #hwServers .hw-row-button:hover { background: color-mix(in srgb, var(--text) 12%, var(--panel2)); }
+#homeTab #hwServers .hw-row:hover .hw-row-button { background: color-mix(in srgb, var(--text) 9%, var(--panel2)); }

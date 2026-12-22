@@ -223,12 +223,8 @@
       </div>
 
       <div class="hw hw-plain" data-w="start">
-        <div class="home-start" id="homeStart">
-          <button type="button" data-go="video"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5h13l-3.5-3.5"/><path d="M20 15.5H7l3.5 3.5"/></svg><b>Convert</b><small>A link, a video or a picture</small></button>
-          <button type="button" data-go="docs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/><path d="M9 12.5h6M9 16h4"/></svg><b>Write</b><small>Scripts and notes</small></button>
-          <button type="button" data-go="boards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M8 8v7M12 8v4M16 8v9"/></svg><b>Plan</b><small>Your boards</small></button>
-          <button type="button" data-go="sfx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg><b>Find a sound</b><small>The crew's library</small></button>
-        </div>
+        <div class="hm-keys" id="homeStart"></div>
+        <div class="hm-keys-pick" id="homeStartPick" hidden></div>
       </div>
 
       <div class="hw hw-plain" data-w="live">
@@ -242,10 +238,10 @@
         <form class="row home-paste" id="homeForm">
           <svg class="hm-paste-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13.5a4 4 0 0 0 5.7.3l3-3a4 4 0 0 0-5.7-5.6l-1.6 1.6"/><path d="M14 10.5a4 4 0 0 0-5.7-.3l-3 3a4 4 0 0 0 5.7 5.6l1.6-1.6"/></svg>
           <label class="input">
-            <input id="homeUrl" placeholder="Paste a link to convert it right away" autocomplete="off" spellcheck="false">
+            <input id="homeUrl" placeholder="Paste a link to convert, or search for anything" autocomplete="off" spellcheck="false">
           </label>
           <button class="convert" type="submit">
-            <span>Convert</span>
+            <span id="homeGoText">Convert</span>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
           </button>
         </form>
@@ -342,6 +338,16 @@
       <div class="hw home-card" data-w="since">
         <div class="home-card-head"><h3 id="hwSinceHead">Since you were last here</h3><button type="button" class="link" id="hwSinceDone">Got it</button></div>
         <div class="hw-since" id="hwSince"></div>
+      </div>
+
+      <div class="hw home-card" data-w="jump">
+        <div class="home-card-head"><h3>Pick up where you left off</h3><button type="button" class="link" id="hwJumpAll">All files</button></div>
+        <div class="hw-list" id="hwJump"></div>
+      </div>
+
+      <div class="hw home-card" data-w="servers">
+        <div class="home-card-head"><h3>Game servers</h3><button type="button" class="link" id="hwServersOpen">Servers</button></div>
+        <div class="hw-list" id="hwServers"></div>
       </div>
 
       <div class="hw home-card" data-w="twitch">
@@ -858,6 +864,12 @@
       <button class="link" id="clear">Clear finished</button>
     </div>
     <div class="jobs" id="jobs"></div>
+  </section>
+
+  <!-- The last things you made, until something new is converting (then Downloads takes this place) -->
+  <section class="cv-latest" id="cvLatest" hidden>
+    <div class="queue-head"><h2>Your latest files</h2><button type="button" class="link" id="cvLatestAll">See all</button></div>
+    <div class="jobs" id="cvLatestList"></div>
   </section>
   </section>
 

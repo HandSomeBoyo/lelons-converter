@@ -8,7 +8,11 @@
 @keyframes yt-pop { from { opacity: 0; transform: scale(.8); } }
 
 /* ---------------------------------------------------------------- shared: the not-signed-in cards */
-#channelTab .ch-start, #commentsTab .cm-start { max-width: 520px; margin-top: 22px; padding: 28px 28px 26px; }
+#commentsTab .cm-start { max-width: 520px; margin-top: 22px; padding: 28px 28px 26px; }
+/* as wide as every other page, what's in it in the middle */
+#channelTab .ch-start { max-width: none; margin-top: 22px; padding: 40px 28px 34px; text-align: center; }
+#channelTab .ch-start:not([hidden]) { display: flex; flex-direction: column; align-items: center; }
+#channelTab .ch-start > :is(.ch-form, .ch-or) { width: 100%; max-width: 460px; }
 .yt-ghost { display: flex; align-items: flex-end; gap: 6px; height: 58px; margin-bottom: 20px; }
 .ch-ghost i { width: 14px; border-radius: 4px 4px 2px 2px; background: var(--panel2); transform-origin: bottom;
   animation: yt-grow-y .6s var(--ease-out) backwards; }
@@ -183,7 +187,7 @@
 }
 
 /* ---------------------------------------------------------------- Copyright: drop it in, get a clear verdict */
-#copyrightTab .dropzone, #copyrightTab .copy-head, #copyrightTab .copy-list, #copyrightTab .copy-note { max-width: 780px; }
+#copyrightTab .copy-note { max-width: 780px; }
 #copyrightTab .dropzone { height: 250px; gap: 8px; border-radius: var(--r); transition: border-color .2s var(--ease), background-color .2s var(--ease), transform .45s var(--vh-spring-soft); }
 #copyrightTab .dropzone:active { transform: scale(.99); transition-duration: .12s; }
 #copyrightTab .copy-drop-ico { width: 64px; height: 64px; margin-bottom: 8px; border-radius: 50%; display: grid; place-items: center;
