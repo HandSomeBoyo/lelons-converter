@@ -453,6 +453,10 @@ $("rtWave").addEventListener("pointerdown", (e) => {
   const wasPlaying = !rtVideo.paused;
   if (wasPlaying) rtVideo.pause();
   seekSubs(tlTimeAt(e));
+  if (e.target.closest("#rtMarks") && rtView === "subs") {
+    const t = tlTimeAt(e), i = subs.cues.findIndex((c) => t >= cueStart(c) && t < c.end + subs.offset);
+    if (i >= 0) { rtPane("lines"); seekSubs(cueStart(subs.cues[i]) + 0.01); showSubsRow(i); }
+  }
   const move = (m) => seekSubs(tlTimeAt(m));
   const up = () => {
     rtScrubbing = false;
@@ -800,6 +804,9 @@ async function loadProjects() {
   $("rtProjectSome").hidden = !on;
   $("rtProjectSomeButtons").hidden = !on;
   $("rtProject").classList.toggle("on", on);
+  $("rtProjectPill").classList.toggle("on", on);
+  $("rtProjectPillText").textContent = on ? res.project.split(/[\\/]/).pop() : "Project folder";
+  $("rtProjectPill").title = on ? "Project folder on: " + res.project : "One tidy folder for each video";
   $("rtFolders").innerHTML = "";
   if (on) {
     $("rtProjectTitle").textContent = res.project.split(/[\\/]/).pop();
@@ -1158,23 +1165,41 @@ function drawLane() {
   const css = getComputedStyle(document.documentElement);
   const text = css.getPropertyValue("--text").trim() || "#fff";
   const accent = css.getPropertyValue("--accent").trim() || "#ffd23c";
-  const top = 2, height = h - 4;
+  const top = 4, height = h - 8;
   const [from, to] = tlRange();
   const scale = w / (to - from);
-  const bar = (cue, color) => {
+  const ink = css.getPropertyValue("--ink").trim() || "#111";
+  const font = css.getPropertyValue("--head").trim() || "sans-serif";
+  // (3.25) The subtitle track reads like Resolve's: a block per line with its words in it,
+  // the others talking in their color, loud words in theirs, the line now playing lit up.
+  const bar = (cue, now) => {
     const x = (cueStart(cue) - from) * scale;
     const width = Math.max(1, (cue.end - cue.start) * scale - ((cue.end - cue.start) * scale > 3 ? 1 : 0));
     if (x > w || x + width < 0) return;
+    const loud = cue.text.startsWith("*") && rtOptions.loud === "pop";
+    const rgb = (c) => c ? `rgb(${c.map((v) => Math.round(v * 255)).join(",")})` : text;
+    const color = now ? accent : loud ? rgb(RT_COLORS[rtOptions.loudColor]) : cue.who ? rgb(RT_COLORS[rtOptions.friendColor]) : text;
+    g.globalAlpha = now ? 1 : (loud || cue.who) ? 0.55 : 0.2;
     g.fillStyle = color;
     g.beginPath();
-    if (g.roundRect && width > 4) g.roundRect(x, top, width, height, 2); else g.rect(x, top, width, height);
+    if (g.roundRect && width > 4) g.roundRect(x, top, width, height, 4); else g.rect(x, top, width, height);
     g.fill();
+    if (width < 26) return;
+    g.globalAlpha = now ? 1 : 0.85;
+    g.fillStyle = now ? ink : text;
+    g.save();
+    g.beginPath();
+    g.rect(x + 6, top, width - 10, height);
+    g.clip();
+    g.fillText(cue.text.replace(/^\*|\*$/g, ""), x + 7, top + height / 2 + 0.5);
+    g.restore();
   };
-  g.globalAlpha = 0.28;
-  for (const cue of subs.cues) bar(cue, text);
+  g.font = `500 11.5px ${font}`;
+  g.textBaseline = "middle";
+  const current = subs.cues[rtLane.current];
+  for (const cue of subs.cues) if (cue !== current) bar(cue, false);
+  if (current) bar(current, true);
   g.globalAlpha = 1;
-  const now = subs.cues[rtLane.current];
-  if (now) bar(now, accent);
 }
 window.addEventListener("resize", () => drawLane());
 
@@ -1434,3 +1459,22 @@ $("rtForget").addEventListener("click", async () => {
   const res = await api("/api/rt-forget", {}).catch(() => null);
   if (res && res.ok) { rtLearned = 0; drawLearned(); }
 });
+
+// ---------------------------------------------------------------- (3.25) Lines / Look, and the project folder pill
+function rtPane(name) {
+  const box = $("rtSubs");
+  if (box.dataset.pane === name) return;
+  box.dataset.pane = name;
+  for (const b of $("rtPaneSwitch").querySelectorAll("button")) b.setAttribute("aria-selected", String(b.dataset.pane === name));
+  if (name === "lines") requestAnimationFrame(drawSubsWindow);
+  if (window.VHM) VHM.pop(name === "lines" ? $("subsList") : $("rtLook"), { from: .98 });
+}
+$("rtPaneSwitch").addEventListener("click", (e) => { const b = e.target.closest("button[data-pane]"); if (b) rtPane(b.dataset.pane); });
+
+function rtProjectPop(open) {
+  $("rtProject").hidden = !open;
+  $("rtProjectPill").setAttribute("aria-expanded", String(open));
+}
+$("rtProjectPill").addEventListener("click", (e) => { e.stopPropagation(); rtProjectPop($("rtProject").hidden); });
+document.addEventListener("pointerdown", (e) => { if (!$("rtProject").hidden && !e.target.closest(".rt-proj-wrap")) rtProjectPop(false); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("rtProject").hidden && !$("rtProjectForm").contains(e.target)) rtProjectPop(false); });
