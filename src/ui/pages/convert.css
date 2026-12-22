@@ -376,3 +376,31 @@ html.no-gpu #imagesWork .image-row:hover { transform: none; box-shadow: none; }
   #videoTab .cv-drop { flex-wrap: wrap; }
   #videoTab .cv-drop-links { flex-basis: 100%; justify-content: flex-start; padding-left: 52px; }
 }
+
+/* ---------------------------------------------------------------- 3.25: the dunes from Home, clean and centered */
+#videoTab { position: relative; }
+#videoTab > .cv-scene {
+  position: absolute; z-index: -1; pointer-events: none; box-sizing: content-box;
+  background: url("../scene/dunes-dark.jpg") 50% 34% / cover no-repeat;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 200px), transparent); mask-image: linear-gradient(#000 calc(100% - 200px), transparent);
+}
+:root[data-theme="light"] #videoTab > .cv-scene { background-image: url("../scene/dunes-light.jpg"); }
+body:has(#videoTab:not([hidden])) .top { z-index: 2; }
+
+/* big centered title, one box in the middle */
+#videoTab > .headline { margin: 34px 0 30px; text-align: center; font: 760 clamp(32px, 4.8vw, 52px)/1.06 var(--head); letter-spacing: -.04em; text-wrap: balance; }
+#videoTab > .headline em { display: block; margin-top: 10px; font: 500 16px var(--head); letter-spacing: -.01em; color: color-mix(in srgb, var(--text) 82%, transparent); }
+#videoTab > :is(#form, .cv-opts, .cv-drop, .copied-offer, .preview, .playlist, .notice) { max-width: 760px; margin-left: auto; margin-right: auto; }
+#videoTab #form .input { height: 68px; border-radius: 22px; background: color-mix(in srgb, var(--text) 9%, var(--bg)); box-shadow: none; }
+#videoTab #form .input input { font-size: 17px; }
+#videoTab #form .convert { height: 68px; border-radius: 22px; }
+#videoTab .fmt-pop.cv-opts { justify-content: center; }
+#videoTab .cv-opts .cv-q { justify-content: center; }
+#videoTab .cv-seg, #videoTab .cv-opts .volume-check { background: color-mix(in srgb, var(--text) 9%, var(--bg)); }
+#videoTab .cv-drop { border-radius: 22px; background: color-mix(in srgb, var(--bg) 55%, transparent); border-color: color-mix(in srgb, var(--text) 20%, transparent); }
+#videoTab .cv-drop-links .link { background: color-mix(in srgb, var(--text) 9%, var(--bg)); }
+#videoTab .cv-drop-links .link:hover { background: color-mix(in srgb, var(--text) 15%, var(--bg)); }
+#videoTab :is(#queue, .cv-latest) { margin-top: 64px; }
+#videoTab #filesWork.has-images { margin-top: 64px; }
+:root[data-theme="light"] #videoTab :is(#form .input, .cv-seg, .cv-opts .volume-check, .cv-drop-links .link) { background-color: var(--panel); }
+:root[data-theme="light"] #videoTab .cv-drop { background: color-mix(in srgb, var(--panel) 70%, transparent); }

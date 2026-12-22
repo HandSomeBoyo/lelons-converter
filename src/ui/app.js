@@ -1347,3 +1347,17 @@ keepRefreshing();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 // (The token from the address: a goodbye message can't carry the window's cookie when it closes.)
 window.addEventListener("pagehide", () => navigator.sendBeacon("/api/bye?t=" + encodeURIComponent(new URLSearchParams(location.search).get("t") || "")));
+
+// (3.25) The dunes from Home behind the top of Convert: as wide as the window (behind the side bar too),
+// from the very top to a bit under the drop strip, where it fades out.
+function cvPlaceScene() {
+  const tab = $("videoTab"), scene = $("cvScene");
+  if (!tab || tab.hidden) return;
+  const box = tab.getBoundingClientRect(), top = box.top + scrollY;
+  scene.style.left = -box.left + "px";
+  scene.style.top = -top + "px";
+  scene.style.width = document.documentElement.clientWidth + "px";
+  scene.style.height = Math.round(top + $("cvDrop").offsetTop + $("cvDrop").offsetHeight + 150) + "px";
+}
+addEventListener("resize", cvPlaceScene);
+new ResizeObserver(cvPlaceScene).observe($("videoTab"));
