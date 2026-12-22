@@ -21,7 +21,8 @@ const HW_WIDGETS = [
   { id: "paste", name: "Convert or search", desc: "Paste a link to convert it, or type to find anything.", size: "l", sizes: ["m", "l"] },
   { id: "jump", name: "Pick up where you left off", desc: "The files, documents, boards and projects you used last.", size: "m", sizes: HW_ALL },
   { id: "servers", name: "Game servers", desc: "Your servers: who's playing, start one, copy the address.", size: "s", sizes: HW_ALL },
-  { id: "channels", name: "Our channels", desc: "The crew's subscriber counters and newest uploads.", size: "l", sizes: ["m", "l"] },
+  { id: "channels", name: "Our channels", desc: "The crew's subscriber counters.", size: "l", sizes: ["m", "l"] },
+  { id: "uploads", name: "Newest uploads", desc: "The newest videos from our channels.", size: "l", sizes: ["m", "l"] },
   { id: "online", name: "Who's online", desc: "Friends in the app right now.", size: "s", sizes: HW_ALL, login: true },
   { id: "activity", name: "Activity", desc: "New sounds, new people and new videos.", size: "m", sizes: HW_ALL, login: true },
   { id: "chat", name: "Live chat", desc: "The newest messages in the crew chat.", size: "s", sizes: HW_ALL, login: true },
@@ -45,20 +46,20 @@ const HW_GAP = 12;
 // The ready-made layouts: [widget, size, column (0-2, left out: wherever it fits best)]
 const HW_PRESETS = [
   { id: "everyday", name: "Everyday", items: [["paste", "l"], ["start", "l"], ["now", "l"], ["since", "l"], ["live", "l"],
-    ["jump", "m", 0], ["servers", "s", 2], ["online", "s", 2], ["channels", "m", 0], ["due", "s", 2]] },
-  { id: "clean", name: "Clean", items: [["now", "l"], ["since", "l"], ["live", "l"], ["paste", "l"], ["channels", "l"]] },
+    ["jump", "m", 0], ["servers", "s", 2], ["online", "s", 2], ["channels", "m", 0], ["due", "s", 2], ["uploads", "l"]] },
+  { id: "clean", name: "Clean", items: [["now", "l"], ["since", "l"], ["live", "l"], ["paste", "l"], ["channels", "l"], ["uploads", "l"]] },
   { id: "classic", name: "Classic", items: [["start", "l"], ["live", "l"], ["paste", "l"], ["channels", "l"],
     ["activity", "m", 0], ["online", "s", 2], ["chat", "s", 2], ["crew", "s", 2], ["projects", "m", 0], ["sales", "s", 2],
-    ["docs", "s", 0], ["stats", "s", 1], ["recent", "s", 2]] },
+    ["docs", "s", 0], ["stats", "s", 1], ["recent", "s", 2], ["uploads", "l"]] },
   { id: "now", name: "Right now", items: [["now", "l"], ["since", "l"], ["live", "l"], ["paste", "l"], ["channels", "l"],
     ["activity", "m", 0], ["online", "s", 2], ["chat", "s", 2], ["crew", "s", 2], ["projects", "m", 0], ["sales", "s", 2],
-    ["docs", "s", 0], ["due", "s", 1], ["recent", "s", 2]] },
+    ["docs", "s", 0], ["due", "s", 1], ["recent", "s", 2], ["uploads", "l"]] },
   { id: "columns", name: "Two columns", items: [["now", "l"], ["since", "l"], ["live", "l"], ["paste", "m", 0], ["online", "s", 2], ["twitch", "s", 2],
     ["channels", "m", 0], ["chat", "s", 2], ["notes", "s", 2], ["calls", "s", 2], ["crew", "s", 2], ["activity", "m", 0],
-    ["sales", "s", 2], ["projects", "m", 0], ["docs", "s", 2], ["due", "s", 2], ["recent", "m", 0], ["stats", "s", 2]] },
+    ["sales", "s", 2], ["projects", "m", 0], ["docs", "s", 2], ["due", "s", 2], ["recent", "m", 0], ["stats", "s", 2], ["uploads", "l"]] },
   { id: "me", name: "You first", items: [["since", "l"], ["mychannel", "m", 0], ["twitch", "s", 2], ["paste", "l"], ["channels", "m", 0], ["crew", "s", 2],
     ["online", "s", 2], ["activity", "m", 0], ["chat", "s", 2], ["projects", "m", 0], ["docs", "s", 2], ["stats", "s", 2],
-    ["recent", "s", 0], ["sales", "s", 1]] },
+    ["recent", "s", 0], ["sales", "s", 1], ["uploads", "l"]] },
 ];
 const hwPresetItems = (p) => p.items.map(([id, size, x]) => ({ id, size, x: x == null ? null : x }));
 const HW_DEFAULT = HW_PRESETS[0];
@@ -105,6 +106,10 @@ function hwLayout() {
     HW_ADD_NEW.forEach((id, i) => {
       if (!saved.known.includes(id) && !items.some((it) => it.id === id)) items.splice(Math.min(i, items.length), 0, hwFix({ id, x: null }));
     });
+  }
+  // (3.25) Newest uploads used to be part of Our channels: whoever has that gets them as their own row, last.
+  if (saved && !(saved.known || []).includes("uploads") && items.some((it) => it.id === "channels") && !items.some((it) => it.id === "uploads")) {
+    items.push(hwFix({ id: "uploads", x: null }));
   }
   return { items, preset: saved ? saved.preset || "" : HW_DEFAULT.id };
 }
@@ -159,7 +164,9 @@ function hwRender(list = hwShown()) {
   if (!width || $("homeTab").hidden) return;
   hwCols = width >= 760 ? 3 : width >= 460 ? 2 : 1;
   hwColW = (width - HW_GAP * (hwCols - 1)) / hwCols;
-  const visible = list.filter((it) => { const el = hwSlot(it.id); return el && !el.hidden && getComputedStyle(el).display !== "none"; });
+  let visible = list.filter((it) => { const el = hwSlot(it.id); return el && !el.hidden && getComputedStyle(el).display !== "none"; });
+  // (3.25) Every small one is hidden (nothing to show): the medium ones take the whole row, so there's no empty column.
+  if (!hwEditing && hwCols === 3 && !visible.some((it) => HW_SPAN[it.size] === 1)) visible = visible.map((it) => ({ ...it, size: "l" }));
   for (const it of visible) {
     const el = hwSlot(it.id), span = Math.min(hwCols, HW_SPAN[it.size]);
     el.style.width = span * hwColW + (span - 1) * HW_GAP + "px";
@@ -646,8 +653,7 @@ const hwNowIcons = {
 let hwNowSig = "";
 async function hwDrawNow() {
   if (!hwOn("now")) return;
-  hwMarkBlank("now", !hwLoggedIn()); // (no empty strip while your account is still loading)
-  if (!hwLoggedIn()) return;
+  if (!hwLoggedIn()) return hwMarkBlank("now", true); // (no empty strip while your account is still loading)
   hwLoadDue().then(() => { if (hwDue && hwNowSig) hwDrawNowChips(); });
   hwDrawNowChips();
 }
@@ -661,7 +667,7 @@ function hwDrawNowChips() {
   }
   const online = (homeData && homeData.online) || { online: 0, people: [] };
   // (3.25) what has its own box on Home isn't shown here a second time
-  if (!hwOn("online")) chip("online", hwNowIcons.online, online.online ? `${online.online} online` : "Nobody online", () => openChat(""));
+  if (!hwOn("online") && homeOthersOnline(online)) chip("online", hwNowIcons.online, `${online.online} online`, () => openChat(""));
   if (typeof unreadIn === "function" && typeof chatPrivate !== "undefined") {
     const unread = (unreadIn("") ? 1 : 0) + chatPrivate.filter((p) => unreadIn(p.username)).length + chatGroups.filter((g) => unreadIn("g:" + g.id)).length;
     if (unread) chip("chat", hwNowIcons.chat, unread === 1 ? "1 unread chat" : `${unread} unread chats`, () => openChat(""), true);
@@ -674,6 +680,7 @@ function hwDrawNowChips() {
   }
   const bell = typeof noteData !== "undefined" ? noteData.list.filter((n) => !n.read).length : 0;
   if (bell) chip("bell", hwNowIcons.bell, bell === 1 ? "1 new notification" : `${bell} new notifications`, () => noteToggle(true));
+  hwMarkBlank("now", !chips.length); // nothing going on: no bar
   const sig = JSON.stringify(chips.map((c) => [c.kind, c.text, c.hot])) + JSON.stringify((online.people || []).slice(0, 3));
   if (sig === hwNowSig) return;
   hwNowSig = sig;
@@ -692,7 +699,7 @@ function hwDrawNowChips() {
     b.addEventListener("click", (e) => { e.stopPropagation(); c.onclick(); });
     nodes.push(b);
   }
-  if (chips.length <= (chips.some((c) => c.kind === "online") ? 1 : 0)) nodes.push(hwEl("span", "home-muted hw-now-quiet", "All quiet. Nothing new right now."));
+  if (!chips.length) nodes.push(hwEl("span", "home-muted hw-now-quiet", "All quiet. Nothing new right now."));
   setChildren(box, nodes);
 }
 // Live friends and unread chats change outside Home: the row follows.

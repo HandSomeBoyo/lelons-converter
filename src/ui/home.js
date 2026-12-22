@@ -137,9 +137,14 @@ function homeGreeting(user) {
 }
 // (3.0) Widgets with nothing in them hide until there's something (homewidgets.js).
 const homeBlank = (id, blank) => { if (typeof hwMarkBlank === "function") hwMarkBlank(id, blank); };
-// The newest uploads shown in Our channels, so Activity doesn't show them a second time.
+// (3.25) Is anyone here besides you?
+const homeOthersOnline = (online) => {
+  const people = online.people || [], me = ((sfxUser() || {}).username || "").toLowerCase();
+  return people.some((p) => p.username.toLowerCase() !== me) || (online.online || 0) > people.length;
+};
+// The newest uploads shown in their own row, so Activity doesn't show them a second time.
 let homeUploadIds = new Set();
-const homeChannelsOn = () => typeof hwLayout !== "function" || hwLayout().items.some((it) => it.id === "channels");
+const homeUploadsOn = () => typeof hwLayout !== "function" || hwLayout().items.some((it) => it.id === "uploads");
 
 function drawChannels() {
   const d = homeData;
@@ -201,7 +206,7 @@ function drawUploads() {
   all.sort((a, b) => (b.when || 0) - (a.when || 0) || b.newest - a.newest);
   const top = all.slice(0, 3);
   homeUploadIds = new Set(top.map((u) => u.id));
-  $("homeUploadsHead").hidden = !top.length;
+  homeBlank("uploads", !top.length);
   const box = $("homeUploads");
   // Cards that didn't change are kept, so they don't fade in again every half a minute.
   setChildren(box, top.map((u, i) => keptNode(homeCards, u.id, JSON.stringify([u, i === 0]), () => {
@@ -235,6 +240,7 @@ function drawCrew() {
   const online = d.online || { online: 0, people: [] };
   const people = online.people || [];
   const others = Math.max(0, (online.online || 0) - people.length);
+  homeBlank("online", !homeOthersOnline(online)); // only you here: no box
   $("homeOnlineCount").textContent = online.online ? `${online.online} online` : "Nobody online";
   setChildren($("homeOnline"), people.map((p) => keptNode(homeEls, "p" + p.username, JSON.stringify(p), () => {
     const b = document.createElement("button");
@@ -259,7 +265,7 @@ function activityItems() {
   for (const c of d.channels) {
     const info = c.info;
     for (const v of ((info && info.videos) || info && info.uploads || []).slice(0, 3)) {
-      if (homeUploadIds.has(v.id) && homeChannelsOn()) continue; // already in Our channels
+      if (homeUploadIds.has(v.id) && homeUploadsOn()) continue; // already in Our channels
       if (v.when && v.when * 1000 > weekAgo) {
         items.push({ kind: "video", when: v.when * 1000, id: v.id, title: v.title, url: v.url, thumbnail: v.thumbnail,
           channel: info.name, avatarUrl: info.avatar });
