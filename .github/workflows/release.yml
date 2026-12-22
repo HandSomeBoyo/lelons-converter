@@ -63,7 +63,12 @@ jobs:
   # (Mac version) The Mac app, added to the same release once the Windows one is out.
   mac:
     needs: release
-    runs-on: macos-15
+    # Two kinds of Mac machines at once: GitHub sometimes has none free of one kind (3.24.2).
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
