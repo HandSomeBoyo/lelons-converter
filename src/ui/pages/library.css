@@ -165,7 +165,8 @@ html.no-gpu #sfxTab .sound .actions { transition: none; }
 
 /* narrower window: the rail turns into a row of categories above the list */
 #sfxTab { container: libpage / inline-size; }
-@container libpage (max-width: 880px) {
+/* (3.25) the categories are always a row above the list (the user asked for it): no side panel */
+@container libpage (min-width: 0px) {
   #sfxTab #sfxMain.lib-layout, #sfxTab #sfxMain.lib-layout.has-genres { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   #sfxTab .lib-rail { position: static; gap: 10px; }
   #sfxTab .lib-cats { flex-direction: row; gap: 2px; overflow-x: auto; scrollbar-width: none; }
@@ -316,3 +317,9 @@ body.dragging #sfxTab.can-upload > .lib-scene { filter: brightness(1.45); }
   opacity: 0; transform: scale(.98); transition: opacity .3s var(--ease), transform .4s var(--spring); }
 body.dragging #sfxTab.can-upload .lib-drop-hint { opacity: 1; transform: none; }
 html.no-gpu #sfxTab > .lib-scene, html.no-gpu #sfxTab .lib-drop-hint, html.no-gpu #sfxTab .sound .lib-more-btn { transition: none; }
+
+/* the categories as a row above the list, centered with the search; the list a little narrower so it reads as one column */
+#sfxTab #sfxMain.lib-layout { max-width: 980px; margin: 0 auto; }
+#sfxTab .lib-rail { align-items: center; }
+#sfxTab .lib-rail > .lib-cats { max-width: 100%; }
+#sfxTab .lib-rail > .lib-genres:not([hidden]) { justify-content: center; padding: 6px; background: none; }
