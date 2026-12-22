@@ -224,7 +224,7 @@ html.no-gpu #homeTab .hw-add-hint:hover svg, html.no-gpu #homeTab .hw-pick:hover
 #homeTab .hm-srv-dot.wait { background: var(--accent); }
 :root[data-theme="light"] #homeTab :is(.hm-key:not(.hm-key-edit), .hm-pick.on) svg { color: var(--accent-text, var(--accent)); }
 /* short lists stay short */
-#homeTab #homeWidgets > .hw.home-card:is([data-w="servers"], [data-w="online"], [data-w="due"], [data-w="jump"]) { min-height: 0; }
+#homeTab #homeWidgets > .hw.home-card:is([data-w="servers"], [data-w="online"], [data-w="jump"]) { min-height: 0; }
 #homeTab #hwServers .hw-row-button { background: var(--panel2); color: var(--text); box-shadow: none; }
 #homeTab #hwServers .hw-row-button:hover { background: color-mix(in srgb, var(--text) 12%, var(--panel2)); }
 #homeTab #hwServers .hw-row:hover .hw-row-button { background: color-mix(in srgb, var(--text) 9%, var(--panel2)); }

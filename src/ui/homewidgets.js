@@ -15,7 +15,7 @@
 // size: the size it gets when added. sizes: the ones you may pick (s, m, l). login: only when logged in.
 const HW_ALL = ["s", "m", "l"];
 const HW_WIDGETS = [
-  { id: "now", name: "Right now", desc: "Who's live, who's online, unread chats and what's due, in one row.", size: "l", sizes: ["m", "l"], login: true },
+  { id: "now", name: "Right now", desc: "Who's live, who's online, unread chats and calls, in one row.", size: "l", sizes: ["m", "l"], login: true },
   { id: "start", name: "Shortcuts", desc: "Buttons for the things you do most. You pick which.", size: "l", sizes: ["m", "l"] },
   { id: "live", name: "Live now", desc: "Friends streaming right now.", size: "l", sizes: ["m", "l"], login: true },
   { id: "paste", name: "Convert or search", desc: "Paste a link to convert it, or type to find anything.", size: "l", sizes: ["m", "l"] },
@@ -34,7 +34,6 @@ const HW_WIDGETS = [
   { id: "sales", name: "Game sales", desc: "Games on the Games list that are on sale.", size: "s", sizes: HW_ALL, login: true },
   { id: "mychannel", name: "Your channel", desc: "Subscribers, views and watch time of your own channel.", size: "m", sizes: HW_ALL },
   { id: "docs", name: "Recent docs", desc: "The documents you worked on last.", size: "s", sizes: HW_ALL },
-  { id: "due", name: "Due on your boards", desc: "Cards with a due date coming up.", size: "s", sizes: HW_ALL },
   { id: "notes", name: "Notifications", desc: "The newest from the bell.", size: "s", sizes: HW_ALL },
   { id: "stats", name: "Your stats", desc: "Files converted, hours and your favorite format.", size: "s", sizes: HW_ALL },
   { id: "recent", name: "Recent downloads", desc: "The last things you converted.", size: "s", sizes: HW_ALL },
@@ -53,10 +52,10 @@ const HW_PRESETS = [
     ["docs", "s", 0], ["stats", "s", 1], ["recent", "s", 2], ["uploads", "l"]] },
   { id: "now", name: "Right now", items: [["now", "l"], ["since", "l"], ["live", "l"], ["paste", "l"], ["channels", "l"],
     ["activity", "m", 0], ["online", "s", 2], ["chat", "s", 2], ["crew", "s", 2], ["projects", "m", 0], ["sales", "s", 2],
-    ["docs", "s", 0], ["due", "s", 1], ["recent", "s", 2], ["uploads", "l"]] },
+    ["docs", "s", 0], ["recent", "s", 2], ["uploads", "l"]] },
   { id: "columns", name: "Two columns", items: [["now", "l"], ["since", "l"], ["live", "l"], ["paste", "m", 0], ["online", "s", 2], ["twitch", "s", 2],
     ["channels", "m", 0], ["chat", "s", 2], ["notes", "s", 2], ["calls", "s", 2], ["crew", "s", 2], ["activity", "m", 0],
-    ["sales", "s", 2], ["projects", "m", 0], ["docs", "s", 2], ["due", "s", 2], ["recent", "m", 0], ["stats", "s", 2], ["uploads", "l"]] },
+    ["sales", "s", 2], ["projects", "m", 0], ["docs", "s", 2], ["recent", "m", 0], ["stats", "s", 2], ["uploads", "l"]] },
   { id: "me", name: "You first", items: [["since", "l"], ["mychannel", "m", 0], ["twitch", "s", 2], ["paste", "l"], ["channels", "m", 0], ["crew", "s", 2],
     ["online", "s", 2], ["activity", "m", 0], ["chat", "s", 2], ["projects", "m", 0], ["docs", "s", 2], ["stats", "s", 2],
     ["recent", "s", 0], ["sales", "s", 1], ["uploads", "l"]] },
@@ -512,7 +511,7 @@ let hwWho = null;
 function hwDrawAll() {
   if (hwWho !== hwKey()) { // logged in, out, or someone else: their own layout and their own lists
     hwWho = hwKey();
-    hwDocsAt = hwGamesAt = hwDueAt = hwChAt = hwJumpAt = hwSrvAt = 0;
+    hwDocsAt = hwGamesAt = hwChAt = hwJumpAt = hwSrvAt = 0;
     hwApply();
   }
   hwDrawNow();
@@ -528,7 +527,6 @@ function hwDrawAll() {
   hwDrawSales();
   hwDrawChannel();
   hwDrawDocs();
-  hwDrawDue();
   hwDrawNotes();
 }
 
@@ -639,34 +637,6 @@ async function hwDrawDocs() {
 }
 $("hwDocsOpen").addEventListener("click", () => showTab("docs"));
 
-// ---- boards due
-
-let hwDue = null, hwDueAt = 0;
-let hwDueLoading = null;
-function hwLoadDue() {
-  if (Date.now() - hwDueAt < 60000) return hwDueLoading || Promise.resolve();
-  hwDueAt = Date.now();
-  hwDueLoading = api("/api/boards-due", {}).then((res) => { if (res && res.ok) hwDue = res.cards; }).catch(() => {});
-  return hwDueLoading;
-}
-async function hwDrawDue() {
-  if (!hwOn("due")) return;
-  await hwLoadDue();
-  if (!hwDue) return;
-  const date = (v) => new Date(v.length <= 10 ? v + "T12:00" : v);
-  hwMarkBlank("due", !hwDue.length);
-  setChildren($("hwDue"), hwDue.length ? hwDue.slice(0, 5).map((c) => {
-    const d = date(c.due), left = d - Date.now();
-    const state = left < 0 ? "overdue" : left < 86400000 ? "soon" : "";
-    const opts = { month: "short", day: "numeric" };
-    let text = d.toLocaleDateString([], opts);
-    if (c.due.length > 10) text += ", " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-    return hwRow({ face: hwEl("span", "hw-due-dot " + state), title: c.title || "A card", sub: `${c.boardTitle} · ${c.list}`,
-      tag: state === "overdue" ? "Overdue" : state === "soon" ? "Soon" : text, tagKind: state, onclick: () => qkOpenBoard(c.board, false) });
-  }) : [hwEmpty("Nothing due. Give a card a due date and it shows up here.", "Open Boards", () => showTab("boards"))]);
-}
-$("hwDueOpen").addEventListener("click", () => showTab("boards"));
-
 // ---- notifications
 
 function hwDrawNotes() {
@@ -690,14 +660,12 @@ const hwNowIcons = {
   online: '<i class="online-dot"></i>',
   chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 15a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z"/></svg>',
   call: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.8 2z"/></svg>',
-  due: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
   bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>',
 };
 let hwNowSig = "";
 async function hwDrawNow() {
   if (!hwOn("now")) return;
   if (!hwLoggedIn()) return hwMarkBlank("now", true); // (no empty strip while your account is still loading)
-  hwLoadDue().then(() => { if (hwDue && hwNowSig) hwDrawNowChips(); });
   hwDrawNowChips();
 }
 function hwDrawNowChips() {
@@ -717,10 +685,6 @@ function hwDrawNowChips() {
   }
   const calls = typeof callLiveGroups !== "undefined" ? callLiveGroups.length : 0;
   if (calls) chip("call", hwNowIcons.call, calls === 1 ? "A call is going on" : `${calls} calls going on`, () => openChat(""), true);
-  if (hwDue && !hwOn("due")) {
-    const soon = hwDue.filter((c) => new Date(c.due.length <= 10 ? c.due + "T23:59" : c.due) - Date.now() < 86400000).length;
-    if (soon) chip("due", hwNowIcons.due, soon === 1 ? "1 card due today" : `${soon} cards due today`, () => showTab("boards"), true);
-  }
   const bell = typeof noteData !== "undefined" ? noteData.list.filter((n) => !n.read).length : 0;
   if (bell) chip("bell", hwNowIcons.bell, bell === 1 ? "1 new notification" : `${bell} new notifications`, () => noteToggle(true));
   hwMarkBlank("now", !chips.length); // nothing going on: no bar
