@@ -2,6 +2,15 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.24.0", items: [
+    "Home does more now. One box converts a link or searches your docs, boards, games and pages, and you pick your own shortcut buttons under it. Changed your Home before? Press Customize and pick Everyday to get the new one.",
+    "Home: pick up where you left off with your latest files, docs, boards and projects, and see your game servers with Start and Copy address.",
+    "A cleaner look: every page got its own tidy layout, and the side bar is sorted into Create, Stream and Your PCs.",
+    "Storage is simple again: what's used, what's free and your files, as cards or as a list.",
+    "Convert shows your latest files under the link box.",
+    "Fixed: parts of VaultHub could be missing after a slow start.",
+    "Fixed: the Audio page didn't open on a PC without speakers or a mic, and Library was missing from search.",
+  ] },
   { version: "3.23.0", items: [
     "Storage works without Tailscale now. Your PCs find your server PC through your VaultHub account and connect straight to it. Open Storage on any PC, press Connect, and allow it once on the server PC.",
     "Storage: drop whole folders on Files (like a video project with its footage), and download a whole folder with the download button on it.",
