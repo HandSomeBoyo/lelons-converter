@@ -245,3 +245,51 @@ html.no-gpu #homeTab .hw-add-hint:hover svg, html.no-gpu #homeTab .hw-pick:hover
 #homeTab #hwServers .hw-row-button { background: var(--panel2); color: var(--text); box-shadow: none; }
 #homeTab #hwServers .hw-row-button:hover { background: color-mix(in srgb, var(--text) 12%, var(--panel2)); }
 #homeTab #hwServers .hw-row:hover .hw-row-button { background: color-mix(in srgb, var(--text) 9%, var(--panel2)); }
+
+/* ---------------------------------------------------------------- (3.25) the dunes: a picture behind the top of Home (homewidgets.js sizes it) */
+#homeTab { position: relative; }
+#homeTab .hm-scene { position: absolute; z-index: -1; pointer-events: none; background: url("../scene/dunes-dark.jpg") 50% 34% / cover no-repeat;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 230px), transparent); mask-image: linear-gradient(#000 calc(100% - 230px), transparent); }
+#homeTab .hm-scene[hidden] { display: none; }
+:root[data-theme="light"] #homeTab .hm-scene { background-image: url("../scene/dunes-light.jpg"); }
+body:has(#homeTab.hm-hero:not([hidden])) .top { z-index: 2; }
+
+#homeTab.hm-hero .hw-top { display: block; position: relative; margin: 26px 0 30px; text-align: center; }
+#homeTab.hm-hero .hw-top .headline { font: 760 clamp(34px, 5.4vw, 58px)/1.06 var(--head); letter-spacing: -.04em; text-wrap: balance; }
+#homeTab.hm-hero .hw-top .headline em { display: block; margin-top: 10px; font: 500 16px var(--head); letter-spacing: -.01em; color: color-mix(in srgb, var(--text) 82%, transparent); }
+#homeTab.hm-hero .hw-customize { position: absolute; right: 0; top: -20px; width: 40px; height: 40px; margin: 0; padding: 0; justify-content: center; border: 0; box-shadow: none; background: var(--panel2); }
+#homeTab.hm-hero .hw-customize span { display: none; }
+#homeTab.hm-hero .hw-grid:not(.hw-editing) > .hw:is([data-w="paste"], [data-w="start"])[data-size="l"] > * { width: min(700px, 100%); margin-left: auto; margin-right: auto; }
+#homeTab.hm-hero .home-paste { height: 68px; padding: 0 9px 0 22px; border-radius: 22px; background: color-mix(in srgb, var(--text) 9%, var(--bg)); box-shadow: none; }
+#homeTab.hm-hero .home-paste .input input { font-size: 17px; }
+#homeTab.hm-hero .home-paste .convert { height: 50px; border-radius: 14px; }
+#homeTab.hm-hero .hm-keys { justify-content: center; }
+#homeTab.hm-hero .hm-keys > .hm-key { flex: 0 0 auto; height: 40px; padding: 0 14px; border-radius: 13px; font-size: 13px; background: color-mix(in srgb, var(--text) 9%, var(--bg)); box-shadow: none; }
+#homeTab.hm-hero .hm-keys > .hm-key:hover { background: color-mix(in srgb, var(--text) 15%, var(--bg)); }
+#homeTab.hm-hero .hm-key svg { width: 17px; height: 17px; }
+#homeTab.hm-hero .hm-keys > .hm-key-edit { width: 40px; padding: 0; font-size: 0; gap: 0; }
+/* what's going on: loose labels on the picture instead of a card */
+#homeTab.hm-hero .hw-grid:not(.hw-editing) > .hw.hw-now-card { padding: 0; background: none; box-shadow: none; }
+#homeTab.hm-hero .hw-grid:not(.hw-editing) .hw-now-title { display: none; }
+#homeTab.hm-hero .hw-grid:not(.hw-editing) .hw-chip { height: 42px; padding: 0 16px; font-weight: 600; font-size: 14px; background-color: color-mix(in srgb, var(--text) 9%, var(--bg)); }
+#homeTab.hm-hero .hw-grid:not(.hw-editing) .hw-chip:hover { background-color: color-mix(in srgb, var(--text) 15%, var(--bg)); }
+#homeTab.hm-hero .hw-chip-faces .avatar { width: 28px; height: 28px; font-size: 12px; }
+#homeTab.hm-hero .hw-chip:has(.hw-chip-faces) { padding-left: 8px; }
+#homeTab.hm-hero .hw-grid > .hw.home-card, #homeTab.hm-hero .hw-grid > .hw[data-w="channels"] { border-radius: 22px; }
+
+/* a small Our channels: the number, and a face per channel */
+#homeTab .hw-grid > .hw[data-w="channels"][data-size="s"] .home-total { display: grid; gap: 4px; margin: 4px 0 16px; }
+#homeTab [data-w="channels"][data-size="s"] #homeEditChannels { display: none; }
+#homeTab [data-w="channels"][data-size="s"] .channel-grid { display: flex; gap: 0; padding-left: 3px; }
+#homeTab [data-w="channels"][data-size="s"] .channel-card { display: block; padding: 0; background: none; border-radius: 50%; }
+#homeTab [data-w="channels"][data-size="s"] .channel-card + .channel-card { margin-left: -7px; }
+#homeTab [data-w="channels"][data-size="s"] .channel-card > :not(.channel-face) { display: none; }
+#homeTab [data-w="channels"][data-size="s"] .channel-face .avatar { box-shadow: 0 0 0 3px var(--panel); }
+#homeTab [data-w="channels"][data-size="s"] .channel-card:hover { z-index: 1; }
+/* a small Pick up where you left off: three, so it's as tall as the ones beside it */
+#homeTab [data-w="jump"][data-size="s"] #hwJump .hw-row:nth-child(4) { display: none; }
+#homeTab [data-w="jump"] .home-card-head h3 { white-space: nowrap; }
+@container hw (max-width: 280px) { #homeTab #hwJumpAll { display: none; } }
+@media (max-width: 760px) { #homeTab .home-paste { flex-direction: row; } }
+:root[data-theme="light"] #homeTab.hm-hero :is(.home-paste, .hm-keys > .hm-key, .hw-customize), :root[data-theme="light"] #homeTab.hm-hero .hw-grid:not(.hw-editing) .hw-chip { background-color: var(--panel); }
+@media (max-width: 760px) { #homeTab.hm-hero .headline { padding-top: 38px; } }

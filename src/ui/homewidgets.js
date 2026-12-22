@@ -21,7 +21,7 @@ const HW_WIDGETS = [
   { id: "paste", name: "Convert or search", desc: "Paste a link to convert it, or type to find anything.", size: "l", sizes: ["m", "l"] },
   { id: "jump", name: "Pick up where you left off", desc: "The files, documents, boards and projects you used last.", size: "l", sizes: HW_ALL },
   { id: "servers", name: "Game servers", desc: "Your servers: who's playing, start one, copy the address.", size: "s", sizes: HW_ALL },
-  { id: "channels", name: "Our channels", desc: "The crew's subscriber counters.", size: "l", sizes: ["m", "l"] },
+  { id: "channels", name: "Our channels", desc: "The crew's subscriber counters.", size: "l", sizes: HW_ALL },
   { id: "uploads", name: "Newest uploads", desc: "The newest videos from our channels.", size: "l", sizes: ["m", "l"] },
   { id: "online", name: "Who's online", desc: "Friends in the app right now.", size: "s", sizes: HW_ALL, login: true },
   { id: "activity", name: "Activity", desc: "New sounds, new people and new videos.", size: "m", sizes: HW_ALL, login: true },
@@ -45,7 +45,7 @@ const HW_GAP = 12;
 // The ready-made layouts: [widget, size, column (0-2, left out: wherever it fits best)]
 const HW_PRESETS = [
   { id: "everyday", name: "Everyday", items: [["paste", "l"], ["start", "l"], ["now", "l"], ["since", "l"], ["live", "l"],
-    ["jump", "l"], ["servers", "m"], ["online", "s"], ["channels", "l"], ["uploads", "l"]] },
+    ["servers", "s", 0], ["channels", "m", 1], ["uploads", "l"]] },
   { id: "clean", name: "Clean", items: [["now", "l"], ["since", "l"], ["live", "l"], ["paste", "l"], ["channels", "l"], ["uploads", "l"]] },
   { id: "classic", name: "Classic", items: [["start", "l"], ["live", "l"], ["paste", "l"], ["channels", "l"],
     ["activity", "m", 0], ["online", "s", 2], ["chat", "s", 2], ["crew", "s", 2], ["projects", "m", 0], ["sales", "s", 2],
@@ -66,7 +66,7 @@ const HW_DEFAULT = HW_PRESETS[0];
 const HW_OLD_DEFAULT = "now,since,live,paste,channels";
 const HW_OLD_EVERYDAY = "paste:l,start:l,now:l,since:l,live:l,jump:m,servers:s,online:s,channels:m,due:s"; // (the same for 3.24's)
 // Widgets that came with an update are added to layouts made before it only if they're here (the rest wait in the tray).
-const HW_ADD_NEW = ["now", "since", "jump", "servers"];
+const HW_ADD_NEW = ["now", "since", "servers"];
 const HW_ICONS = {
   grip: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>',
   x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
@@ -108,6 +108,8 @@ function hwLayout() {
       if (!saved.known.includes(id) && !items.some((it) => it.id === id)) items.splice(Math.min(i, items.length), 0, hwFix({ id, x: null }));
     });
   }
+  // (3.25) Pick up where you left off put itself on Home in 3.24. It's off again; it waits in the tray.
+  if (saved && !(saved.known || []).includes("uploads")) items = items.filter((it) => it.id !== "jump");
   // (3.25) Newest uploads used to be part of Our channels: whoever has that gets them as their own row, last.
   if (saved && !(saved.known || []).includes("uploads") && items.some((it) => it.id === "channels") && !items.some((it) => it.id === "uploads")) {
     items.push(hwFix({ id: "uploads", x: null }));
@@ -188,6 +190,25 @@ function hwFill(list) {
   }
 }
 
+// (3.25) The dunes: with Convert or search first, Home opens on a big picture. The box and the shortcuts are
+// centered on it, then there's some room to see it, and the other widgets start below.
+const HW_ON_SCENE = ["paste", "start"];
+const hwHasScene = (list) => list.length > 0 && list[0].id === "paste" && list[0].size === "l";
+const hwSceneRoom = () => Math.round(Math.max(70, Math.min(300, innerHeight * .36 - 80)));
+function hwPlaceScene(on, below) {
+  const tab = $("homeTab"), scene = $("hmScene");
+  tab.classList.toggle("hm-hero", on);
+  scene.hidden = !on;
+  if (!on) return;
+  // As wide as the window (behind the side bar too), from the very top to a bit behind the first widgets.
+  const box = tab.getBoundingClientRect(), top = box.top + scrollY;
+  scene.style.left = -box.left + "px";
+  scene.style.top = -top + "px";
+  scene.style.width = document.documentElement.clientWidth + "px";
+  scene.style.height = Math.round(top + $("homeWidgets").offsetTop + below + 130) + "px";
+}
+addEventListener("resize", () => hwRelayout());
+
 let hwPos = new Map(), hwCols = 3, hwColW = 0, hwList = [];
 function hwRender(list = hwShown()) {
   const grid = $("homeWidgets");
@@ -196,6 +217,8 @@ function hwRender(list = hwShown()) {
   if (!width || $("homeTab").hidden) return;
   hwCols = width >= 760 ? 3 : width >= 460 ? 2 : 1;
   hwColW = (width - HW_GAP * (hwCols - 1)) / hwCols;
+  const scene = hwHasScene(list);
+  $("homeTab").classList.toggle("hm-hero", scene); // (first: it changes how tall things are)
   let visible = list.filter((it) => { const el = hwSlot(it.id); return el && !el.hidden && getComputedStyle(el).display !== "none"; });
   const place = () => {
     for (const it of visible) {
@@ -207,6 +230,14 @@ function hwRender(list = hwShown()) {
     const heights = new Map(visible.map((it) => [it.id, hwSlot(it.id).offsetHeight]));
     hwPos = hwPack(visible, hwCols, (id) => heights.get(id));
   };
+  // The ones on the picture have a place of their own, above the rest.
+  const top = [];
+  if (scene && !hwEditing) while (visible.length && HW_ON_SCENE.includes(visible[0].id) && visible[0].size === "l") top.push(visible.shift());
+  const all = visible;
+  visible = top;
+  place();
+  const topPos = hwPos, room = top.length ? hwPos.height + hwSceneRoom() : 0;
+  visible = all;
   place();
   // (3.25) No empty space, except while you're arranging things yourself.
   if (!hwEditing) {
@@ -214,11 +245,18 @@ function hwRender(list = hwShown()) {
     hwFill(visible);
     for (const it of visible) hwSlot(it.id).style.minHeight = hwPos.get(it.id).h + "px";
   }
-  for (const it of visible) {
+  if (top.length) {
+    const height = room + hwPos.height;
+    for (const p of hwPos.values()) p.top += room;
+    for (const [id, p] of topPos) hwPos.set(id, p);
+    hwPos.height = height;
+  }
+  for (const it of [...top, ...visible]) {
     const el = hwSlot(it.id), p = hwPos.get(it.id);
     // (3.22) placed with transform, so moving glides on the GPU (home.css springs it)
     el.style.transform = `translate3d(${p.x * (hwColW + HW_GAP)}px, ${p.top}px, 0)`;
   }
+  hwPlaceScene(scene, room || 420);
   grid.style.height = hwPos.height + "px";
   if (!grid.classList.contains("hw-ready")) requestAnimationFrame(() => grid.classList.add("hw-ready")); // glide from now on
 }
@@ -668,6 +706,13 @@ async function hwDrawNow() {
   if (!hwLoggedIn()) return hwMarkBlank("now", true); // (no empty strip while your account is still loading)
   hwDrawNowChips();
 }
+// "mira and jonas are online" when it's a few friends, else how many.
+function hwOnlineText(online) {
+  const me = hwLoggedIn() ? sfxUser().username : "", names = (online.people || []).map((p) => p.username).filter((n) => n !== me);
+  const count = `${online.online} online`;
+  if (!names.length || names.length > 2 || online.online > names.length + 2) return count;
+  return names.length === 1 ? `${names[0]} is online` : `${names[0]} and ${names[1]} are online`;
+}
 function hwDrawNowChips() {
   const chips = [];
   const chip = (kind, html, text, onclick, hot) => chips.push({ kind, html, text, onclick, hot });
@@ -678,7 +723,7 @@ function hwDrawNowChips() {
   }
   const online = (homeData && homeData.online) || { online: 0, people: [] };
   // (3.25) what has its own box on Home isn't shown here a second time
-  if (!hwOn("online") && homeOthersOnline(online)) chip("online", hwNowIcons.online, `${online.online} online`, () => openChat(""));
+  if (!hwOn("online") && homeOthersOnline(online)) chip("online", hwNowIcons.online, hwOnlineText(online), () => openChat(""));
   if (typeof unreadIn === "function" && typeof chatPrivate !== "undefined") {
     const unread = (unreadIn("") ? 1 : 0) + chatPrivate.filter((p) => unreadIn(p.username)).length + chatGroups.filter((g) => unreadIn("g:" + g.id)).length;
     if (unread) chip("chat", hwNowIcons.chat, unread === 1 ? "1 unread chat" : `${unread} unread chats`, () => openChat(""), true);
@@ -699,7 +744,7 @@ function hwDrawNowChips() {
     b.innerHTML = c.html;
     if (c.kind === "online" && online.people && online.people.length) {
       const faces = hwEl("span", "hw-chip-faces");
-      faces.append(...online.people.slice(0, 3).map((p) => avatarEl(p.avatarUrl, p.username, "tiny")));
+      faces.append(...(c.text === `${online.online} online` ? online.people : online.people.filter((p) => !hwLoggedIn() || p.username !== sfxUser().username)).slice(0, 3).map((p) => avatarEl(p.avatarUrl, p.username, "tiny")));
       b.append(faces);
     }
     b.append(hwEl("span", "", c.text));
