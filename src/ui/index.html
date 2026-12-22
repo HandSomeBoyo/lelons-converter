@@ -240,6 +240,13 @@
           <label class="input">
             <input id="homeUrl" placeholder="Paste a link to convert, or search for anything" autocomplete="off" spellcheck="false">
           </label>
+          <div class="hm-offer" id="homeOffer" hidden>
+            <div class="thumb" id="homeOfferThumb"></div>
+            <div class="hm-offer-text"><b id="homeOfferTitle"></b><span>You just copied this link</span></div>
+            <button type="button" class="icon-button" id="homeOfferNo" title="No thanks" aria-label="No thanks">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+          </div>
           <button class="convert" type="submit">
             <span id="homeGoText">Convert</span>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>

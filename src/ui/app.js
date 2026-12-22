@@ -1029,6 +1029,8 @@ const offerSeen = new Set();
 let offerText = "";
 const MEDIA_SITE = /^https?:\/\/([\w-]+\.)*(youtube\.com|youtu\.be|tiktok\.com|twitch\.tv|instagram\.com|x\.com|twitter\.com|vimeo\.com|soundcloud\.com|reddit\.com|facebook\.com|fb\.watch|kick\.com|dailymotion\.com|bandcamp\.com|streamable\.com|bilibili\.com)\//i;
 
+const copiedLinks = (text) => linksIn(text).filter((l) => MEDIA_SITE.test(l));
+
 function hideOffer() {
   if (offerText) offerSeen.add(offerText);
   offerText = "";
@@ -1038,7 +1040,7 @@ function hideOffer() {
 async function checkCopied() {
   if ($("videoTab").hidden || document.hidden || $("url").value.trim() || convertBusy) return;
   const text = (await clipboardText(false)).trim();
-  const links = linksIn(text).filter((l) => MEDIA_SITE.test(l));
+  const links = copiedLinks(text);
   if (!links.length || offerSeen.has(text) || links.every((l) => offerSeen.has(l)) || text === offerText) return;
   if ($("videoTab").hidden || $("url").value.trim()) return;
   offerText = text;
@@ -1055,7 +1057,7 @@ async function checkCopied() {
   }
 }
 $("copiedUse").addEventListener("click", () => {
-  const links = linksIn(offerText).filter((l) => MEDIA_SITE.test(l));
+  const links = copiedLinks(offerText);
   hideOffer();
   if (!links.length) return;
   $("url").value = links.join(" ");
@@ -1065,7 +1067,11 @@ $("copiedUse").addEventListener("click", () => {
 $("copiedNo").addEventListener("click", hideOffer);
 window.addEventListener("focus", () => setTimeout(checkCopied, 150));
 document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(checkCopied, 150); });
-function linkTabChanged(tab) { if (tab === "video") setTimeout(checkCopied, 100); else hideOfferQuietly(); }
+function linkTabChanged(tab) {
+  if (tab === "video") setTimeout(checkCopied, 100); else hideOfferQuietly();
+  if (tab === "home") setTimeout(homeCheckCopied, 100);
+  else if (typeof homeOfferHide === "function") homeOfferHide(); // not there yet while the app starts
+}
 // Leaving the page doesn't count as "no thanks": it can be offered again when you come back.
 function hideOfferQuietly() {
   offerText = "";

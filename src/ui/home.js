@@ -194,6 +194,17 @@ function drawChannels() {
   [...list.children].forEach((card) => { if (!shown.has(card.dataset.url)) card.remove(); });
 }
 
+// "New" on an upload from the last 7 days that you haven't watched in VaultHub yet.
+const HOME_NEW_DAYS = 7;
+const homeWatched = () => { const v = loadPref("homeWatched"); return Array.isArray(v) ? v : []; };
+const homeUploadNew = (u) => !!u.when && Date.now() / 1000 - u.when < HOME_NEW_DAYS * 86400 && !homeWatched().includes(u.id);
+function homeMarkWatched(id) {
+  const seen = homeWatched();
+  if (seen.includes(id)) return;
+  savePref("homeWatched", [id, ...seen].slice(0, 200));
+  if (homeData) drawUploads();
+}
+
 function drawUploads() {
   const d = homeData;
   const all = [];
@@ -209,13 +220,13 @@ function drawUploads() {
   homeBlank("uploads", !top.length);
   const box = $("homeUploads");
   // Cards that didn't change are kept, so they don't fade in again every half a minute.
-  setChildren(box, top.map((u, i) => keptNode(homeCards, u.id, JSON.stringify([u, i === 0]), () => {
+  setChildren(box, top.map((u, i) => keptNode(homeCards, u.id, JSON.stringify([u, i === 0, homeUploadNew(u)]), () => {
     const el = document.createElement("div");
     el.className = "upload-card" + (i === 0 ? " newest" : "");
-    el.innerHTML = `<div class="upload-thumb"><img alt="" loading="lazy"><span class="upload-length"></span></div>
-      <div class="upload-body"><b class="upload-title"></b><span class="upload-meta"></span>
-      <div class="upload-actions"><button type="button" class="small-button upload-watch">Watch</button>
-      <button type="button" class="outline-button upload-convert">Convert</button></div></div>`;
+    el.innerHTML = `<div class="upload-thumb" role="button" tabindex="0"><img alt="" loading="lazy"><span class="upload-new">New</span><span class="upload-length"></span>
+      <button type="button" class="outline-button upload-convert">Convert</button></div>
+      <div class="upload-body"><b class="upload-title"></b><span class="upload-meta"></span></div>`;
+    el.querySelector(".upload-new").hidden = !homeUploadNew(u);
     el.querySelector("img").src = u.thumbnail;
     el.querySelector(".upload-length").textContent = u.seconds ? clock(u.seconds, false) : "";
     el.querySelector(".upload-length").hidden = !u.seconds;
@@ -224,10 +235,12 @@ function drawUploads() {
     const likes = u.likes ? `${shortNumber(u.likes)} likes` : "";
     el.querySelector(".upload-meta").textContent = [u.channel, views, likes, u.when ? sfxAgo(u.when * 1000) : ""].filter(Boolean).join(" · ");
     const watch = () => openWatch(u.url, { title: u.title, sub: el.querySelector(".upload-meta").textContent });
-    el.querySelector(".upload-watch").onclick = watch;
-    el.querySelector(".upload-thumb").onclick = watch;
-    el.querySelector(".upload-thumb").title = "Watch it";
-    el.querySelector(".upload-convert").onclick = () => homeConvert(u.url, false);
+    const thumb = el.querySelector(".upload-thumb");
+    thumb.onclick = watch;
+    thumb.onkeydown = (e) => { if (e.target === thumb && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); watch(); } };
+    thumb.title = "Watch it";
+    thumb.setAttribute("aria-label", "Watch " + u.title);
+    el.querySelector(".upload-convert").onclick = (e) => { e.stopPropagation(); homeConvert(u.url, false); };
     return el;
   })));
   forgetNodes(homeCards, top.map((u) => u.id));
@@ -449,7 +462,7 @@ function homeConvert(text, fromBox = true) {
 
 $("homeForm").addEventListener("submit", (e) => {
   e.preventDefault();
-  const text = $("homeUrl").value.trim();
+  const text = $("homeUrl").value.trim() || homeOfferUse();
   if (!text || homeIsLink(text)) return homeConvert(text);
   openQuick(text); // not a link: look for it in your docs, boards, sounds, games and pages
   $("homeUrl").value = "";
@@ -461,6 +474,45 @@ function homeGoLabel() {
   $("homeGoText").textContent = text && !homeIsLink(text) ? "Search" : "Convert";
 }
 $("homeUrl").addEventListener("input", homeGoLabel);
+
+// A video link you just copied is offered in the empty box, so Convert is one click. "No thanks"
+// here counts on the Convert page too, and the other way around.
+let homeOffer = "";
+function homeOfferHide(no) {
+  if (no && homeOffer) offerSeen.add(homeOffer);
+  homeOffer = "";
+  $("homeOffer").hidden = true;
+  $("homeForm").classList.remove("offering");
+}
+function homeOfferUse() {
+  const links = copiedLinks(homeOffer);
+  homeOfferHide(true);
+  return links.join(" ");
+}
+async function homeCheckCopied() {
+  const box = $("homeUrl");
+  const busy = () => $("homeTab").hidden || document.hidden || box.value.trim() || document.activeElement === box || !box.offsetHeight;
+  if (busy()) return;
+  const text = (await clipboardText(false)).trim();
+  const links = copiedLinks(text);
+  if (text === homeOffer && homeOffer) return;
+  if (!links.length || offerSeen.has(text) || links.every((l) => offerSeen.has(l))) return homeOfferHide();
+  if (busy()) return;
+  homeOffer = text;
+  $("homeOfferTitle").textContent = links.length > 1 ? `${links.length} links` : links[0].replace(/^https?:\/\/(www\.)?/i, "");
+  setThumb($("homeOfferThumb"), "", "mp4");
+  $("homeOffer").hidden = false;
+  $("homeForm").classList.add("offering");
+  if (links.length > 1) return;
+  const res = await api("/api/info", { url: links[0] }).catch(() => null);
+  if (homeOffer !== text || !res || !res.ok) return;
+  if (res.preview.title) $("homeOfferTitle").textContent = res.preview.title;
+  setThumb($("homeOfferThumb"), res.preview.thumbnail, "mp4");
+}
+$("homeOfferNo").addEventListener("click", () => homeOfferHide(true));
+$("homeUrl").addEventListener("focus", () => homeOfferHide());
+window.addEventListener("focus", () => setTimeout(homeCheckCopied, 150));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(homeCheckCopied, 150); });
 $("homeUrl").addEventListener("paste", (e) => {
   const text = (e.clipboardData || window.clipboardData).getData("text");
   if (linksIn(text).length < 2) return;

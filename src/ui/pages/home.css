@@ -66,6 +66,16 @@
 #homeTab .home-paste:focus-within .hm-paste-icon { color: var(--accent); transform: rotate(-12deg); }
 #homeTab .home-paste .input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; box-shadow: none; }
 #homeTab .home-paste .input input { height: 100%; padding: 0 6px; font-size: 16px; background: none; }
+/* The link you just copied, in place of the empty box's hint */
+#homeTab .hm-offer { position: absolute; left: 12px; right: 170px; top: 0; bottom: 0; display: flex; align-items: center; gap: 12px; pointer-events: none; }
+#homeTab .hm-offer[hidden] { display: none; }
+#homeTab .hm-offer .thumb { flex: none; width: 71px; height: 40px; border-radius: 8px; overflow: hidden; }
+#homeTab .hm-offer-text { flex: 0 1 auto; min-width: 0; display: grid; gap: 2px; }
+#homeTab .hm-offer-text b { font: 600 14px var(--head); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#homeTab .hm-offer-text span { font-size: 12px; color: var(--muted); }
+#homeTab .hm-offer .icon-button { flex: none; pointer-events: auto; }
+#homeTab .home-paste.offering .hm-paste-icon { opacity: 0; }
+#homeTab .home-paste.offering input::placeholder { color: transparent; }
 #homeTab .home-paste .convert { flex: none; height: 46px; padding: 0 20px; border-radius: calc(var(--r) - 6px); box-shadow: none; transition: transform .35s var(--spring), filter .2s var(--ease); }
 #homeTab .home-paste .convert:hover { box-shadow: none; }
 #homeTab .home-paste .convert svg { transition: transform .35s var(--spring); }
@@ -111,8 +121,15 @@
 #homeTab .upload-body { gap: 4px; padding: 0 2px; }
 #homeTab .upload-title { font-size: 14px; font-weight: 600; }
 #homeTab .upload-meta { font-size: 12px; }
-#homeTab .upload-actions { padding-top: 6px; }
-#homeTab .upload-actions button { height: 30px; padding: 0 12px; font-size: 12.5px; }
+/* Convert and the play button only show when you point at a video */
+#homeTab .upload-card:hover .upload-thumb::after, #homeTab .upload-thumb:focus-visible::after { opacity: 1; transform: none; }
+#homeTab .upload-convert { position: absolute; left: 10px; bottom: 10px; z-index: 1; height: 30px; padding: 0 12px; font-size: 12.5px;
+  background: rgba(20, 20, 22, .82); color: #fff; opacity: 0; transition: opacity .18s var(--ease); }
+#homeTab .upload-convert:hover { background: rgba(20, 20, 22, .95); }
+#homeTab .upload-card:hover .upload-convert, #homeTab .upload-card:focus-within .upload-convert { opacity: 1; }
+@media (hover: none) { #homeTab .upload-convert { opacity: 1; } }
+#homeTab .upload-new { position: absolute; left: 10px; top: 10px; z-index: 1; padding: 3px 9px; border-radius: 99px; background: var(--accent); color: #17150c; font: 700 11.5px var(--head); }
+#homeTab .upload-new[hidden] { display: none; }
 @container hw (max-width: 760px) { #homeTab .upload-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } #homeTab .upload-card:nth-child(3) { display: none; } }
 @container hw (max-width: 420px) { #homeTab .upload-grid { grid-template-columns: minmax(0, 1fr); } #homeTab .upload-card:nth-child(n+2) { display: none; } }
 

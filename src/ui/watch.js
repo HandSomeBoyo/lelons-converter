@@ -48,6 +48,7 @@ let watchHello = 0, watchIdle = 0, watchTick = 0, watchDragAt = null;
 function openWatch(url, info = {}) {
   const id = youtubeId(url);
   if (!id) return api("/api/games-open", { url }); // not YouTube: the browser it is
+  homeMarkWatched(id);
   watchUrl = "https://www.youtube.com/watch?v=" + id;
   watchConvert = info.convert === false ? null : (info.convert || (() => homeConvert(watchUrl, false)));
   // Stop the app's own sounds so they don't play over the video.
