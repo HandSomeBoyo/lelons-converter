@@ -85,6 +85,7 @@ function stUp(sec) {
 // ---- loading
 async function stRefresh(fresh) {
   clearTimeout(st.timer);
+  clearTimeout(st.again);
   if (!st.open || !stIsOwner()) return;
   const res = await stPost("status", { fresh: !!fresh });
   if (res.ok) {
@@ -96,7 +97,7 @@ async function stRefresh(fresh) {
       if (st.htab === "settings" && (!st.pc || fresh)) await stLoadPc();
       if (st.htab !== "settings") await stGsLoad();
     } else if (stTarget()) {
-      if (!st.list || fresh) await stLoadList(st.path);
+      if (!st.list || fresh) { await stLoadList(st.path); if (!st.info) stDrawKeep(); }  // (3.24.1: the files don't wait for the rest)
       if (st.tab === "console" || !st.info || fresh) await stLoadInfo();
       if (st.tab === "settings" && (!st.pc || fresh)) await stLoadPc();
       if (st.tab === "gs") await stGsLoad();
@@ -117,11 +118,15 @@ async function stRefresh(fresh) {
 function stTarget() { return st.status && st.status.servers && st.status.servers[0]; }
 
 async function stLoadList(path) {
+  // (3.24.1) Only the newest one counts: on a slow connection an older answer put you back in the folder you just left.
+  const turn = st.listTurn = (st.listTurn || 0) + 1;
   st.loading = true;
   const res = await stPost("list", { p: path });
+  if (turn !== st.listTurn) return;
   st.loading = false;
   if (res.ok) { st.list = res; st.path = res.path; }
-  else if (res.error === "offline") st.status.servers = [];
+  // (3.24.1) One slow answer isn't gone: ask again soon. The setup page only comes when the server really isn't found.
+  else if (res.error === "offline") { st.list = null; st.again = setTimeout(() => stRefresh(true), 3000); }
   else if (res.error) { callToast(res.error); if (path) return stLoadList(""); }
 }
 
@@ -140,6 +145,7 @@ function stDraw() {
   let body;
   if (s.server && s.server.on) body = stHereMain();
   else if (target) body = stMain(target);
+  else if (SL.again) body = stBackSoon();
   else body = stSetup();
   const enter = st.anim === true ? " st-enter" : st.anim === "rows" ? " st-enter-rows" : "";
   page.innerHTML = `<div class="st-page${enter}">${body}</div>${stTransfersHtml()}`;
@@ -609,14 +615,16 @@ function stGsCall(action, data) {
 async function stGsLoad() {
   const g = st.gs;
   const res = await stGsCall("list");
+  g.error = res.ok ? "" : stErr(res.error);
   if (res.ok) g.list = res.servers || [];
-  else if (!g.list) g.list = [];
+  if (!g.list) return;  // (3.24.1: it said "No game servers here yet" when it just couldn't ask)
   if (!g.id && g.list.length) g.id = (g.list.find((s) => s.state === "running") || g.list[0]).id;
   if (g.id && !g.list.some((s) => s.id === g.id)) { g.id = ""; g.srv = null; }
   const onTab = st.here ? st.htab === "gs" : st.tab === "gs";
   if (g.id && onTab) {
-    const one = await stGsCall("get", { id: g.id, since: g.since });
-    if (one.ok && one.server.id === g.id) {
+    const since = g.since;
+    const one = await stGsCall("get", { id: g.id, since });
+    if (one.ok && one.server.id === g.id && since === g.since) {  // (3.24.1: two answers at once showed every line twice)
       const s = one.server;
       g.log.push(...(s.log || [])); g.log = g.log.slice(-400);
       if ((s.log || []).length) g.since = s.log[s.log.length - 1][0];
@@ -654,7 +662,7 @@ function stGsCard(s) {
 
 function stGsTab() {
   const g = st.gs;
-  if (!g.list) return `<div class="st-empty">Loading…</div>`;
+  if (!g.list) return `<div class="st-empty">${g.error ? stEsc(g.error) + " Trying again…" : "Loading…"}</div>`;
   const rows = g.list.map((s) => {
     const on = s.state === "running", off = s.state === "stopped" || s.state === "error";
     const sub = on ? `${(s.players || []).length} of ${s.maxPlayers} playing` : (typeof GS_STATE !== "undefined" && GS_STATE[s.state]) || s.state;
@@ -762,6 +770,11 @@ async function stGsOpenFull(id, tab) {
 // Tailscale still works the same when it's there.
 const ST_USER = stIc('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>');
 const ST_LAPTOP = stIc('<rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/>');
+
+// (3.24.1) The connection dropped and is being made again: say so, instead of the setup page.
+function stBackSoon() {
+  return `<div class="st-head"><h1 class="st-title">Storage.</h1></div><div class="st-empty"><b>Reconnecting to ${stEsc(SL.name || "your server PC")}…</b><br>The connection dropped. It comes back by itself, usually in a few seconds.<br><br><button type="button" class="st-btn sm" data-st-act="sl-disconnect">Stop trying</button></div>`;
+}
 
 function stSetup() {
   const s = st.status;
@@ -920,7 +933,16 @@ function stWire(page) {
     const act = e.target.closest("[data-st-act]");
     if (act) { e.stopPropagation(); return stAct(act.dataset.stAct, act); }
     const go = e.target.closest("[data-st-go]");
-    if (go && !e.target.closest("input")) { st.path = go.dataset.stGo; st.renaming = ""; st.making = false; await stLoadList(st.path); st.anim = "rows"; stDraw(); return; }
+    if (go && !e.target.closest("input")) {
+      const to = st.path = go.dataset.stGo;
+      st.renaming = ""; st.making = false;
+      st.list = null;  // (3.24.1: the old folder's files don't stay up under the new folder's name)
+      const slow = setTimeout(() => { if (st.path === to && !st.list) stDraw(); }, 150);
+      await stLoadList(to);
+      clearTimeout(slow);
+      if (st.path !== to && st.list && st.list.path !== st.path) return;
+      st.anim = "rows"; stDraw(); return;
+    }
   };
   if (!page.dataset.stImgs) {  // (once: pictures that fail fall back to the icon, the rest fade in)
     page.dataset.stImgs = "1";
@@ -949,8 +971,11 @@ function stWire(page) {
   const keyed = (id, ok, no) => {
     const el = $(id);
     if (!el) return;
-    el.focus();
-    el.select();
+    if (document.activeElement !== el) {  // (3.24.1: a transfer moving on selected the name again while you typed)
+      el.focus();
+      const dot = id === "stRenameIn" && !((stItemOf(st.renaming) || {}).dir) ? el.value.lastIndexOf(".") : -1;
+      if (dot > 0) el.setSelectionRange(0, dot); else el.select();  // (the .mp4 stays)
+    }
     el.onkeydown = (e) => { if (e.key === "Enter") ok(); if (e.key === "Escape") no(); };
   };
   const cmd = $("stGsCmd");

@@ -8,19 +8,20 @@
 // stPost, stDrawKeep, stRefresh (storage.js).
 
 const SL_FRAME = 64 * 1024;
-const SL_POST = 1024 * 1024;
-const SL_HIGH = 8 * 1024 * 1024;
+const SL_HIGH = 512 * 1024; // (3.24.1 was 8 MB) what may wait to go out: on slow internet a click waited behind all of it
+const SL_AHEAD = 8 * 1024 * 1024; // (3.24.1) how much of an upload may be on its way before the server PC has saved it
 
 const SL = {
   devices: [], me: "", after: 0, keys: null, timer: 0, askAt: 0, primed: false,
   found: new Map(), // device id -> {id, name, at}: PCs that said "I'm a storage server"
   conn: null, // {id, name, pc, dc, nonce, state: connecting|waiting|up, code, last, ping, rx: Map}
+  again: false, retryAt: 0, // (3.24.1) it dropped: keep trying to get it back, on any page
   status: "", // "" | connecting | waiting | up | failed
   error: "", code: "", name: "", ping: 0, bytes: { in: 0, out: 0, at: 0, inRate: 0, outRate: 0 },
 };
 
 const slOwner = () => typeof stIsOwner === "function" && stIsOwner();
-const slWanted = () => slOwner() && ((typeof st !== "undefined" && st.open) || (SL.conn && SL.conn.state === "up"));
+const slWanted = () => slOwner() && ((typeof st !== "undefined" && st.open) || SL.conn || SL.again);
 const slLast = () => { try { return localStorage.getItem("slLast") || ""; } catch (e) { return ""; } };
 // Only the setup screen and the connection box show these, so only they are drawn again (not the file list).
 function slRedraw() {
@@ -59,11 +60,12 @@ async function slTick() {
 // Asks your other PCs (only the online ones) which is a storage server, now and then while none is reachable.
 function slLook() {
   const viaTailscale = typeof st !== "undefined" && st.status && (st.status.servers || []).some((s) => s.via !== "account");
-  if (viaTailscale || SL.conn) return;
+  if (viaTailscale) SL.again = false;
+  if (viaTailscale || SL.conn || (typeof st !== "undefined" && st.here)) return; // (3.24.1: the server PC itself doesn't look)
   for (const [id, f] of SL.found) if (Date.now() - f.at > 90000) SL.found.delete(id);
   const last = slLast();
   const auto = last && SL.found.has(last) && SL.status !== "failed";
-  if (auto) return slConnect(last, true);
+  if (auto) return Date.now() < SL.retryAt ? undefined : slConnect(last, true);
   if (Date.now() - SL.askAt < 20000) return;
   SL.askAt = Date.now();
   for (const d of SL.devices) {
@@ -95,6 +97,7 @@ async function slConnect(id, auto) {
   if (SL.conn) return;
   const d = SL.devices.find((x) => x.id === id);
   if (!d || !SL.keys) return;
+  SL.retryAt = Date.now() + 10000;
   const pc = new RTCPeerConnection({ iceServers: RD_ICE });
   const dc = pc.createDataChannel("st", { ordered: true });
   dc.binaryType = "arraybuffer";
@@ -106,6 +109,7 @@ async function slConnect(id, auto) {
   dc.onclose = () => slDrop(c);
   pc.onconnectionstatechange = () => { if (["failed", "closed"].includes(pc.connectionState)) slDrop(c); };
   c.giveUp = setTimeout(() => { if (c.state === "connecting") slFail(c, "Couldn't reach it. Is VaultHub open on it, and online?"); }, 25000);
+  await rdSideOpen();
   await pc.setLocalDescription(await pc.createOffer());
   await rdGathered(pc);
   const sdp = pc.localDescription.sdp;
@@ -138,13 +142,16 @@ function slMessage(c, data) {
   if (msg.pong) { SL.ping = Math.max(1, Date.now() - msg.pong); return; }
   if (msg.waiting) { c.state = SL.status = "waiting"; return slRedraw(); }
   if (msg.no) return slFail(c, msg.no === "declined" ? "The server PC didn't allow this PC." : "Not allowed.");
-  if (msg.ok) return slUp(c, msg.name);
+  if (msg.ok) { c.v = Number(msg.v) || 1; return slUp(c, msg.name); }
   if (Number.isInteger(msg.r)) {
-    const rx = c.rx.get(msg.r) || { chain: Promise.resolve(), parts: [], size: 0 };
-    c.rx.set(msg.r, rx);
-    if (msg.s) rx.chain = rx.chain.then(() => stPost("link-head", { id: msg.r, s: msg.s, h: msg.h }));
+    const rx = c.rx.get(msg.r);
+    if (!rx) return; // (3.24.1) stopped on this side already
+    if (msg.a) { rx.saved += Number(msg.a) || 0; if (rx.wake) rx.wake(); return; }
+    if (msg.s) rx.chain = rx.chain.then(() => rdSidePost(0, "/api/st-link-head", { id: msg.r, s: msg.s, h: msg.h }));
     if (msg.end) {
-      rx.chain = rx.chain.then(() => slFlush(rx, msg.r)).then(() => stPost("link-end", { id: msg.r, err: msg.err || "" }));
+      rx.over = true;
+      if (rx.wake) rx.wake();
+      rx.chain = rx.chain.then(() => slFlush(rx, msg.r)).then(() => rdSidePost(0, "/api/st-link-end", { id: msg.r, err: msg.err || "" }));
       c.rx.delete(msg.r);
     }
   }
@@ -158,26 +165,28 @@ function slPiece(c, buf) {
   SL.bytes.in += buf.byteLength - 4;
   rx.parts.push(new Uint8Array(buf, 4));
   rx.size += buf.byteLength - 4;
-  if (rx.size >= SL_POST) rx.chain = rx.chain.then(() => slFlush(rx, r));
+  // (3.24.1) Handed over as soon as the last piece is through (was: only per 1 MB, so a video started late).
+  if (!rx.queued) { rx.queued = true; rx.chain = rx.chain.then(() => { rx.queued = false; return slFlush(rx, r); }); }
 }
 
 async function slFlush(rx, r) {
   if (!rx.size) return;
   const blob = new Blob(rx.parts);
   rx.parts = []; rx.size = 0;
-  await fetch("/api/stl-data", { method: "POST", headers: { "X-Id": String(r), ...(RD_TOKEN ? { "X-Lelons-Token": RD_TOKEN } : {}) }, body: blob }).catch(() => {});
+  await rdSidePost(r, `/api/stl-data?id=${r}`, blob);
 }
 
 async function slUp(c, name) {
   if (c.state === "up") return;
   clearTimeout(c.giveUp);
   c.state = SL.status = "up";
+  SL.again = false;
   SL.error = ""; SL.code = "";
   if (name) c.name = SL.name = String(name).slice(0, 40);
   try { localStorage.setItem("slLast", c.id); } catch (e) { /* fine */ }
   await stPost("link", { up: true, name: c.name, device: c.id });
   c.ticker = setInterval(() => {
-    if (Date.now() - c.last > 12000) return slDrop(c);
+    if (Date.now() - c.last > 25000) return slDrop(c); // (3.24.1 was 12 s: too quick on busy internet)
     if (c.dc.readyState === "open") c.dc.send(JSON.stringify({ ping: Date.now() }));
     const now = Date.now(), b = SL.bytes;
     if (b.at) { b.inRate = (b.in / (now - b.at)) * 1000; b.outRate = (b.out / (now - b.at)) * 1000; }
@@ -191,31 +200,45 @@ async function slUp(c, name) {
 // Requests the app wants sent: picked up here (a long wait on the app), sent across, one by one per request.
 async function slPump(c) {
   while (SL.conn === c && c.state === "up") {
-    const res = await stPost("link-next", { wait: 15 });
+    const res = await rdSidePost(0, "/api/st-link-next", { wait: 15 });
     if (SL.conn !== c) break;
     if (!res.ok) { await new Promise((r) => setTimeout(r, 1000)); continue; }
-    for (const job of res.jobs || []) slRun(c, job).catch(() => stPost("link-end", { id: job.id, err: "gone" }));
+    const tell = (msg) => { if (c.v >= 2 && c.dc.readyState === "open") c.dc.send(JSON.stringify(msg)); };
+    for (const [r, a] of res.rooms || []) tell({ r, a });
+    for (const r of res.stops || []) {
+      const rx = c.rx.get(r);
+      if (rx) { rx.over = true; if (rx.wake) rx.wake(); c.rx.delete(r); }
+      tell({ r, x: 1 });
+    }
+    for (const job of res.jobs || []) slRun(c, job).catch(() => { c.rx.delete(job.id); rdSidePost(0, "/api/st-link-end", { id: job.id, err: "gone" }); });
   }
 }
 
 async function slRun(c, job) {
-  c.rx.set(job.id, { chain: Promise.resolve(), parts: [], size: 0 });
-  c.dc.send(JSON.stringify({ r: job.id, m: job.m, p: job.p, h: job.h, n: job.n }));
+  const rx = { chain: Promise.resolve(), parts: [], size: 0, queued: false, saved: 0, sent: 0, over: false, wake: null };
+  c.rx.set(job.id, rx);
+  c.dc.send(JSON.stringify({ r: job.id, m: job.m, p: job.p, h: job.h, n: job.n, f: 1 }));
   if (!job.n) return;
-  const get = () => fetch(`/api/stl-body?id=${job.id}`, { headers: RD_TOKEN ? { "X-Lelons-Token": RD_TOKEN } : {} })
+  const get = () => fetch(rdSideUrl(job.id, `/api/stl-body?id=${job.id}`))
     .then((res) => { if (!res.ok) throw new Error("gone"); return res.arrayBuffer(); });
   let next = get();
   for (;;) {
     const buf = new Uint8Array(await next);
     if (!buf.byteLength) break;
     next = get(); // (the next piece comes while this one goes out)
+    next.catch(() => {});
     for (let at = 0; at < buf.byteLength; at += SL_FRAME - 4) {
       const part = buf.subarray(at, Math.min(buf.byteLength, at + SL_FRAME - 4));
       const out = new Uint8Array(part.byteLength + 4);
       new DataView(out.buffer).setUint32(0, job.id);
       out.set(part, 4);
+      while (c.v >= 2 && rx.sent - rx.saved > SL_AHEAD && !rx.over && SL.conn === c) {
+        await new Promise((ok) => { rx.wake = ok; setTimeout(ok, 1000); });
+      }
+      if (rx.over) return; // (3.24.1) stopped, or the server PC answered already (it's full, say)
       if (c.dc.readyState !== "open") throw new Error("closed");
       c.dc.send(out);
+      rx.sent += part.byteLength;
       SL.bytes.out += part.byteLength;
       if (c.dc.bufferedAmount > SL_HIGH) await slRoom(c);
     }
@@ -238,6 +261,7 @@ function slClose(c) {
   clearInterval(c.ticker);
   try { if (c.dc.readyState === "open") c.dc.send(JSON.stringify({ bye: 1 })); } catch (e) { /* fine */ }
   try { c.pc.close(); } catch (e) { /* fine */ }
+  for (const rx of c.rx.values()) { rx.over = true; if (rx.wake) rx.wake(); }
   if (SL.conn === c) SL.conn = null;
   if (c.state === "up") stPost("link", { up: false });
 }
@@ -245,8 +269,10 @@ function slClose(c) {
 function slFail(c, why) {
   if (SL.conn !== c) return;
   const wasUp = c.state === "up";
+  const again = c.auto && c.state === "connecting"; // (3.24.1) getting it back by itself: keeps trying, no error box
   slClose(c);
-  SL.status = "failed"; SL.error = why; SL.code = "";
+  SL.status = again ? "" : "failed"; SL.error = again ? "" : why; SL.code = "";
+  if (!again) SL.again = false;
   if (wasUp && typeof stRefresh === "function") stRefresh(true);
   slRedraw();
 }
@@ -256,8 +282,11 @@ function slDrop(c) {
   if (SL.conn !== c) return;
   const wasUp = c.state === "up";
   slClose(c);
+  if (!wasUp && c.auto) { SL.status = ""; slRedraw(); return; } // (slLook tries again)
   if (!wasUp) { SL.status = "failed"; SL.error = SL.error || "Couldn't connect to it directly. Both PCs need internet, and VaultHub open."; slRedraw(); return; }
   SL.status = "";
+  SL.again = true;
+  SL.found.set(c.id, { id: c.id, name: c.name, at: Date.now() });
   if (typeof stRefresh === "function") stRefresh(true);
   setTimeout(() => { if (!SL.conn && SL.found.has(c.id)) slConnect(c.id, true); }, 3000);
 }
@@ -266,6 +295,7 @@ function slDrop(c) {
 function slAct(what, id) {
   if (what === "connect") { SL.status = ""; SL.error = ""; return slConnect(id || slLast()); }
   if (what === "cancel" || what === "disconnect") {
+    SL.again = false;
     if (SL.conn) slClose(SL.conn);
     SL.status = ""; SL.error = ""; SL.code = "";
     if (what === "disconnect") { try { localStorage.removeItem("slLast"); } catch (e) { /* fine */ } SL.found.clear(); SL.askAt = Date.now(); }

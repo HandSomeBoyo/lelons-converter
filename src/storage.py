@@ -48,12 +48,12 @@ class Error(Exception):
     pass
 
 
-_lock = threading.Lock()
+_lock = threading.RLock()  # (3.24.1: reading takes it too, Windows won't swap a file someone is reading)
 
 
 def _load():
     try:
-        with open(STATE_FILE, encoding="utf-8") as f:
+        with _lock, open(STATE_FILE, encoding="utf-8") as f:
             data = json.load(f)
         return data if isinstance(data, dict) else {}
     except (OSError, ValueError):
@@ -429,10 +429,14 @@ class Health:
             return None
 
     def _health(self):
-        """Each drive's health from Windows (Healthy / Warning / Unhealthy), checked every 10 minutes."""
-        if time.time() - self.disks_at < 600:
-            return self.disks_health
-        self.disks_at = time.time()
+        """Each drive's health from Windows (Healthy / Warning / Unhealthy), checked every 10 minutes.
+        (3.24.1) In the background: the page waited for it before."""
+        if time.time() - self.disks_at >= 600:
+            self.disks_at = time.time()
+            threading.Thread(target=self._check_health, daemon=True).start()
+        return self.disks_health
+
+    def _check_health(self):
         out = self._ps("Get-PhysicalDisk | Select-Object FriendlyName,MediaType,HealthStatus,Size | ConvertTo-Json -Compress")
         try:
             rows = json.loads(out or "[]")
@@ -441,7 +445,6 @@ class Health:
                                            "health": str(r.get("HealthStatus") or ""), "size": int(r.get("Size") or 0)} for r in rows]}
         except (ValueError, TypeError, AttributeError):
             self.disks_health = {}
-        return self.disks_health
 
     def snapshot(self, root):
         mem = None
@@ -505,7 +508,7 @@ def _uptime_days():
     return out
 
 
-_kinds_cache = {"at": 0, "value": None}
+_kinds_cache = {"at": 0, "value": None, "busy": False}
 VIDEO = {".mp4", ".mkv", ".mov", ".avi", ".webm", ".m4v", ".flv", ".wmv", ".ts"}
 PHOTO = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".heif", ".bmp", ".raw", ".dng", ".tif", ".tiff"}
 MUSIC = {".mp3", ".wav", ".flac", ".m4a", ".ogg", ".opus", ".aac"}
@@ -518,9 +521,22 @@ def kind_of(name):
 
 
 def _kinds(root):
-    """How much of the storage is videos, photos and the rest (counted at most every 10 minutes)."""
-    if time.time() - _kinds_cache["at"] < 600 and _kinds_cache["value"] is not None:
-        return _kinds_cache["value"]
+    """How much of the storage is videos, photos and the rest (counted at most every 10 minutes).
+    (3.24.1) Counted in the background: with many files it took so long that the page gave up on the server PC."""
+    if time.time() - _kinds_cache["at"] >= 600 and not _kinds_cache["busy"]:
+        _kinds_cache.update(at=time.time(), busy=True)
+        threading.Thread(target=_count_kinds, args=(root,), daemon=True).start()
+    return _kinds_cache["value"] or {}
+
+
+def _count_kinds(root):
+    try:
+        _kinds_cache["value"] = _kind_sizes(root)
+    finally:
+        _kinds_cache["busy"] = False
+
+
+def _kind_sizes(root):
     sizes = {"video": 0, "photo": 0, "other": 0}
     seen = 0
     for folder, dirs, names in os.walk(root):
@@ -535,7 +551,6 @@ def _kinds(root):
                 continue
             k = kind_of(n)
             sizes[k if k in ("video", "photo") else "other"] += size
-    _kinds_cache.update(at=time.time(), value=sizes)
     return sizes
 
 
@@ -548,7 +563,7 @@ def _safe(root, rel):
         raise Error("That name can't be used.")
     path = os.path.normpath(os.path.join(root, *[p for p in rel.split("/") if p]))
     base = os.path.normpath(root)
-    if path != base and not path.startswith(base + os.sep):
+    if path != base and not path.startswith(base.rstrip(os.sep) + os.sep):  # (3.24.1: a whole drive, D:\\, works too)
         raise Error("That name can't be used.")
     return path
 
@@ -705,22 +720,26 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         if not os.path.isfile(path):
             return self._json({"ok": False, "error": "That file isn't there any more."}, 404)
         size = os.path.getsize(path)
-        start = 0
-        m = re.match(r"bytes=(\d+)-", self.headers.get("Range") or "")
+        start, end = 0, size - 1
+        m = re.match(r"bytes=(\d+)-(\d*)$", self.headers.get("Range") or "")
         if m and int(m.group(1)) < size:
             start = int(m.group(1))
+            if m.group(2) and int(m.group(2)) >= start:  # (3.24.1) just the part asked for: videos on a Mac need that
+                end = min(end, int(m.group(2)))
             self.send_response(206)
-            self.send_header("Content-Range", f"bytes {start}-{size - 1}/{size}")
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
         else:
             self.send_response(200)
         self.send_header("Content-Type", "application/octet-stream")
-        self.send_header("Content-Length", str(size - start))
+        self.send_header("Content-Length", str(end - start + 1))
         self.end_headers()
+        left = end - start + 1
         with open(path, "rb") as f:
             f.seek(start)
             try:
-                while chunk := f.read(CHUNK):
+                while left > 0 and (chunk := f.read(min(CHUNK, left))):
                     self.wfile.write(chunk)
+                    left -= len(chunk)
                     HEALTH.count(len(chunk))
             except (BrokenPipeError, ConnectionResetError):
                 self.close_connection = True  # (a video player that jumped somewhere else)
@@ -746,7 +765,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             self.close_connection = True
             return self._json({"ok": False, "error": str(e) if isinstance(e, Error) else "Couldn't save it."})
         target = _free_name(target)
-        part = target + ".vhpart"
+        part = f"{target}.{threading.get_ident()}.vhpart"
         left = length
         try:
             with open(part, "wb") as f:
@@ -765,6 +784,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                     os.utime(part, (t, t))
                 except (ValueError, OSError):
                     pass
+            target = _free_name(target)  # (3.24.1) another upload may have taken the name meanwhile
             os.replace(part, target)
         except OSError:
             try:
@@ -1091,7 +1111,7 @@ def _do(root, data):
             raise Error("That isn't there any more.")
         dst = os.path.join(os.path.dirname(src), _clean(data.get("name")))
         _safe(root, os.path.relpath(dst, root))
-        if os.path.exists(dst):
+        if os.path.exists(dst) and os.path.normcase(dst) != os.path.normcase(src):  # (3.24.1: "clip" to "Clip" is fine)
             raise Error("Something with that name is already there.")
         os.rename(src, dst)
         return {}
@@ -1103,7 +1123,12 @@ def _do(root, data):
         os.makedirs(trash, exist_ok=True)
         if sys.platform == "win32":
             ctypes.windll.kernel32.SetFileAttributesW(trash, 0x2)  # hidden
-        shutil.move(src, _free_name(os.path.join(trash, os.path.basename(src))))
+        there = _free_name(os.path.join(trash, os.path.basename(src)))
+        # (3.24.1) When it was deleted is kept here. The file's own date was used before, so a file older than
+        # 30 days was gone for good within a minute of deleting it.
+        with _lock:
+            _save(binWhen={**(_load().get("binWhen") or {}), os.path.basename(there): int(time.time())})
+        shutil.move(src, there)
         _kinds_cache["at"] = 0
         event("files", f"Deleted {os.path.basename(src)}")
         return {}
@@ -1309,9 +1334,16 @@ def _empty_trash(root):
     trash = os.path.join(root, TRASH)
     if not os.path.isdir(trash):
         return
-    for e in os.scandir(trash):
+    with _lock:
+        was = _load().get("binWhen") or {}
+        with os.scandir(trash) as it:
+            entries = list(it)
+        when = {e.name: was.get(e.name) or int(time.time()) for e in entries}  # (from before 3.24.1: counted from now)
+        if when != was:
+            _save(binWhen=when)
+    for e in entries:
         try:
-            if time.time() - e.stat().st_mtime > 30 * 86400:
+            if time.time() - when[e.name] > 30 * 86400:
                 shutil.rmtree(e.path) if e.is_dir() else os.remove(e.path)
         except OSError:
             pass
@@ -1353,7 +1385,7 @@ def servers(fresh=False):
     if not found and stlink.DOOR.linked():  # (3.23.0) no Tailscale: through your account, PC to PC
         found = [stlink.DOOR.target()]
     if found:
-        _save(last=found[0]["name"])
+        _save(last=found[0]["name"], lastVia=found[0].get("via") or "")
     _found.update(at=time.time(), list=found)
     return found
 
@@ -1396,7 +1428,7 @@ def get_thumb(rel):
                                  headers={"X-VaultHub-Token": token()})
     try:
         with urllib.request.urlopen(req, timeout=45) as r:
-            return r.read()
+            return r.read() if r.headers.get_content_type() == "image/jpeg" else None
     except urllib.error.HTTPError:
         return None
     except OSError:
@@ -1568,7 +1600,12 @@ def watch_alerts(toast):
                     info = call("GET", "/s/info", target=found[0], timeout=10) if found else {"ok": False}
                 except Error:
                     info = {"ok": False}
-                if info.get("ok") is False or not info.get("name"):
+                gone = info.get("ok") is False or not info.get("name")
+                if gone and (_load().get("lastVia") == "account" or not (TEST or tailscale()["running"])):
+                    # (3.24.1) Through your account it's only connected while Storage is in use, and with Tailscale off
+                    # on this PC nothing is seen: neither says that the server PC is off.
+                    gone_since = 0
+                elif gone:
                     gone_since = gone_since or time.time()
                     tell("offline", a["offline"] and time.time() - gone_since > 600, "Your server PC is offline",
                          "VaultHub can't reach your storage server. It may be off, asleep or without internet.")
@@ -1636,14 +1673,17 @@ class Transfers:
         """Sends a file to the server as it comes in (from a page drop or a file on this PC).
         make: (3.23.0) it's in a dropped folder, so the server makes the folders it needs."""
         job = self._new("up", name, length)
-        t = _target()
+        try:  # (3.24.1: with no server the transfer hung around forever, and the files after it weren't sent)
+            t = _target()
+        except Error:
+            job["state"], job["error"] = "failed", "Can't reach your server right now."
+            return job
         query = {"p": f"{folder}/{name}".strip("/")}
         if mtime:
             query["mtime"] = str(mtime)
         if make:
             query["mk"] = "1"
-        import http.client
-        conn = http.client.HTTPConnection(t["ip"], t["port"], timeout=60)
+        conn = http.client.HTTPConnection(t["ip"], t["port"], timeout=600 if t.get("via") == "account" else 60)
         try:
             conn.putrequest("PUT", "/s/file?" + urllib.parse.urlencode(query))
             conn.putheader("X-VaultHub-Token", token())
@@ -1654,7 +1694,14 @@ class Transfers:
                 chunk = stream.read(min(CHUNK, left))
                 if not chunk:
                     raise OSError("cut off")
-                conn.send(chunk)
+                try:
+                    conn.send(chunk)
+                except OSError:  # (3.24.1) it said no halfway (the storage is full, say): show what it said
+                    try:
+                        said = json.loads(conn.getresponse().read() or b"{}").get("error")
+                    except (OSError, ValueError, AttributeError, http.client.HTTPException):
+                        said = ""
+                    raise Error(said) if said else OSError("cut off") from None
                 left -= len(chunk)
                 self._tick(job, len(chunk))
             res = json.loads(conn.getresponse().read() or b"{}")
@@ -1663,7 +1710,7 @@ class Transfers:
             job["state"], job["name"] = "done", res.get("name") or name
         except Error as e:
             job["state"], job["error"] = ("cancelled", "") if str(e) == "cancelled" else ("failed", str(e))
-        except (OSError, ValueError):
+        except (OSError, ValueError, http.client.HTTPException):
             job["state"], job["error"] = "failed", "The connection to your server dropped."
         finally:
             conn.close()
@@ -1689,22 +1736,76 @@ class Transfers:
                 job["path"] = self._get(_target(), rel, _free_name(os.path.join(folder, name)), job)
                 job["state"] = "done"
             except Error as e:
-                job["state"], job["error"] = ("cancelled", "") if str(e) == "cancelled" else ("failed", "Can't reach your server right now.")
+                job["state"], job["error"] = self._why(e)
             except (OSError, ValueError):
                 job["state"], job["error"] = "failed", "The connection to your server dropped."
         threading.Thread(target=go, daemon=True).start()
         return job
 
+    @staticmethod
+    def _why(e):
+        text = str(e)
+        return ("cancelled", "") if text == "cancelled" else ("failed", "Can't reach your server right now." if text in ("", "offline") else text)
+
+    def _back(self, job):
+        """(3.24.1) The connection dropped halfway: waits up to a minute and a half for the server to be back."""
+        until = time.time() + 90
+        while time.time() < until:
+            if job["cancel"]:
+                raise Error("cancelled")
+            time.sleep(1.5)
+            found = servers(fresh=True)
+            if found:
+                return found[0]
+        raise OSError("gone")
+
     def _get(self, t, rel, target, job):
-        """One file from the server into target (through a .vhpart file, so a half one is never left)."""
+        """One file from the server into target (through a .vhpart file, so a half one is never left).
+        (3.24.1) Checks that all of it came (a dropped connection used to look like the end of the file), and goes
+        on where it was when the connection is back."""
         part = target + ".vhpart"
+        got, total, stuck = 0, None, 0
         try:
-            req = urllib.request.Request(f"http://{t['ip']}:{t['port']}/s/file?" + urllib.parse.urlencode({"p": rel}),
-                                         headers={"X-VaultHub-Token": token()})
-            with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as f:
-                while chunk := r.read(CHUNK):
-                    f.write(chunk)
-                    self._tick(job, len(chunk))
+            with open(part, "wb") as f:
+                while total is None or got < total:
+                    before = got
+                    try:
+                        headers = {"X-VaultHub-Token": token()}
+                        if got:
+                            headers["Range"] = f"bytes={got}-"
+                        req = urllib.request.Request(f"http://{t['ip']}:{t['port']}/s/file?" + urllib.parse.urlencode({"p": rel}), headers=headers)
+                        with urllib.request.urlopen(req, timeout=60) as r:
+                            if r.headers.get_content_type() == "application/json":  # (files come as octet-stream: this is a "no")
+                                raise Error("That file isn't there any more.")
+                            size = int(r.headers.get("Content-Length") or 0) + (got if r.status == 206 else 0)
+                            if got and (r.status != 206 or size != total):  # (the file changed: from the start)
+                                job["done"] -= got
+                                got = before = 0
+                                if r.status == 206:
+                                    raise OSError("changed")
+                                f.seek(0)
+                                f.truncate()
+                            total = size
+                            f.seek(got)
+                            while chunk := r.read(CHUNK):
+                                try:
+                                    f.write(chunk)
+                                except OSError:
+                                    raise Error("Couldn't save it. Is the drive full?") from None
+                                got += len(chunk)
+                                self._tick(job, len(chunk))
+                        if got < total:
+                            raise OSError("cut off")
+                    except urllib.error.HTTPError as e:
+                        if e.code not in (502, 504):
+                            raise Error("That file isn't there any more." if e.code == 404 else "Your server PC said no.") from None
+                        t = self._back(job)
+                    except (OSError, ValueError, http.client.HTTPException):
+                        stuck = 0 if got > before else stuck + 1
+                        if stuck > 5:
+                            raise
+                        t = self._back(job)
+                f.truncate(got)
             os.replace(part, target)
             return target
         except BaseException:
@@ -1754,7 +1855,7 @@ class Transfers:
                     self._get(t, sub, local, job)
                 job["state"], job["path"] = "done", base
             except Error as e:
-                job["state"], job["error"] = ("cancelled", "") if str(e) == "cancelled" else ("failed", "Can't reach your server right now.")
+                job["state"], job["error"] = self._why(e)
             except (OSError, ValueError):
                 job["state"], job["error"] = "failed", "The connection to your server dropped."
         threading.Thread(target=go, daemon=True).start()
