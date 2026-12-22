@@ -208,6 +208,8 @@ function hwPlaceScene(on, below) {
   scene.style.height = Math.round(top + $("homeWidgets").offsetTop + below + 130) + "px";
 }
 addEventListener("resize", () => hwRelayout());
+// The sand moves (dunes.js, shared with Convert), and the wind blows harder while something is converting.
+const hwDunes = VHDunes.attach($("hmScene"), { blowing: () => !!document.querySelector("#queue .job.active") });
 
 let hwPos = new Map(), hwCols = 3, hwColW = 0, hwList = [];
 function hwRender(list = hwShown()) {
