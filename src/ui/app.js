@@ -943,6 +943,18 @@ $("form").addEventListener("submit", async (e) => {
   const part = trim && same ? { start: trim.start.toFixed(1), end: trim.end.toFixed(1) } : {};
   const items = playlist && same ? playlist.entries.filter((entry) => picked.has(entry.url)) : null;
   if (items && !items.length) return;
+  // (3.25) An empty box or plain words: say so right away, before asking where to save, and keep what was typed.
+  if (!items) {
+    const problem = !url ? "Paste a link first."
+      : !linksIn(url).length && !looksLikeLink(url) && !/[\w-]+\.[a-z]{2,}\//i.test(url)
+        ? "That doesn't look like a link. Copy the address from YouTube, TikTok or another site." : "";
+    if (problem) {
+      $("notice").className = "notice error";
+      $("notice").textContent = problem;
+      $("url").focus();
+      return;
+    }
+  }
   if (convertBusy) return; // a double click or double Enter starts it once
   convertBusy = true;
   try {

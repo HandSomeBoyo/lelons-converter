@@ -40,6 +40,8 @@ const IS_MAC = document.documentElement.classList.contains("mac");
 const MAC_OFF = {audio: "home", auobs: "home", audev: "home"};
 
 function showTab(tab) {
+  // (3.25) Link, Files and Images are one Convert page now: the old names still lead there.
+  if (tab === "files" || tab === "images") tab = "video";
   if (IS_MAC && MAC_OFF[tab]) tab = MAC_OFF[tab];
   const section = sectionOf(tab);
   if (section) {
@@ -127,6 +129,15 @@ async function addImageFiles(files) {
   }
 }
 
+// (3.25) Videos, songs and pictures all come in through the one Convert page: each goes to its own list.
+const isPictureFile = (f) => f.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|bmp|tiff?|ico)$/i.test(f.name);
+function addAnyFiles(files) {
+  if (typeof clearNotice === "function") clearNotice(); // an old "paste a link first" doesn't belong to these
+  const pictures = files.filter(isPictureFile), others = files.filter((f) => !isPictureFile(f));
+  if (others.length) addMediaFiles(others);
+  if (pictures.length) addImageFiles(pictures);
+}
+
 $("imageFiles").addEventListener("change", (e) => {
   addImageFiles([...e.target.files]);
   e.target.value = "";
@@ -162,7 +173,7 @@ window.addEventListener("drop", (e) => {
   if (typeof rtTakesDrop === "function" && rtTakesDrop(files)) return;
   if (typeof gsTakesDrop === "function" && gsTakesDrop(files, e.dataTransfer)) return;
   if (typeof stTakesDrop === "function" && stTakesDrop(files, e.dataTransfer)) return;
-  const isPicture = (f) => f.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|bmp|tiff?|ico)$/i.test(f.name);
+  const isPicture = isPictureFile;
   // A whole folder: its videos and songs go to the Files tab (or its pictures to Images, if that's all it has).
   const inFolders = typeof droppedFolders === "function" && droppedFolders(e.dataTransfer);
   if (inFolders) {
@@ -174,9 +185,7 @@ window.addEventListener("drop", (e) => {
     });
     return;
   }
-  const pictures = files.filter(isPicture), others = files.filter((f) => !isPicture(f));
-  if (others.length) addMediaFiles(others);
-  if (pictures.length) addImageFiles(pictures);
+  addAnyFiles(files);
 });
 
 // ---- options
@@ -360,8 +369,7 @@ function renderImages() {
   for (const el of rows.values()) el.remove();
 
   const any = imageItems.length > 0;
-  $("dropzone").classList.toggle("compact", any);
-  $("imagesTab").classList.toggle("has-images", any);
+  $("imagesWork").classList.toggle("has-images", any);
   $("imageOptions").hidden = !any;
   for (const [id, key] of [["imgFormat", "format"], ["imgSize", "size"]]) {
     $(id).querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.value === o[key]));

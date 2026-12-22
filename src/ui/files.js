@@ -74,10 +74,15 @@ $("fileDrop").addEventListener("click", async (e) => {
   e.preventDefault();
   if (picking) return;
   picking = true;
-  const res = await api("/api/files-pick", {}).catch(() => ({ ok: false, fallback: true }));
+  // (3.25) Pictures can be picked here too: they go to the Pictures list.
+  const res = await api("/api/files-pick", { all: true }).catch(() => ({ ok: false, fallback: true }));
   picking = false;
   if (!res.ok) return res.fallback && $("mediaFiles").click();
   for (const file of res.files) serverFiles.push(file);
+  if (res.images && res.images.length) {
+    for (const image of res.images) imageItems.push({ ...image, status: "ready", message: "" });
+    renderImages();
+  }
   for (const error of res.errors) uploads.push({ key: "u" + Math.random(), name: "", status: "error", message: error });
   drawFiles();
 });
@@ -124,7 +129,7 @@ function droppedFolders(dataTransfer) {
 }
 
 $("mediaFiles").addEventListener("change", (e) => {
-  addMediaFiles([...e.target.files]);
+  addAnyFiles([...e.target.files]);
   e.target.value = "";
 });
 
@@ -402,8 +407,7 @@ function drawFiles() {
 
   const o = fileOptions, fmt = o.format;
   const any = all.length > 0;
-  $("fileDrop").classList.toggle("compact", any);
-  $("filesTab").classList.toggle("has-images", any);
+  $("filesWork").classList.toggle("has-images", any);
   $("fileOptions").hidden = !serverFiles.length;
 
   $("fileFormat").querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.value === fmt));

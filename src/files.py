@@ -35,6 +35,12 @@ PICK_KINDS = [
         "mp4 mkv mov avi wmv flv webm m4v mpg mpeg 3gp ts mts mp3 m4a wav flac ogg opus wma aac aiff aif amr".split()))),
     ("All files", "*.*"),
 ]
+# (3.25) The one Convert page: videos, songs and pictures in one Open window.
+PICTURE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".ico")
+PICK_ALL_KINDS = [
+    ("Videos, songs and pictures", PICK_KINDS[0][1] + ";" + ";".join("*" + e for e in PICTURE_EXTS)),
+    ("All files", "*.*"),
+]
 PUBLIC = ("id", "name", "bytes", "seconds", "video", "audio", "width", "height", "thumb",
           "status", "progress", "message", "trimLabel", "run", "cancel", "sub", "watch", "doneAs")
 
