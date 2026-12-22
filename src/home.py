@@ -4,11 +4,14 @@ The channel is read with yt-dlp, like a video, so no Google key is needed. YouTu
 subscribers rounded (like 12.3K), so that's what we get too.
 """
 
+import json
+import os
 import re
 import threading
 import time
 
 import downloader
+import settings
 
 REFRESH = 5 * 60  # seconds between looks at the channel
 RETRY = 60  # after it didn't work
@@ -19,6 +22,52 @@ on_update = None  # called with (url, info) after each new look, to remember the
 _lock = threading.Lock()
 _cache = {}  # channel url -> {"at": time, "info": {...} or None, "error": "", "busy": bool}
 _profile_only = set()  # channels only seen on someone's profile: not counted in the stats
+_slots = threading.Semaphore(2)  # (3.25) at most 2 looks at YouTube at once, so it doesn't slow us down or block us
+SAVED = os.path.join(settings.DATA_DIR, "channels.json")  # (3.25) the last numbers, so Home has them at once on start
+
+
+def _load_saved():
+    """The channels as they were last time the app ran: shown right away, then looked at again."""
+    try:
+        with open(SAVED, encoding="utf-8") as f:
+            saved = json.load(f)
+    except (OSError, ValueError):
+        return
+    for url, it in (saved.get("channels") or {}).items():
+        if isinstance(it, dict) and isinstance(it.get("info"), dict):
+            _cache[url] = {"at": 0, "info": it["info"], "error": "", "busy": False, "checked": it.get("checked") or 0}
+            if it.get("profile"):
+                _profile_only.add(url)
+
+
+_save_lock = threading.Lock()
+
+
+def _save():
+    with _save_lock:
+        _write()
+
+
+def _write():
+    with _lock:
+        data = {"channels": {url: {"info": e["info"], "checked": e["checked"], "profile": url in _profile_only}
+                             for url, e in _cache.items() if e["info"]}}
+    try:
+        os.makedirs(settings.DATA_DIR, exist_ok=True)
+        tmp = SAVED + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, separators=(",", ":"))
+        os.replace(tmp, SAVED)
+    except OSError:
+        pass
+
+
+def warm():
+    """On start: look at the channels Home showed last time, so they're fresh before Home is even opened."""
+    with _lock:
+        urls = [url for url in _cache if url not in _profile_only]
+    for url in urls:
+        channel(url)
 
 
 def normalize(text):
@@ -58,14 +107,6 @@ def _fetch(url):
                 "when": entry.get("timestamp"),
                 "thumbnail": f"https://i.ytimg.com/vi/{entry['id']}/mqdefault.jpg",
             })
-        # The newest upload's exact views and likes (the list only has them rounded).
-        if uploads:
-            try:
-                video = ydl.extract_info(uploads[0]["url"], download=False, process=False)
-                uploads[0].update(views=video.get("view_count", uploads[0]["views"]), likes=video.get("like_count"),
-                                  when=video.get("timestamp") or uploads[0]["when"])
-            except Exception:
-                pass
     name = info.get("channel") or info.get("uploader") or info.get("title") or ""
     return {
         "url": url,
@@ -78,17 +119,43 @@ def _fetch(url):
     }
 
 
+def _exact(url, uploads):
+    """The newest upload's exact views and likes (the list only has them rounded). Slow, so done after."""
+    import yt_dlp
+
+    options = {"quiet": True, "no_warnings": True, "socket_timeout": 20, "js_runtimes": downloader._js_runtimes()}
+    with yt_dlp.YoutubeDL(options) as ydl:
+        video = ydl.extract_info(uploads[0]["url"], download=False, process=False)
+    uploads[0].update(views=video.get("view_count", uploads[0]["views"]), likes=video.get("like_count"),
+                      when=video.get("timestamp") or uploads[0]["when"])
+
+
 def _refresh(url):
-    try:
-        info, error = _fetch(url), ""
-    except Exception as e:
-        info, error = None, downloader.friendly_error(e)
+    with _slots:
+        try:
+            info, error = _fetch(url), ""
+        except Exception as e:
+            info, error = None, downloader.friendly_error(e)
     with _lock:
         entry = _cache[url]
+        old = entry["info"] or {}
+        if info and info.get("subscribers") is None and old.get("subscribers") is not None:
+            info["subscribers"] = old["subscribers"]  # YouTube left it out this time: keep the last number
+        if info and not info.get("avatar") and old.get("avatar"):
+            info["avatar"] = old["avatar"]
         entry.update(at=time.time(), busy=False, error=error if not info else "")
         if info:
             entry["info"] = info
             entry["checked"] = time.time()
+    if info:
+        _save()
+    if info and info["uploads"]:
+        try:
+            with _slots:
+                _exact(url, info["uploads"])
+            _save()
+        except Exception:
+            pass
     if info and on_update and url not in _profile_only:
         try:
             on_update(url, info)
@@ -113,3 +180,6 @@ def channel(url, stats=True):
             threading.Thread(target=_refresh, args=(url,), daemon=True).start()
         return {"url": url, "info": entry["info"], "error": entry["error"],
                 "loading": entry["busy"] and not entry["info"], "checked": entry["checked"]}
+
+
+_load_saved()

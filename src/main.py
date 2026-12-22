@@ -3858,6 +3858,7 @@ def run_app(server, started):
     start_live_ping()
     sfx.presence.start()
     home.on_update = sfx.library.log_channel
+    home.warm()  # (3.25) the channel numbers are fresh before Home is opened
     state.set(last_ping=time.time())  # the window has 3 minutes to start checking in
     # Chores that can wait until the window is up (so it opens sooner).
     def after_start():
