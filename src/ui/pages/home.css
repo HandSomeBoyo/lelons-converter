@@ -212,8 +212,13 @@ html.no-gpu #homeTab .hw-add-hint:hover svg, html.no-gpu #homeTab .hw-pick:hover
 /* pick up where you left off, game servers */
 #homeTab .hm-jump-ico { flex: none; display: grid; place-items: center; width: 48px; height: 32px; border-radius: var(--r-xs); background: var(--panel2); color: var(--muted); }
 #homeTab .hm-jump-ico svg { width: 17px; height: 17px; }
+/* (3.25) wide: one slim row, side by side */
+#homeTab .hw-grid > .hw.home-card[data-w="jump"] { min-height: 0; padding-bottom: 14px; }
+#homeTab [data-w="jump"] .home-card-head { margin-bottom: 8px; }
+@container hw (min-width: 560px) { #homeTab #hwJump { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 8px; } }
+@container hw (min-width: 700px) { #homeTab #hwJump { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container hw (min-width: 700px) and (max-width: 860px) { #homeTab #hwJump { grid-template-columns: repeat(3, minmax(0, 1fr)); } #homeTab #hwJump .hw-row:nth-child(4) { display: none; } }
 #homeTab #hwJump .hw-pic { width: 48px; height: 32px; border-radius: var(--r-xs); }
-#homeTab [data-w="jump"][data-size="l"] #hwJump { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
 #homeTab .hm-srv-dot { flex: none; width: 9px; height: 9px; margin: 0 2px; border-radius: 50%; background: var(--line2); }
 #homeTab .hm-srv-dot.on { background: #3ecf7a; }
 #homeTab .hm-srv-dot.wait { background: var(--accent); }

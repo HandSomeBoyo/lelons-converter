@@ -19,7 +19,7 @@ const HW_WIDGETS = [
   { id: "start", name: "Shortcuts", desc: "Buttons for the things you do most. You pick which.", size: "l", sizes: ["m", "l"] },
   { id: "live", name: "Live now", desc: "Friends streaming right now.", size: "l", sizes: ["m", "l"], login: true },
   { id: "paste", name: "Convert or search", desc: "Paste a link to convert it, or type to find anything.", size: "l", sizes: ["m", "l"] },
-  { id: "jump", name: "Pick up where you left off", desc: "The files, documents, boards and projects you used last.", size: "m", sizes: HW_ALL },
+  { id: "jump", name: "Pick up where you left off", desc: "The files, documents, boards and projects you used last.", size: "l", sizes: HW_ALL },
   { id: "servers", name: "Game servers", desc: "Your servers: who's playing, start one, copy the address.", size: "s", sizes: HW_ALL },
   { id: "channels", name: "Our channels", desc: "The crew's subscriber counters.", size: "l", sizes: ["m", "l"] },
   { id: "uploads", name: "Newest uploads", desc: "The newest videos from our channels.", size: "l", sizes: ["m", "l"] },
@@ -46,7 +46,7 @@ const HW_GAP = 12;
 // The ready-made layouts: [widget, size, column (0-2, left out: wherever it fits best)]
 const HW_PRESETS = [
   { id: "everyday", name: "Everyday", items: [["paste", "l"], ["start", "l"], ["now", "l"], ["since", "l"], ["live", "l"],
-    ["jump", "m", 0], ["servers", "s", 2], ["online", "s", 2], ["channels", "m", 0], ["due", "s", 2], ["uploads", "l"]] },
+    ["jump", "l"], ["servers", "s"], ["online", "s"], ["due", "s"], ["channels", "l"], ["uploads", "l"]] },
   { id: "clean", name: "Clean", items: [["now", "l"], ["since", "l"], ["live", "l"], ["paste", "l"], ["channels", "l"], ["uploads", "l"]] },
   { id: "classic", name: "Classic", items: [["start", "l"], ["live", "l"], ["paste", "l"], ["channels", "l"],
     ["activity", "m", 0], ["online", "s", 2], ["chat", "s", 2], ["crew", "s", 2], ["projects", "m", 0], ["sales", "s", 2],
@@ -65,6 +65,7 @@ const hwPresetItems = (p) => p.items.map(([id, size, x]) => ({ id, size, x: x ==
 const HW_DEFAULT = HW_PRESETS[0];
 // The Home everyone had before: whoever never changed it gets the new one (Your Twitch put itself on it, so that may be there too).
 const HW_OLD_DEFAULT = "now,since,live,paste,channels";
+const HW_OLD_EVERYDAY = "paste:l,start:l,now:l,since:l,live:l,jump:m,servers:s,online:s,channels:m,due:s"; // (the same for 3.24's)
 // Widgets that came with an update are added to layouts made before it only if they're here (the rest wait in the tray).
 const HW_ADD_NEW = ["now", "since", "jump", "servers"];
 const HW_ICONS = {
@@ -91,8 +92,9 @@ function hwFix(it) {
 function hwLayout() {
   const saved = (loadPref("homeWidgets") || {})[hwKey()];
   let items;
-  if (saved && Array.isArray(saved.items) && !(saved.known || []).includes("jump")
-      && saved.items.map((it) => it.id).filter((id) => id !== "twitch").join() === HW_OLD_DEFAULT) {
+  const kept = saved && Array.isArray(saved.items) ? saved.items.filter((it) => it.id !== "twitch") : null, known = (saved && saved.known) || [];
+  if (kept && ((!known.includes("jump") && kept.map((it) => it.id).join() === HW_OLD_DEFAULT)
+      || (!known.includes("uploads") && kept.map((it) => it.id + ":" + it.size).join() === HW_OLD_EVERYDAY))) {
     const tw = saved.items.some((it) => it.id === "twitch") ? [{ id: "twitch", size: "m", x: 0 }] : [];
     return { items: [...hwPresetItems(HW_DEFAULT), ...tw].map(hwFix), preset: tw.length ? "" : HW_DEFAULT.id };
   }
@@ -1037,8 +1039,7 @@ async function hwDrawJump() {
   for (const f of ((homeData && homeData.recent) || []).slice(0, 3)) {
     items.push({ at: when(f.date), pic: f.thumbnail || "", face: f.thumbnail ? null : icon("music"), title: f.title || f.url, kind: (f.format || "File").toUpperCase(), file: f.id, go: () => api("/api/history-show", { id: f.id }) });
   }
-  const size = (hwLayout().items.find((it) => it.id === "jump") || {}).size;
-  const top = items.sort((a, b) => b.at - a.at).slice(0, size === "l" ? 8 : 6);
+  const top = items.sort((a, b) => b.at - a.at).slice(0, 4); // (3.25) one slim row of four
   hwMarkBlank("jump", !top.length);
   setChildren($("hwJump"), top.length ? top.map((it) => {
     const row = hwRow({ face: it.face, pic: it.pic, title: it.title, sub: [it.kind, ago(it.at)].filter(Boolean).join(" · "), onclick: it.go });
