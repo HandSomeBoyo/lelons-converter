@@ -1387,6 +1387,7 @@ function cvPlaceScene() {
 }
 addEventListener("resize", cvPlaceScene);
 new ResizeObserver(cvPlaceScene).observe($("videoTab"));
+const cvDunes = VHDunes.attach($("cvScene")); // the sand moves (dunes.js)
 
 // (3.25) The Convert button shows how far the download you just started is, then turns into "Show file".
 let cvLastJobs = [], cvMine = null, cvShowTimer = null;
