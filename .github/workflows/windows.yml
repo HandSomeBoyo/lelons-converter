@@ -3,10 +3,7 @@
 name: Windows test build
 
 on:
-  push:
-    branches: [claude/project-thread-x0g6vz]
-    paths: [src/**, build/build.sh, build/test/**, installer/**, assets/**, .github/workflows/windows.yml]
-  workflow_dispatch:
+  workflow_dispatch:  # (to try a branch on every push: add push with its name under branches, like in mac.yml)
 
 concurrency:
   group: windows-test
