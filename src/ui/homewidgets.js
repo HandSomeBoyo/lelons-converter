@@ -156,6 +156,37 @@ function hwPack(list, cols, heightOf) {
   return out;
 }
 
+// The list with one widget a column wider, where that column is empty all the way beside it. null: nothing to widen.
+function hwWiden(list) {
+  for (const it of list) {
+    const p = hwPos.get(it.id);
+    const free = (c) => c >= 0 && c < hwCols && !list.some((o) => { const q = hwPos.get(o.id); return q.x <= c && c < q.x + q.span && q.top < p.top + p.h && p.top < q.top + q.h; });
+    const right = free(p.x + p.span);
+    if (p.span >= hwCols || !(right || free(p.x - 1))) continue;
+    const wide = { ...it, size: p.span === 1 ? "m" : "l", x: right ? p.x : p.x - 1 };
+    const rest = list.filter((o) => o !== it);
+    let at = list.indexOf(it);
+    // A whole row now: the narrower ones after it go first, so they still fit in beside the ones above.
+    if (p.span + 1 === hwCols) while (at < rest.length && HW_SPAN[rest[at].size] < hwCols) at++;
+    rest.splice(at, 0, wide);
+    return rest;
+  }
+  return null;
+}
+// Where a column ends sooner than the one next to it, its widgets share the room that's left, so the bottoms line up.
+function hwFill(list) {
+  const all = list.map((it) => hwPos.get(it.id));
+  const over = (a, b) => a.x < b.x + b.span && b.x < a.x + a.span;
+  for (const p of all) {
+    const below = all.filter((o) => o.top > p.top && over(o, p));
+    const room = (below.length ? Math.min(...below.map((o) => o.top)) - HW_GAP : hwPos.height) - p.top - p.h;
+    if (room < 1) continue;
+    const stack = [p]; // it, and the ones right above it of the same width
+    for (let up; (up = all.find((o) => o.x === p.x && o.span === p.span && Math.abs(o.top + o.h + HW_GAP - stack[0].top) < 1)); ) stack.unshift(up);
+    stack.forEach((o, i) => { o.top += room * i / stack.length; o.h += room / stack.length; });
+  }
+}
+
 let hwPos = new Map(), hwCols = 3, hwColW = 0, hwList = [];
 function hwRender(list = hwShown()) {
   const grid = $("homeWidgets");
@@ -165,15 +196,23 @@ function hwRender(list = hwShown()) {
   hwCols = width >= 760 ? 3 : width >= 460 ? 2 : 1;
   hwColW = (width - HW_GAP * (hwCols - 1)) / hwCols;
   let visible = list.filter((it) => { const el = hwSlot(it.id); return el && !el.hidden && getComputedStyle(el).display !== "none"; });
-  // (3.25) Every small one is hidden (nothing to show): the medium ones take the whole row, so there's no empty column.
-  if (!hwEditing && hwCols === 3 && !visible.some((it) => HW_SPAN[it.size] === 1)) visible = visible.map((it) => ({ ...it, size: "l" }));
-  for (const it of visible) {
-    const el = hwSlot(it.id), span = Math.min(hwCols, HW_SPAN[it.size]);
-    el.style.width = span * hwColW + (span - 1) * HW_GAP + "px";
-    el.dataset.size = it.size;
+  const place = () => {
+    for (const it of visible) {
+      const el = hwSlot(it.id), span = Math.min(hwCols, HW_SPAN[it.size]);
+      el.style.width = span * hwColW + (span - 1) * HW_GAP + "px";
+      el.style.minHeight = ""; // (measured as tall as it wants to be; hwFill makes it taller)
+      el.dataset.size = it.size;
+    }
+    const heights = new Map(visible.map((it) => [it.id, hwSlot(it.id).offsetHeight]));
+    hwPos = hwPack(visible, hwCols, (id) => heights.get(id));
+  };
+  place();
+  // (3.25) No empty space, except while you're arranging things yourself.
+  if (!hwEditing) {
+    for (let wider; (wider = hwWiden(visible)); ) { visible = wider; place(); }
+    hwFill(visible);
+    for (const it of visible) hwSlot(it.id).style.minHeight = hwPos.get(it.id).h + "px";
   }
-  const heights = new Map(visible.map((it) => [it.id, hwSlot(it.id).offsetHeight]));
-  hwPos = hwPack(visible, hwCols, (id) => heights.get(id));
   for (const it of visible) {
     const el = hwSlot(it.id), p = hwPos.get(it.id);
     // (3.22) placed with transform, so moving glides on the GPU (home.css springs it)
@@ -191,6 +230,8 @@ function hwRelayout() {
 const hwSizeWatch = new ResizeObserver(hwRelayout);
 hwSizeWatch.observe($("homeWidgets"));
 for (const el of $("homeWidgets").children) hwSizeWatch.observe(el);
+// (a widget that was made taller doesn't change size when a row in it goes away)
+new MutationObserver(hwRelayout).observe($("homeWidgets"), { childList: true, subtree: true });
 
 // Show the widgets you picked (and that may show now), and place them.
 function hwApply() {
