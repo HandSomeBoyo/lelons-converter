@@ -161,7 +161,7 @@ jobs:
           for id in $(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" --jq '.[] | select(.draft and .name == "Mac test build") | .id'); do
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
           done
-          gh release create "mac-test-$GITHUB_RUN_ID" --draft --title "Mac test build" --target "$GITHUB_SHA" \
+          gh release create "mac-test-$GITHUB_RUN_ID" --draft --title "Mac test build" \
             --notes "Mac test build from run $GITHUB_RUN_ID. Not published." dist/VaultHub-Mac.dmg dist/shots.zip
 
       - uses: actions/upload-artifact@v4

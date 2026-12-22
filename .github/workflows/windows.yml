@@ -112,5 +112,5 @@ jobs:
           for id in $(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" --jq '.[] | select(.draft and .name == "Windows test build") | .id'); do
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
           done
-          gh release create "windows-test-$GITHUB_RUN_ID" --draft --title "Windows test build" --target "$GITHUB_SHA" \
+          gh release create "windows-test-$GITHUB_RUN_ID" --draft --title "Windows test build" \
             --notes "Windows test build from run $GITHUB_RUN_ID. Not published." dist/VaultHub.Setup.exe dist/shots.zip
