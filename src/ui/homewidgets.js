@@ -16,9 +16,11 @@
 const HW_ALL = ["s", "m", "l"];
 const HW_WIDGETS = [
   { id: "now", name: "Right now", desc: "Who's live, who's online, unread chats and what's due, in one row.", size: "l", sizes: ["m", "l"], login: true },
-  { id: "start", name: "Start buttons", desc: "Big buttons to convert, write, plan or find a sound.", size: "l", sizes: ["m", "l"] },
+  { id: "start", name: "Shortcuts", desc: "Buttons for the things you do most. You pick which.", size: "l", sizes: ["m", "l"] },
   { id: "live", name: "Live now", desc: "Friends streaming right now.", size: "l", sizes: ["m", "l"], login: true },
-  { id: "paste", name: "Quick convert", desc: "Paste a link to convert it right away.", size: "l", sizes: ["m", "l"] },
+  { id: "paste", name: "Convert or search", desc: "Paste a link to convert it, or type to find anything.", size: "l", sizes: ["m", "l"] },
+  { id: "jump", name: "Pick up where you left off", desc: "The files, documents, boards and projects you used last.", size: "m", sizes: HW_ALL },
+  { id: "servers", name: "Game servers", desc: "Your servers: who's playing, start one, copy the address.", size: "s", sizes: HW_ALL },
   { id: "channels", name: "Our channels", desc: "The crew's subscriber counters and newest uploads.", size: "l", sizes: ["m", "l"] },
   { id: "online", name: "Who's online", desc: "Friends in the app right now.", size: "s", sizes: HW_ALL, login: true },
   { id: "activity", name: "Activity", desc: "New sounds, new people and new videos.", size: "m", sizes: HW_ALL, login: true },
@@ -42,6 +44,8 @@ const HW_GAP = 12;
 
 // The ready-made layouts: [widget, size, column (0-2, left out: wherever it fits best)]
 const HW_PRESETS = [
+  { id: "everyday", name: "Everyday", items: [["paste", "l"], ["start", "l"], ["now", "l"], ["since", "l"], ["live", "l"],
+    ["jump", "m", 0], ["servers", "s", 2], ["online", "s", 2], ["channels", "m", 0], ["due", "s", 2]] },
   { id: "clean", name: "Clean", items: [["now", "l"], ["since", "l"], ["live", "l"], ["paste", "l"], ["channels", "l"]] },
   { id: "classic", name: "Classic", items: [["start", "l"], ["live", "l"], ["paste", "l"], ["channels", "l"],
     ["activity", "m", 0], ["online", "s", 2], ["chat", "s", 2], ["crew", "s", 2], ["projects", "m", 0], ["sales", "s", 2],
@@ -57,9 +61,11 @@ const HW_PRESETS = [
     ["recent", "s", 0], ["sales", "s", 1]] },
 ];
 const hwPresetItems = (p) => p.items.map(([id, size, x]) => ({ id, size, x: x == null ? null : x }));
-const HW_DEFAULT = HW_PRESETS[0]; // (3.0) Home starts clean: you add what you want
+const HW_DEFAULT = HW_PRESETS[0];
+// The Home everyone had before: whoever never changed it gets the new one (Your Twitch put itself on it, so that may be there too).
+const HW_OLD_DEFAULT = "now,since,live,paste,channels";
 // Widgets that came with an update are added to layouts made before it only if they're here (the rest wait in the tray).
-const HW_ADD_NEW = ["now", "since"];
+const HW_ADD_NEW = ["now", "since", "jump", "servers"];
 const HW_ICONS = {
   grip: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>',
   x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
@@ -84,6 +90,11 @@ function hwFix(it) {
 function hwLayout() {
   const saved = (loadPref("homeWidgets") || {})[hwKey()];
   let items;
+  if (saved && Array.isArray(saved.items) && !(saved.known || []).includes("jump")
+      && saved.items.map((it) => it.id).filter((id) => id !== "twitch").join() === HW_OLD_DEFAULT) {
+    const tw = saved.items.some((it) => it.id === "twitch") ? [{ id: "twitch", size: "m", x: 0 }] : [];
+    return { items: [...hwPresetItems(HW_DEFAULT), ...tw].map(hwFix), preset: tw.length ? "" : HW_DEFAULT.id };
+  }
   if (saved && Array.isArray(saved.items)) items = saved.items;
   // (before 3.0) {order, wide}: the same widgets in the same order, wide ones large.
   else if (saved && Array.isArray(saved.order)) items = saved.order.map((id) => ({ id, size: saved.wide && saved.wide[id] ? "l" : null, x: null }));
@@ -126,7 +137,7 @@ function hwPack(list, cols, heightOf) {
     const span = Math.min(cols, HW_SPAN[it.size] || 1);
     const topAt = (c) => Math.max(...tops.slice(c, c + span));
     let x = it.x;
-    if (x != null && cols === 2) x = it.x > 0 ? 1 : 0;
+    if (cols === 2) x = null; // two columns: wherever there is room, so no holes
     if (x == null || cols === 1) {
       x = 0;
       for (let c = 1; c <= cols - span; c++) if (topAt(c) < topAt(x)) x = c;
@@ -158,8 +169,8 @@ function hwRender(list = hwShown()) {
   hwPos = hwPack(visible, hwCols, (id) => heights.get(id));
   for (const it of visible) {
     const el = hwSlot(it.id), p = hwPos.get(it.id);
-    el.style.left = p.x * (hwColW + HW_GAP) + "px";
-    el.style.top = p.top + "px";
+    // (3.22) placed with transform, so moving glides on the GPU (home.css springs it)
+    el.style.transform = `translate3d(${p.x * (hwColW + HW_GAP)}px, ${p.top}px, 0)`;
   }
   grid.style.height = hwPos.height + "px";
   if (!grid.classList.contains("hw-ready")) requestAnimationFrame(() => grid.classList.add("hw-ready")); // glide from now on
@@ -209,6 +220,7 @@ function hwSetEditing(on) {
   $("hwTray").hidden = !on;
   $("homeCustomize").hidden = on;
   $("hwAddHint").hidden = on;
+  if (on) $("hwTrayList").replaceChildren(); // (3.22) so the tray's cards rise in each time it opens
   if (!on) document.querySelectorAll("#homeWidgets .hw-tools").forEach((t) => t.remove());
   hwApply();
   if (on) $("hwBar").scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -256,9 +268,11 @@ function hwDrawEdit(layout) {
     }
   }
   bar.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.p === layout.preset));
+  hmPresetPill(bar);
   // The tray: the widgets that aren't on Home.
   const off = HW_WIDGETS.filter((w) => hwThere(w.id) && !layout.items.some((it) => it.id === w.id));
   $("hwTrayEmpty").hidden = off.length > 0;
+  const trayWas = new Set($("hwTrayList").children);
   setChildren($("hwTrayList"), off.map((w) => {
     const b = document.createElement("button");
     b.type = "button";
@@ -267,8 +281,11 @@ function hwDrawEdit(layout) {
     b.querySelector("b").textContent = w.name;
     b.querySelector("small").textContent = w.desc + (w.login && !hwLoggedIn() ? " (when you're logged in)" : "");
     b.addEventListener("click", () => hwAdd(w.id));
+    b.classList.add("vh-press");
     return b;
   }));
+  // (3.22) the tray's cards rise in one after another when it opens
+  if (!trayWas.size && window.VHM) VHM.stagger($("hwTrayList").children, { y: 8, step: 22, max: 20 });
 }
 
 function hwChange(change) {
@@ -283,9 +300,24 @@ function hwChange(change) {
 function hwAdd(id) {
   hwChange((l) => { l.items = [...l.items.filter((it) => it.id !== id), { id, size: HW_BY_ID[id].size, x: null }]; l.preset = ""; });
   const slot = hwSlot(id);
-  if (slot) { slot.classList.add("hw-new"); setTimeout(() => slot.classList.remove("hw-new"), 900); setTimeout(() => slot.scrollIntoView({ block: "nearest", behavior: "smooth" }), 380); }
+  if (slot) {
+    slot.classList.add("hw-new"); setTimeout(() => slot.classList.remove("hw-new"), 900);
+    // (3.22) the new widget springs in where it lands (scale/opacity: its place is the transform)
+    if (window.VHM && !VHM.calm()) slot.animate([{ opacity: 0, scale: .92 }, { opacity: 1, scale: 1 }], { duration: 480, easing: VHM.SPRING });
+    setTimeout(() => slot.scrollIntoView({ block: "nearest", behavior: "smooth" }), 380);
+  }
 }
-function hwRemove(id) { hwChange((l) => { l.items = l.items.filter((it) => it.id !== id); l.preset = ""; }); }
+let hwLeaving = new Set();
+function hwRemove(id) {
+  const go = () => { hwLeaving.delete(id); hwChange((l) => { l.items = l.items.filter((it) => it.id !== id); l.preset = ""; }); };
+  const slot = hwSlot(id);
+  if (hwLeaving.has(id)) return;
+  // (3.22) it shrinks away first, then the others glide into its place
+  if (!slot || !window.VHM || VHM.calm() || !slot.getClientRects().length) return go();
+  hwLeaving.add(id);
+  slot.animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: .9 }], { duration: 200, easing: "cubic-bezier(.4, 0, 1, 1)", fill: "forwards" })
+    .finished.then(() => { go(); slot.getAnimations().forEach((a) => a.cancel()); }, go);
+}
 function hwSetSize(id, size) {
   hwChange((l) => { const it = l.items.find((x) => x.id === id); if (it && it.size !== size) { it.size = size; l.preset = ""; } });
 }
@@ -302,6 +334,20 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && hwEditing && !$("homeTab").hidden && !document.querySelector(".modal:not([hidden])")) hwSetEditing(false);
 });
 
+// (3.22) The ready-made layouts: a pill slides under the one in use.
+function hmPresetPill(bar) {
+  let pill = bar.querySelector(":scope > .hm-pill");
+  if (!pill) { pill = hwEl("span", "hm-pill"); pill.setAttribute("aria-hidden", "true"); bar.prepend(pill); }
+  const on = bar.querySelector("button.active");
+  if (!on || !on.offsetWidth) { pill.classList.remove("on"); return; }
+  const was = pill.classList.contains("on");
+  pill.classList.toggle("hm-pill-jump", !was); // where it first shows it doesn't slide in from the left
+  pill.style.width = on.offsetWidth + "px";
+  pill.style.height = on.offsetHeight + "px";
+  pill.style.transform = `translate(${on.offsetLeft}px, ${on.offsetTop}px)`;
+  pill.classList.add("on");
+}
+
 // ---------------------------------------------------------------- dragging a widget by its handle
 
 // While you drag, the widget's spot (a dashed box) moves to where it would go, and the others slide out
@@ -316,6 +362,7 @@ function hwDragStart(e, slot) {
   ghost.removeAttribute("id");
   ghost.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
   ghost.className = slot.className + " hw-ghost";
+  ghost.style.transform = ""; // (its place in the grid; the ghost is placed by left/top)
   Object.assign(ghost.style, { width: r.width + "px", height: r.height + "px", left: r.left + "px", top: r.top + "px" });
   document.body.append(ghost);
   slot.classList.add("hw-dragging");
@@ -415,10 +462,13 @@ let hwWho = null;
 function hwDrawAll() {
   if (hwWho !== hwKey()) { // logged in, out, or someone else: their own layout and their own lists
     hwWho = hwKey();
-    hwDocsAt = hwGamesAt = hwDueAt = hwChAt = 0;
+    hwDocsAt = hwGamesAt = hwDueAt = hwChAt = hwJumpAt = hwSrvAt = 0;
     hwApply();
   }
   hwDrawNow();
+  hwDrawKeys();
+  hwDrawJump();
+  hwDrawServers();
   hwDrawSince();
   hwTwOnce();
   hwDrawTwitch();
@@ -500,6 +550,7 @@ async function hwDrawChannel() {
   const num = (label, n, change) => {
     const el = hwEl("div");
     el.append(hwEl("b", "", n == null ? "–" : shortNumber(n)), hwEl("span", "", label));
+    if (typeof n === "number") el.firstChild.dataset.n = n;
     if (change) el.append(hwEl("small", change > 0 ? "up" : "down", (change > 0 ? "+" : "−") + shortNumber(Math.abs(change))));
     return el;
   };
@@ -507,6 +558,7 @@ async function hwDrawChannel() {
     num("views", t.views && t.views.value, t.views && t.views.change),
     ...(t.watch ? [num("hours watched, 28 days", t.watch.value)] : [])); // (watch time needs Google sign-in)
   setChildren(box, [head, nums]);
+  hmCountIn(nums, "ch");
 }
 $("hwChOpen").addEventListener("click", () => showTab("channel"));
 
@@ -593,7 +645,9 @@ const hwNowIcons = {
 };
 let hwNowSig = "";
 async function hwDrawNow() {
-  if (!hwOn("now") || !hwLoggedIn()) return;
+  if (!hwOn("now")) return;
+  hwMarkBlank("now", !hwLoggedIn()); // (no empty strip while your account is still loading)
+  if (!hwLoggedIn()) return;
   hwLoadDue().then(() => { if (hwDue && hwNowSig) hwDrawNowChips(); });
   hwDrawNowChips();
 }
@@ -666,7 +720,8 @@ setInterval(() => { if (!document.hidden && hwSinceFrom != null) hwSinceTick(); 
 addEventListener("pagehide", hwSinceTick);
 
 function hwDrawSince() {
-  if (!hwOn("since") || !hwLoggedIn()) return;
+  if (!hwOn("since")) return;
+  if (!hwLoggedIn()) return hwMarkBlank("since", true);
   hwSinceStart();
   const from = hwSinceFrom;
   const items = [];
@@ -715,7 +770,7 @@ async function hwTwOnce() {
   if (!res || !res.ok || !res.channel) return; // looked again in 5 minutes
   hwTw = res; hwTwAt = Date.now();
   mark();
-  hwChange((l) => { l.items = [...l.items, { id: "twitch", size: "l", x: null }]; l.preset = ""; });
+  hwChange((l) => { l.items = [...l.items, { id: "twitch", size: "m", x: 0 }]; l.preset = ""; });
 }
 async function hwDrawTwitch() {
   if (!hwOn("twitch")) return;
@@ -746,6 +801,7 @@ async function hwDrawTwitch() {
   const num = (label, n, sub, cls) => {
     const el = hwEl("div");
     el.append(hwEl("b", "", n == null ? "–" : typeof n === "number" ? shortNumber(n) : n), hwEl("span", "", label));
+    if (typeof n === "number") el.firstChild.dataset.n = n;
     if (sub) el.append(hwEl("small", cls || "up", sub));
     return el;
   };
@@ -781,6 +837,7 @@ async function hwDrawTwitch() {
   }
   if (followers == null && !hwTw.signedIn) out.push(hwEl("p", "home-muted hw-note", "Sign in with Twitch on the Live page to see your followers."));
   setChildren(box, out);
+  hmCountIn(nums, "tw");
 }
 $("hwTwOpen").addEventListener("click", () => showTab("lvtwitch"));
 
@@ -852,6 +909,138 @@ async function hwDrawProjects() {
   setChildren($("hwProjects"), out);
 }
 $("hwPjOpen").addEventListener("click", () => showTab("projects"));
+
+// ---- shortcuts: buttons for what you do most, picked by you
+
+// A shortcut is an action (below) or a page ("p:docs"). Kept on this PC.
+const HW_KEYS_MAX = 8;
+const HW_KEYS_FIRST = ["file", "doc", "board", "shot", "p:sfx", "p:live"];
+function hwKeysAll() {
+  const icon = (name) => QK_ICONS[name];
+  const acts = [
+    { id: "file", label: "Convert a file", icon: icon("sliders"), run: () => { showTab("files"); $("mediaFiles").click(); } },
+    { id: "doc", label: "New document", icon: icon("doc"), run: () => qkNew("docs") },
+    { id: "board", label: "New board", icon: icon("board"), run: () => qkNew("boards") },
+    { id: "shot", label: "Screenshot", icon: QK_ICON('<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/>'),
+      run: () => api("/api/snip-now", {}).catch(() => {}) },
+  ];
+  const pages = qkPages().filter((p) => p.tab !== "home").map((p) => ({ id: "p:" + (p.tab || p.label.toLowerCase()), label: p.tab === "live" ? "Live" : p.label, icon: p.icon, run: p.run }));
+  return [...acts, ...pages];
+}
+const hwKeysPicked = () => { const v = loadPref("homeKeys"); return Array.isArray(v) ? v : HW_KEYS_FIRST; };
+let hwKeysSig = "";
+function hwDrawKeys() {
+  if (!hwOn("start")) return;
+  const all = hwKeysAll(), open = !$("homeStartPick").hidden;
+  const list = hwKeysPicked().map((id) => all.find((k) => k.id === id)).filter(Boolean);
+  const sig = JSON.stringify([list.map((k) => k.id), open, open && all.map((k) => k.id)]);
+  if (sig === hwKeysSig) return;
+  hwKeysSig = sig;
+  const button = (cls, k) => {
+    const b = hwEl("button", cls);
+    b.type = "button";
+    b.innerHTML = k.icon;
+    b.append(hwEl("span", "", k.label));
+    return b;
+  };
+  const edit = button("hm-key hm-key-edit", { icon: QK_ICONS[open ? "sliders" : "plus"], label: open ? "Done" : list.length ? "Edit" : "Add shortcuts" });
+  edit.title = open ? "Done" : "Pick your shortcuts";
+  edit.setAttribute("aria-label", edit.title);
+  edit.setAttribute("aria-expanded", String(open));
+  edit.onclick = () => { $("homeStartPick").hidden = open; hwDrawKeys(); };
+  $("homeStart").replaceChildren(...list.map((k) => { const b = button("hm-key", k); b.onclick = k.run; return b; }), edit);
+  if (!open) return;
+  const picked = list.map((k) => k.id);
+  $("homeStartPick").replaceChildren(hwEl("p", "home-muted", `Pick up to ${HW_KEYS_MAX}. Click one to add it or take it away.`), ...all.map((k) => {
+    const on = picked.includes(k.id), b = button("hm-pick" + (on ? " on" : ""), k);
+    b.setAttribute("aria-pressed", String(on));
+    b.disabled = !on && picked.length >= HW_KEYS_MAX;
+    b.onclick = () => { savePref("homeKeys", on ? picked.filter((id) => id !== k.id) : [...picked, k.id]); hwDrawKeys(); };
+    return b;
+  }));
+}
+
+// ---- pick up where you left off: the files, documents, boards and projects you used last
+
+let hwJumpAt = 0, hwJumpBoards = [];
+async function hwDrawJump() {
+  if (!hwOn("jump")) return;
+  if (Date.now() - hwJumpAt > 2 * 60000) {
+    hwJumpAt = Date.now();
+    const user = hwLoggedIn(), ask = (path, body) => api(path, body).catch(() => null);
+    const [d, b, p] = await Promise.all([ask("/api/docs-list", { collab: user }), ask("/api/boards-list", {}), user ? ask("/api/pj-list", {}) : null]);
+    if (d && d.ok) { docsLocal = d.local; if (d.collab) docsCollab = d.collab; }
+    if (b && b.ok) hwJumpBoards = b.boards || [];
+    if (p && p.ok) { hwPj = p; hwPjAt = Date.now(); }
+  }
+  const when = (v) => qkStamp(v) * 1000, ago = (at) => at ? sfxAgo(at) : "";
+  const icon = (name, cls) => { const el = hwEl("span", "hm-jump-ico " + (cls || "")); el.innerHTML = QK_ICONS[name]; return el; };
+  const items = [];
+  for (const [list, where] of [[docsLocal, "local"], [docsCollab && docsCollab.docs, "collab"]]) {
+    for (const d of list || []) items.push({ at: when(d.updated_at), face: icon("doc"), title: d.title || "Untitled", kind: where === "collab" ? "Shared document" : "Document", go: () => qkOpenDoc(where, d.id) });
+  }
+  for (const b of hwJumpBoards) items.push({ at: when(Math.max(b.updated || 0, b.opened || 0)), face: icon("board"), title: b.title || "Untitled board", kind: "Board", go: () => qkOpenBoard(b.id, false) });
+  for (const p of (hwPj && hwPj.projects) || []) {
+    const at = when(p.last && p.last.at);
+    if (at) items.push({ at, face: icon("video"), title: p.name, kind: "Project", go: () => { showTab("projects"); if (typeof openPj === "function") openPj(p.id); } });
+  }
+  // (at most three files, so a bunch of downloads doesn't push out everything else)
+  for (const f of ((homeData && homeData.recent) || []).slice(0, 3)) {
+    items.push({ at: when(f.date), pic: f.thumbnail || "", face: f.thumbnail ? null : icon("music"), title: f.title || f.url, kind: (f.format || "File").toUpperCase(), file: f.id, go: () => api("/api/history-show", { id: f.id }) });
+  }
+  const size = (hwLayout().items.find((it) => it.id === "jump") || {}).size;
+  const top = items.sort((a, b) => b.at - a.at).slice(0, size === "l" ? 8 : 6);
+  hwMarkBlank("jump", !top.length);
+  setChildren($("hwJump"), top.length ? top.map((it) => {
+    const row = hwRow({ face: it.face, pic: it.pic, title: it.title, sub: [it.kind, ago(it.at)].filter(Boolean).join(" · "), onclick: it.go });
+    row.title = it.file ? "Show in folder. Or drag it into another app" : "Open";
+    if (it.file) setDrag(row, { kind: "history", id: it.file });
+    return row;
+  }) : [hwEmpty("Nothing yet. What you convert, write and plan shows up here.")]);
+}
+$("hwJumpAll").addEventListener("click", () => showTab("history"));
+
+// ---- game servers: on this PC and on your server PC
+
+let hwSrv = null, hwSrvAt = 0, hwSrvSig = "", hwSrvBusy = false;
+async function hwDrawServers() {
+  if (!hwOn("servers") || typeof gsCall !== "function" || hwSrvBusy) return;
+  // Every 10 seconds while there's a server to follow, else now and then.
+  if (Date.now() - hwSrvAt > (hwSrv && hwSrv.length ? 9000 : 60000)) {
+    hwSrvAt = Date.now();
+    hwSrvBusy = true;
+    const [here, old] = await Promise.all([gsCall("list"), gsCall("old-list")]).finally(() => { hwSrvBusy = false; });
+    if (here.ok) {
+      GS.list = here.servers;
+      if (old.ok) { GS.oldHere = !!old.here; GS.old = old.servers || []; GS.oldPc = old.pc || ""; }
+      hwSrv = [...(old.ok ? old.servers || [] : []).map((s) => ({ ...s, old: true })), ...here.servers];
+    }
+  }
+  const list = hwSrv || [];
+  hwMarkBlank("servers", !list.length);
+  const sig = JSON.stringify(list.map((s) => [s.id, s.name, s.state, (s.players || []).length, s.address, s.lan, s.old]));
+  if (sig === hwSrvSig && $("hwServers").children.length) return;
+  hwSrvSig = sig;
+  const on = (s) => s.state === "running";
+  const rows = [...list].sort((a, b) => on(b) - on(a)).slice(0, 4).map((s) => {
+    const n = (s.players || []).length, addr = s.address || s.lan || "";
+    const sub = on(s) ? (n ? `${n} playing` : "Running, nobody on") : s.state === "stopped" ? "Off" : GS_STATE[s.state] || s.state;
+    return hwRow({
+      face: hwEl("span", "hm-srv-dot" + (on(s) ? " on" : s.state === "stopped" ? "" : " wait")), title: s.name, sub: sub + (s.old ? " · Server PC" : ""),
+      button: on(s) && addr ? "Copy address" : s.state === "stopped" ? "Start" : "",
+      onbutton: async () => {
+        if (on(s)) { await navigator.clipboard.writeText(addr).catch(() => {}); return callToast(`Copied ${addr}`); }
+        const res = await gsCall("start", { id: s.id });
+        if (!res.ok) return callToast(res.error);
+        hwSrvAt = 0; hwDrawServers();
+      },
+      onclick: () => { showTab("servers"); gsOpenServer(s.id); },
+    });
+  });
+  setChildren($("hwServers"), rows.length ? rows : [hwEmpty("No servers yet. Make one to play with friends.", "Make a server", () => showTab("servers"))]);
+}
+$("hwServersOpen").addEventListener("click", () => showTab("servers"));
+setInterval(() => { if (!document.hidden && !$("homeTab").hidden) hwDrawServers(); }, 5000);
 
 // ---------------------------------------------------------------- start
 

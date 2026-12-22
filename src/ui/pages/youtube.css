@@ -1,0 +1,243 @@
+/* ================================================================ 3.22.0: youtube page design
+   Everything here is scoped to its own page(s). Owner: the youtube page work. */
+
+@keyframes yt-rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes yt-fade-up { from { opacity: 0; transform: translateY(5px); } }
+@keyframes yt-grow-y { from { transform: scaleY(0); } }
+@keyframes yt-bar { from { transform: scaleX(0); } }
+@keyframes yt-pop { from { opacity: 0; transform: scale(.8); } }
+
+/* ---------------------------------------------------------------- shared: the not-signed-in cards */
+#commentsTab .cm-start { max-width: 520px; margin-top: 22px; padding: 28px 28px 26px; }
+/* as wide as every other page, what's in it in the middle */
+#channelTab .ch-start { max-width: none; margin-top: 22px; padding: 40px 28px 34px; text-align: center; }
+#channelTab .ch-start:not([hidden]) { display: flex; flex-direction: column; align-items: center; }
+#channelTab .ch-start > :is(.ch-form, .ch-or) { width: 100%; max-width: 460px; }
+#channelTab .ch-start > * { flex: none; }
+#channelTab .ch-start > .ch-google-why { margin-top: 14px; }
+.yt-ghost { display: flex; align-items: flex-end; gap: 6px; height: 58px; margin-bottom: 20px; }
+.ch-ghost i { width: 14px; border-radius: 4px 4px 2px 2px; background: var(--panel2); transform-origin: bottom;
+  animation: yt-grow-y .6s var(--ease-out) backwards; }
+.ch-ghost i:nth-child(1) { height: 30%; animation-delay: .10s; }
+.ch-ghost i:nth-child(2) { height: 44%; animation-delay: .14s; }
+.ch-ghost i:nth-child(3) { height: 38%; animation-delay: .18s; }
+.ch-ghost i:nth-child(4) { height: 56%; animation-delay: .22s; }
+.ch-ghost i:nth-child(5) { height: 64%; animation-delay: .26s; }
+.ch-ghost i:nth-child(6) { height: 80%; animation-delay: .30s; }
+.ch-ghost i:nth-child(7) { height: 100%; animation-delay: .34s; background: var(--accent); }
+
+/* ---------------------------------------------------------------- Channel stats: a glanceable dashboard */
+#channelTab .ch-head { margin: 6px 0 10px; }
+/* Hero numbers: one strip, three numbers split by hairlines, counting up */
+#channelTab .ch-numbers { gap: 0; margin-bottom: 14px; border-radius: var(--r); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+#channelTab .ch-number { background: none; box-shadow: none; border-radius: 0; padding: 20px 24px 22px; gap: 6px;
+  animation: yt-rise .55s var(--ease-out) backwards; }
+#channelTab .ch-number + .ch-number { border-left: 1px solid var(--line); }
+#channelTab .ch-number > b { font-size: 46px; line-height: 1.05; letter-spacing: -1.4px; margin: 2px 0 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#channelTab .ch-number > b small { letter-spacing: 0; }
+#channelTab .ch-change.up, #channelTab .ch-change.down { align-self: flex-start; padding: 2px 8px; border-radius: 999px; font-weight: 600; font-size: 12px; }
+#channelTab .ch-change.up { background: color-mix(in srgb, var(--green) 13%, transparent); }
+#channelTab .ch-change.down { background: color-mix(in srgb, var(--red) 13%, transparent); }
+#channelTab .ch-change + .ch-change { padding: 0; background: none; font-weight: 500; }
+
+/* The dashboard grid: the growth chart and the ranking side by side, then newest and sources */
+#channelTab .ch-dash { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 14px; align-items: start; margin-bottom: 14px; }
+#channelTab .ch-dash-main, #channelTab .ch-dash-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+#channelTab .ch-dash .home-card { margin: 0; }
+#channelTab .ch-chart-card { padding-bottom: 12px; }
+#channelTab .stats-grid-lines line { stroke-dasharray: 2 5; }
+#channelTab .stats-grid-lines line:last-of-type { stroke-dasharray: none; }
+#channelTab .ch-chart-card .stats-lines path { animation-duration: 1.1s; }
+#channelTab .ch-area { fill: var(--accent); fill-opacity: .08; opacity: 1; transform-box: fill-box; transform-origin: bottom;
+  animation: yt-grow-y .8s .12s var(--ease-out) backwards; }
+#channelTab.stats-calm .ch-area { animation: none; }
+#channelTab .ch-chart-pick button { transition: background-color .25s var(--ease), color .25s var(--ease), box-shadow .25s var(--ease); }
+
+/* Top videos: a tidy ranked list */
+#channelTab .ch-ranks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+#channelTab .ch-rank { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: grid; grid-template-columns: 16px 64px minmax(0, 1fr) auto;
+  align-items: center; gap: 12px; padding: 8px; border-radius: var(--r-sm);
+  transition: background-color .2s var(--ease), transform .35s var(--spring); animation: yt-rise .5s var(--ease-out) backwards; }
+#channelTab .ch-rank:hover { background: var(--panel2); }
+#channelTab .ch-rank:active { transform: scale(.98); transition-duration: .1s; }
+#channelTab .ch-rank:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+#channelTab .ch-rank-n { font: 700 13px var(--head); color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
+#channelTab .ch-ranks li:first-child .ch-rank-n { color: var(--accent); }
+#channelTab .ch-rank .ch-thumb { width: 64px; border-radius: 6px; }
+#channelTab .ch-rank-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+#channelTab .ch-rank-text b { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#channelTab .ch-rank-text small { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#channelTab .ch-rank-bar { display: block; height: 3px; margin-top: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
+#channelTab .ch-rank-bar i { display: block; height: 100%; border-radius: 2px; background: var(--accent); transform-origin: left;
+  animation: yt-bar .8s var(--ease-out) backwards; }
+#channelTab .ch-rank-value { min-width: 48px; text-align: right; font: 700 14px var(--head); font-variant-numeric: tabular-nums; }
+#channelTab.stats-calm .ch-rank, #channelTab.stats-calm .ch-rank-bar i { animation: none; }
+
+/* Newest uploads: thumbnail, title, numbers under it, "vs your usual" on the right */
+#channelTab .ch-new-card .ch-video { grid-template-columns: 112px minmax(0, 1fr) auto; grid-template-areas: "t x u" "t s u"; row-gap: 5px; column-gap: 14px; padding: 8px; }
+#channelTab .ch-new-card .ch-thumb { grid-area: t; width: 112px; }
+#channelTab .ch-new-card .ch-video-text { grid-area: x; align-self: end; }
+#channelTab .ch-new-card .ch-video-stats { grid-area: s; align-self: start; display: flex; gap: 14px; }
+#channelTab .ch-new-card .ch-usual { grid-area: u; }
+#channelTab .ch-cmp { margin-top: 0; }
+
+@media (max-width: 1240px) {
+  #channelTab .ch-dash { grid-template-columns: minmax(0, 1fr); }
+  #channelTab .ch-dash-main, #channelTab .ch-dash-side { display: contents; }
+  #channelTab .ch-top-card { order: 1; }
+  #channelTab .ch-new-card { order: 2; }
+  #channelTab .ch-src-card { order: 3; }
+}
+@media (max-width: 760px) {
+  #channelTab .ch-number + .ch-number { border-left: 0; border-top: 1px solid var(--line); }
+  #channelTab .ch-number > b { font-size: 34px; }
+}
+
+/* ---------------------------------------------------------------- Comments: an inbox (folders on the left, the list on the right) */
+#commentsTab .cm-main { max-width: 1100px; display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 20px; align-items: start; }
+#commentsTab .cm-rail { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+#commentsTab .cm-filters { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 4px; margin-bottom: 2px;
+  border-radius: var(--r-sm); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+#commentsTab .cm-fold-pill { position: absolute; left: 0; top: 0; width: 0; height: 0; border-radius: 9px; background: var(--panel2);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .18); transition: transform .45s var(--vh-spring-soft), width .3s var(--ease); pointer-events: none; }
+#commentsTab .cm-filters button { all: unset; position: relative; z-index: 1; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 10px;
+  padding: 9px 11px; border-radius: 9px; font-size: 13.5px; font-weight: 600; color: var(--muted); transition: color .2s var(--ease), transform .35s var(--spring); }
+#commentsTab .cm-filters button:hover { color: var(--text); }
+#commentsTab .cm-filters button:active { transform: scale(.97); transition-duration: .1s; }
+#commentsTab .cm-filters button.active { color: var(--text); }
+#commentsTab .cm-filters button:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+#commentsTab .cm-filters svg { width: 17px; height: 17px; flex: none; }
+#commentsTab .cm-filters button b { margin-left: auto; min-width: 20px; padding: 1px 7px; box-sizing: border-box; border-radius: 999px; text-align: center;
+  background: var(--accent); color: #111; font-size: 11.5px; font-weight: 700; opacity: 1; }
+#commentsTab .cm-search { flex: none; width: 100%; min-width: 0; height: 36px; }
+#commentsTab .cm-video { width: 100%; max-width: none; height: 36px; }
+#commentsTab .cm-refresh { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; font-size: 13px; }
+#commentsTab .cm-refresh svg { width: 16px; height: 16px; }
+#commentsTab .cm-inbox { min-width: 0; }
+#commentsTab .cm-inbox .ch-note:empty { display: none; }
+
+#commentsTab .cm-list { gap: 0; border-radius: var(--r); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+#commentsTab .cm-card { position: relative; margin: 0; padding: 16px 20px 14px 30px; border-radius: 0; background: none; box-shadow: none;
+  animation: yt-rise .45s var(--ease-out) backwards; transition: opacity .35s var(--ease), transform .4s var(--ease), background-color .25s var(--ease); }
+#commentsTab .cm-card + .cm-card { box-shadow: inset 0 1px 0 var(--line); }
+#commentsTab .cm-card:first-child { border-radius: var(--r) var(--r) 0 0; }
+#commentsTab .cm-card:last-child { border-radius: 0 0 var(--r) var(--r); }
+#commentsTab .cm-card:only-child { border-radius: var(--r); }
+#commentsTab .cm-card:hover { transform: none; background: color-mix(in srgb, var(--panel2) 50%, transparent); }
+#commentsTab .cm-card:has(.cm-box) { background: var(--panel2); }
+#commentsTab .cm-card.gone { opacity: 0; transform: translateX(32px); }
+/* Unread: a dot like in Mail */
+#commentsTab .cm-card.needs::before { content: ""; position: absolute; left: 12px; top: 33px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent);
+  transition: transform .3s var(--spring); }
+#commentsTab .cm-card.gone::before { transform: scale(0); }
+#commentsTab .cm-who b { font-size: 14px; }
+#commentsTab .cm-text { font-size: 14.5px; }
+#commentsTab .cm-box { animation: yt-fade-up .35s var(--ease-out) backwards; }
+#commentsTab .cm-box textarea { background: var(--panel); }
+#commentsTab .cm-empty { background: none; box-shadow: none; padding: 56px 20px; gap: 6px; animation: yt-rise .45s var(--ease-out) backwards; }
+#commentsTab .cm-empty:hover { transform: none; }
+#commentsTab .cm-empty-ico { width: 46px; height: 46px; margin-bottom: 8px; border-radius: 50%; display: grid; place-items: center; background: var(--panel2); color: var(--muted);
+  animation: yt-pop .5s .1s var(--spring) backwards; }
+#commentsTab .cm-empty-ico svg { width: 22px; height: 22px; }
+#commentsTab .cm-empty:has(path[d^="M8 12.3"]) .cm-empty-ico { color: var(--green); background: color-mix(in srgb, var(--green) 13%, transparent); }
+
+@media (max-width: 1180px) {
+  #commentsTab .cm-main { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  #commentsTab .cm-rail { position: static; flex-direction: row; flex-wrap: wrap; align-items: center; }
+  #commentsTab .cm-filters { flex-direction: row; margin: 0; }
+  #commentsTab .cm-search { flex: 1; width: auto; min-width: 160px; }
+  #commentsTab .cm-video { width: auto; max-width: 230px; }
+  #commentsTab .cm-refresh { align-self: auto; }
+}
+
+/* ---------------------------------------------------------------- Titles & tags: a focused writing tool */
+#titlesTab .tt-top { grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; margin-bottom: 14px; }
+#titlesTab .tt-desk { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+#titlesTab .tt-write { padding: 22px 26px 12px; }
+#titlesTab .tt-field input { background: var(--panel2); border-color: transparent; font-size: 14px; padding: 9px 13px; }
+#titlesTab .tt-field input:focus { border-color: var(--accent); }
+#titlesTab .tt-field textarea { min-height: 0; padding: 4px 0 12px; border: 0; border-bottom: 1.5px solid var(--line2); border-radius: 0; background: none;
+  font: 700 27px/1.28 var(--head); letter-spacing: -.4px; transition: border-color .25s var(--ease); }
+#titlesTab .tt-field textarea:focus { border-color: var(--accent); }
+#titlesTab .tt-field textarea::placeholder { font-weight: 600; }
+#titlesTab .tt-preview { padding: 18px 22px; }
+
+/* The score: a big ring that fills and a number that counts */
+#titlesTab .tt-judge { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 16px; padding: 22px 22px 20px; }
+#titlesTab .tt-judge-label { font: 600 11px var(--head); color: var(--muted); }
+#titlesTab .tt-judge .tt-score { flex-direction: column; align-items: center; text-align: center; gap: 14px; margin: 0; }
+#titlesTab .tt-judge .tt-ring { width: 148px; height: 148px; }
+#titlesTab .tt-judge .tt-ring circle { stroke-width: 4.5; }
+#titlesTab .tt-judge .tt-ring .tt-ring-fill { transition: stroke-dashoffset .65s var(--ease-out), stroke .35s var(--ease); }
+#titlesTab .tt-judge .tt-ring b { font-size: 46px; letter-spacing: -1.5px; transition: color .35s var(--ease); }
+#titlesTab .tt-judge .tt-verdict { align-items: center; }
+#titlesTab .tt-judge .tt-verdict b { font-size: 20px; }
+#titlesTab .tt-judge .tt-checks { gap: 9px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 13px; }
+#titlesTab .tt-judge .tt-checks:empty { display: none; }
+#titlesTab .tt-checks i { transition: background-color .3s var(--ease), color .3s var(--ease); }
+#titlesTab .tt-card { margin-bottom: 14px; }
+
+@media (max-width: 1180px) {
+  #titlesTab .tt-top { grid-template-columns: minmax(0, 1fr); }
+  #titlesTab .tt-desk { display: contents; }
+  #titlesTab .tt-judge { position: static; order: 1; }
+  #titlesTab .tt-preview { order: 2; }
+  #titlesTab .tt-judge .tt-score { flex-direction: row; text-align: left; }
+  #titlesTab .tt-judge .tt-ring { width: 96px; height: 96px; }
+  #titlesTab .tt-judge .tt-ring b { font-size: 30px; }
+  #titlesTab .tt-judge .tt-verdict { align-items: flex-start; }
+}
+
+/* ---------------------------------------------------------------- Copyright: drop it in, get a clear verdict */
+#copyrightTab .copy-note { max-width: 780px; }
+#copyrightTab .dropzone { height: 250px; gap: 8px; border-radius: var(--r); transition: border-color .2s var(--ease), background-color .2s var(--ease), transform .45s var(--vh-spring-soft); }
+#copyrightTab .dropzone:active { transform: scale(.99); transition-duration: .12s; }
+#copyrightTab .copy-drop-ico { width: 64px; height: 64px; margin-bottom: 8px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(var(--accent-rgb), .12); transition: transform .45s var(--vh-spring-soft); }
+#copyrightTab .copy-drop-ico svg { width: 30px; height: 30px; }
+#copyrightTab .dropzone:hover .copy-drop-ico, .dragging #copyrightTab .copy-drop-ico { transform: translateY(-3px) scale(1.05); }
+#copyrightTab.copy-has .dropzone { height: 132px; }
+#copyrightTab.copy-has .copy-drop-ico { width: 46px; height: 46px; margin-bottom: 2px; }
+#copyrightTab.copy-has .copy-drop-ico svg { width: 22px; height: 22px; }
+#copyrightTab.copy-has .drop-hint { display: none; }
+
+#copyrightTab .copy-card { align-items: center; gap: 16px; padding: 18px 20px; animation: yt-rise .5s var(--ease-out) backwards; }
+#copyrightTab .copy-card.leaving { animation: copy-out .22s ease-in both; }
+#copyrightTab .copy-icon { width: 48px; height: 48px; border-radius: 50%; transition: background-color .35s var(--ease), color .35s var(--ease); }
+#copyrightTab .copy-icon svg { width: 22px; height: 22px; }
+#copyrightTab .copy-match .copy-icon { background: color-mix(in srgb, var(--red) 15%, transparent); color: var(--red); }
+#copyrightTab .copy-free .copy-icon { background: color-mix(in srgb, var(--green) 15%, transparent); color: var(--green); }
+#copyrightTab .copy-top { flex-wrap: wrap; row-gap: 2px; }
+#copyrightTab .copy-badge { flex-basis: 100%; font: 700 17px/1.25 var(--head); letter-spacing: -.2px; color: var(--muted); }
+#copyrightTab .copy-match .copy-badge { color: var(--red); }
+#copyrightTab .copy-free .copy-badge { color: var(--green); }
+#copyrightTab .copy-busy .copy-badge { color: var(--text); }
+#copyrightTab .copy-name { font-size: 13px; font-weight: 500; color: var(--muted); }
+#copyrightTab .copy-verdict { margin-top: 6px; }
+/* The verdict arrives: the badge pops, the words rise in after it */
+#copyrightTab .copy-card.changed .copy-icon { animation: yt-pop .5s var(--spring) backwards; }
+#copyrightTab .copy-card.changed .copy-badge { animation: yt-fade-up .4s .06s var(--ease-out) backwards; }
+#copyrightTab .copy-card.changed .copy-verdict { animation: yt-fade-up .4s .12s var(--ease-out) backwards; }
+#copyrightTab .copy-card.changed .copy-more { animation: yt-fade-up .4s .18s var(--ease-out) backwards; }
+#copyrightTab .copy-head { margin-top: 28px; }
+#copyrightTab .copy-note { margin-top: 18px; font-size: 12.5px; }
+
+/* ---------------------------------------------------------------- light theme */
+:root[data-theme="light"] #commentsTab .cm-filters button b { color: #111; }
+:root[data-theme="light"] #commentsTab .cm-fold-pill { background: var(--bg); box-shadow: 0 1px 3px rgba(0, 0, 0, .1); }
+:root[data-theme="light"] #channelTab .ch-number + .ch-number { border-color: var(--line); }
+
+/* ---------------------------------------------------------------- flat look and reduce motion: everything still */
+html.no-gpu #channelTab .ch-number, html.no-gpu #channelTab .ch-area, html.no-gpu #channelTab .ch-rank, html.no-gpu #channelTab .ch-rank-bar i,
+html.no-gpu .ch-ghost i, html.no-gpu #commentsTab .cm-card, html.no-gpu #commentsTab .cm-box, html.no-gpu #commentsTab .cm-empty,
+html.no-gpu #commentsTab .cm-empty-ico, html.no-gpu #copyrightTab .copy-card, html.no-gpu #copyrightTab .copy-icon, html.no-gpu #copyrightTab .copy-badge, html.no-gpu #copyrightTab .copy-verdict, html.no-gpu #copyrightTab .copy-more,
+html.no-gpu #channelTab .ch-chart-card .stats-lines path { animation: none !important; }
+html.no-gpu #commentsTab .cm-fold-pill, html.no-gpu #commentsTab .cm-card, html.no-gpu #commentsTab .cm-filters button, html.no-gpu #channelTab .ch-rank,
+html.no-gpu #titlesTab .tt-ring-fill, html.no-gpu #copyrightTab .dropzone, html.no-gpu #copyrightTab .copy-drop-ico { transition: none !important; }
+html.no-gpu #channelTab .ch-chart-card .stats-lines path { stroke-dashoffset: 0; }
+@media (prefers-reduced-motion: reduce) {
+  #channelTab .ch-number, #channelTab .ch-area, #channelTab .ch-rank, #channelTab .ch-rank-bar i, .ch-ghost i,
+  #commentsTab .cm-card, #commentsTab .cm-box, #commentsTab .cm-empty, #commentsTab .cm-empty-ico, #copyrightTab .copy-card, #copyrightTab .copy-icon, #copyrightTab .copy-badge, #copyrightTab .copy-verdict, #copyrightTab .copy-more { animation: none !important; }
+  #commentsTab .cm-fold-pill, #commentsTab .cm-card, #commentsTab .cm-filters button, #channelTab .ch-rank,
+  #titlesTab .tt-ring-fill, #copyrightTab .dropzone, #copyrightTab .copy-drop-ico { transition: none !important; }
+}

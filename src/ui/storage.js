@@ -145,18 +145,14 @@ function stDraw() {
   page.innerHTML = `<div class="st-page${enter}">${body}</div>${stTransfersHtml()}`;
   stWire(page);
   stBeam(page);
-  if (st.anim === true) stCountUp(page);
   st.anim = false;
 }
 
-// ---- (3.20.0) The new look: one top card (ring, what's on it, the link), animated tabs, Files as a list with a
-// preview, Console with gauges, a live graph and a drive map. Moving parts are CSS on transform/opacity only, keep
-// their place when the page draws again (stPhase), stop when the page is hidden, and are off for html.no-gpu.
+// ---- One calm look, like every other page: Files opens with one card (how full it is, and what fills it) and a few
+// small ones (the server PC, transfers, drives), then your files as icons or a list with a preview. Moving parts are
+// CSS on transform/opacity only, and are off for html.no-gpu.
 const ST_KCOL = { video: "var(--accent)", photo: "var(--st-vi)", other: "var(--st-cy)" };
 const ST_KLAB = { video: "Videos", photo: "Photos", other: "Other" };
-// A looping animation's delay, so it carries on where it was instead of starting over when the page draws again.
-const stPhase = (sec) => `animation-delay:-${((performance.now() / 1000) % sec).toFixed(2)}s`;
-
 function stTabs() {
   const tabs = [["files", "Files", ST_ICONS.folder], ["console", "Console", ST_ICONS.chart], ["gs", "Game servers", ST_X.cube], ["settings", "Settings", ST_X.sliders]];
   return `<div class="st-seg st-beamtabs" role="tablist"><span class="st-beam" aria-hidden="true"></span>${tabs.map(([id, label, ic]) => `<button type="button" role="tab" data-st-tab="${id}" aria-selected="${st.tab === id}" class="${st.tab === id ? "on" : ""}">${ic}${label}</button>`).join("")}</div>`;
@@ -193,24 +189,6 @@ function stTower(small) {
   return `<div class="st-tower${small ? " small" : ""}" aria-hidden="true"><div class="f"><div class="bay"><i class="a"></i></div><div class="bay"><i></i></div><div class="bay"><i></i></div><div class="grl"></div></div><div class="s"></div></div>`;
 }
 
-// The ring: tick marks, one arc per kind of file, and a slow radar sweep.
-function stRadarRing(i) {
-  const sp = i && i.space, total = (sp && sp.total) || 1, r = 82, c = 2 * Math.PI * r;
-  let at = 0;
-  const arcs = stKinds(i).filter(([, v]) => v > 0).map(([k, v], n) => {
-    const part = Math.min(1, v / total);
-    const el = `<circle class="st-arc" cx="105" cy="105" r="${r}" stroke="${ST_KCOL[k]}" stroke-dasharray="${Math.max(0, part * c - 4).toFixed(1)} ${c.toFixed(1)}" stroke-dashoffset="${(-at * c).toFixed(1)}" style="--c:${c.toFixed(1)};animation-delay:${n * 0.15}s"/>`;
-    at += part;
-    return el;
-  }).join("");
-  const ticks = Array.from({ length: 72 }, (_, n) => `<line x1="105" y1="4" x2="105" y2="${n % 6 ? 9 : 14}" transform="rotate(${n * 5} 105 105)"/>`).join("");
-  return `<div class="st-radar" aria-hidden="true"><svg viewBox="0 0 210 210"><g class="st-ticks" style="${stPhase(60)}">${ticks}</g>
-      <circle cx="105" cy="105" r="${r}" fill="none" stroke="var(--panel2)" stroke-width="12"/><g transform="rotate(-90 105 105)" fill="none" stroke-width="12">${arcs}</g>
-      <circle cx="105" cy="105" r="66" fill="none" stroke="var(--line2)" stroke-dasharray="2 4"/>
-      <g class="st-sweep" style="${stPhase(6)}"><path d="M105 33 L105 15 A90 90 0 0 1 150 27 L141 43 A72 72 0 0 0 105 33 Z"/><line x1="105" y1="33" x2="105" y2="12"/></g></svg>
-    <div class="st-radar-in">${sp ? `<b data-count="${(sp.free / 1e12 >= 1 ? sp.free / 1e12 : sp.free / 1e9).toFixed(1)}">${stSize(sp.free).replace(/ [KMGT]?B$/, "")}</b><small>${stSize(sp.free).replace(/^[\d.]+ /, "")} free of ${stSize(sp.total)}</small>` : "<b>…</b>"}</div></div>`;
-}
-
 // Its own ring for the server PC's home screen (kept small there).
 function stRing(space, kinds) {
   const r = 34, c = 2 * Math.PI * r;
@@ -225,49 +203,43 @@ function stRing(space, kinds) {
   return `<svg class="st-ring" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="${r}" stroke="var(--panel2)" stroke-width="9"/>${arcs}</svg>`;
 }
 
-function stHero(target) {
-  const i = st.info || {};
-  const sp = i.space;
-  const direct = target.direct !== false;
+// The top of Files: how full it is, split by kind, then small cards about the server PC.
+function stSplit(i) {
+  const sp = i && i.space;
+  if (!sp || !sp.total) return `<div class="st-line"><i class="free" style="flex:1"></i></div>`;
+  const kinds = stKinds(i).filter(([, v]) => v > 0);
+  return `<div class="st-line" aria-hidden="true">${kinds.map(([k, v]) => `<i style="flex:${(v / sp.total).toFixed(4)};background:${ST_KCOL[k]}"></i>`).join("")}<i class="free" style="flex:${Math.max(0, sp.free / sp.total).toFixed(4)}"></i></div>
+    <div class="st-key">${kinds.map(([k, v]) => `<span><i style="background:${ST_KCOL[k]}"></i>${ST_KLAB[k]}<b>${stSize(v)}</b></span>`).join("")}</div>`;
+}
+
+function stFact(label, value, sub, bar) {
+  return `<div class="st-fr st-fact"><span>${label}</span><b>${value}</b><small title="${stEsc(sub)}">${stEsc(sub)}</small>${bar || ""}</div>`;
+}
+
+function stSummary(target) {
+  const i = st.info || {}, sp = i.space;
   const going = (st.status.transfers || []).filter((j) => j.state === "going");
-  const upS = going.filter((j) => j.kind === "up").reduce((a, j) => a + (j.speed || 0), 0);
-  const downS = going.filter((j) => j.kind !== "up").reduce((a, j) => a + (j.speed || 0), 0);
+  const speed = going.reduce((a, j) => a + (j.speed || 0), 0);
   const temp = i.temp && i.temp.length ? Math.round(i.temp[i.temp.length - 1][1]) + "°C" : "";
-  const cats = stKinds(i).map(([k, v]) => {
-    const lit = sp && sp.total ? Math.max(v > 0 ? 1 : 0, Math.round(v / sp.total * 20)) : 0;
-    return `<div class="st-cat"><small><i style="background:${ST_KCOL[k]}"></i>${ST_KLAB[k]}</small><b>${sp ? stSize(v) : "…"}</b><div class="st-segm" style="--c:${ST_KCOL[k]}">${Array.from({ length: 20 }, (_, n) => `<i${n < lit ? ` class="on" style="animation-delay:${(0.3 + n * 0.04).toFixed(2)}s"` : ""}></i>`).join("")}</div></div>`;
-  }).join("");
-  const ev = (i.events || []).slice(0, 6).map(([t, , text]) => `<span><b>${stEsc(stAgo(t))}</b> ${stEsc(text)}</span>`).join("");
-  const ticker = ev ? `<div class="st-ticker"><div style="${stPhase(30)}">${ev}${ev}</div></div>` : "";
-  const busy = going.length > 0;
-  const packets = (cls, n, dur) => Array.from({ length: n }, (_, k) => `<i class="${cls}" style="animation-duration:${dur}s;animation-delay:-${((performance.now() / 1000 + k * dur / n) % dur).toFixed(2)}s"><b></b></i>`).join("");
-  const spark = (list, col) => {
-    const d = (list || []).slice(-30).map((p) => p[1]);
-    if (d.length < 2) return "";
-    const mx = Math.max(1, ...d) * 1.15;
-    return `<svg class="st-mini" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><path d="M${d.map((v, n) => `${(n * 100 / (d.length - 1)).toFixed(1)} ${(27 - v / mx * 25).toFixed(1)}`).join(" L")}" fill="none" stroke="${col}" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
-  };
-  return `<div class="st-hero2 st-fr">
-    <div class="st-h-ring">${stRadarRing(i)}</div>
-    <div class="st-h-mid">
-      <div class="st-h-top"><div><div class="st-mute small">Your server</div><div class="st-big">${stEsc(i.name || target.name)}</div>
-        <div class="st-mute small">${[i.uptime ? stUp(i.uptime) : "", temp, target.via === "account" || direct ? "" : "through Tailscale's relay"].filter(Boolean).join(" · ")}</div></div>
-        <div class="st-row">${typeof rdConnect === "function" ? `<button type="button" class="st-btn sm" data-st-act="screen"${st.screenBusy ? " disabled" : ""}>${ST_ICONS.mon}${st.screenBusy ? "Opening…" : "See its screen"}</button>` : ""}<button type="button" class="st-btn sm" data-st-act="restart">${ST_ICONS.restart}Restart</button></div></div>
-      <div class="st-cats">${cats}</div>${ticker}</div>
-    <div class="st-h-link">
-      <div class="st-row sb small"><span><b>This PC</b></span><span class="st-ta-r"><b>${stEsc(i.name || target.name)}</b></span></div>
-      <div class="st-path${busy ? " busy" : ""}"><svg viewBox="0 0 200 64" aria-hidden="true"><path d="M10 28 C 66 -4, 134 60, 190 28"/><path d="M190 36 C 134 68, 66 4, 10 36"/><circle cx="10" cy="32" r="6"/><circle cx="190" cy="32" r="6"/></svg>
-        ${packets("st-pk", 3, busy ? 1.6 : 3.2)}${packets("st-pk2", 2, busy ? 2.2 : 4.4)}</div>
-      <div class="st-spd"><div><small>To it</small><b>${upS ? stSize(upS) + "/s" : "Quiet"}</b></div><div><small>From it</small><b>${downS ? stSize(downS) + "/s" : "Quiet"}</b></div></div>
-      ${spark(i.net, "var(--st-cy)")}<div class="st-mute small">${target.via === "account" ? "Direct, through your account" : direct ? "Direct, at home" : "Through Tailscale"}</div></div>
-  </div>`;
+  const how = target.via === "account" ? "Direct, through your account" : target.direct !== false ? "Direct, at home" : "Through Tailscale";
+  const ev = (i.events || [])[0];
+  // (the drive your storage is on is the big card already, so only the other ones get their own)
+  const drives = (i.drives || []).filter((d) => !d.storage && d.total).slice(0, 2)
+    .map((d) => stFact(`${stEsc(d.label || "Local disk")} (${stEsc(d.drive)})`, `${stSize(d.total - d.used)} free`, "of " + stSize(d.total)));
+  const facts = [stFact(stEsc(i.name || target.name), `<i class="st-dot"></i>Online`, [i.uptime ? stUp(i.uptime) : "", temp].filter(Boolean).join(" · ")),
+    stFact("Transfers", speed ? stSize(speed) + "/s" : "Quiet", how), ...drives];
+  if (ev && facts.length < 4) facts.push(stFact("Latest", stEsc(stAgo(ev[0])), ev[2]));
+  const screen = typeof rdConnect === "function" ? `<button type="button" class="st-btn sm" data-st-act="screen"${st.screenBusy ? " disabled" : ""}>${ST_ICONS.mon}${st.screenBusy ? "Opening…" : "See its screen"}</button>` : "";
+  return `<div class="st-fr st-sum"><div class="st-sum-top"><div><b class="st-used-n">${sp ? stSize(sp.used) : "…"}</b><span class="st-mute">${sp ? `of ${stSize(sp.total)} used` : ""}</span></div><span class="st-mute">${sp ? stSize(sp.free) + " free" : ""}</span></div>
+      ${stSplit(i)}${screen ? `<div class="st-sum-act">${screen}</div>` : ""}</div>
+    <div class="st-facts">${facts.join("")}</div>`;
 }
 
 function stMain(target) {
   const how = target.via === "account" ? "Linked, direct" : "Linked";
-  const head = `<div class="st-head"><div class="st-lk-anchor"><h1 class="st-title">Storage.<button type="button" class="st-linked" data-st-act="link-pop" aria-expanded="${!!st.linkPop}"><i></i>${how}</button></h1><div class="st-mute">Your files and game servers, on your server PC.</div>${st.linkPop ? stLinkPop(target) : ""}</div>${stTabs()}</div>`;
+  const head = `<div class="st-head"><div class="st-lk-anchor"><h1 class="st-title">Storage.<button type="button" class="st-linked" data-st-act="link-pop" aria-expanded="${!!st.linkPop}"><i></i>${how}</button><i class="beta-tag" title="Still being worked on">Beta</i></h1><div class="st-mute">Your files and game servers, on your server PC.</div>${st.linkPop ? stLinkPop(target) : ""}</div>${stTabs()}</div>`;
   const view = st.tab === "console" ? stConsoleView() : st.tab === "gs" ? stGsTab() : st.tab === "settings" ? stSettings() : stFiles();
-  return head + stHero(target) + `<div class="st-view">${view}</div>`;
+  return head + (st.tab === "files" ? stSummary(target) : "") + `<div class="st-view">${view}</div>`;
 }
 
 // (3.23.0) Press "Linked": how this PC reaches the server PC, and which PCs may come in through your account.
@@ -293,23 +265,8 @@ function stPick() {
   if (box) { box.outerHTML = stInspector(); const n = document.querySelector("#storageTab .st-insp"); if (n) n.classList.add("st-pop"); }
 }
 
-// The big numbers count up when the page opens (once, about half a second).
-function stCountUp(page) {
-  if (document.documentElement.classList.contains("no-gpu") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  page.querySelectorAll("[data-count]").forEach((el) => {
-    const to = parseFloat(el.textContent), dec = (el.textContent.split(".")[1] || "").length;
-    if (!(to > 0)) return;
-    const t0 = performance.now();
-    const step = (t) => {
-      const k = Math.min(1, (t - t0) / 700), e = 1 - Math.pow(1 - k, 3);
-      el.textContent = (to * e).toFixed(dec);
-      if (k < 1 && el.isConnected) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  });
-}
-
-// ---- Files: a list on the left, the picked file big on the right
+// ---- Files: icons, or a list with the picked file big on the right (remembered)
+const stIsGrid = () => loadPref("stView") !== "list";
 const ST_FILTERS = [["all", "All"], ["video", "Videos"], ["photo", "Photos"], ["music", "Music"], ["other", "Other"]];
 
 function stFiles() {
@@ -322,13 +279,15 @@ function stFiles() {
   const rows = items.map(stTile).join("");
   const making = st.making ? `<div class="st-fl st-new"><span class="st-fl-t folder">${ST_ICONS.folder}</span><div class="st-fl-n"><input class="st-name-in" id="stNewName" value="New folder" maxlength="120" aria-label="Folder name"></div><div class="st-row"><button type="button" class="st-mini y" data-st-act="mkdir-ok">Make</button><button type="button" class="st-mini" data-st-act="mkdir-no">Cancel</button></div></div>` : "";
   const empty = !items.length && !st.making ? `<div class="st-empty">${l ? (st.filter === "all" ? "Nothing here yet. Drop files on this page, or press Upload." : "Nothing of that kind in this folder.") : "Loading…"}</div>` : "";
-  return `<div class="st-files"><div class="st-fr st-flist">
+  const grid = stIsGrid();
+  const look = `<div class="st-look" role="group" aria-label="View">${[["grid", ST_X.grid, "Icons"], ["list", ST_X.rows, "List"]].map(([id, ic, l]) => `<button type="button" data-st-look="${id}" class="${grid === (id === "grid") ? "on" : ""}" aria-pressed="${grid === (id === "grid")}" title="${l}">${ic}</button>`).join("")}</div>`;
+  return `<div class="st-files${grid ? " icons" : ""}"><div class="st-fr st-flist">
       <div class="st-tool"><div class="st-crumbs">${st.path ? `<button type="button" class="st-crumb back" data-st-go="${stEsc(st.path.split("/").slice(0, -1).join("/"))}" title="Back">${ST_ICONS.back}</button>` : ""}${crumbHtml}</div>
         <div class="st-pills" role="group" aria-label="Show">${ST_FILTERS.map(([id, label]) => `<button type="button" class="st-chip${st.filter === id ? " on" : ""}" data-st-filter="${id}">${label}</button>`).join("")}</div>
-        <div class="st-row st-tool-r"><button type="button" class="st-ico big" data-st-act="mkdir" title="New folder">${ST_X.newdir}</button><button type="button" class="st-btn sm y" data-st-act="upload">${ST_ICONS.up}Upload</button></div></div>
-      ${items.length || st.making ? `<div class="st-fl st-fl-hd"><span></span><span>Name</span><span>Size</span><span>Changed</span></div>` : ""}
+        <div class="st-row st-tool-r">${look}<button type="button" class="st-ico big" data-st-act="mkdir" title="New folder">${ST_X.newdir}</button><button type="button" class="st-btn sm y" data-st-act="upload">${ST_ICONS.up}Upload</button></div></div>
+      ${!grid && (items.length || st.making) ? `<div class="st-fl st-fl-hd"><span></span><span>Name</span><span>Size</span><span>Changed</span></div>` : ""}
       <div class="st-rows">${making}${rows}</div>${empty}</div>
-    ${stInspector()}</div>
+    ${grid ? "" : stInspector()}</div>
     <div class="st-drop" id="stDrop" hidden><div>${ST_ICONS.up}<b>Drop to put it on your server</b><span class="st-mute">into ${stEsc(st.path || "Storage")}</span></div></div>`;
 }
 
@@ -354,21 +313,17 @@ function stInspector() {
   const folder = rel.includes("/") ? rel.split("/").slice(0, -1).join(" / ") : "Storage";
   const kinds = { video: "Video", photo: "Picture", music: "Music" };
   return `<div class="st-fr st-insp hot">
-    <div class="st-pv ${it.kind}" ${view ? `data-st-act="view" data-p="${stEsc(rel)}" role="button" tabindex="0" title="Open"` : ""}>${ST_ICONS[it.kind] || ST_ICONS.file}${pic}<span class="st-scan" style="${stPhase(3.5)}"></span>
+    <div class="st-pv ${it.kind}" ${view ? `data-st-act="view" data-p="${stEsc(rel)}" role="button" tabindex="0" title="Open"` : ""}>${ST_ICONS[it.kind] || ST_ICONS.file}${pic}
       ${view && it.kind !== "photo" ? `<span class="st-pv-play">${ST_ICONS.play}</span>` : ""}<span class="st-pv-tag">${stEsc((stExt(it.name) || "file").toUpperCase())}</span></div>
     <div><b class="st-pv-name" title="${stEsc(it.name)}">${stEsc(it.name)}</b><div class="st-mute small">${stEsc(folder)}</div></div>
     <div class="st-kv"><div><small>Size</small><b>${stSize(it.size)}</b></div><div><small>Kind</small><b>${kinds[it.kind] || "File"}</b></div><div><small>Changed</small><b>${stWhen(it.mtime)}</b></div><div><small>Where</small><b>Your server PC</b></div></div>
     <div class="st-row">${view ? `<button type="button" class="st-btn y" data-st-act="view" data-p="${stEsc(rel)}">${ST_ICONS.play}${it.kind === "photo" ? "Open" : "Play"}</button>` : ""}<button type="button" class="st-btn" data-st-act="download" data-p="${stEsc(rel)}" data-size="${it.size}">${ST_ICONS.down}Download</button></div></div>`;
 }
 
-// ---- Console: gauges, a live graph, the drive map, drives, what happened, power
+// ---- Console: four small cards, a live graph, drives, what happened, power
 function stGauge(label, value, sub, pct, col) {
-  const lit = Math.round(Math.max(0, Math.min(100, pct || 0)) * 0.3);
-  const ticks = Array.from({ length: 30 }, (_, n) => {
-    const a = (-210 + n * 8.3) * Math.PI / 180;
-    return `<line x1="${(42 + 30 * Math.cos(a)).toFixed(1)}" y1="${(42 + 30 * Math.sin(a)).toFixed(1)}" x2="${(42 + 40 * Math.cos(a)).toFixed(1)}" y2="${(42 + 40 * Math.sin(a)).toFixed(1)}"${n < lit ? ` class="on" style="stroke:${col};animation-delay:${(n * 0.025).toFixed(3)}s"` : ""}/>`;
-  }).join("");
-  return `<div class="st-fr st-gauge"><svg viewBox="0 0 84 84" aria-hidden="true">${ticks}</svg><div><small class="st-mute">${label}</small><b>${value}</b><small class="st-mute">${stEsc(sub)}</small></div></div>`;
+  const p = Math.max(0, Math.min(100, pct || 0));
+  return stFact(label, value, sub, `<span class="st-bar-line"><i style="width:${p.toFixed(1)}%;background:${col}"></i></span>`);
 }
 
 function stScope(i) {
@@ -379,18 +334,8 @@ function stScope(i) {
     return `<path d="M${d.map((v, k) => `${(k * 600 / (d.length - 1)).toFixed(1)} ${(180 - Math.min(v, mx) / mx * 165).toFixed(1)}`).join(" L")}" fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
   }).join("");
   if (!lines) return `<div class="st-spark-empty">The graph fills in over the next minutes.</div>`;
-  const grid = [0, 1, 2, 3, 4].map((n) => `<line x1="0" x2="600" y1="${10 + n * 42}" y2="${10 + n * 42}"/>`).join("") + Array.from({ length: 13 }, (_, n) => `<line class="v" y1="0" y2="190" x1="${n * 50}" x2="${n * 50}"/>`).join("");
-  return `<div class="st-scope"><svg viewBox="0 0 600 190" preserveAspectRatio="none" aria-hidden="true"><g class="st-grid">${grid}</g>${lines}</svg><span class="st-cursor" style="${stPhase(8)}"></span></div>`;
-}
-
-function stDriveMap(i) {
-  const sp = i.space;
-  if (!sp || !sp.total) return "";
-  const cells = [];
-  stKinds(i).forEach(([k, v]) => { for (let n = Math.round(v / sp.total * 100); n > 0 && cells.length < 100; n--) cells.push(k); });
-  const each = sp.total / 100;
-  return `<div class="st-blocks">${Array.from({ length: 100 }, (_, n) => cells[n] ? `<i class="on" style="background:${ST_KCOL[cells[n]]};animation-delay:${(0.2 + n * 0.012).toFixed(3)}s"></i>` : "<i></i>").join("")}</div>
-    <div class="st-keys2">${stKinds(i).map(([k]) => `<span><i style="background:${ST_KCOL[k]}"></i>${ST_KLAB[k]}</span>`).join("")}<span class="st-mute">Each square is ${stSize(each)}</span></div>`;
+  const grid = [0, 1, 2, 3, 4].map((n) => `<line x1="0" x2="600" y1="${10 + n * 42}" y2="${10 + n * 42}"/>`).join("");
+  return `<div class="st-scope"><svg viewBox="0 0 600 190" preserveAspectRatio="none" aria-hidden="true"><g class="st-grid">${grid}</g>${lines}</svg></div>`;
 }
 
 function stConsoleView() {
@@ -417,9 +362,9 @@ function stConsoleView() {
     const share = d.minutes / 1440;
     return `<i class="${share >= 0.98 ? "full" : share > 0 ? "part" : ""}" title="${stEsc(d.day)}: ${share >= 0.98 ? "on all day" : share > 0 ? "on for " + Math.round(d.minutes / 60) + " h" : "off"}"></i>`;
   }).join("");
-  return `<div class="st-gauges4">${gauges}</div>
+  return `<div class="st-facts">${gauges}</div>
     <div class="st-c2"><div class="st-fr st-pad"><div class="st-h3">Live<small><i style="background:var(--accent)"></i>Processor <i style="background:var(--st-cy)"></i>Transfers · last hour</small></div>${stScope(i)}</div>
-      <div class="st-fr st-pad"><div class="st-h3">Drive map${healthLine}</div>${stDriveMap(i)}<div class="st-drs">${drives || `<div class="st-mute">No drives found.</div>`}</div></div></div>
+      <div class="st-fr st-pad"><div class="st-h3">Drives${healthLine}</div><div class="st-drs">${drives || `<div class="st-mute">No drives found.</div>`}</div></div></div>
     <div class="st-c2 b"><div class="st-fr st-pad"><div class="st-h3">What happened</div><div class="st-evs">${evs}</div></div>
       <div class="st-fr st-pad"><div class="st-h3">Power<small>${stUp(i.uptime || 0)}</small></div><div class="st-days">${days}</div><div class="st-mute small st-days-note">The last 30 days. Green is on all day.</div>
         <div class="st-power"><button type="button" class="st-btn" data-st-act="restart">${ST_ICONS.restart}Restart</button><button type="button" class="st-btn red" data-st-act="shutdown">${ST_ICONS.power}Shut down</button></div></div></div>`;
@@ -523,6 +468,8 @@ const ST_X = {
   disk: stIc('<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/>'),
   gauge: stIc('<path d="M12 14l4-4M4 18a9 9 0 1 1 16 0"/>'),
   cube: stIc('<path d="M12 3 4 7.5v9L12 21l8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>'),
+  grid: stIc('<rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/>'),
+  rows: stIc('<path d="M5 7h14M5 12h14M5 17h14"/>'),
   newdir: stIc('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13h6"/>'),
   sliders: stIc('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>'),
   lock: stIc('<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>'),
@@ -821,7 +768,7 @@ function stSetup() {
   const srv = s.server || {};
   const me = (SL.devices || []).find((d) => d.me);
   const who = typeof sfxUser === "function" && sfxUser() ? sfxUser().username : "";
-  const step = (n, title, text) => `<div class="st-lk-pc"><span class="st-num">${n}</span><div class="n"><b>${title}</b><small>${text}</small></div></div>`;
+  const step = (n, title, text) => `<div class="st-lk-pc"><span class="st-used-n">${n}</span><div class="n"><b>${title}</b><small>${text}</small></div></div>`;
   const pcs = (SL.devices || []).filter((d) => d.kind !== "phone").sort((a, b) => (SL.found.has(b.id) - SL.found.has(a.id)) || (b.me - a.me) || (b.online - a.online));
   const row = (d) => {
     const server = SL.found.has(d.id);
@@ -982,13 +929,15 @@ function stWire(page) {
   }
   page.onclick = ((first) => async (e) => {
     const f = !e.target.closest("[data-st-act], input") && e.target.closest("[data-st-file]");
-    if (f && st.sel === f.dataset.stFile && stCanView(f.dataset.stFile)) return stView(f.dataset.stFile);
+    const look = e.target.closest("[data-st-look]");
+    if (look) { savePref("stView", look.dataset.stLook); st.anim = "rows"; return stDraw(); }
+    if (f && (stIsGrid() || st.sel === f.dataset.stFile) && stCanView(f.dataset.stFile)) return stView(f.dataset.stFile);
     if (f) { st.sel = f.dataset.stFile; return stPick(); }
     return first(e);
   })(page.onclick);
   page.ondblclick = (e) => {
     const f = e.target.closest("[data-st-file]");
-    if (f && stCanView(f.dataset.stFile)) return stView(f.dataset.stFile);
+    if (f && stCanView(f.dataset.stFile)) return stIsGrid() ? null : stView(f.dataset.stFile);
     if (f && !stCanView(f.dataset.stFile)) stAct("download", { dataset: { p: f.dataset.stFile, size: f.dataset.size } });
   };
   page.onchange = (e) => {

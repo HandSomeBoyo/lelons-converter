@@ -1,0 +1,71 @@
+/* Storage in the app's own look: plain cards, one line for how full it is, your files as icons or a list. */
+#storageTab .st-title { font-size: 30px; }
+#storageTab .st-linked i { animation: none; }
+#storageTab .st-fr { background: var(--panel); border-radius: var(--r); }
+#storageTab :is(.st-beamtabs, .sh-tabs) .st-beam { background: var(--panel2); border-color: transparent; }
+#storageTab .st-view { margin-top: 16px; }
+
+/* how full it is */
+#storageTab .st-sum { padding: 22px 24px; position: relative; }
+#storageTab .st-sum-top { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+#storageTab .st-used-n { font: 700 30px/1 var(--head); letter-spacing: -.02em; margin-right: 9px; font-variant-numeric: tabular-nums; }
+#storageTab .st-line { display: flex; gap: 3px; height: 9px; margin: 18px 0 14px; }
+#storageTab .st-line i { border-radius: 3px; min-width: 3px; }
+#storageTab .st-line i:first-child { border-radius: 9px 3px 3px 9px; }
+#storageTab .st-line i:last-child { border-radius: 3px 9px 9px 3px; }
+#storageTab .st-line .free { background: var(--panel2); }
+#storageTab .st-key { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 13px; color: var(--muted); }
+#storageTab .st-key span { display: inline-flex; align-items: center; gap: 8px; }
+#storageTab .st-key i { width: 8px; height: 8px; border-radius: 50%; }
+#storageTab .st-key b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+#storageTab .st-sum:has(.st-sum-act) .st-key { padding-right: 170px; min-height: 32px; align-items: center; }
+#storageTab .st-sum-act { position: absolute; right: 24px; bottom: 20px; }
+#storageTab.tab-page .st-enter .st-line { animation: st-grow .8s cubic-bezier(.22, 1, .36, 1) both; transform-origin: left; }
+@keyframes st-grow { from { transform: scaleX(0); } }
+
+/* the small cards */
+#storageTab .st-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 12px; }
+#storageTab .st-view > .st-facts { margin-top: 0; }
+#storageTab .st-fact { padding: 14px 18px; display: grid; align-content: start; }
+#storageTab .st-fact > span:first-child, #storageTab .st-fact small { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#storageTab .st-fact > b { font: 600 17px/1.5 var(--head); display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#storageTab .st-fact .st-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); margin: 0; }
+#storageTab .st-fact .st-bar-line { margin-top: 10px; }
+
+/* files */
+#storageTab .st-look { display: flex; gap: 2px; padding: 3px; border-radius: 11px; background: var(--panel2); }
+#storageTab .st-look button { width: 32px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; transition: background-color .18s, color .18s; }
+#storageTab .st-look button:hover { color: var(--text); }
+#storageTab .st-look button.on { background: var(--line2); color: var(--text); }
+#storageTab .st-look svg { width: 16px; height: 16px; }
+#storageTab .st-flist .st-chip { border-color: transparent; }
+#storageTab .st-flist .st-chip.on { background: var(--panel2); }
+#storageTab .st-files.icons { grid-template-columns: minmax(0, 1fr); }
+#storageTab .icons .st-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(142px, 1fr)); gap: 6px; padding: 14px; }
+#storageTab .icons .st-rows:empty { display: none; }
+#storageTab .icons .st-fl { display: flex; flex-direction: column; align-items: center; gap: 0; padding: 16px 10px 14px; border-radius: 16px; text-align: center; }
+#storageTab .icons .st-fl.sel { box-shadow: none; background: none; }
+#storageTab .icons .st-fl:hover, #storageTab .icons .st-fl:focus-within { background: var(--panel2); }
+#storageTab .icons .st-fl-t { width: 96px; height: 62px; margin-bottom: 10px; transition: transform .35s cubic-bezier(.22, 1, .36, 1); }
+#storageTab .icons .st-fl:hover .st-fl-t { transform: translateY(-2px) scale(1.03); }
+#storageTab .icons .st-fl-t.folder { background: none; }
+#storageTab .icons .st-fl-t.folder svg { width: 62px; height: 62px; fill: currentColor; stroke-width: 1; }
+#storageTab .icons .st-fl-t:not(.folder) svg { width: 24px; height: 24px; }
+#storageTab .icons .st-fl-n { width: 100%; justify-items: center; }
+#storageTab .icons .st-fl-n b { max-width: 100%; }
+#storageTab .icons .st-fl-s { display: none; }
+#storageTab .icons .st-fl-d { display: block; font-size: 12px; max-width: 100%; }
+#storageTab .icons .st-acts { top: 6px; right: 6px; transform: none; }
+#storageTab .icons .st-name-in { width: 100%; text-align: center; }
+#storageTab .icons .st-fl .st-row { margin-top: 8px; gap: 6px; }
+#storageTab .icons .st-fl-t .st-img { border-radius: 11px; }
+#storageTab .st-kv div { border-color: transparent; }
+
+/* console and settings: plain lines instead of dashes */
+#storageTab .st-dr, #storageTab .st-ev, #storageTab .st-scard .st-srow { border-top-style: solid; border-top-color: var(--line); }
+#storageTab .st-dr:first-child { border-top: 0; }
+#storageTab .st-sw.on i { background: #fff; }
+#storageTab .st-page .sh-tabs button.on { background: none; color: var(--text); }
+@container page (max-width: 640px) { #storageTab .st-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } #storageTab .st-sum:has(.st-sum-act) .st-key { padding-right: 0; } #storageTab .st-sum-act { position: static; margin-top: 14px; } }
+html.no-gpu #storageTab .st-line { animation: none !important; }
+@container page (max-width: 820px) { #storageTab .st-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } #storageTab .st-head { justify-content: flex-start; } }

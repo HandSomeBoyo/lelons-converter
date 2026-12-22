@@ -30,6 +30,7 @@ function saveFileOptions() {
 
 // list: File objects, or {file, folder} for files from a dropped folder ("Holiday/day 2"), which
 // keep that folder inside the save folder.
+const cvFilesSwapped = new Set();
 async function addMediaFiles(list) {
   showTab("files");
   for (const entry of list) {
@@ -57,6 +58,7 @@ async function addMediaFiles(list) {
     if (res.ok) {
       uploads.splice(index, 1);
       serverFiles.push(res.file);
+      cvFilesSwapped.add(res.file.id); // (3.22) its row is already on screen: don't slide it in again
     } else {
       Object.assign(upload, { status: "error", message: res.error });
     }
@@ -256,8 +258,12 @@ function fileRow(el, file) {
         <div class="bar"><div></div></div>
       </div>
       <div class="pct"></div>
-      <div class="actions"></div>`;
+      <div class="actions"></div>
+      <span class="cv-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>`;
   }
+  // (3.22) Just finished converting: the check mark pops in.
+  if (file.status === "done" && el.dataset.status && el.dataset.status !== "done") VHM.pop(el.querySelector(".cv-check"), { from: .3, dur: 520 });
+  el.dataset.status = file.status;
   // Finished, but the choices changed since: it looks ready to convert again (not "Saved as" the old one).
   const madeOther = file.status === "done" && !file.watch && !madeAlready(file);
   el.className = "image-row file-row " + (madeOther ? "ready" : file.status) + (file.id && !file.watch && !fits(file, fileOptions.format) ? " skipped" : "");
@@ -379,12 +385,18 @@ function drawFiles() {
   const all = [...serverFiles, ...uploads];
   const list = $("fileList");
   const rows = new Map([...list.children].map((el) => [el.dataset.key, el]));
+  const animate = !!list.offsetParent && !VHM.calm();
+  let fresh = 0;
   all.forEach((file, i) => {
     const key = file.id ? "f" + file.id : file.key;
+    const isNew = !rows.has(key) && !cvFilesSwapped.delete(file.id);
     const el = fileRow(rows.get(key), file);
     el.dataset.key = key;
     rows.delete(key);
     if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null);
+    // (3.22) Files that were just added slide in one after another.
+    if (isNew && animate) el.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }],
+      { duration: 420, delay: Math.min(fresh++, 8) * 40, easing: VHM.EASE, fill: "backwards" });
   });
   for (const el of rows.values()) el.remove();
 
@@ -707,3 +719,8 @@ $("watchAddSmall").addEventListener("click", () => $("watchAdd").click());
 
 drawFiles();
 drawWatches();
+
+// (3.22) The choice chips get a sliding pill.
+cvSeg($("fileFormat"));
+cvSeg($("fileQuality"));
+cvSeg($("fileFit"));

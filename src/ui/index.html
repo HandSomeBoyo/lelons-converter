@@ -7,6 +7,19 @@
 <link rel="icon" type="image/png" href="/icon.png">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="pagemotion.css">
+<link rel="stylesheet" href="pages/_motion.css">
+<link rel="stylesheet" href="pages/home.css">
+<link rel="stylesheet" href="pages/convert.css">
+<link rel="stylesheet" href="pages/library.css">
+<link rel="stylesheet" href="pages/docs-boards.css">
+<link rel="stylesheet" href="pages/recording-resolve.css">
+<link rel="stylesheet" href="pages/youtube.css">
+<link rel="stylesheet" href="pages/live.css">
+<link rel="stylesheet" href="pages/audio-servers.css">
+<link rel="stylesheet" href="pages/pcs.css">
+<link rel="stylesheet" href="pages/storage.css">
+<link rel="stylesheet" href="pages/shared.css">
+<link rel="stylesheet" href="pages/settings-chat.css">
 <!--SAVED-->
 <script src="theme.js"></script>
 </head>
@@ -111,18 +124,21 @@
       <button data-tab="myvault" id="mvSideBtn" class="mv-side-btn" title="MyVault: your passwords, locked"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg><span>MyVault</span><i class="mv-side-state" id="mvSideState"></i></button>
       <i class="mv-side-line" aria-hidden="true"></i>
       <button data-tab="home" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/></svg><span>Home</span></button>
+      <div class="tab-group"><span>Create</span></div>
       <button data-section="convert" data-tab="video" title="Convert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5h13l-3.5-3.5"/><path d="M20 15.5H7l3.5 3.5"/></svg><span>Convert</span><b class="tab-dot" hidden></b></button>
       <button data-section="library" data-tab="sfx" title="Library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg><span>Library</span><b class="tab-dot" hidden></b></button>
-      <button data-tab="projects" title="Projects: edit videos together"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M10.5 11.2v4.6l4-2.3z"/></svg><span>Projects</span><i class="beta-tag" title="Still being worked on">Beta</i><b class="tab-badge" id="projectsTabBadge" hidden></b></button>
+      <button data-tab="projects" title="Projects: edit videos together"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M10.5 11.2v4.6l4-2.3z"/></svg><span>Projects</span><b class="tab-badge" id="projectsTabBadge" hidden></b></button>
       <button data-tab="docs" title="Docs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/><path d="M9 12.5h6M9 16h4"/></svg><span>Docs</span><b class="tab-badge" id="docsTabBadge" hidden></b></button>
       <button data-tab="boards" title="Boards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M8 8v7M12 8v4M16 8v9"/></svg><span>Boards</span><b class="tab-badge" id="boardsTabBadge" hidden></b></button>
+      <button data-tab="resolve" title="Resolve"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 6.8 6.5v6L12 15.5l5.2-3v-6z"/><path d="M6.8 12.5 3.5 14.4v3.8L6.8 20l3.3-1.9"/><path d="M17.2 12.5l3.3 1.9v3.8L17.2 20l-3.3-1.9"/></svg><span>Resolve</span><b class="tab-badge" id="resolveTabBadge" hidden></b></button>
+      <div class="tab-group"><span>Stream</span></div>
       <button data-section="recording" data-tab="games" title="Recording"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/></svg><span>Recording</span><b class="tab-dot" hidden></b></button>
       <button data-section="youtube" data-tab="channel" title="YouTube"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10.5 9.5v5l4-2.5z"/></svg><span>YouTube</span><b class="tab-dot" hidden></b></button>
       <button data-section="live" data-tab="live" title="Live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.3 5.3a9.5 9.5 0 0 0 0 13.4M18.7 5.3a9.5 9.5 0 0 1 0 13.4"/></svg><span>Live</span><i class="lv-onair" id="lvOnAir" hidden>LIVE</i><b class="tab-dot" hidden></b></button>
       <button data-section="audio" data-tab="audio" data-mac-off title="Audio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9.5v5M9.5 6v12M14 9v6M18.5 7.5v9"/></svg><span>Audio</span></button>
-      <button data-tab="servers" title="Servers/Mods: your own Minecraft server, and mods for your games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/></svg><span>Servers/Mods</span><i class="beta-tag" title="Still being worked on">Beta</i></button>
-      <button data-tab="resolve" title="Resolve"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 6.8 6.5v6L12 15.5l5.2-3v-6z"/><path d="M6.8 12.5 3.5 14.4v3.8L6.8 20l3.3-1.9"/><path d="M17.2 12.5l3.3 1.9v3.8L17.2 20l-3.3-1.9"/></svg><span>Resolve</span><i class="beta-tag" title="Still being worked on">Beta</i><b class="tab-badge" id="resolveTabBadge" hidden></b></button>
-      <button data-tab="storage" id="storageSideBtn" title="Storage: your server PC as your own storage server" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span>Storage</span><i class="beta-tag" title="Still being worked on">Beta</i></button>
+      <div class="tab-group"><span>Your PCs</span></div>
+      <button data-tab="servers" title="Servers/Mods: your own Minecraft server, and mods for your games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/></svg><span>Servers/Mods</span></button>
+      <button data-tab="storage" id="storageSideBtn" title="Storage: your server PC as your own storage server" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span>Storage</span></button>
       <button data-tab="remote" id="remoteSideBtn" title="Remote" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M8.5 20h7M12 16v4"/><path d="m10 8.5 4 1.5-1.7.7-.7 1.7z" fill="currentColor"/></svg><span>Remote</span></button>
     </nav>
     <div id="subTabsHome" hidden>
@@ -184,7 +200,7 @@
 
   <section class="tab-page" id="homeTab">
     <div class="hw-top">
-      <h1 class="headline"><span id="homeHello">Hey there.</span><br><em>Here's what's up.</em></h1>
+      <h1 class="headline"><span id="homeHello">Hey there.</span><br><em id="hmDate">Here's what's up.</em></h1>
       <button type="button" class="outline-button hw-customize" id="homeCustomize" title="Pick which widgets are on Home and move them around">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><path d="M17 13.5v7M13.5 17h7"/></svg>
         <span>Customize</span>
@@ -207,12 +223,8 @@
       </div>
 
       <div class="hw hw-plain" data-w="start">
-        <div class="home-start" id="homeStart">
-          <button type="button" data-go="video"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5h13l-3.5-3.5"/><path d="M20 15.5H7l3.5 3.5"/></svg><b>Convert</b><small>A link, a video or a picture</small></button>
-          <button type="button" data-go="docs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/><path d="M9 12.5h6M9 16h4"/></svg><b>Write</b><small>Scripts and notes</small></button>
-          <button type="button" data-go="boards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M8 8v7M12 8v4M16 8v9"/></svg><b>Plan</b><small>Your boards</small></button>
-          <button type="button" data-go="sfx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg><b>Find a sound</b><small>The crew's library</small></button>
-        </div>
+        <div class="hm-keys" id="homeStart"></div>
+        <div class="hm-keys-pick" id="homeStartPick" hidden></div>
       </div>
 
       <div class="hw hw-plain" data-w="live">
@@ -224,11 +236,12 @@
 
       <div class="hw hw-plain" data-w="paste">
         <form class="row home-paste" id="homeForm">
+          <svg class="hm-paste-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13.5a4 4 0 0 0 5.7.3l3-3a4 4 0 0 0-5.7-5.6l-1.6 1.6"/><path d="M14 10.5a4 4 0 0 0-5.7-.3l-3 3a4 4 0 0 0 5.7 5.6l1.6-1.6"/></svg>
           <label class="input">
-            <input id="homeUrl" placeholder="Paste a link to convert it right away" autocomplete="off" spellcheck="false">
+            <input id="homeUrl" placeholder="Paste a link to convert, or search for anything" autocomplete="off" spellcheck="false">
           </label>
           <button class="convert" type="submit">
-            <span>Convert</span>
+            <span id="homeGoText">Convert</span>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
           </button>
         </form>
@@ -252,10 +265,13 @@
       </div>
 
       <div class="hw home-card home-out" data-w="login" id="homeCrewOut" hidden>
-        <p>Log in to see who's online, calls, game sales, the newest sounds and what people are saying.</p>
-        <div class="lib-out-buttons">
-          <button type="button" class="convert" id="homeLogin">Log in</button>
-          <button type="button" class="small-button" id="homeSignup">Create account</button>
+        <div class="hm-out-text">
+          <h3>See what your friends are up to</h3>
+          <p>Log in for who's online, chat, new sounds and game sales.</p>
+          <div class="lib-out-buttons">
+            <button type="button" class="convert" id="homeLogin">Log in</button>
+            <button type="button" class="small-button" id="homeSignup">Create account</button>
+          </div>
         </div>
       </div>
 
@@ -322,6 +338,16 @@
       <div class="hw home-card" data-w="since">
         <div class="home-card-head"><h3 id="hwSinceHead">Since you were last here</h3><button type="button" class="link" id="hwSinceDone">Got it</button></div>
         <div class="hw-since" id="hwSince"></div>
+      </div>
+
+      <div class="hw home-card" data-w="jump">
+        <div class="home-card-head"><h3>Pick up where you left off</h3><button type="button" class="link" id="hwJumpAll">All files</button></div>
+        <div class="hw-list" id="hwJump"></div>
+      </div>
+
+      <div class="hw home-card" data-w="servers">
+        <div class="home-card-head"><h3>Game servers</h3><button type="button" class="link" id="hwServersOpen">Servers</button></div>
+        <div class="hw-list" id="hwServers"></div>
       </div>
 
       <div class="hw home-card" data-w="twitch">
@@ -420,7 +446,9 @@
 
   <section class="tab-page" id="feedTab" hidden>
     <h1 class="headline">What your friends made.<br><em>Videos, POVs, games, sounds and boards.</em></h1>
-    <div class="fx-out" id="fdOut" hidden>
+    <div class="nothing" id="fdOut" hidden>
+      <span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3 2.8-4.8 5.5-4.8s4.9 1.8 5.5 4.8"/><path d="M15.5 5.6a3.2 3.2 0 0 1 0 5.8M17.5 15c1.6.8 2.6 2.3 3 4.5"/></svg></span>
+      <h2>What your friends made</h2>
       <p>Log in to see what your friends uploaded, shared and recorded.</p>
       <button type="button" class="small-button" id="fdLogin">Log in</button>
     </div>
@@ -485,6 +513,7 @@
     <h1 class="headline">Your channel.<br><em>How it's doing.</em></h1>
 
     <div class="home-card ch-start" id="chStart" hidden>
+      <div class="yt-ghost ch-ghost" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <h3>Which channel is yours?</h3>
       <p class="home-muted">Paste your channel link and you'll see your numbers right away.</p>
       <form class="row ch-form" id="chForm" autocomplete="off">
@@ -540,21 +569,42 @@
 
       <div class="ch-numbers" id="chNumbers"></div>
 
-      <div class="home-card stats-card">
-        <div class="home-card-head">
-          <h3 id="chChartTitle">Views per day</h3>
-          <div class="ch-chart-pick" id="chChartPick">
-            <button type="button" data-chart="views" class="active">Views</button>
-            <button type="button" data-chart="subs">Subscribers</button>
-            <button type="button" data-chart="watch">Watch time</button>
+      <div class="ch-dash">
+        <div class="ch-dash-main">
+          <div class="home-card stats-card ch-chart-card">
+            <div class="home-card-head">
+              <h3 id="chChartTitle">Views per day</h3>
+              <div class="ch-chart-pick" id="chChartPick">
+                <button type="button" data-chart="views" class="active">Views</button>
+                <button type="button" data-chart="subs">Subscribers</button>
+                <button type="button" data-chart="watch">Watch time</button>
+              </div>
+            </div>
+            <div class="stats-chart" id="chChart"></div>
+          </div>
+
+          <div class="home-card stats-card ch-new-card">
+            <div class="home-card-head"><h3>Newest uploads</h3><span class="home-muted" id="chNewestNote">compared to your usual</span></div>
+            <div class="ch-videos" id="chNewest"></div>
           </div>
         </div>
-        <div class="stats-chart" id="chChart"></div>
-      </div>
+        <div class="ch-dash-side">
+          <div class="home-card ch-top-card">
+            <div class="home-card-head"><h3>Top videos</h3><span class="home-muted" id="chTopNote"></span></div>
+            <p class="home-muted" id="chTopEmpty" hidden>No views in this time yet.</p>
+            <ol class="ch-ranks" id="chTop"></ol>
+          </div>
 
-      <div class="home-card stats-card">
-        <div class="home-card-head"><h3>Newest uploads</h3><span class="home-muted" id="chNewestNote">compared to your usual</span></div>
-        <div class="ch-videos" id="chNewest"></div>
+          <div class="home-card ch-src-card">
+            <div class="home-card-head"><h3>Where viewers come from</h3><span class="home-muted" id="chSourcesNote"></span></div>
+            <div class="stats-bars" id="chSources"></div>
+            <div class="ch-locked" id="chSourcesLocked" hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>
+              <p>Only YouTube knows this. Sign in with Google to see search, Shorts feed, suggested videos and more.</p>
+              <button type="button" class="small-button" id="chSourcesGo">Sign in with Google</button>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div class="home-card stats-card ch-cmp" id="chCompare">
@@ -581,59 +631,43 @@
           <div class="ch-cmp-first" id="chCmpFirst"></div>
         </div>
       </div>
-
-      <div class="home-grid stats-grid">
-        <div class="home-card">
-          <div class="home-card-head"><h3>Top videos</h3><span class="home-muted" id="chTopNote"></span></div>
-          <p class="home-muted" id="chTopEmpty" hidden>No views in this time yet.</p>
-          <div class="stats-bars" id="chTop"></div>
-        </div>
-        <div class="home-card">
-          <div class="home-card-head"><h3>Where viewers come from</h3><span class="home-muted" id="chSourcesNote"></span></div>
-          <div class="stats-bars" id="chSources"></div>
-          <div class="ch-locked" id="chSourcesLocked" hidden>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>
-            <p>Only YouTube knows this. Sign in with Google to see search, Shorts feed, suggested videos and more.</p>
-            <button type="button" class="small-button" id="chSourcesGo">Sign in with Google</button>
-          </div>
-        </div>
-      </div>
     </div>
   </section>
 
   <section class="tab-page" id="commentsTab" hidden>
     <h1 class="headline">Your comments.<br><em>Answer them fast.</em></h1>
 
-    <div class="home-card ch-start cm-start" id="cmStart" hidden>
-      <h3>See every comment in one place</h3>
+    <div class="nothing cm-start" id="cmStart" hidden>
+      <span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-11.2 6.5L4 19.5l1.5-4.3A7.5 7.5 0 1 1 20 11.5z"/><path d="M9 10h6M9 13.5h3.5"/></svg></span>
+      <h2>See every comment in one place</h2>
       <p class="home-muted">Sign in with Google and all comments on your channel show up here, the ones you haven't answered on top. Answer them right from VaultHub.</p>
       <button type="button" class="ch-google" id="cmStartGoogle"><i class="ch-g" aria-hidden="true"></i>Sign in with Google</button>
       <p class="home-muted ch-google-why">It's the same sign-in as Channel stats, and it's free.</p>
     </div>
 
     <div class="cm-main" id="cmMain" hidden>
-      <div class="ch-upsell cm-allow" id="cmAllow" hidden>
-        <i class="ch-g" aria-hidden="true"></i>
-        <p><b>Answer comments from here</b><span>Google needs one more yes so VaultHub can post your answers. You can read them already.</span></p>
-        <button type="button" class="small-button" id="cmAllowGo">Allow answering</button>
-      </div>
-
-      <div class="cm-bar">
-        <div class="chips cm-filters" id="cmFilters">
-          <button type="button" data-f="unread">Unread <b></b></button>
-          <button type="button" data-f="read">Read</button>
+      <aside class="cm-rail">
+        <div class="cm-filters" id="cmFilters">
+          <span class="cm-fold-pill" id="cmFoldPill" aria-hidden="true"></span>
+          <button type="button" data-f="unread"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13.5l2.6-7.2A2 2 0 0 1 8.5 5h7a2 2 0 0 1 1.9 1.3l2.6 7.2V18a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 13.5h4.5l1 2h5l1-2H20"/></svg>Unread <b></b></button>
+          <button type="button" data-f="read"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8.3 12.3l2.5 2.5 4.9-5.2"/></svg>Read</button>
         </div>
-        <span class="spacer"></span>
-        <button type="button" class="icon-button" id="cmRefresh" title="Look again">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5"/><path d="M20 3.5v5h-5"/></svg>
-        </button>
-      </div>
-      <div class="cm-bar cm-bar2">
         <label class="input cm-search"><input id="cmSearch" placeholder="Search comments" autocomplete="off" spellcheck="false"></label>
         <select class="cm-video" id="cmVideo" title="Which video"></select>
+        <button type="button" class="ghost-button cm-refresh" id="cmRefresh" title="Look again">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5"/><path d="M20 3.5v5h-5"/></svg>
+          <span>Look again</span>
+        </button>
+      </aside>
+      <div class="cm-inbox">
+        <div class="ch-upsell cm-allow" id="cmAllow" hidden>
+          <i class="ch-g" aria-hidden="true"></i>
+          <p><b>Answer comments from here</b><span>Google needs one more yes so VaultHub can post your answers. You can read them already.</span></p>
+          <button type="button" class="small-button" id="cmAllowGo">Allow answering</button>
+        </div>
+        <p class="stats-note ch-note" id="cmNote"></p>
+        <div class="cm-list" id="cmList"></div>
       </div>
-      <p class="stats-note ch-note" id="cmNote"></p>
-      <div class="cm-list" id="cmList"></div>
     </div>
   </section>
 
@@ -641,32 +675,38 @@
     <h1 class="headline">Your title.<br><em>Made better.</em></h1>
 
     <div class="tt-top">
-      <div class="home-card tt-write">
-        <label class="tt-field"><span>What's the video about?</span>
-          <input id="ttTopic" maxlength="80" placeholder="Like: minecraft hardcore" spellcheck="false" autocomplete="off"></label>
-        <label class="tt-field"><span>Your title <b class="tt-count" id="ttCount">0 / 100</b></span>
-          <textarea id="ttTitle" rows="2" maxlength="100" placeholder="Type the title you want to use" spellcheck="true"></textarea></label>
-        <div class="tt-score" id="ttScore">
-          <div class="tt-ring" id="ttRing"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27"/><circle class="tt-ring-fill" id="ttRingFill" cx="32" cy="32" r="27"/></svg><b id="ttNum">–</b></div>
-          <div class="tt-verdict"><b id="ttWord">Type a title</b><span id="ttSummary">You'll see a score and tips right away.</span></div>
+      <div class="tt-desk">
+        <div class="home-card tt-write">
+          <label class="tt-field"><span>What's the video about?</span>
+            <input id="ttTopic" maxlength="80" placeholder="Like: minecraft hardcore" spellcheck="false" autocomplete="off"></label>
+          <label class="tt-field"><span>Your title <b class="tt-count" id="ttCount">0 / 100</b></span>
+            <textarea id="ttTitle" rows="2" maxlength="100" placeholder="Type the title you want to use" spellcheck="true"></textarea></label>
         </div>
-        <ul class="tt-checks" id="ttChecks"></ul>
+
+        <div class="home-card tt-preview">
+          <div class="home-card-head"><h3>How it looks on YouTube</h3></div>
+          <p class="tt-where">On a phone</p>
+          <div class="tt-phone">
+            <div class="tt-thumb"><span>Your thumbnail</span><i id="ttLen1">10:24</i></div>
+            <div class="tt-meta"><span class="tt-dot"></span><div><b id="ttPhoneTitle"></b><small>Your channel · 12K views · 2 days ago</small></div></div>
+          </div>
+          <p class="tt-where">In search on a computer</p>
+          <div class="tt-search">
+            <div class="tt-thumb small"><span>Your thumbnail</span></div>
+            <div><b id="ttSearchTitle"></b><small>12K views · 2 days ago</small></div>
+          </div>
+          <p class="tt-cut" id="ttCut"></p>
+        </div>
       </div>
 
-      <div class="home-card tt-preview">
-        <div class="home-card-head"><h3>How it looks on YouTube</h3></div>
-        <p class="tt-where">On a phone</p>
-        <div class="tt-phone">
-          <div class="tt-thumb"><span>Your thumbnail</span><i id="ttLen1">10:24</i></div>
-          <div class="tt-meta"><span class="tt-dot"></span><div><b id="ttPhoneTitle"></b><small>Your channel · 12K views · 2 days ago</small></div></div>
+      <aside class="home-card tt-judge">
+        <span class="tt-judge-label">Title score</span>
+        <div class="tt-score" id="ttScore">
+          <div class="tt-ring" id="ttRing"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27"/><circle class="tt-ring-fill" id="ttRingFill" cx="32" cy="32" r="27"/></svg><b id="ttNum">–</b></div>
+          <div class="tt-verdict" id="ttVerdict"><b id="ttWord">Type a title</b><span id="ttSummary">You'll see a score and tips right away.</span></div>
         </div>
-        <p class="tt-where">In search on a computer</p>
-        <div class="tt-search">
-          <div class="tt-thumb small"><span>Your thumbnail</span></div>
-          <div><b id="ttSearchTitle"></b><small>12K views · 2 days ago</small></div>
-        </div>
-        <p class="tt-cut" id="ttCut"></p>
-      </div>
+        <ul class="tt-checks" id="ttChecks"></ul>
+      </aside>
     </div>
 
     <div class="home-card tt-card">
@@ -721,53 +761,52 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </label>
-    <!-- (3.0) One button for the format, quality and volume: the choices open under it -->
-    <div class="fmt-wrap">
-      <button type="button" class="fmt-button" id="fmtButton" aria-haspopup="true" aria-expanded="false" title="Format and quality">
+    <!-- (3.22) The format, quality and volume are chips under the box now; this summary stays for the code that names it -->
+    <div class="fmt-wrap" hidden>
+      <button type="button" class="fmt-button" id="fmtButton" tabindex="-1" aria-hidden="true">
         <span id="fmtButtonText">MP3</span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
       </button>
-      <div class="fmt-pop" id="fmtPop" hidden>
-        <!-- (3.1.3) Save on the PC, or put it straight into the Library (only for people who can upload there) -->
-        <div class="fmt-section" id="saveToBox" hidden>
-          <span class="fmt-label">Save to</span>
-          <div class="toggle" id="saveTo">
-            <button type="button" class="active" data-to="pc">This PC</button>
-            <button type="button" data-to="library">Library</button>
-          </div>
-          <span class="fmt-note" id="saveToNote">Goes right into the Library. Nothing is saved on your PC.</span>
-        </div>
-        <div class="fmt-section fmt-kind">
-          <span class="fmt-label">Sound</span>
-          <div class="toggle" id="toggle">
-            <button type="button" class="active" data-format="mp3">MP3</button>
-            <button type="button" data-format="m4a">M4A</button>
-            <button type="button" data-format="wav">WAV</button>
-            <button type="button" data-format="flac">FLAC</button>
-          </div>
-        </div>
-        <div class="fmt-section fmt-kind">
-          <span class="fmt-label">Video</span>
-          <div class="toggle" id="toggleVideo">
-            <button type="button" data-format="mp4">MP4</button>
-            <button type="button" data-format="gif">GIF</button>
-          </div>
-        </div>
-        <div class="fmt-section fmt-kind">
-          <span class="fmt-label">Quality</span>
-          <label class="quality">
-            <select id="quality" aria-label="Quality"></select>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-          </label>
-        </div>
-        <label class="check volume-check" id="normalizeBox" title="Makes quiet and loud songs about as loud as each other"><input type="checkbox" id="normalize"> Even out volume</label>
-      </div>
     </div>
     <button class="convert" id="convert" type="submit">
       <span id="convertText">Convert</span>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
     </button>
   </form>
+
+  <!-- (3.22) Format, quality and volume: segmented chips right under the box -->
+  <div class="fmt-pop cv-opts" id="fmtPop">
+    <!-- (3.1.3) Save on the PC, or put it straight into the Library (only for people who can upload there) -->
+    <div class="fmt-section" id="saveToBox" hidden>
+      <span class="fmt-label">Save to</span>
+      <div class="toggle" id="saveTo">
+        <button type="button" class="active" data-to="pc">This PC</button>
+        <button type="button" data-to="library">Library</button>
+      </div>
+      <span class="fmt-note" id="saveToNote">Goes right into the Library. Nothing is saved on your PC.</span>
+    </div>
+    <div class="fmt-section fmt-kind cv-fmt">
+      <span class="fmt-label">Format</span>
+      <div class="cv-seg" id="cvFormatSeg">
+        <div class="toggle" id="toggle" title="Sound only">
+          <button type="button" class="active" data-format="mp3">MP3</button>
+          <button type="button" data-format="m4a">M4A</button>
+          <button type="button" data-format="wav">WAV</button>
+          <button type="button" data-format="flac">FLAC</button>
+        </div>
+        <span class="cv-seg-split" aria-hidden="true"></span>
+        <div class="toggle" id="toggleVideo" title="Video">
+          <button type="button" data-format="mp4">MP4</button>
+          <button type="button" data-format="gif">GIF</button>
+        </div>
+      </div>
+    </div>
+    <div class="fmt-section fmt-kind cv-q">
+      <span class="fmt-label">Quality</span>
+      <label class="quality cv-qsel" hidden><select id="quality" aria-label="Quality" tabindex="-1"></select></label>
+      <div class="chips" id="cvQuality" role="group" aria-label="Quality"></div>
+    </div>
+    <label class="check volume-check" id="normalizeBox" title="Makes quiet and loud songs about as loud as each other"><input type="checkbox" id="normalize"> Even out volume</label>
+  </div>
 
   <!-- (3.0) A link you just copied: one click to use it -->
   <div class="copied-offer" id="copiedOffer" hidden>
@@ -826,6 +865,12 @@
     </div>
     <div class="jobs" id="jobs"></div>
   </section>
+
+  <!-- The last things you made, until something new is converting (then Downloads takes this place) -->
+  <section class="cv-latest" id="cvLatest" hidden>
+    <div class="queue-head"><h2>Your latest files</h2><button type="button" class="link" id="cvLatestAll">See all</button></div>
+    <div class="jobs" id="cvLatestList"></div>
+  </section>
   </section>
 
   <!-- (2.37.0) Remote desktop: your own PCs (only the owner). Drawn by remote.js. -->
@@ -836,8 +881,14 @@
   <section class="tab-page mv-page" id="myvaultTab" hidden></section>
 
   <section class="tab-page" id="resolveTab" hidden>
-    <p class="rt-beta"><i class="beta-tag">Beta</i> Early version, still being worked on. Tell us what to fix.</p>
-    <h1 class="headline">Edit faster<br><em>in DaVinci Resolve.</em></h1>
+    
+    <h1 class="headline">Edit faster. <i class="beta-tag" title="Still being worked on">Beta</i><br><em>In DaVinci Resolve. Tell us what to fix.</em></h1>
+    <ol class="rt-stepper" id="rtStepper" aria-label="Steps">
+      <li data-step="1"><i>1</i><span>Add a video</span></li>
+      <li data-step="2"><i>2</i><span>Pick a tool</span></li>
+      <li data-step="3"><i>3</i><span>Set up and run</span></li>
+      <li data-step="4"><i>4</i><span>Check and finish</span></li>
+    </ol>
 
     <label class="dropzone rt-start" id="rtDrop">
       <input type="file" id="rtFiles" accept="video/*,audio/*,.mkv,.avi,.mov,.wmv,.flv,.webm,.m4a,.flac,.wav" hidden>
@@ -1056,6 +1107,7 @@
       <input type="file" id="mediaFiles" accept="video/*,audio/*,.mkv,.avi,.mov,.wmv,.flv,.webm,.m4a,.flac,.wav,.ogg,.opus,.wma,.aac" multiple hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
       <span class="drop-text"><strong>Drop videos, songs or a folder here</strong> or <span class="link">choose files</span> · <button type="button" class="link" id="fileFolderPick">choose a folder</button></span>
+      <span class="drop-hint">MP4, MOV, MKV, WEBM, MP3, WAV, FLAC and more</span>
     </label>
 
     <div class="file-scans" id="fileScans"></div>
@@ -1133,21 +1185,24 @@
       <h1 class="headline">Sounds from the crew.<br><em>Play it. Grab it.</em></h1>
     </div>
 
-    <div class="lib-out" id="libLoggedOut" hidden>
+    <div class="nothing" id="libLoggedOut" hidden>
+      <span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></span>
+      <h2>The crew's sounds, all in one place</h2>
       <p>Log in to hear, download and share everyone's sounds.</p>
       <div class="lib-out-buttons">
         <button type="button" class="convert" id="libOutLogin">Log in</button>
         <button type="button" class="small-button" id="libOutSignup">Create account</button>
       </div>
-      <p class="lib-out-hint">You can also use the account button at the top right.</p>
     </div>
 
     <p class="sfx-lead" id="sfxNotSetUp" hidden>The shared sound library isn't set up in this version yet. It comes in an update.</p>
 
     <div id="sfxMain" class="lib-layout" hidden>
       <!-- (above the genres, so the buttons stay where they are when the genres open) -->
-      <div class="lib-cats" id="sfxCats" role="tablist" aria-label="Categories"><span class="lib-cats-pill" id="sfxCatsPill"></span></div>
-      <nav class="lib-genres" id="sfxGenres" aria-label="Genres" hidden></nav>
+      <aside class="lib-rail">
+        <div class="lib-cats" id="sfxCats" role="tablist" aria-label="Categories"><span class="lib-cats-pill" id="sfxCatsPill"></span></div>
+        <nav class="lib-genres" id="sfxGenres" aria-label="Genres" hidden></nav>
+      </aside>
       <div class="lib-main">
         <div class="lib-tools">
           <label class="input history-search">
@@ -1378,37 +1433,54 @@
   <section class="tab-page" id="docsTab" hidden>
     <div id="docsHome">
       <h1 class="headline">Write it down.<br><em>Scripts, notes and plans.</em></h1>
-      <div class="docs-switch" id="docsSwitch">
-        <button type="button" data-where="local" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>Local</button>
-        <button type="button" data-where="collab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3 2.8-4.8 5.5-4.8s4.9 1.8 5.5 4.8"/><path d="M15.5 5.6a3.2 3.2 0 0 1 0 5.8M17.5 14.9c1.6.7 2.7 2.2 3 4.6"/></svg>Collab<b class="tab-badge" id="docsCollabBadge" hidden></b></button>
-        <span class="docs-switch-pill" aria-hidden="true"></span>
-      </div>
-      <p class="docs-where" id="docsWhere"></p>
-      <div class="docs-invites" id="docsInvites" hidden></div>
-      <div class="lib-out docs-out" id="docsLoggedOut" hidden>
-        <p>Log in to write documents together with your friends.</p>
-        <div class="lib-out-buttons">
+      <div class="dbx-docs">
+        <aside class="dbx-side">
+          <div class="docs-switch" id="docsSwitch">
+          <button type="button" data-where="local" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>Local</button>
+          <button type="button" data-where="collab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3 2.8-4.8 5.5-4.8s4.9 1.8 5.5 4.8"/><path d="M15.5 5.6a3.2 3.2 0 0 1 0 5.8M17.5 14.9c1.6.7 2.7 2.2 3 4.6"/></svg>Collab<b class="tab-badge" id="docsCollabBadge" hidden></b></button>
+          <span class="docs-switch-pill" aria-hidden="true"></span>
+          </div>
+          <p class="docs-where" id="docsWhere"></p>
+          <div class="dbx-side-group">
+            <div class="dbx-side-head"><h3 class="docs-label">Folders</h3><button type="button" class="dbx-side-add" id="dbxNewFolder" title="New folder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button></div>
+            <div class="docs-folders" id="docsFolders"></div>
+            <p class="dbx-side-empty">No folders yet. Make one to keep a project together.</p>
+          </div>
+          <button type="button" class="docs-sort" id="docsTrash" title="Deleted documents wait here for 30 days"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/></svg><span>Trash</span></button>
+        </aside>
+        <div class="dbx-main">
+          <div class="docs-invites" id="docsInvites" hidden></div>
+          <div class="nothing docs-out" id="docsLoggedOut" hidden>
+          <span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5M9 12.5h6M9 16h4"/></svg></span>
+          <h2>Write together</h2>
+          <p>Log in to write documents together with your friends.</p>
+          <div class="lib-out-buttons">
           <button type="button" class="convert" id="docsOutLogin">Log in</button>
           <button type="button" class="small-button" id="docsOutSignup">Create account</button>
+          </div>
+          </div>
+          <div id="docsMain">
+            <nav class="docs-crumbs" id="docsCrumbs" hidden></nav>
+            <div class="docs-new-row" id="docsTemplates"></div>
+            <div class="docs-recent" id="docsRecent" hidden>
+            <h3 class="docs-label">Jump back in</h3>
+            <div class="docs-recent-list" id="docsRecentList"></div>
+            </div>
+            <div class="docs-list-head">
+              <h3 class="docs-label" id="docsListTitle">Your documents</h3>
+              <span class="spacer"></span>
+              <button type="button" class="docs-sort" id="docsSort" title="Sort"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M14 6h7M14 12h5M14 18h3"/></svg><span>Newest first</span></button>
+              <label class="input docs-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="docsSearch" placeholder="Search" autocomplete="off" spellcheck="false"></label>
+            </div>
+            <div class="docs-grid" id="docsGrid"></div>
+            <div class="nothing" id="docsNothing" hidden>
+              <span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5M9 12.5h6M9 16h4"/></svg></span>
+              <h2>No documents yet</h2>
+              <p id="docsNothingText"></p>
+            </div>
+            <p class="docs-empty" id="docsEmpty" hidden></p>
+          </div>
         </div>
-      </div>
-      <div id="docsMain">
-        <nav class="docs-crumbs" id="docsCrumbs" hidden></nav>
-        <div class="docs-new-row" id="docsTemplates"></div>
-        <div class="docs-recent" id="docsRecent" hidden>
-          <h3 class="docs-label">Jump back in</h3>
-          <div class="docs-recent-list" id="docsRecentList"></div>
-        </div>
-        <div class="docs-list-head">
-          <h3 class="docs-label" id="docsListTitle">Your documents</h3>
-          <span class="spacer"></span>
-          <button type="button" class="docs-sort" id="docsTrash" title="Deleted documents wait here for 30 days"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/></svg><span>Trash</span></button>
-          <button type="button" class="docs-sort" id="docsSort" title="Sort"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M14 6h7M14 12h5M14 18h3"/></svg><span>Newest first</span></button>
-          <label class="input docs-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="docsSearch" placeholder="Search" autocomplete="off" spellcheck="false"></label>
-        </div>
-        <div class="docs-folders" id="docsFolders"></div>
-        <div class="docs-grid" id="docsGrid"></div>
-        <p class="docs-empty" id="docsEmpty" hidden></p>
       </div>
       <div class="lib-menu docs-card-menu" id="docsCardMenu" hidden></div>
     </div>
@@ -1509,13 +1581,15 @@
   <section class="tab-page" id="projectsTab" hidden>
     <div id="pjHome">
       <div class="pj-top">
-        <h1 class="headline">Projects<br><em>Edit videos together. Footage, cuts, notes and music for each video in one shared folder.</em></h1>
+        <h1 class="headline">Projects. <i class="beta-tag" title="Still being worked on">Beta</i><br><em>Edit videos together. Footage, cuts, notes and music for each video in one shared folder.</em></h1>
         <button type="button" class="convert small-button pj-new-button" id="pjNew" hidden>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>New project</span>
         </button>
       </div>
       <p class="fx-status" id="pjStatus" hidden></p>
-      <div class="fx-out" id="pjOut" hidden>
+      <div class="nothing" id="pjOut" hidden>
+        <span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M10.5 11.2v4.6l4-2.3z"/></svg></span>
+        <h2>Edit videos with your friends</h2>
         <p>Log in to see your projects and the ones friends invited you to.</p>
         <button type="button" class="small-button" id="pjLogin">Log in</button>
       </div>
@@ -1537,7 +1611,7 @@
       <p class="fx-wait" id="pjWait" hidden>The owner is setting up the storage for Projects. You can still join projects friends invite you to.</p>
       <div class="pj-invites" id="pjInvites"></div>
       <div class="pj-bar" id="pjBar" hidden>
-        <div class="pj-seg" id="pjFilter" role="tablist"><button type="button" data-f="all" class="on">All</button><button type="button" data-f="mine">Mine</button><button type="button" data-f="shared">Shared with me</button><button type="button" data-f="done">Done</button></div>
+        <div class="pj-seg" id="pjFilter" role="tablist"><span class="pj-seg-pill" aria-hidden="true"></span><button type="button" data-f="all" class="on">All</button><button type="button" data-f="mine">Mine</button><button type="button" data-f="shared">Shared with me</button><button type="button" data-f="done">Done</button></div>
         <span class="pj-muted pj-small">Newest changes first</span>
       </div>
       <div class="pj-grid" id="pjGrid"></div>
@@ -1549,8 +1623,10 @@
   <section class="tab-page" id="gamesTab" hidden>
     <h1 class="headline">Games to record.<br><em>Pick the next video.</em></h1>
     <p class="fx-status" id="gmStatus" hidden></p>
-    <div class="fx-out" id="gmOut" hidden>
-      <p>Log in to see the games your friends posted.</p>
+    <div class="nothing" id="gmOut" hidden>
+      <span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r=".6" fill="currentColor"/><circle cx="17.5" cy="13.5" r=".6" fill="currentColor"/></svg></span>
+      <h2>Your friends' game wall</h2>
+      <p>Log in to see the games your friends posted, vote on the next video and catch the sales.</p>
       <button type="button" class="small-button" id="gmLogin">Log in</button>
     </div>
     <div class="gm-main" id="gmMain" hidden>
@@ -1570,20 +1646,20 @@
       </div>
       <div class="gm-bar">
         <div class="gm-pills" id="gmPills" role="tablist" aria-label="Show"></div>
+        <div class="fx-tools gm-tools">
+          <label class="input fx-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+            <input id="gmSearch" placeholder="Search games, genres, who posted..." spellcheck="false">
+          </label>
+          <label class="quality fx-sort">
+            <select id="gmSort"><option value="new">Newest</option><option value="votes">Most wanted</option><option value="cheap">Cheapest</option><option value="reviews">Best reviews</option><option value="youtube">Biggest on YouTube</option></select>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          </label>
+        </div>
         <div class="gm-filter">
           <button type="button" class="gm-filter-btn" id="gmFilterBtn" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span>Filter</span><b id="gmFilterCount" hidden></b></button>
           <div class="gm-filter-pop" id="gmChips" hidden></div>
         </div>
-      </div>
-      <div class="fx-tools gm-tools">
-        <label class="input fx-search">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-          <input id="gmSearch" placeholder="Search games, genres, who posted..." spellcheck="false">
-        </label>
-        <label class="quality fx-sort">
-          <select id="gmSort"><option value="new">Newest</option><option value="votes">Most wanted</option><option value="cheap">Cheapest</option><option value="reviews">Best reviews</option><option value="youtube">Biggest on YouTube</option></select>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-        </label>
       </div>
       <div class="gm-grid" id="gmGrid"></div>
       <p class="fx-empty gm-empty" id="gmEmpty" hidden></p>
@@ -1599,8 +1675,10 @@
   <section class="tab-page" id="povsTab" hidden>
     <h1 class="headline">Everyone's POV.<br><em>Straight from their PC.</em></h1>
     <p class="fx-status" id="pvStatus" hidden></p>
-    <div class="fx-out" id="pvOut" hidden>
-      <p>Log in to see your friends' recordings.</p>
+    <div class="nothing" id="pvOut" hidden>
+      <span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.2-2.5z"/></svg></span>
+      <h2>Everyone's recordings, in one place</h2>
+      <p>Log in to see your friends' recordings and get them straight from their PC.</p>
       <button type="button" class="small-button" id="pvLogin">Log in</button>
     </div>
     <div class="pv-main" id="pvMain" hidden>
@@ -1627,7 +1705,7 @@
     <h1 class="headline">Is it copyrighted?<br><em>Check before you post.</em></h1>
     <label class="dropzone" id="copyDrop">
       <input type="file" id="copyFiles" accept="audio/*,video/*" multiple hidden>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.4-3 8.2-7 9.5-4-1.3-7-5.1-7-9.5V6z"/><path d="M14.6 9.6a3.6 3.6 0 1 0 0 4.8"/></svg>
+      <span class="copy-drop-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.4-3 8.2-7 9.5-4-1.3-7-5.1-7-9.5V6z"/><path d="M14.6 9.6a3.6 3.6 0 1 0 0 4.8"/></svg></span>
       <span class="drop-text"><strong>Drop a song, sound or video here</strong> or <span class="link">choose files</span></span>
       <span class="drop-hint">It listens and looks it up in a database of millions of songs</span>
     </label>
@@ -1662,6 +1740,11 @@
           <button type="button" id="historyClear">Clear history</button>
         </div>
       </div>
+    </div>
+    <div class="nothing" id="historyNothing" hidden>
+      <span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>
+      <h2>Nothing here yet</h2>
+      <p>Everything you make in Link, Files and Images shows up here.</p>
     </div>
     <p class="history-empty" id="historyEmpty">Nothing here yet. Everything you make in Link, Files and Images shows up here.</p>
     <div class="jobs history-list" id="historyList"></div>
@@ -2830,6 +2913,7 @@
 </script>
 <script src="macos.js"></script>
 <script src="motion.js"></script>
+<script src="vhmotion.js"></script>
 <script src="volume.js"></script>
 <script src="player.js"></script>
 <script src="app.js"></script>

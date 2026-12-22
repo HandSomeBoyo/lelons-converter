@@ -221,6 +221,7 @@ function auDrawMixer() {
   shown.out.slice(0, 6).forEach((x, i) => { letters[x.dev] = "ABCDEF"[i]; });
   const sig = JSON.stringify([shown, gone, letters, p.popup, p.startup, auKeys()]);
   if (AU.sig.mixer === sig || AU.drag || AU.testing || AU.moving) return;
+  const first = AU.sig.mixer === "" && !body.querySelector(".au-strip");
   AU.sig.mixer = sig;
   const add = (k, what) => (gone[k].length ? `<button type="button" class="au-add" data-add="${k}" title="Add ${what} back">+</button>` : "");
   const grp = (k, title, note, empty) => `<div class="au-grp"><h4>${title}${note ? `<small>${note}</small>` : ""}</h4><div class="au-strips">${shown[k].length ? shown[k].map((x) => auStrip(x, letters)).join("") : empty}${add(k, title.toLowerCase())}</div></div>`;
@@ -236,6 +237,7 @@ function auDrawMixer() {
       <label class="au-sw"><input type="checkbox" id="auPopup"${p.popup ? " checked" : ""}><i></i></label>
       ${p.popup ? `<div class="au-sub-row"><span>Start with Windows</span><label class="au-sw"><input type="checkbox" id="auStartup"${p.startup ? " checked" : ""}><i></i></label></div>` : ""}
     </div>`;
+  if (first && window.VHM) VHM.stagger(body.querySelectorAll(".au-strip, .au-add"), { y: 8, step: 22, dur: 460 });
 }
 
 async function auMeters() {
@@ -248,7 +250,7 @@ async function auMeters() {
     const id = el.dataset.id;
     const lv = id.startsWith("dev:") ? res.devs[id.slice(4)] : res.apps[id];
     const h = el.classList.contains("muted") ? 0 : auMeter(lv || 0);
-    el.querySelectorAll(".au-lv > i").forEach((m) => { m.style.height = h + "%"; });
+    el.querySelectorAll(".au-lv > i").forEach((m) => { m.style.transform = `scaleY(${(1 - h / 100).toFixed(3)})`; });  // (3.22.0) only transform: no layout
   });
 }
 
@@ -466,7 +468,10 @@ document.addEventListener("click", async (e) => {
     if (t.classList.contains("au-mute") && strip) {
       await auSet(id, { muted: !strip.classList.contains("muted") }).catch(() => {});
       AU.sig.mixer = "";
-      return auLoadMixer();
+      await auLoadMixer();
+      const nb = document.querySelector(`#audioBody .au-strip[data-id="${CSS.escape(id)}"] .au-mute`);
+      if (nb && window.VHM) VHM.pop(nb, { from: .8, dur: 380 });
+      return;
     }
     if (t.dataset.route && strip) {
       if (t.classList.contains("on")) return;
@@ -515,7 +520,8 @@ const auDbToSlider = (db) => Math.round(((Math.max(-60, Math.min(10, db == null 
 const auSliderToDb = (v) => (v <= 0 ? -100 : (v / 1000) * 70 - 60);
 
 function auNotConnected(o) {
-  return `<div class="au-empty"><b>VaultHub isn't talking to OBS.</b><br>${auEsc((o && o.error) || "Open OBS. VaultHub connects by itself.")}<br><small>OBS: Tools > WebSocket Server Settings > Enable. The port and password are in Live > Console > Set up.</small></div>`;
+  return `<div class="au-empty au-guide"><span class="au-guide-ico">${AU_I.on}</span><b>VaultHub isn't talking to OBS.</b><span>${auEsc((o && o.error) || "Open OBS. VaultHub connects by itself.")}</span>
+    <ol><li><i>1</i>In OBS: Tools > WebSocket Server Settings > Enable.</li><li><i>2</i>The port and password are in Live > Console > Set up.</li><li><i>3</i>Leave this page open. It connects by itself.</li></ol></div>`;
 }
 
 function auDrawObs() {
@@ -529,6 +535,7 @@ function auDrawObs() {
   const clip = o.inputs.some((i) => i.level >= 0.99);
   const sig = JSON.stringify(o.inputs.map((i) => [i.name, i.muted, i.tracks, i.monitor, AU.drag === "obs:" + i.name ? 0 : i.db]));
   if (AU.sig.obs !== sig) {
+    const first = !body.querySelector(".au-row");
     AU.sig.obs = sig;
     body.innerHTML = `<div class="au-card au-obs">${o.inputs.length ? o.inputs.map((i) => `<div class="au-row${i.muted ? " muted" : ""}" data-input="${auEsc(i.name)}">
         <div class="au-row-name"><b>${auEsc(i.name)}</b><small>${i.tracks && i.tracks.length ? "Tracks " + i.tracks.join(" ") : "No tracks"}</small></div>
@@ -539,10 +546,11 @@ function auDrawObs() {
         <button type="button" class="au-mute${i.muted ? " on" : ""}" data-obsmute="1" title="${i.muted ? "Unmute in OBS" : "Mute in OBS"}">${i.muted ? AU_I.off : AU_I.on}</button>
       </div>`).join("") : `<div class="au-empty small">OBS has no sound sources yet.</div>`}</div>
       <div class="au-note" id="auObsNote"></div>`;
+    if (first && window.VHM) VHM.stagger(body.querySelectorAll(".au-row"), { y: 8, step: 30, dur: 460 });
   }
   o.inputs.forEach((i) => {
     const row = body.querySelector(`.au-row[data-input="${CSS.escape(i.name)}"] .au-hlv > i`);
-    if (row) row.style.width = (i.muted ? 0 : auMeter(i.level)) + "%";
+    if (row) row.style.transform = `scaleX(${(1 - (i.muted ? 0 : auMeter(i.level)) / 100).toFixed(3)})`;
   });
   const note = $("auObsNote");
   if (note) note.textContent = clip ? "Something is clipping (too loud): turn it down a little." : "";

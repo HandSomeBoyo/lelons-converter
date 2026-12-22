@@ -1,0 +1,328 @@
+/* ================================================================ 3.22.0: convert page design
+   Everything here is scoped to its own page(s). Owner: the convert page work.
+   Link (#videoTab + the #queue under it), Files (#filesTab), Images (#imagesTab), History (#historyTab). */
+
+/* ---------------------------------------------------------------- shared bits for the four pages */
+
+/* Segmented chips: a quiet track, one pill (.cv-pill, placed by cvSeg() in app.js) slides to the pick */
+.cv-seg {
+  position: relative; isolation: isolate; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px;
+  width: fit-content; max-width: 100%; padding: 3px; box-sizing: border-box;
+  background: var(--panel); border-radius: var(--r-sm);
+}
+.cv-seg .toggle { display: flex; gap: 2px; }
+.cv-seg button {
+  position: relative; z-index: 1; height: 32px; padding: 0 13px; border-radius: 9px;
+  background: transparent !important; border-color: transparent !important; box-shadow: none !important;
+  color: var(--muted); font: 600 13px var(--head); white-space: nowrap;
+  transition: color .2s var(--ease), transform .3s var(--spring);
+}
+.cv-seg button:hover { color: var(--text); }
+.cv-seg button.active { color: var(--text); }
+.cv-seg button:active { transform: scale(.95); }
+.cv-pill {
+  position: absolute; left: 0; top: 0; z-index: 0; border-radius: 9px; pointer-events: none; opacity: 0;
+  background: color-mix(in srgb, var(--text) 11%, var(--panel));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent), 0 2px 8px rgba(0, 0, 0, .18);
+  transition: transform .42s var(--ease), width .42s var(--ease), height .42s var(--ease), opacity .2s;
+}
+:root[data-theme="light"] .cv-pill { background: var(--bg); box-shadow: 0 1px 3px rgba(0, 0, 0, .12), 0 0 0 1px rgba(0, 0, 0, .04); }
+
+/* Small badges: soft instead of solid grey */
+#videoTab .badge, #filesTab .badge, #imagesTab .badge, #historyTab .badge {
+  background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); font-weight: 600;
+}
+#queue .job.active .badge, #filesTab .image-row.active .badge, #imagesTab .image-row.working .badge {
+  background: rgba(var(--accent-rgb), .16); color: var(--accent);
+}
+
+/* Progress: a soft, rounded track; the fill glides (its width eases between updates) */
+#queue .bar, #filesTab .file-row .bar {
+  height: 4px; margin-top: 9px; border-radius: 99px; background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+#queue .bar > div, #filesTab .file-row .bar > div { border-radius: inherit; transition: width .7s var(--ease); }
+
+/* The check mark of a finished job (pops in when it finishes) */
+.cv-check {
+  display: none; position: absolute; width: 20px; height: 20px; border-radius: 50%; place-items: center;
+  background: var(--green); color: #fff; box-shadow: 0 0 0 2.5px var(--panel); pointer-events: none;
+}
+.cv-check svg { width: 12px; height: 12px; }
+
+/* Drop zones: a big, calm target with the icon in a soft circle */
+#filesTab .dropzone, #imagesTab .dropzone {
+  height: 240px; gap: 8px; border-radius: var(--r); border: 1.5px dashed color-mix(in srgb, var(--text) 16%, transparent);
+  background: var(--panel);
+  transition: border-color .25s var(--ease), background-color .25s var(--ease), transform .45s var(--spring);
+}
+#filesTab .dropzone > svg, #imagesTab .dropzone > svg {
+  box-sizing: border-box; width: 56px; height: 56px; padding: 15px; margin-bottom: 6px; border-radius: 50%; flex: none;
+  background: rgba(var(--accent-rgb), .12); transition: transform .45s var(--spring);
+}
+#filesTab .dropzone:hover, #imagesTab .dropzone:hover { border-color: color-mix(in srgb, var(--accent) 70%, transparent); }
+#filesTab .dropzone:hover > svg, #imagesTab .dropzone:hover > svg, .dragging #filesTab .dropzone > svg, .dragging #imagesTab .dropzone > svg { transform: translateY(-3px); }
+#filesTab .dropzone .drop-text, #imagesTab .dropzone .drop-text { font-size: 15.5px; color: var(--muted); }
+#filesTab .dropzone .drop-hint, #imagesTab .dropzone .drop-hint { font-size: 12.5px; color: var(--muted); opacity: .8; }
+#filesTab .dropzone.compact, #imagesTab .dropzone.compact { height: 58px; gap: 12px; border-radius: var(--r-sm); }
+#filesTab .dropzone.compact > svg, #imagesTab .dropzone.compact > svg { width: 32px; height: 32px; padding: 8px; margin: 0; }
+#filesTab .dropzone.compact .drop-hint, #imagesTab .dropzone.compact .drop-hint { display: none; }
+#filesTab .dropzone.compact .drop-text, #imagesTab .dropzone.compact .drop-text { font-size: 14px; }
+
+/* Option panels (Files and Images): label + segmented chips per row */
+#filesTab .image-options, #imagesTab .image-options {
+  border-radius: var(--r); background: var(--panel); border: 0; box-shadow: none; padding: 18px 20px;
+}
+#filesTab .opt-row, #imagesTab .opt-row { flex-wrap: wrap; row-gap: 8px; }
+#filesTab .opt-label, #imagesTab .opt-label { font-size: 12px; font-weight: 600; }
+#filesTab .image-options .cv-seg, #imagesTab .image-options .cv-seg { background: color-mix(in srgb, var(--text) 5%, var(--bg)); }
+#filesTab .image-go, #imagesTab .image-go { border-top-color: color-mix(in srgb, var(--text) 7%, transparent); }
+#filesTab .image-go .convert, #imagesTab .image-go .convert { border-radius: var(--r-sm); transition: filter .15s, opacity .2s, transform .3s var(--spring); }
+#filesTab .image-go .convert:active:not(:disabled), #imagesTab .image-go .convert:active:not(:disabled) { transform: scale(.97); }
+
+/* ---------------------------------------------------------------- Link: one focused tool */
+
+#videoTab > :not(.sub-tabs) { width: 100%; box-sizing: border-box; }
+
+/* The hero: a big paste field with Convert at its end */
+#videoTab .row#form { gap: 10px; }
+#videoTab #form .input {
+  height: 64px; padding: 0 10px 0 22px; border-radius: var(--r);
+  transition: box-shadow .25s var(--ease), background-color .2s var(--ease);
+}
+#videoTab #form .input input { font-size: 16.5px; }
+#videoTab #form .input:focus-within { box-shadow: 0 0 0 1.5px var(--accent), 0 8px 28px rgba(0, 0, 0, .22); }
+#videoTab #form .url-tool { height: 40px; padding: 0 12px; border-radius: var(--r-sm); }
+#videoTab .fmt-wrap { display: none; }
+#videoTab #form .convert {
+  height: 64px; padding: 0 26px; border-radius: var(--r);
+  transition: filter .15s, opacity .2s, transform .35s var(--spring);
+}
+#videoTab #form .convert:active:not(:disabled) { transform: scale(.97); }
+#videoTab #form .convert svg { transition: transform .35s var(--spring); }
+#videoTab #form .convert:hover:not(:disabled) svg { transform: translateX(3px); }
+
+/* Under it: format, quality and volume as chips, centered */
+#videoTab .fmt-pop.cv-opts {
+  position: static; z-index: auto; width: 100%; min-width: 0; padding: 0; margin-top: 16px;
+  display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 10px 14px;
+  background: none; border: 0; border-radius: 0; box-shadow: none; animation: none;
+}
+#videoTab .cv-opts .fmt-section { flex-direction: row; align-items: center; gap: 8px; }
+#videoTab .cv-opts .fmt-label { font-size: 12px; font-weight: 600; }
+#videoTab .cv-opts .cv-fmt .fmt-label, #videoTab .cv-opts .cv-q .fmt-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#videoTab .cv-seg-split { width: 1px; height: 18px; margin: 0 5px; background: color-mix(in srgb, var(--text) 14%, transparent); }
+#videoTab .cv-opts .cv-q.cv-one { display: none; }
+#videoTab .cv-opts .fmt-section[hidden] { display: none; }
+#videoTab .cv-opts.to-lib .fmt-kind { display: none; }
+#videoTab .cv-opts .fmt-note { max-width: 300px; font-size: 12.5px; }
+/* Save to: a two-way switch with the same look */
+#videoTab #saveTo { display: inline-flex; gap: 2px; padding: 3px; background: var(--panel); border-radius: var(--r-sm); }
+#videoTab #saveTo button {
+  height: 32px; padding: 0 13px; border-radius: 9px; background: transparent; border-color: transparent; box-shadow: none;
+  color: var(--muted); font: 600 13px var(--head); transition: background-color .25s var(--ease), color .2s;
+}
+#videoTab #saveTo button.active { background: color-mix(in srgb, var(--text) 11%, var(--panel)); color: var(--text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent); }
+/* Even out volume: a chip that lights up */
+#videoTab .cv-opts .volume-check {
+  height: 38px; padding: 0 14px 0 12px; margin: 0; border-radius: var(--r-sm); background: var(--panel);
+  font: 600 13px var(--head); color: var(--muted); transition: color .2s, background-color .2s;
+}
+#videoTab .cv-opts .volume-check:hover { color: var(--text); }
+#videoTab .cv-opts .volume-check:has(input:checked) { color: var(--text); background: rgba(var(--accent-rgb), .13); }
+
+/* The link's preview, the copied-link offer and the playlist: soft cards */
+#videoTab .copied-offer { margin-top: 18px; border-radius: var(--r); }
+#videoTab .preview { margin-top: 18px; border-radius: var(--r); padding: 14px; gap: 16px; }
+#videoTab .preview .thumb { width: 136px; height: 76px; border-radius: var(--r-sm); }
+#videoTab .preview.show { animation: cv-rise .42s var(--ease-out) both; }
+#videoTab .playlist { margin-top: 12px; border-radius: var(--r); }
+#videoTab .notice:not(:empty) { text-align: center; margin-top: 14px; }
+
+/* The download queue: a tidy list of jobs */
+#queue { margin-top: 34px; }
+#queue .queue-head { padding: 0 4px; margin-bottom: 10px; gap: 12px; }
+#queue .queue-head h2 { font: 700 13px var(--head); color: var(--text); }
+#queue .drag-tip { flex: 1; font-size: 12.5px; color: var(--muted); }
+#queue .jobs { background: var(--panel); border-radius: var(--r); padding: 4px 0; overflow: hidden; }
+#queue .job {
+  position: relative; gap: 14px; padding: 12px 16px; border-top: 0;
+  transition: background-color .2s var(--ease);
+}
+#queue .job + .job::before {
+  content: ""; position: absolute; top: 0; left: 104px; right: 16px; height: 1px;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+#queue .job:hover { background: color-mix(in srgb, var(--text) 3.5%, transparent); }
+#queue .job .thumb { width: 74px; height: 42px; border-radius: var(--r-xs); }
+#queue .job .title { font-size: 14px; }
+#queue .job .line { margin-top: 4px; }
+#queue .job.queued .thumb { opacity: .55; }
+#queue .job.queued .title { color: var(--muted); }
+#queue .job .pct { font-size: 14px; width: 44px; }
+#queue .job.done .cv-check { display: grid; left: 80px; top: 40px; }
+#queue .job .actions .icon-button { transition: transform .3s var(--spring), background-color .15s, color .15s; }
+#queue .job .actions .icon-button:active { transform: scale(.9); }
+
+/* ---------------------------------------------------------------- Files: drop zone + file list */
+
+#filesTab .file-list:not(:empty) { margin-top: 14px; background: var(--panel); border-radius: var(--r); padding: 4px 0; }
+#filesTab .file-row { position: relative; padding: 12px 16px; border-bottom: 0; transition: background-color .2s var(--ease), opacity .25s; }
+#filesTab .file-row + .file-row::before {
+  content: ""; position: absolute; top: 0; left: 82px; right: 16px; height: 1px;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+#filesTab .file-row:hover { background: color-mix(in srgb, var(--text) 3.5%, transparent); }
+#filesTab .file-row .pic { width: 52px; height: 52px; border-radius: var(--r-sm); background: var(--panel2); color: var(--muted); }
+#filesTab .file-row .pic img { object-fit: cover; }
+#filesTab .file-row .pic svg { width: 20px; height: 20px; }
+#filesTab .file-row.skipped { opacity: .55; }
+#filesTab .file-row.done .cv-check { display: grid; left: 58px; top: 48px; }
+#filesTab .file-row .pct { font: 700 14px var(--head); color: var(--accent); width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+#filesTab .file-row .pct:empty { display: none; }
+#filesTab .image-options { margin-top: 14px; }
+#filesTab .files-watch-link { display: flex; width: fit-content; margin: 22px auto 0; }
+#filesTab .files-watch-link[hidden] { display: none; }
+#filesTab .watch-box { margin-top: 30px; }
+#filesTab .watch-list { background: var(--panel); border-radius: var(--r); overflow: hidden; }
+#filesTab .watch-list:empty { display: none; }
+
+/* ---------------------------------------------------------------- Images: a visual tool (preview grid + options) */
+
+#imagesTab .image-list:not(:empty) {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; margin-top: 16px;
+}
+#imagesTab .image-row {
+  position: relative; flex-direction: column; align-items: stretch; gap: 0; padding: 0; border: 0;
+  background: var(--panel); border-radius: var(--r); overflow: hidden;
+  transition: transform .35s var(--spring), box-shadow .3s var(--ease);
+}
+#imagesTab .image-row:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(0, 0, 0, .22); }
+#imagesTab .image-row .pic { width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 0; }
+#imagesTab .image-row .pic img { transition: transform .45s var(--ease), filter .3s; }
+#imagesTab .image-row .body { padding: 10px 12px 12px; }
+#imagesTab .image-row .title { font-size: 13.5px; }
+#imagesTab .image-row .line { flex-wrap: wrap; row-gap: 4px; margin-top: 5px; font-size: 12px; }
+#imagesTab .image-row .msg { white-space: normal; line-height: 1.35; }
+#imagesTab .image-row .actions {
+  position: absolute; top: 8px; right: 8px; gap: 4px; opacity: 0; transform: translateY(-4px);
+  transition: opacity .2s var(--ease), transform .3s var(--ease);
+}
+#imagesTab .image-row:hover .actions, #imagesTab .image-row:focus-within .actions { opacity: 1; transform: none; }
+#imagesTab .image-row .actions .icon-button { background: var(--panel); color: var(--text); box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
+#imagesTab .image-row .actions .icon-button:hover { background: var(--panel2); }
+#imagesTab .image-row.done .cv-check { display: grid; left: 10px; top: 10px; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
+#imagesTab .image-row.working .pic { opacity: .6; }
+#imagesTab .image-row.waiting .pic { opacity: .75; }
+
+/* Wide window: the pictures on the left, the options in a panel on the right that stays in view */
+@media (min-width: 1240px) {
+  #imagesTab.has-images:not([hidden]) {
+    display: grid; grid-template-columns: minmax(0, 1fr) 300px; column-gap: 22px; align-items: start;
+  }
+  #imagesTab.has-images > :not(.sub-tabs) { max-width: none; margin-left: 0; margin-right: 0; min-width: 0; }
+  #imagesTab.has-images > .sub-tabs { grid-column: 1 / -1; grid-row: 1; justify-self: start; }
+  #imagesTab.has-images .dropzone { grid-column: 1; grid-row: 2; }
+  #imagesTab.has-images .image-list { grid-column: 1; grid-row: 3; }
+  #imagesTab.has-images .image-options { grid-column: 2; grid-row: 2 / span 2; margin-top: 0; position: sticky; top: 16px; }
+  #imagesTab.has-images .image-options .opt-row { flex-direction: column; align-items: flex-start; gap: 8px; }
+  #imagesTab.has-images .image-options .opt-row + .opt-row, #imagesTab.has-images .img-more > .opt-row { margin-top: 16px; }
+  #imagesTab.has-images .image-options .opt-label { width: auto; }
+  #imagesTab.has-images .image-options #qualityRow { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  #imagesTab.has-images .image-options #qualityRow .opt-label { flex-basis: 100%; }
+  #imagesTab.has-images .image-options .opt-reset { margin-left: 0; }
+  #imagesTab.has-images .image-go { flex-direction: column-reverse; align-items: stretch; gap: 10px; }
+  #imagesTab.has-images .image-go .convert { justify-content: center; }
+  #imagesTab.has-images .image-go .link { align-self: center; }
+}
+
+/* ---------------------------------------------------------------- History: a calm timeline, grouped by day */
+
+#historyTab .history-tools { flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 22px; }
+#historyTab .history-search { flex: 1 1 320px; height: 48px; border-radius: var(--r); padding: 0 18px; }
+#historyTab .history-search input { font-size: 15px; }
+#historyTab .history-kinds { flex: none; }
+#historyTab .history-kinds[hidden] { display: none; }
+
+#historyTab .history-list { position: relative; }
+#historyTab .cv-day {
+  display: flex; align-items: baseline; gap: 10px; padding: 0 4px 10px; margin-top: 26px;
+  font: 700 14px var(--head); color: var(--text);
+}
+#historyTab .cv-day:first-child { margin-top: 0; }
+#historyTab .cv-day-count { font: 500 12.5px var(--head); color: var(--muted); }
+#historyTab .history-list .job {
+  position: relative; gap: 14px; padding: 11px 16px 11px 14px; border-top: 0; background: var(--panel);
+  transition: background-color .2s var(--ease);
+}
+#historyTab .history-list .cv-day + .job { border-top-left-radius: var(--r); border-top-right-radius: var(--r); padding-top: 14px; }
+#historyTab .history-list .job:has(+ .cv-day), #historyTab .history-list .job:last-child {
+  border-bottom-left-radius: var(--r); border-bottom-right-radius: var(--r); padding-bottom: 14px;
+}
+#historyTab .history-list .job:hover { background: color-mix(in srgb, var(--text) 3.5%, var(--panel)); }
+/* The timeline: a thin line through the times, a dot on each row */
+#historyTab .cv-time {
+  position: relative; flex: none; width: 76px; padding-right: 14px; white-space: nowrap; box-sizing: border-box; text-align: right;
+  font: 600 12.5px var(--head); color: var(--muted); font-variant-numeric: tabular-nums;
+}
+#historyTab .cv-time::after {
+  content: ""; position: absolute; right: -3px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%;
+  background: var(--panel); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 28%, transparent);
+}
+#historyTab .history-list .job::before {
+  content: ""; position: absolute; left: 89.5px; top: 0; bottom: 0; width: 1px;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+#historyTab .history-list .cv-day + .job::before { top: 50%; }
+#historyTab .history-list .job:has(+ .cv-day)::before, #historyTab .history-list .job:last-child::before { bottom: 50%; }
+#historyTab .history-list .cv-day + .job:has(+ .cv-day)::before, #historyTab .history-list .cv-day + .job:last-child::before { display: none; }
+#historyTab .history-list .job:hover .cv-time::after { background: var(--accent); box-shadow: none; }
+#historyTab .history-list .job .cv-time::after { transition: background-color .2s; }
+#historyTab .history-list .job .thumb { width: 64px; height: 36px; border-radius: var(--r-xs); margin-left: 6px; }
+#historyTab .history-list .job .msg { color: var(--muted); }
+#historyTab .history-list .job .msg.gone { color: var(--red); }
+
+/* Empty: a calm note with a clock above it */
+#historyTab .history-empty:not([hidden]) {
+  display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center;
+  padding: 56px 24px; margin-top: 4px; color: var(--muted); font-size: 14px; line-height: 1.5;
+  background: var(--panel); border-radius: var(--r);
+}
+#historyTab .history-empty::before {
+  content: ""; width: 52px; height: 52px; border-radius: 50%; background-color: rgba(var(--accent-rgb), .12);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E");
+  background-size: 24px; background-repeat: no-repeat; background-position: center;
+}
+
+/* ---------------------------------------------------------------- motion */
+
+@keyframes cv-rise { from { opacity: 0; transform: translateY(8px); } }
+
+/* Smaller windows */
+@media (max-width: 1100px) {
+  #videoTab #form .input, #videoTab #form .convert { height: 58px; }
+  #filesTab .dropzone, #imagesTab .dropzone { height: 200px; }
+}
+
+/* Flat look and reduced motion: everything just shows */
+html.no-gpu .cv-pill, html.no-gpu .cv-seg button, html.no-gpu #queue .bar > div, html.no-gpu #filesTab .file-row .bar > div,
+html.no-gpu #imagesTab .image-row, html.no-gpu #imagesTab .image-row .actions, html.no-gpu #filesTab .dropzone, html.no-gpu #imagesTab .dropzone,
+html.no-gpu #filesTab .dropzone > svg, html.no-gpu #imagesTab .dropzone > svg, html.no-gpu #videoTab #form .convert, html.no-gpu #videoTab #form .convert svg { transition: none; }
+html.no-gpu #videoTab .preview.show { animation: none; }
+html.no-gpu #imagesTab .image-row:hover { transform: none; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) {
+  .cv-pill, .cv-seg button, #queue .bar > div, #filesTab .file-row .bar > div, #imagesTab .image-row, #imagesTab .image-row .actions,
+  #filesTab .dropzone > svg, #imagesTab .dropzone > svg, #videoTab #form .convert, #videoTab #form .convert svg { transition: none; }
+  #videoTab .preview.show { animation: none; }
+  #imagesTab .image-row:hover { transform: none; }
+}
+
+/* Light theme: the accent text on a pale accent badge needs to be darker to read */
+:root[data-theme="light"] #queue .job.active .badge, :root[data-theme="light"] #filesTab .image-row.active .badge,
+:root[data-theme="light"] #imagesTab .image-row.working .badge { color: color-mix(in srgb, var(--accent) 55%, #000); }
+
+/* ---------------------------------------------------------------- Convert: your latest files */
+#cvLatest { margin-top: 34px; }
+#cvLatest[hidden] { display: none; }
+#cvLatest .queue-head { padding: 0 4px; margin-bottom: 10px; }
+#cvLatest .queue-head h2 { font: 700 13px var(--head); color: var(--text); }
+#cvLatest .job .msg { color: var(--muted); }

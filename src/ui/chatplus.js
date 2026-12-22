@@ -1509,9 +1509,10 @@ function drawMe() {
 
 $("chatMe").addEventListener("click", (e) => {
   e.stopPropagation();
+  const me = myPresence();
+  if (!me) return; // (just logged out)
   const pop = openPop($("chatMe"), "mode-pop");
   if (!pop.isConnected) return;
-  const me = myPresence();
   pop.append(cpEl("h5", "", "Your status"));
   for (const [key, m] of Object.entries(MODES)) {
     const b = cpEl("button", "pop-item" + ((me.mode || "") === key ? " on" : ""));

@@ -21,8 +21,33 @@ async function loadHistory() {
   historyLoading = false;
 }
 
+// (Convert) Your latest files, under the link box while nothing is converting.
+let cvLatestSeen = null, cvLatestVersion = 0;
+async function cvDrawLatest(version = cvLatestVersion) {
+  cvLatestVersion = version;
+  const box = $("cvLatest"), busy = $("queue").classList.contains("show");
+  if ($("videoTab").hidden) return;
+  box.hidden = busy || !$("cvLatestList").children.length;
+  if (busy || version === cvLatestSeen) return;
+  cvLatestSeen = version;
+  const res = await api("/api/history").catch(() => null);
+  if (!res) { cvLatestSeen = null; return; }
+  const latest = (res.items || []).filter((i) => i.exists).slice(0, 5);
+  setChildren($("cvLatestList"), latest.map((item) => {
+    const row = historyRow(item);
+    const time = row.querySelector(".cv-time"), msg = row.querySelector(".msg");
+    msg.textContent = [msg.textContent, whenText(item.date)].filter(Boolean).join(" · ");
+    time.remove();
+    row.querySelectorAll('.actions .icon-button[title="Remove from history"], .actions .again').forEach((b) => b.remove());
+    return row;
+  }));
+  box.hidden = $("queue").classList.contains("show") || !latest.length;
+}
+$("cvLatestAll").addEventListener("click", () => showTab("history"));
+
 // Called by app.js with the app's state: fetch the list again when it changed.
 function renderHistoryVersion(version) {
+  cvDrawLatest(version);
   if (version !== historyVersion && !$("historyTab").hidden) loadHistory();
   else if (version !== historyVersion) historyVersion = null; // load when the tab is opened
 }
@@ -38,16 +63,39 @@ function whenText(seconds) {
   return date.toLocaleDateString([], { day: "numeric", month: "short", year: date.getFullYear() === now.getFullYear() ? undefined : "numeric" });
 }
 
+// (3.22) The list reads as a timeline: a heading for each day, the time on each row.
+function cvHistDay(seconds) {
+  const date = new Date(seconds * 1000), now = new Date();
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (date.toDateString() === now.toDateString()) return "Today";
+  if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
+  return date.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long", year: date.getFullYear() === now.getFullYear() ? undefined : "numeric" });
+}
+function cvHistDayHead(label, count) {
+  const el = document.createElement("div");
+  el.className = "cv-day";
+  const name = document.createElement("span");
+  name.textContent = label;
+  const n = document.createElement("span");
+  n.className = "cv-day-count";
+  n.textContent = count === 1 ? "1 item" : count + " items";
+  el.append(name, n);
+  return el;
+}
+
 function historyRow(item) {
   const el = document.createElement("div");
   el.className = "job done";
   el.innerHTML = `
+    <div class="cv-time"></div>
     <div class="thumb"></div>
     <div class="body">
       <div class="title"></div>
       <div class="line"><span class="badge"></span><span class="msg"></span></div>
     </div>
     <div class="actions"></div>`;
+  el.querySelector(".cv-time").textContent = new Date(item.date * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   if (item.exists) {
     setDrag(el, { kind: "history", id: item.id });
     el.title = DRAG_HINT;
@@ -58,7 +106,8 @@ function historyRow(item) {
     .filter(Boolean).join(" · ");
   const msg = el.querySelector(".msg");
   const from = { file: "From Files", image: "From Images" }[kindOf(item)] || "";
-  msg.textContent = [whenText(item.date), item.exists ? "" : "File moved or deleted", item.exists ? item.channel || from : ""].filter(Boolean).join(" · ");
+  // (3.22) The day and time are shown by the timeline, so the line says where it came from.
+  msg.textContent = [item.exists ? "" : "File moved or deleted", item.exists ? item.channel || from : ""].filter(Boolean).join(" · ");
   msg.classList.toggle("gone", !item.exists);
 
   const actions = el.querySelector(".actions");
@@ -111,14 +160,25 @@ function drawHistory() {
   });
   const list = $("historyList");
   const rows = shown.slice(0, 300);
-  setChildren(list, rows.map((item) => keptNode(historyEls, item.id, JSON.stringify([item, whenText(item.date)]), () => historyRow(item))));
-  forgetNodes(historyEls, historyItems.map((item) => item.id));
+  // (3.22) Grouped by day, newest first, each day under its own heading.
+  const days = new Map();
+  for (const item of rows) {
+    const day = cvHistDay(item.date);
+    if (!days.has(day)) days.set(day, []);
+    days.get(day).push(item);
+  }
+  const nodes = [];
+  for (const [day, items] of days) {
+    nodes.push(keptNode(historyEls, "day:" + day, String(items.length), () => cvHistDayHead(day, items.length)));
+    for (const item of items) nodes.push(keptNode(historyEls, item.id, JSON.stringify([item, whenText(item.date)]), () => historyRow(item)));
+  }
+  setChildren(list, nodes);
+  forgetNodes(historyEls, [...historyItems.map((item) => item.id), ...[...days.keys()].map((d) => "day:" + d)]);
   $("historyMoreWrap").hidden = !historyItems.length;
-  $("historyEmpty").hidden = shown.length > 0;
+  $("historyNothing").hidden = historyItems.length > 0;
+  $("historyEmpty").hidden = shown.length > 0 || !historyItems.length;
   const kindName = { link: "links", file: "files", image: "pictures" }[historyKind];
-  $("historyEmpty").textContent = !historyItems.length
-    ? "Nothing here yet. Everything you make in Link, Files and Images shows up here."
-    : words.length ? "Nothing matches that search."
+  $("historyEmpty").textContent = words.length ? "Nothing matches that search."
     : kindName ? `No ${kindName} yet.` : "Nothing matches that search.";
   $("historyKinds").hidden = !historyItems.length;
 }
@@ -130,6 +190,7 @@ $("historyKinds").querySelectorAll("button").forEach((b) => b.addEventListener("
 }));
 
 $("historySearch").addEventListener("input", drawHistory);
+cvSeg($("historyKinds")); // (3.22) the kind picked gets a sliding pill
 
 // Clearing needs a second click, so it can't happen by accident.
 let clearTimer = null;

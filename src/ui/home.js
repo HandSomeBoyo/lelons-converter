@@ -86,6 +86,30 @@ function rollNumber(el, value) {
   }));
 }
 
+// (3.22) Numbers count up to their value the first time they show, and from the old value when it changes.
+const hmShown = new Map(); // key -> the number shown last
+function hmCount(el, key, n, fmt) {
+  if (typeof n !== "number" || !isFinite(n)) return;
+  const from = hmShown.has(key) ? hmShown.get(key) : 0;
+  hmShown.set(key, n);
+  if (from === n || !window.VHM) { el.textContent = fmt(n); return; }
+  el.textContent = fmt(from);
+  VHM.countUp(el, n, { from, fmt, dur: 900 });
+}
+// Every <b data-n> in a box (made by the widgets in homewidgets.js) counts up. Call once it's on the page.
+function hmCountIn(box, prefix) {
+  box.querySelectorAll("b[data-n]").forEach((b) => {
+    const label = (b.nextElementSibling && b.nextElementSibling.textContent) || "";
+    hmCount(b, prefix + ":" + label, Number(b.dataset.n), (v) => shortNumber(Math.round(v)));
+  });
+}
+// (3.22) The date above the hello.
+function hmDrawDate() {
+  const el = $("hmDate");
+  if (el) el.textContent = new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
+}
+hmDrawDate();
+
 // ---- drawing
 
 function drawHome() {
@@ -94,6 +118,7 @@ function drawHome() {
   if (homeEls.size > 200) homeEls.clear();
   const user = sfxUser();
   $("homeHello").textContent = homeGreeting(user);
+  hmDrawDate();
   drawChannels();
   drawUploads();
   drawCrew();
@@ -351,17 +376,23 @@ function drawStats() {
   if (JSON.stringify(s) === homeStatsDrawn) return;
   homeStatsDrawn = JSON.stringify(s);
   const minutes = Math.round(s.seconds / 60);
+  const hours = minutes >= 600;
+  const whole = (n) => Math.round(n).toLocaleString();
+  // [number to count up to (or null), how it's written, the line under it]
   const boxes = [
-    [s.files.toLocaleString(), s.files === 1 ? "file converted" : "files converted"],
-    [minutes >= 600 ? Math.round(minutes / 60).toLocaleString() + " h" : minutes.toLocaleString() + " min", "of sound and video"],
-    [s.top ? s.top.toUpperCase() : "–", s.top ? `your favorite (${s.topCount}×)` : "your favorite format"],
+    [s.files, whole, s.files === 1 ? "file converted" : "files converted"],
+    [hours ? Math.round(minutes / 60) : minutes, (n) => whole(n) + (hours ? " h" : " min"), "of sound and video"],
+    [null, () => s.top ? s.top.toUpperCase() : "–", s.top ? `your favorite (${s.topCount}×)` : "your favorite format"],
   ];
-  setChildren($("homeStats"), boxes.map(([value, label]) => {
+  const nums = [];
+  setChildren($("homeStats"), boxes.map(([n, fmt, label], i) => {
     const box = document.createElement("div");
-    box.append(Object.assign(document.createElement("b"), { textContent: value }),
-      Object.assign(document.createElement("span"), { textContent: label }));
+    const b = Object.assign(document.createElement("b"), { textContent: fmt(n) });
+    if (n != null) nums.push([b, "stats" + i + (hours ? "h" : ""), n, fmt]);
+    box.append(b, Object.assign(document.createElement("span"), { textContent: label }));
     return box;
   }));
+  nums.forEach(([b, key, n, fmt]) => hmCount(b, key, n, fmt));
 }
 
 function drawRecent() {
@@ -412,8 +443,18 @@ function homeConvert(text, fromBox = true) {
 
 $("homeForm").addEventListener("submit", (e) => {
   e.preventDefault();
-  homeConvert($("homeUrl").value);
+  const text = $("homeUrl").value.trim();
+  if (!text || homeIsLink(text)) return homeConvert(text);
+  openQuick(text); // not a link: look for it in your docs, boards, sounds, games and pages
+  $("homeUrl").value = "";
+  homeGoLabel();
 });
+const homeIsLink = (text) => typeof qkLinks !== "function" || qkLinks(text).length > 0;
+function homeGoLabel() {
+  const text = $("homeUrl").value.trim();
+  $("homeGoText").textContent = text && !homeIsLink(text) ? "Search" : "Convert";
+}
+$("homeUrl").addEventListener("input", homeGoLabel);
 $("homeUrl").addEventListener("paste", (e) => {
   const text = (e.clipboardData || window.clipboardData).getData("text");
   if (linksIn(text).length < 2) return;

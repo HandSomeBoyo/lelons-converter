@@ -1,0 +1,116 @@
+# Builds the Windows installer and tries it on one of GitHub's Windows PCs: installs it, presses every button on every
+# page, tries the app's own parts, opens and closes the real window, and uninstalls. Nothing is published.
+name: Windows test build
+
+on:
+  workflow_dispatch:  # (to try a branch on every push: add push with its name under branches, like in mac.yml)
+
+concurrency:
+  group: windows-test
+  cancel-in-progress: true
+
+permissions:
+  contents: write  # only for the private draft release below
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q nsis wine64 unzip
+          export WINEPREFIX="$RUNNER_TEMP/wine" WINE=/usr/lib/wine/wine64
+          bash build/build.sh
+          mv "dist/VaultHub Setup.exe" dist/VaultHub.Setup.exe
+      - uses: actions/upload-artifact@v4
+        with: { name: setup, path: dist/VaultHub.Setup.exe }
+
+  windows:
+    needs: build
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: setup, path: dist }
+
+      - name: Install it
+        shell: pwsh
+        run: |
+          $t = Get-Date
+          Start-Process dist\VaultHub.Setup.exe -ArgumentList "/S" -Wait
+          "installed in $([int]((Get-Date) - $t).TotalSeconds) s"
+          $app = "$env:LOCALAPPDATA\Programs\VaultHub"; dir $app
+          Get-Process VaultHub -ErrorAction SilentlyContinue | Stop-Process -Force
+          mkdir -Force dist\shots | Out-Null
+
+      - name: Try the app's own parts (convert, sound, screenshots, storage, Java...)
+        shell: pwsh
+        run: |
+          $env:PYTHONIOENCODING = "utf-8"
+          cd "$env:LOCALAPPDATA\Programs\VaultHub\app"
+          & ..\runtime\python.exe "$env:GITHUB_WORKSPACE\build\test\parts_check.py" 2>&1 | Tee-Object "$env:GITHUB_WORKSPACE\dist\parts.log"
+          exit 0
+
+      - name: Start the app and press every button on every page
+        if: always()
+        shell: pwsh
+        run: |
+          $env:PYTHONIOENCODING = "utf-8"
+          $app = "$env:LOCALAPPDATA\Programs\VaultHub"; $data = "$env:LOCALAPPDATA\LelonsConverter"
+          $p = Start-Process "$app\runtime\python.exe" -ArgumentList '-u','-E','-s',"`"$app\app\main.py`"" -PassThru -RedirectStandardError dist\app.log -RedirectStandardOutput dist\app-out.log -WindowStyle Hidden
+          foreach ($i in 1..60) { if (Test-Path "$data\running.port") { break }; Start-Sleep 1 }
+          "started after about $i s"
+          mkdir -Force $env:RUNNER_TEMP\pw | Out-Null; pushd $env:RUNNER_TEMP\pw
+          npm init -y | Out-Null; $env:PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1"; npm i -s playwright | Out-Null
+          $env:NODE_PATH = "$env:RUNNER_TEMP\pw\node_modules"; popd
+          $jobs = 1..3 | % { Start-Process node -ArgumentList "build\test\click.js","`"$data`"","dist\shots","msedge","$_/3" -PassThru -NoNewWindow -RedirectStandardOutput "dist\click$_.log" -RedirectStandardError "dist\click$_.err.log" }
+          $jobs | Wait-Process -Timeout 900
+          Get-Content dist\click?.log, dist\click?.err.log
+          "== what the app itself logged"; Get-Content dist\app.log -Tail 60
+          Stop-Process -Id $p.Id -Force; Start-Sleep 2; Remove-Item "$data\running.port" -ErrorAction SilentlyContinue
+
+      - name: Open the real window, let it sit, close it
+        if: always()
+        shell: pwsh
+        run: |
+          $app = "$env:LOCALAPPDATA\Programs\VaultHub"; $data = "$env:LOCALAPPDATA\LelonsConverter"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Shot($name) { $b = [System.Windows.Forms.SystemInformation]::VirtualScreen; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $i.Size); $i.Save("$env:GITHUB_WORKSPACE\dist\shots\$name.png") }
+          $lnk = Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu" -Recurse -Filter VaultHub.lnk | Select -First 1; "shortcut: $($lnk.FullName)"
+          $t = Get-Date; Start-Process $lnk.FullName
+          foreach ($i in 1..120) { $w = Get-Process VaultHub -ErrorAction SilentlyContinue | ? MainWindowHandle -ne 0; if ($w) { break }; Start-Sleep -Milliseconds 250 }
+          "window after $([math]::Round(((Get-Date) - $t).TotalSeconds, 1)) s: $($w.MainWindowTitle)"
+          Start-Sleep 20; Shot "0-real-window"
+          function Use { Get-Process VaultHub, msedgewebview2 -ErrorAction SilentlyContinue | Group Name | % { "$($_.Name): cpu $([math]::Round(($_.Group | Measure CPU -Sum).Sum, 2)) s, memory $([int](($_.Group | Measure WorkingSet64 -Sum).Sum / 1MB)) MB, $($_.Count) processes" } }
+          "== idle for 20 s"; Use; Start-Sleep 20; "--"; Use
+          $w = Get-Process VaultHub | ? MainWindowHandle -ne 0; "close: $($w.CloseMainWindow())"
+          foreach ($i in 1..60) { if (-not (Get-Process VaultHub -ErrorAction SilentlyContinue)) { break }; Start-Sleep -Milliseconds 500 }
+          if (Get-Process VaultHub -ErrorAction SilentlyContinue) { "CLOSE TEST: still running after 30 s"; Shot "0-after-close" } else { "CLOSE TEST: closed after $($i / 2) s" }
+          "left running: $((Get-Process ffmpeg, deno, playit*, java -ErrorAction SilentlyContinue).Name)"; "port file left: $(Test-Path "$data\running.port")"
+
+      - name: Install over it while it's open (an update), then uninstall
+        if: always()
+        shell: pwsh
+        run: |
+          $app = "$env:LOCALAPPDATA\Programs\VaultHub"
+          Start-Process "$app\runtime\VaultHub.exe" -ArgumentList '-E','-s',"`"$app\app\main.py`""; Start-Sleep 12
+          Start-Process dist\VaultHub.Setup.exe -ArgumentList "/S" -Wait
+          "UPDATE TEST: main.py there: $(Test-Path "$app\app\main.py"), VaultHub.exe there: $(Test-Path "$app\runtime\VaultHub.exe")"
+          Get-Process VaultHub -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
+          Start-Process "$app\Uninstall.exe" -ArgumentList "/S" -Wait; Start-Sleep 15
+          "UNINSTALL TEST: app folder left: $(Test-Path "$app\app"), $((dir $app -ErrorAction SilentlyContinue).Name)"
+
+      - name: Keep it in a draft release (private)
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && 7z a -bd shots.zip shots *.log > /dev/null) || true
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" --jq '.[] | select(.draft and .name == "Windows test build") | .id'); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+          done
+          gh release create "windows-test-$GITHUB_RUN_ID" --draft --title "Windows test build" \
+            --notes "Windows test build from run $GITHUB_RUN_ID. Not published." dist/VaultHub.Setup.exe dist/shots.zip

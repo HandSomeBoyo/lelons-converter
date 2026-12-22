@@ -72,7 +72,17 @@ class Error(Exception):
 if os.name == "nt":
     from ctypes import POINTER, byref, c_float, c_void_p, wintypes
 
-    from folder_picker import GUID, call, release
+    from folder_picker import GUID, release
+    from folder_picker import call as _com_call
+
+    def call(obj, index, *args, argtypes=()):
+        """folder_picker's call, but a "no" from Windows comes back as its (negative) number instead of an OSError:
+        a PC without speakers or a mic, or a headset pulled out halfway, must not take the whole page down."""
+        try:
+            return _com_call(obj, index, *args, argtypes=argtypes)
+        except OSError as e:
+            code = getattr(e, "winerror", None) or -1
+            return code if code < 0 else -1
 
     class PROPERTYKEY(ctypes.Structure):
         _fields_ = [("fmtid", GUID), ("pid", wintypes.DWORD)]
@@ -504,9 +514,10 @@ class WindowsSound:
             self._start()
             ep = self._activate(self._get(self._enum(), device_id), IID_ENDPOINT_VOLUME)
             if volume is not None:
-                call(ep.p, EP_SET_SCALAR, c_float(max(0.0, min(1.0, float(volume)))), None, argtypes=(c_float, c_void_p))
+                _hr(call(ep.p, EP_SET_SCALAR, c_float(max(0.0, min(1.0, float(volume)))), None, argtypes=(c_float, c_void_p)),
+                    "Windows wouldn't change the volume")
             if muted is not None:
-                call(ep.p, EP_SET_MUTE, bool(muted), None, argtypes=(wintypes.BOOL, c_void_p))
+                _hr(call(ep.p, EP_SET_MUTE, bool(muted), None, argtypes=(wintypes.BOOL, c_void_p)), "Windows wouldn't mute it")
 
     def set_master(self, volume=None, muted=None):
         """The output in use (the pop-up's main volume)."""

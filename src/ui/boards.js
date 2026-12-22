@@ -88,6 +88,36 @@ let bdFilter = bdNoFilter();
 let bdCardId = "";            // the card that's open
 let bdDetails = true;         // show the card's history under its comments
 let bdDragged = false;        // a drag just ended: the click that follows isn't a click
+// (3.22) Motion: cards and lists glide to their new places when the board is drawn again (FLIP), the
+// dragged card lands where it's dropped, and the card window opens out of its card. Off when calm.
+const bdCalm = () => !window.VHM || VHM.calm();
+const BD_GLIDE = "cubic-bezier(.32, .72, 0, 1)";
+let bdLandId = "";           // the card/list a drag is landing: it doesn't fade in, the ghost brings it
+function bdRects(root) {
+  const out = new Map();
+  if (bdCalm()) return out;
+  root.querySelectorAll(".bd-canvas .bd-card[data-id], .bd-canvas > .bd-list[data-id]").forEach((el) => out.set(el.dataset.id, el.getBoundingClientRect()));
+  return out;
+}
+function bdGlideFrom(root, before) {
+  if (!before.size || bdCalm()) return;
+  root.querySelectorAll(".bd-canvas .bd-card[data-id], .bd-canvas > .bd-list[data-id]").forEach((el) => {
+    const id = el.dataset.id;
+    if (id === bdLandId) return;
+    const r = before.get(id);
+    if (!r) {
+      if (el.classList.contains("bd-card")) el.animate([{ opacity: 0, transform: "scale(.96)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: BD_GLIDE });
+      return;
+    }
+    const n = el.getBoundingClientRect();
+    const dx = r.left - n.left, dy = r.top - n.top;
+    if (Math.abs(dx) > .5 || Math.abs(dy) > .5) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 380, easing: BD_GLIDE });
+  });
+}
+// The things next to the drag's placeholder slide out of its way.
+function bdMakeRoom(items, change) {
+  if (window.VHM && !bdCalm()) VHM.flip(items, change, { dur: 220 }); else change();
+}
 // Team boards
 let bdTeam = null;            // the open board is a team board: {rev, base (the board as last saved), mine, people, starred}
 let bdTeamBoards = null;      // team boards on the home (null: not logged in or couldn't load)
@@ -397,10 +427,12 @@ function bdTile(b) {
     f.title = p.username;
     return profileLink(f, p.username);
   })) : null;
-  return bdEl("div", { class: "bd-tile", tabindex: "0", style: { background: bdBg(b.bg) },
+  // (3.22) A cover: the board's background on top, its name and card count under it.
+  return bdEl("div", { class: "bd-tile dbx-cover", tabindex: "0",
     onclick: open, onkeydown: (e) => { if (e.key === "Enter") open(); } },
-  bdEl("span", { class: "bd-tile-title", text: b.title }),
-  bdEl("span", { class: "bd-tile-foot" }, bdEl("span", { class: "bd-tile-count", text: b.cards === 1 ? "1 card" : b.cards + " cards" }), faces), star,
+  bdEl("span", { class: "dbx-cover-art", style: { background: bdBg(b.bg) } }, bdEl("i"), bdEl("i"), bdEl("i")),
+  bdEl("span", { class: "dbx-cover-info" }, bdEl("span", { class: "bd-tile-title", text: b.title }),
+    bdEl("span", { class: "bd-tile-foot" }, bdEl("span", { class: "bd-tile-count", text: b.cards === 1 ? "1 card" : b.cards + " cards" }), faces)), star,
   !b.team || b.mine ? bdEl("button", { type: "button", class: "bd-tile-delete", title: "Delete board", html: BD_ICONS.trash,
     onclick: (e) => { e.stopPropagation(); bdDeletePop(e.currentTarget, b); } }) : null);
 }
@@ -449,14 +481,15 @@ function bdDrawHome() {
   const starFirst = (list) => [...list.filter((b) => b.starred), ...list.filter((b) => !b.starred)];
   const head = (icon, text, note) => bdEl("h3", { class: "bd-home-head" }, bdEl("span", { html: BD_ICONS[icon] }), bdEl("span", { text }), note ? bdEl("small", { text: note }) : null);
   if (bdInvites.length) box.append(head("plus", "Invitations"), bdEl("div", { class: "bd-invites" }, bdInvites.map(bdInviteCard)));
-  const add = (forTeam) => bdEl("button", { type: "button", class: "bd-tile bd-tile-new", onclick: (e) => bdCreatePop(e.currentTarget, forTeam) },
-    bdEl("span", { text: "Create new board" }));
+  const add = (forTeam) => bdEl("button", { type: "button", class: "bd-tile bd-tile-new dbx-cover", onclick: (e) => bdCreatePop(e.currentTarget, forTeam) },
+    bdEl("span", { class: "dbx-cover-art dbx-cover-plus", html: BD_ICONS.plus }), bdEl("span", { class: "dbx-cover-info" }, bdEl("span", { class: "bd-tile-title", text: "New board" }), bdEl("span", { class: "bd-tile-count", text: forTeam ? "Plan together" : "Lists and cards" })));
   box.append(head("card", "Your boards", "Just you, saved on this computer"), bdEl("div", { class: "bd-grid" }, starFirst(bdBoards).map(bdTile), add(false)));
   if (bdTeamBoards) box.append(head("people", "Team boards", "Shared with people you invite"), bdEl("div", { class: "bd-grid" }, starFirst(team).map(bdTile), add(true)));
   else if (bdTeamError) box.append(head("people", "Team boards", "Shared with people you invite"), bdEl("p", { class: "bd-home-empty", text: bdTeamError }));
   else box.append(bdEl("p", { class: "bd-home-login" }, bdEl("span", { html: BD_ICONS.people }), bdEl("span", { text: "Want to plan with friends? " }),
     bdEl("button", { type: "button", text: "Log in for team boards", onclick: () => openLogin("login") })));  // (3.0) one line, not a big empty tile
-  if (!all.length && !bdInvites.length) box.append(bdEl("p", { class: "bd-home-empty", text: "Make a board for a video, a project or your week. Put lists on it (like To do, Doing, Done) and cards in the lists, then drag the cards along as things get done." }));
+  if (!all.length && !bdInvites.length) box.append(bdEl("div", { class: "nothing" }, bdEl("span", { class: "nothing-ico", html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M8 8v7M12 8v4M16 8v9"/></svg>' }),
+    bdEl("h2", { text: "No boards yet" }), bdEl("p", { text: "Make one for a video, a project or your week. Put cards in lists and drag them along as things get done." })));
 }
 
 function bdCreatePop(anchor, forTeam) {
@@ -612,6 +645,7 @@ function bdDraw() {
   const menuScroll = root.querySelector(".bd-menu-body") ? root.querySelector(".bd-menu-body").scrollTop : 0;
   const focused = document.activeElement && root.contains(document.activeElement) ? document.activeElement.dataset.focus : "";
   const caret = bdCaret();
+  const rects = bdRects(root);
 
   root.style.background = bdBg(bd.bg);
   root.classList.toggle("bd-has-pic", bdIsPic(bd.bg));
@@ -622,6 +656,7 @@ function bdDraw() {
   canvas.scrollLeft = scrollX;
   root.querySelectorAll(".bd-cards").forEach((c) => { if (scrollY[c.dataset.list]) c.scrollTop = scrollY[c.dataset.list]; });
   if (root.querySelector(".bd-menu-body")) root.querySelector(".bd-menu-body").scrollTop = menuScroll;
+  bdGlideFrom(root, rects);
   const again = (focused && root.querySelector(`[data-focus="${CSS.escape(focused)}"]`)) || root.querySelector(".bd-compose, .bd-add-list.open input");
   if (again && (!document.activeElement || !document.activeElement.closest(".bd-pop, .bd-quick, #bdCardModal"))) {
     again.focus();
@@ -755,7 +790,7 @@ function bdListEl(list) {
   const head = bdEl("div", { class: "bd-list-head" },
     bdEl("button", { type: "button", class: "bd-list-title", text: list.title,
       onclick: (e) => { if (!bdDragged) bdInlineEdit(e.currentTarget, list.title, (v) => { bdLog(`renamed list "${list.title}" to "${v}"`); list.title = v; bdChanged(); }, { multi: true, cls: "bd-list-title-edit", max: "120" }); } }),
-    bdFiltering() ? bdEl("span", { class: "bd-list-count", text: `${shown.length}/${cards.length}` }) : null,
+    bdFiltering() ? bdEl("span", { class: "bd-list-count", text: `${shown.length}/${cards.length}` }) : cards.length ? bdEl("span", { class: "dbx-count", text: String(cards.length) }) : null,
     bdRuleCount(list) ? bdEl("button", { type: "button", class: "bd-icon-btn bd-rule-on", title: "This list has automation. Click to change it", html: BD_ICONS.bolt,
       onclick: (e) => { bdListPop(e.currentTarget, list); bdRulesPop(list); } }) : null,
     bdEl("button", { type: "button", class: "bd-icon-btn", title: "Fold this list", html: BD_ICONS.collapse, onclick: () => { list.collapsed = true; bdChanged(); } }),
@@ -887,7 +922,7 @@ function bdDragBase(e, el, onStart, place, onDrop) {
       onStart(drag, r);
       document.body.classList.add("bd-dragging");
     }
-    drag.ghost.style.transform = `translate(${ev.clientX - drag.dx}px, ${ev.clientY - drag.dy}px) rotate(3.5deg)`;
+    drag.ghost.style.transform = `translate(${ev.clientX - drag.dx}px, ${ev.clientY - drag.dy}px) rotate(2.5deg) scale(1.03)`;
     place(ev.clientX, ev.clientY, drag);
     bdAutoScroll(drag, ev.clientX, ev.clientY);
   };
@@ -897,11 +932,22 @@ function bdDragBase(e, el, onStart, place, onDrop) {
     removeEventListener("pointercancel", up);
     if (!drag.on) return;
     drag.on = false;
-    drag.ghost.remove();
     document.body.classList.remove("bd-dragging");
     bdDragged = true;
     setTimeout(() => { bdDragged = false; }, 0);
-    onDrop(drag);
+    // (3.22) The ghost glides into the gap and the real card/list shows when it gets there.
+    const ghost = drag.ghost;
+    const to = !bdCalm() && drag.ph && drag.ph.isConnected ? drag.ph.getBoundingClientRect() : null;
+    bdLandId = to ? drag.landId || "" : "";
+    try { onDrop(drag); } finally { bdLandId = ""; }
+    const landed = to && drag.landId ? $("bdBoard").querySelector(`.bd-canvas [data-id="${CSS.escape(drag.landId)}"]`) : null;
+    if (!to || !landed) return ghost.remove();
+    const end = landed.getBoundingClientRect();
+    landed.style.visibility = "hidden";
+    const done = () => { ghost.remove(); landed.style.visibility = ""; };
+    const a = ghost.animate([{ transform: ghost.style.transform }, { transform: `translate(${end.left}px, ${end.top}px)`, boxShadow: "0 1px 2px rgba(0, 0, 0, .2)" }],
+      { duration: 240, easing: BD_GLIDE, fill: "forwards" });
+    a.onfinish = a.oncancel = done;
   };
   addEventListener("pointermove", move);
   addEventListener("pointerup", up);
@@ -911,6 +957,7 @@ function bdDragBase(e, el, onStart, place, onDrop) {
 function bdCardDragStart(e, card, el) {
   bdDragBase(e, el, (drag, r) => {
     drag.ph = bdEl("div", { class: "bd-card-ph", style: { height: r.height + "px" } });
+    drag.landId = card.id;
     el.replaceWith(drag.ph);
     drag.cardsBox = drag.ph.parentElement;
   }, (x, y, drag) => {
@@ -921,8 +968,11 @@ function bdCardDragStart(e, card, el) {
     drag.cardsBox = box;
     const others = [...box.querySelectorAll(".bd-card")];
     const before = others.find((c) => { const r = c.getBoundingClientRect(); return y < r.top + r.height / 2; });
-    if (before) { if (before.previousElementSibling !== drag.ph) box.insertBefore(drag.ph, before); }
-    else if (box.lastElementChild !== drag.ph) box.append(drag.ph);
+    const change = before ? (before.previousElementSibling !== drag.ph ? () => box.insertBefore(drag.ph, before) : null)
+      : box.lastElementChild !== drag.ph ? () => box.append(drag.ph) : null;
+    if (!change) return;
+    const from = drag.ph.parentElement;
+    bdMakeRoom(from && from !== box ? [...others, ...from.querySelectorAll(".bd-card")] : others, change);
   }, (drag) => {
     const box = drag.ph.isConnected && drag.ph.parentElement; // (the board drawn again during the drag: nothing moves)
     const from = bdFind(card.id);
@@ -944,13 +994,16 @@ function bdListDragStart(e, list) {
   const el = e.currentTarget.closest(".bd-list");
   bdDragBase(e, el, (drag, r) => {
     drag.ph = bdEl("div", { class: "bd-list-ph", style: { height: r.height + "px" } });
+    drag.landId = list.id;
     el.replaceWith(drag.ph);
   }, (x, y, drag) => {
     const canvas = drag.ph.parentElement;
     const others = [...canvas.querySelectorAll(":scope > .bd-list")];
     const before = others.find((l) => { const r = l.getBoundingClientRect(); return x < r.left + r.width / 2; });
-    if (before) { if (before.previousElementSibling !== drag.ph) canvas.insertBefore(drag.ph, before); }
-    else { const add = canvas.querySelector(".bd-add-list"); if (drag.ph.nextElementSibling !== add) canvas.insertBefore(drag.ph, add); }
+    const add = canvas.querySelector(".bd-add-list");
+    const change = before ? (before.previousElementSibling !== drag.ph ? () => canvas.insertBefore(drag.ph, before) : null)
+      : drag.ph.nextElementSibling !== add ? () => canvas.insertBefore(drag.ph, add) : null;
+    if (change) bdMakeRoom(others, change);
   }, (drag) => {
     // (by id: if the board was drawn again during the drag, `list` is an old copy, and indexOf gave -1,
     // which took away the board's last list)
@@ -1640,13 +1693,36 @@ function bdCardOpen(id) {
   $("bdCardModal").hidden = false;
   bdDrawCard();
   $("bdCardDialog").scrollTop = 0;
+  bdSheetMove(id, true);
 }
 
 function bdCardClose() {
   if (!bdCardId) return;
+  const id = bdCardId;
   bdCardId = "";
   $("bdCardModal").hidden = true;
-  $("bdCardDialog").replaceChildren();
+  bdSheetMove(id, false);
+  // (3.22) emptied once it has slid away (at once when it doesn't animate)
+  const leaving = $("bdCardModal").classList.contains("leaving");
+  if (!leaving) $("bdCardDialog").replaceChildren();
+  else setTimeout(() => { if (!bdCardId) $("bdCardDialog").replaceChildren(); }, 240);
+}
+
+// (3.22) The card window grows out of its card on the board, and shrinks back into it.
+function bdSheetMove(id, opening) {
+  const dialog = $("bdCardDialog");
+  dialog.getAnimations().forEach((a) => a.cancel());
+  if (bdCalm()) return;
+  const card = $("bdBoard").querySelector(`.bd-canvas .bd-card[data-id="${CSS.escape(id)}"]`);
+  const d = dialog.getBoundingClientRect();
+  const c = card && card.getBoundingClientRect();
+  const from = c && c.width && d.width && c.bottom > 0 && c.top < innerHeight
+    ? `translate(${c.left - d.left}px, ${c.top - d.top}px) scale(${c.width / d.width}, ${Math.min(1, c.height / d.height)})`
+    : "translateY(18px) scale(.96)";
+  const frames = [{ transform: from, opacity: 0, offset: 0 }, { opacity: 1, offset: .35 }, { transform: "none", opacity: 1 }];
+  if (opening) dialog.animate(frames, { duration: 440, easing: BD_GLIDE });
+  else dialog.animate([{ transform: "none", opacity: 1 }, { opacity: 1, offset: .6 }, { transform: from, opacity: 0 }],
+    { duration: 220, easing: "cubic-bezier(.4, 0, 1, 1)", fill: "forwards" });
 }
 
 function bdSection(icon, title, extra, ...body) {

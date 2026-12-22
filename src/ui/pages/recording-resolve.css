@@ -1,0 +1,203 @@
+/* ================================================================ 3.22.0: recording-resolve page design
+   Everything here is scoped to its own page(s). Owner: the recording-resolve page work. */
+
+/* ---------------------------------------------------------------- shared: logged-out cards, the detail-from-card motion */
+
+@keyframes rr-pop { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: none; } }
+@keyframes rr-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.rec-from-card { transform-origin: 0 0; animation: none !important; transition: none !important; }
+
+/* ---------------------------------------------------------------- Games: a storefront wall */
+#gamesTab .gm-add { gap: 8px; margin-bottom: 4px; }
+#gamesTab .gm-add .input, #gamesTab .gm-add .convert { height: 46px; }
+#gamesTab .gm-add-msg { margin: 6px 0 12px; }
+#gamesTab .gm-sales { gap: 14px; margin: 0 0 20px; padding: 12px 12px 12px 14px; border-radius: var(--r-sm);
+  background: var(--panel); border: 1px solid var(--line); animation: rr-rise .45s var(--ease-out) both; }
+#gamesTab .gm-sales-icon { width: 34px; height: 34px; border-radius: 10px; }
+#gamesTab .gm-sales p { font-size: 14px; }
+
+#gamesTab .gm-bar { flex-wrap: nowrap; gap: 10px; margin-bottom: 22px; }
+#gamesTab .gm-pills { flex: none; }
+#gamesTab .gm-pill { transition: background-color .25s var(--ease), color .2s, transform .35s var(--spring); }
+#gamesTab .gm-pill:active { transform: scale(.95); }
+#gamesTab .gm-tools { flex: 1; display: flex; gap: 8px; margin: 0; min-width: 0; }
+#gamesTab .gm-tools .fx-search { flex: 1; min-width: 140px; height: 40px; }
+#gamesTab .gm-tools .fx-sort { flex: none; height: 40px; }
+#gamesTab .gm-filter-btn { height: 40px; }
+
+#gamesTab .gm-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 26px 20px; }
+#gamesTab .gm-card { border: 0; border-radius: var(--r); background: var(--panel); overflow: hidden;
+  transition: transform .5s var(--vh-spring-soft), box-shadow .4s var(--ease); }
+#gamesTab .gm-card:hover { transform: translateY(-4px); border-color: transparent; box-shadow: 0 22px 40px -24px rgba(0, 0, 0, .75); }
+#gamesTab .gm-card:active { transform: translateY(-1px) scale(.985); transition-duration: .12s; }
+#gamesTab .gm-pic { border-radius: var(--r) var(--r) 0 0; }
+#gamesTab .gm-pic img { transition: transform .7s var(--ease), opacity .4s var(--ease); }
+#gamesTab .gm-card:hover .gm-pic img { transform: scale(1.035); }
+#gamesTab .gm-tag { top: 12px; left: 12px; }
+#gamesTab .gm-sale { right: 12px; bottom: 12px; padding: 4px 9px; border-radius: 8px; font-size: 14px; letter-spacing: -.2px; }
+#gamesTab .gm-new-sale { animation: rr-pop .5s var(--spring) .3s both; }
+#gamesTab .gm-body { gap: 5px; padding: 16px 18px 2px; }
+#gamesTab .gm-body h3 { font-size: 18px; letter-spacing: -.3px; }
+#gamesTab .gm-kinds { color: var(--muted); font-weight: 500; font-size: 12.5px; }
+#gamesTab .gm-note-line { margin-top: 10px; background: transparent; border: 1px solid var(--line); }
+#gamesTab .gm-foot { gap: 10px; padding: 14px 18px 4px; }
+#gamesTab .gm-price strong { font-size: 16.5px; letter-spacing: -.2px; }
+#gamesTab .gm-vote { height: 34px; padding: 0 12px; }
+#gamesTab .gm-vote.on svg { animation: rr-pop .45s var(--spring); }
+#gamesTab .gm-by { padding: 8px 18px 16px; }
+#gamesTab .gm-empty { padding: 48px 20px; text-align: center; border: 1px dashed var(--line2); border-radius: var(--r); }
+
+/* one game: the window grows out of its card (games.js recOpenFrom), its text rises in after */
+#gmDialog { border-radius: var(--r); }
+#gmDialog .gm-hero { max-height: 400px; }
+#gmDialog .gm-detail-main > *, #gmDialog .gm-detail-side { animation: rr-rise .5s var(--ease-out) both; }
+#gmDialog .gm-detail-main > :nth-child(2) { animation-delay: .04s; }
+#gmDialog .gm-detail-main > :nth-child(3) { animation-delay: .08s; }
+#gmDialog .gm-detail-main > :nth-child(n+4) { animation-delay: .12s; }
+#gmDialog .gm-detail-side { animation-delay: .1s; }
+#gmDialog .gm-shot { transition: transform .35s var(--spring), border-color .2s, opacity .2s; }
+#gmDialog .gm-shot:hover { transform: translateY(-2px); }
+#gmDialog .gm-shot:active { transform: scale(.96); }
+#gmDialog .gm-hero-img { animation: rr-fade .35s var(--ease) both; }
+@keyframes rr-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------------------------------------------------------------- POVs: a video gallery */
+#povsTab .pv-top { margin-bottom: 24px; }
+#povsTab .pv-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 30px 20px; }
+#povsTab .pv-card, #povsTab .pv-card.mine { background: none; border: 0; border-radius: 0; overflow: visible; transition: none; }
+#povsTab .pv-card:hover { transform: none; box-shadow: none; }
+#povsTab .pv-pic { border-radius: var(--r-sm); background: var(--panel2);
+  transition: transform .5s var(--vh-spring-soft), box-shadow .4s var(--ease); }
+#povsTab .pv-card:hover .pv-pic { transform: translateY(-3px); box-shadow: 0 20px 36px -22px rgba(0, 0, 0, .8); }
+#povsTab .pv-pic img { transition: transform .7s var(--ease), opacity .4s var(--ease); }
+#povsTab .pv-card:hover .pv-pic img { transform: scale(1.03); }
+#povsTab .pv-card.mine .pv-pic::after { content: "Yours"; position: absolute; left: 10px; bottom: 10px; padding: 3px 8px; border-radius: 6px;
+  background: var(--accent); color: var(--ink); font: 700 11px var(--head); }
+#povsTab .pv-body { padding: 14px 2px 0; }
+#povsTab .pv-title { margin: 0 0 8px; font: 650 16.5px/1.3 var(--head); letter-spacing: -.25px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#povsTab .pv-who { font-size: 13px; color: var(--muted); }
+#povsTab .pv-who .avatar { width: 22px; height: 22px; font-size: 10px; }
+#povsTab .pv-act { padding: 12px 2px 0; gap: 10px; }
+#povsTab .pv-row .small-button, #povsTab .pv-row .convert, #povsTab .pv-row .ghost-button, #povsTab .pv-timer-pick { height: 36px; }
+#povsTab .pv-row .convert, #povsTab .pv-row .small-button { transition: transform .35s var(--spring), filter .15s, background-color .2s; }
+#povsTab .pv-row .convert:active, #povsTab .pv-row .small-button:active { transform: scale(.97); transition-duration: .1s; }
+
+#povsTab .pv-empty { padding: 40px 32px 36px; border-radius: var(--r); text-align: center; }
+#povsTab .pv-empty h2 { margin-bottom: 22px; font-size: 22px; letter-spacing: -.3px; }
+#povsTab .pv-empty ol { counter-reset: pv; list-style: none; padding: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; text-align: left; }
+#povsTab .pv-empty li { counter-increment: pv; padding: 16px 16px 18px; border-radius: var(--r-sm); background: var(--panel2); animation: rr-rise .5s var(--ease-out) both; }
+#povsTab .pv-empty li:nth-child(2) { animation-delay: .06s; }
+#povsTab .pv-empty li:nth-child(3) { animation-delay: .12s; }
+#povsTab .pv-empty li::before { content: counter(pv); display: grid; place-items: center; width: 26px; height: 26px; margin-bottom: 10px; border-radius: 50%;
+  background: var(--accent); color: var(--ink); font: 700 13px var(--head); }
+
+/* ---------------------------------------------------------------- Clips: the clip key up top, a media gallery under it */
+#clipsTab .cl-bar { gap: 14px; padding: 14px 14px 14px 14px; border-radius: var(--r); margin-bottom: 18px; }
+#clipsTab .cl-cap { flex: none; min-width: 58px; height: 54px; padding: 0 14px; box-sizing: border-box; display: grid; place-items: center;
+  border-radius: 14px; background: var(--panel2); border: 1px solid var(--line2); box-shadow: inset 0 -3px 0 var(--line2);
+  font: 700 18px var(--head); letter-spacing: -.2px; color: var(--text); white-space: nowrap; }
+#clipsTab .cl-cap.none { color: var(--muted); }
+#clipsTab .cl-cap svg { width: 22px; height: 22px; }
+#clipsTab .cl-bar.live .cl-cap { animation: rr-pop .5s var(--spring) both; }
+#clipsTab .cl-key { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; column-gap: 12px; row-gap: 2px; font-size: 14.5px; color: var(--text); }
+#clipsTab .cl-key-label { grid-column: 1 / -1; font-size: 12px; font-weight: 600; color: var(--muted); }
+#clipsTab .cl-key kbd { font-size: 12.5px; }
+#clipsTab .cl-rec { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 999px; background: var(--panel2);
+  color: var(--text); font: 600 12.5px var(--head); }
+#clipsTab .cl-rec i { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+#clipsTab .cl-rec i::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--green); animation: rr-live 2.4s var(--ease-out) infinite; }
+#clipsTab .cl-rec.off { color: var(--muted); }
+#clipsTab .cl-rec.off i { background: var(--muted); }
+#clipsTab .cl-rec.off i::after { display: none; }
+@keyframes rr-live { 0% { transform: scale(1); opacity: .55; } 70%, 100% { transform: scale(2.6); opacity: 0; } }
+#clipsTab .cl-now { height: 42px; padding: 0 18px 0 15px; margin-left: 4px; transition: transform .35s var(--spring), filter .15s; }
+#clipsTab .cl-now:active { transform: scale(.96); transition-duration: .1s; }
+
+#clipsTab .cl-chips { margin: 0 0 18px; }
+#clipsTab .cl-chips button { transition: background-color .25s var(--ease), color .2s, border-color .2s, transform .35s var(--spring); }
+#clipsTab .cl-chips button:active { transform: scale(.95); }
+#clipsTab .cl-grid { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 24px 18px; }
+#clipsTab .cl-card { animation: none; }
+#clipsTab .cl-thumb { border-radius: var(--r-sm); transition: transform .5s var(--vh-spring-soft), box-shadow .4s var(--ease); }
+#clipsTab .cl-thumb:hover { transform: translateY(-3px); box-shadow: 0 18px 32px -20px rgba(0, 0, 0, .8); }
+#clipsTab .cl-thumb:active { transform: scale(.98); transition-duration: .12s; }
+#clipsTab .cl-thumb::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--accent); opacity: 0; pointer-events: none; }
+#clipsTab .cl-new .cl-thumb::after { animation: rr-ring 2.2s var(--ease) both; }
+#clipsTab .cl-new .cl-info small::before { content: "New · "; color: var(--accent); font-weight: 600; }
+@keyframes rr-ring { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
+#clipsTab .cl-info { padding-top: 10px; }
+
+@keyframes rr-fan { from { transform: translateY(8px) rotate(0deg); opacity: 0; } to { transform: translateX(var(--x)) rotate(var(--r)); opacity: 1; } }
+
+/* ---------------------------------------------------------------- Resolve: one clear tool, step by step */
+#resolveTab .rt-stepper { list-style: none; display: flex; align-items: center; gap: 0; margin: 4px 0 22px; padding: 0; counter-reset: none; }
+#resolveTab .rt-stepper li { display: flex; align-items: center; gap: 9px; flex: 1; min-width: 0; font: 500 13px var(--head); color: var(--muted); transition: color .3s var(--ease); }
+#resolveTab .rt-stepper li:last-child { flex: none; }
+#resolveTab .rt-stepper li span { white-space: nowrap; }
+#resolveTab .rt-stepper li i { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 700 12px var(--head); font-style: normal;
+  background: var(--panel2); color: var(--muted); transition: background-color .3s var(--ease), color .3s var(--ease); }
+#resolveTab .rt-stepper li:not(:last-child)::after { content: ""; flex: 1; height: 2px; margin: 0 14px; border-radius: 2px; min-width: 16px;
+  background: linear-gradient(var(--accent), var(--accent)) 0 0 / 100% 100% no-repeat, var(--line2);
+  background-size: 0 100%, auto; transition: background-size .5s var(--ease); }
+#resolveTab .rt-stepper li.done::after { background-size: 100% 100%, auto; }
+#resolveTab .rt-stepper li.on, #resolveTab .rt-stepper li.done { color: var(--text); }
+#resolveTab .rt-stepper li.on i { background: var(--accent); color: var(--ink); }
+#resolveTab .rt-stepper li.done i { background: rgba(var(--accent-rgb), .18); color: var(--accent); }
+
+#resolveTab .rt-start { min-height: 300px; padding: 40px 20px; gap: 14px; border-radius: var(--r); }
+#resolveTab .rt-start > svg { width: 30px; height: 30px; padding: 17px; border-radius: 18px; background: var(--panel2); box-sizing: content-box;
+  transition: transform .5s var(--vh-spring-soft); }
+#resolveTab .rt-start:hover > svg { transform: translateY(-3px) scale(1.04); }
+#resolveTab .rt-start .drop-hint { max-width: 380px; line-height: 1.45; }
+
+#resolveTab .rt-work { gap: 20px; }
+#resolveTab .rt-side { padding: 20px; border: 1px solid var(--line); }
+#resolveTab .rt-panel-title { font-size: 17px; letter-spacing: -.2px; }
+#resolveTab .rt-tools { gap: 10px; }
+#resolveTab .rt-tool { align-items: center; gap: 14px; padding: 14px 16px 14px 14px; border-radius: 14px; border: 1px solid var(--line);
+  transition: transform .45s var(--vh-spring-soft), border-color .2s, background-color .2s; }
+#resolveTab .rt-tool:not(:disabled):hover { transform: translateY(-2px); border-color: rgba(var(--accent-rgb), .55); }
+#resolveTab .rt-tool:not(:disabled):active { transform: scale(.98); transition-duration: .1s; }
+#resolveTab .rt-tool > svg { width: 20px; height: 20px; padding: 10px; margin: 0; border-radius: 12px; background: var(--panel); box-sizing: content-box; }
+#resolveTab .rt-tool strong { font-size: 15px; }
+#resolveTab #rtOptions { border: 0; box-shadow: none; }
+#resolveTab #rtOptions .opt-row { gap: 7px; padding: 7px 0; }
+/* while it works, the panel is only the progress: the choices come back when it's done */
+#rtSetup:has(#rtProgress:not([hidden])) :is(#rtOptions, .rt-part) { display: none; }
+#resolveTab .rt-progress { margin-top: 18px; padding: 18px; border-radius: var(--r-sm); background: var(--panel2); }
+#resolveTab .rt-progress-line { margin-top: 12px; font-size: 13.5px; }
+#resolveTab #rtOptions .opt-label { font-size: 12px; font-weight: 600; color: var(--muted); }
+#resolveTab .rt-go { transition: transform .35s var(--spring), filter .15s; }
+#resolveTab .rt-go:not(:disabled):active { transform: scale(.97); transition-duration: .1s; }
+#resolveTab .rt-progress { animation: rr-rise .35s var(--ease-out) both; }
+#rtProgress .bar { height: 6px; border-radius: 6px; background: var(--line2); }
+#rtProgress .bar > div { width: 100%; border-radius: 6px; transform-origin: 0 50%; transform: scaleX(0); transition: transform .7s var(--ease); }
+#rtProgress .bar.indeterminate > div { width: 35%; transform: none; transition: none; }
+#resolveTab #rtProgressText { font-variant-numeric: tabular-nums; }
+#resolveTab .rt-done-icon { animation: rr-pop .55s var(--spring) .08s both; }
+#resolveTab .rt-cards { gap: 16px; margin-top: 26px; }
+#resolveTab .rt-card { border-radius: var(--r); }
+
+/* ---------------------------------------------------------------- narrow windows */
+@media (max-width: 1180px) {
+  #gamesTab .gm-bar { flex-wrap: wrap; }
+  #gamesTab .gm-tools { flex-basis: 100%; order: 3; }
+  #resolveTab .rt-stepper li span { display: none; }
+  #resolveTab .rt-stepper li.on span { display: inline; }
+  #povsTab .pv-empty ol { grid-template-columns: 1fr; }
+}
+
+/* ---------------------------------------------------------------- the flat look and "reduce motion": nothing moves */
+html.no-gpu :is(#gamesTab, #gmDialog, #povsTab, #clipsTab, #resolveTab, .cl-view) :is(*, *::before, *::after) { animation: none !important; transition: none !important; }
+html.no-gpu :is(#gamesTab .gm-card, #povsTab .pv-pic, #clipsTab .cl-thumb, #resolveTab .rt-tool):hover { transform: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  :is(#gamesTab, #gmDialog, #povsTab, #clipsTab, #resolveTab, .cl-view) :is(*, *::before, *::after) { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  :is(#gamesTab .gm-card, #povsTab .pv-pic, #clipsTab .cl-thumb, #resolveTab .rt-tool):hover { transform: none !important; }
+}
+#gamesTab .gm-pic .gm-reviews { position: absolute; left: 12px; bottom: 12px; padding: 4px 9px; background: rgba(0, 0, 0, .7); color: #fff; }
+#gamesTab .gm-pic .gm-reviews.good { color: #8fd3ff; }
+#gamesTab .gm-pic .gm-reviews.mixed { color: #f0cf7a; }
+#gamesTab .gm-pic .gm-reviews.bad { color: #ff9a8f; }
+#povsTab .pv-ready { align-items: flex-start; line-height: 1.4; }
+#povsTab .pv-ready i { margin-top: 5px; }
+:root[data-theme="light"] #resolveTab .rt-stepper li.done i { color: var(--text); }

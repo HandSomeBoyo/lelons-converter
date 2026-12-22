@@ -27,9 +27,9 @@ async function ltsDraw(force) {
   const st = res.stats || {};
   if (!res.channel || !st.signedIn) {
     box.innerHTML = `<h1 class="headline">Your Twitch.<br><em>How it's doing.</em></h1>
-      <div class="lv-card lts-empty"><span class="hw-tw-logo" aria-hidden="true"></span>
-        <p><b>Sign in with Twitch to see your stats</b><span>Followers over time, subscribers, your past streams and your top clips.</span></p>
-        <button type="button" class="small-button" id="ltsSetup">Sign in</button></div>`;
+      <div class="nothing"><span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h15v9.5l-4 4h-4l-3 3v-3H5z"/><path d="M11 8.5v4M15.5 8.5v4"/></svg></span><h2>See how your channel is doing</h2>
+        <p>Followers over time, subscribers, your past streams and your top clips.</p>
+        <button type="button" class="small-button" id="ltsSetup">Sign in with Twitch</button></div>`;
     $("ltsSetup").onclick = () => { showTab("live"); if (typeof lvOpenSetup === "function") lvOpenSetup(); };
     return;
   }
@@ -71,6 +71,7 @@ async function ltsDraw(force) {
   ltsChart(st.series || []);
   ltsStreams(st.videos || [], res.streams || []);
   ltsClips(st.clips || []);
+  if (typeof lvMotionIn === "function") lvMotionIn(box);
 }
 
 function ltsChart(series) {
