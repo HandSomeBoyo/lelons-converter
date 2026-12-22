@@ -518,7 +518,8 @@ function markSfxPlaying(el, sound) {
   el.classList.toggle("playing", current);
   el.classList.toggle("paused", current && !playing);
   const play = el.querySelector(".play");
-  play.innerHTML = playing ? SFX_PLAYING_ICON : SFX_ICONS.play;
+  const ico = play.querySelector(".play-ico") || play;
+  ico.innerHTML = playing ? SFX_PLAYING_ICON : SFX_ICONS.play;
   play.title = playing ? "Pause" : "Play";
   if (!current) {
     el.querySelectorAll(".bars i.on").forEach((bar) => bar.classList.remove("on"));
@@ -638,7 +639,8 @@ function sfxRow(sound) {
     <div class="sound-wave" title="Click to play from here"><div class="bars"></div><span class="time"></span></div>
     <div class="actions"></div>`;
   const play = el.querySelector(".play");
-  play.innerHTML = sfxPlaying === sound.id && !sfxAudio.paused ? SFX_PLAYING_ICON : SFX_ICONS.play;
+  // (3.25) the genre's picture, with the play sign over it
+  play.innerHTML = SFX_ART(sound) + `<span class="play-ico">${sfxPlaying === sound.id && !sfxAudio.paused ? SFX_PLAYING_ICON : SFX_ICONS.play}</span>`;
   play.onclick = () => playSfx(sound);
   el.querySelector(".title").textContent = el.querySelector(".title").title = sound.name;
   const song = sfxSongMatch(sound);

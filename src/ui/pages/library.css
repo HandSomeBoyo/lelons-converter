@@ -336,3 +336,20 @@ html.no-gpu #sfxTab > .lib-scene, html.no-gpu #sfxTab .lib-drop-hint, html.no-gp
 :root[data-theme="light"] #sfxTab .cat-sfx { --cat: #6e6e6a; }
 /* the playing sound: a quiet white glow instead of a yellow one */
 #sfxTab .sound.playing { background-color: color-mix(in srgb, var(--text) 7%, transparent); }
+
+/* ---------------------------------------------------------------- (3.25) a picture of the genre on each play box (sfxart.js);
+   the play sign only shows on hover and while it plays */
+#sfxTab .sound .play { position: relative; overflow: hidden; color: var(--text);
+  background: radial-gradient(120% 90% at 30% 20%, color-mix(in srgb, var(--text) 16%, var(--panel2)), color-mix(in srgb, var(--text) 4%, var(--panel2))); }
+#sfxTab .sound:hover .play { background: radial-gradient(120% 90% at 30% 20%, color-mix(in srgb, var(--text) 20%, var(--panel2)), color-mix(in srgb, var(--text) 6%, var(--panel2))); }
+#sfxTab .sound .play svg.play-art { position: absolute; inset: 3px; width: auto; height: auto; color: var(--text); opacity: .78; animation: none;
+  transition: opacity .25s var(--ease), transform .45s var(--spring), filter .25s var(--ease); }
+#sfxTab .sound .play .play-ico { position: relative; z-index: 1; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--accent); color: var(--ink); opacity: 0; transform: scale(.7); transition: opacity .2s var(--ease), transform .35s var(--spring); }
+#sfxTab .sound .play .play-ico svg { width: 12px; height: 12px; }
+#sfxTab .sound .play .play-ico .eq { height: 11px; }
+#sfxTab .sound:hover .play .play-ico, #sfxTab .sound.playing .play .play-ico, #sfxTab .sound .play:focus-visible .play-ico { opacity: 1; transform: none; }
+#sfxTab .sound:hover .play svg.play-art, #sfxTab .sound.playing .play svg.play-art { opacity: .35; transform: scale(1.06); }
+#sfxTab .sound .play:hover, #sfxTab .sound.playing .play { color: var(--text); }
+#sfxTab .sound.playing .play { background: radial-gradient(120% 90% at 30% 20%, color-mix(in srgb, var(--text) 22%, var(--panel2)), color-mix(in srgb, var(--text) 8%, var(--panel2))); }
+html.no-gpu #sfxTab .sound .play svg.play-art, html.no-gpu #sfxTab .sound .play .play-ico { transition: none; }
