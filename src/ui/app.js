@@ -272,8 +272,21 @@ function cvQualityChips() {
     }
   }
   box.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.value === select.value));
-  box.closest(".fmt-section").classList.toggle("cv-one", select.options.length < 2);
+  // (3.25) The small button shows what's picked: "320 kbps", "1080p", "320 kbps · Even volume".
+  const q = select.selectedOptions[0];
+  const even = !$("normalizeBox").hidden && $("normalize").checked;
+  $("cvQBtnText").textContent = [q ? q.textContent.replace(/\s*\(.*\)\s*/, "").replace(/^Under /, "≤ ").trim() : "", even ? "Even volume" : ""].filter(Boolean).join(" · ");
+  box.closest(".fmt-section").classList.toggle("cv-one", select.options.length < 2 && $("normalizeBox").hidden);
 }
+function cvQOpen(open) {
+  $("cvQPop").hidden = !open;
+  $("cvQBtn").setAttribute("aria-expanded", String(open));
+  if (open && window.VHM && !VHM.calm()) $("cvQPop").animate([{ opacity: 0, transform: "translateY(-6px) scale(.97)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: VHM.EASE });
+}
+$("cvQBtn").addEventListener("click", (e) => { e.stopPropagation(); cvQOpen($("cvQPop").hidden); });
+$("cvQuality").addEventListener("click", (e) => { if (e.target.closest("button")) setTimeout(() => cvQOpen(false), 160); });
+document.addEventListener("click", (e) => { if (!$("cvQPop").hidden && !e.target.closest("#cvQPop, #cvQBtn")) cvQOpen(false); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("cvQPop").hidden) cvQOpen(false); });
 cvSeg($("cvFormatSeg"));
 cvSeg($("cvQuality"));
 
@@ -938,6 +951,14 @@ let convertBusy = false;
 $("form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const url = $("url").value.trim();
+  // (3.25) "Show file": the button is showing what you just made.
+  if ($("convert").dataset.show && !url) {
+    const id = Number($("convert").dataset.show) || $("convert").dataset.show;
+    cvButtonReset();
+    api("/api/show-file", { id });
+    return;
+  }
+  if ($("convert").classList.contains("cv-show")) cvButtonReset();
   // A trim or playlist from a link that was changed since doesn't count.
   const same = url === previewUrl;
   const part = trim && same ? { start: trim.start.toFixed(1), end: trim.end.toFixed(1) } : {};
@@ -981,7 +1002,9 @@ $("form").addEventListener("submit", async (e) => {
     hidePreview();
     urlBoxChanged();
     $("url").focus();
+    cvButtonWatch();
     const res = items ? await api("/api/convert-many", { format, items, folder }) : await api("/api/convert", { url, format, folder, ...part });
+    if (!res.ok) cvButtonReset();
     $("notice").className = res.ok ? "notice" : "notice error";
     $("notice").textContent = res.ok ? "" : res.error;
   } finally {
@@ -1216,6 +1239,8 @@ function renderQueue(jobs) {
     }
   }
   $("dragTip").hidden = !jobs.some((j) => j.status === "done" && !j.library) || !!tipCounted.late;
+  cvLastJobs = jobs;
+  cvButtonState(jobs);
   const list = $("jobs");
   const existing = new Map([...list.children].map((el) => [el.dataset.id, el]));
   const ordered = [...jobs].reverse(); // newest on top
@@ -1361,3 +1386,43 @@ function cvPlaceScene() {
 }
 addEventListener("resize", cvPlaceScene);
 new ResizeObserver(cvPlaceScene).observe($("videoTab"));
+
+// (3.25) The Convert button shows how far the download you just started is, then turns into "Show file".
+let cvLastJobs = [], cvMine = null, cvShowTimer = null;
+function cvButtonWatch() { cvMine = { before: new Set(cvLastJobs.map((j) => j.id)) }; }
+function cvButtonReset() {
+  cvMine = null;
+  clearTimeout(cvShowTimer);
+  const b = $("convert");
+  b.classList.remove("cv-busy", "cv-show");
+  b.style.removeProperty("--p");
+  delete b.dataset.show;
+  $("convertState").hidden = true;
+}
+function cvButtonState(jobs) {
+  if (!cvMine) return;
+  const mine = jobs.filter((j) => !cvMine.before.has(j.id) && !j.library);
+  if (!mine.length) return;
+  const b = $("convert"), busy = mine.filter((j) => j.status === "active" || j.status === "queued");
+  if (busy.length) {
+    const pct = Math.floor(mine.reduce((n, j) => n + (j.status === "done" ? 100 : j.status === "active" ? Math.min(99, j.progress || 0) : 0), 0) / mine.length);
+    b.classList.add("cv-busy");
+    b.classList.remove("cv-show");
+    b.style.setProperty("--p", pct + "%");
+    $("convertState").textContent = pct ? `Converting ${pct}%` : "Starting...";
+    $("convertState").hidden = false;
+    return;
+  }
+  const done = mine.filter((j) => j.status === "done");
+  if (!done.length) return cvButtonReset(); // it didn't work: the list says why
+  if (b.classList.contains("cv-show")) return;
+  b.classList.remove("cv-busy");
+  b.classList.add("cv-show");
+  b.dataset.show = done[done.length - 1].id;
+  $("convertState").textContent = done.length > 1 ? "Show files" : "Show file";
+  $("convertState").hidden = false;
+  if (window.VHM && !VHM.calm()) b.animate([{ transform: "scale(.96)" }, { transform: "none" }], { duration: 420, easing: VHM.SPRING });
+  clearTimeout(cvShowTimer);
+  cvShowTimer = setTimeout(cvButtonReset, 30000);
+}
+$("url").addEventListener("input", () => { if ($("convert").classList.contains("cv-show")) cvButtonReset(); });

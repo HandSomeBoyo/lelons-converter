@@ -330,11 +330,7 @@ html.no-gpu #imagesWork .image-row:hover { transform: none; box-shadow: none; }
 
 /* Options under the link box keep their place: format (+ volume) on the first line, quality always on the second,
    so picking MP4 or GIF doesn't make the row jump. */
-#videoTab .cv-opts .cv-q { flex-basis: 100%; order: 3; }
-#videoTab .cv-opts .cv-q.cv-one { display: flex; visibility: hidden; }
-#videoTab .cv-opts .cv-q .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
-#videoTab .cv-opts .cv-q .chips::-webkit-scrollbar { display: none; }
-#videoTab .cv-opts .volume-check { order: 2; }
+
 
 /* The drop strip: the second half of the one box */
 #videoTab .cv-drop {
@@ -395,12 +391,56 @@ body:has(#videoTab:not([hidden])) .top { z-index: 2; }
 #videoTab #form .input input { font-size: 17px; }
 #videoTab #form .convert { height: 68px; border-radius: 22px; }
 #videoTab .fmt-pop.cv-opts { justify-content: center; }
-#videoTab .cv-opts .cv-q { justify-content: center; }
-#videoTab .cv-seg, #videoTab .cv-opts .volume-check { background: color-mix(in srgb, var(--text) 9%, var(--bg)); }
+#videoTab .cv-opts > .cv-fmt .cv-seg, #videoTab .cv-qbtn { background: color-mix(in srgb, var(--text) 9%, var(--bg)); }
 #videoTab .cv-drop { border-radius: 22px; background: color-mix(in srgb, var(--bg) 55%, transparent); border-color: color-mix(in srgb, var(--text) 20%, transparent); }
 #videoTab .cv-drop-links .link { background: color-mix(in srgb, var(--text) 9%, var(--bg)); }
 #videoTab .cv-drop-links .link:hover { background: color-mix(in srgb, var(--text) 15%, var(--bg)); }
 #videoTab :is(#queue, .cv-latest) { margin-top: 64px; }
 #videoTab #filesWork.has-images { margin-top: 64px; }
-:root[data-theme="light"] #videoTab :is(#form .input, .cv-seg, .cv-opts .volume-check, .cv-drop-links .link) { background-color: var(--panel); }
+:root[data-theme="light"] #videoTab :is(#form .input, .cv-fmt .cv-seg, .cv-qbtn, .cv-drop-links .link) { background-color: var(--panel); }
 :root[data-theme="light"] #videoTab .cv-drop { background: color-mix(in srgb, var(--panel) 70%, transparent); }
+
+/* ---------------------------------------------------------------- 3.25: quality in a small button, progress in Convert, drop feel */
+#videoTab .cv-opts .cv-q { position: relative; }
+#videoTab .cv-opts .cv-q.cv-one { display: none; }
+#videoTab .cv-qbtn {
+  display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px 0 15px; border: 0; border-radius: var(--r-sm);
+  color: var(--text); font: 600 13px var(--head); white-space: nowrap; transition: background-color .2s var(--ease), transform .3s var(--spring);
+}
+#videoTab .cv-qbtn:hover { background: color-mix(in srgb, var(--text) 15%, var(--bg)); }
+#videoTab .cv-qbtn:active { transform: scale(.96); }
+#videoTab .cv-qbtn svg { width: 15px; height: 15px; color: var(--muted); transition: transform .3s var(--ease); }
+#videoTab .cv-qbtn[aria-expanded="true"] svg { transform: rotate(180deg); }
+#videoTab .cv-qpop {
+  position: absolute; z-index: 20; top: calc(100% + 8px); left: 50%; translate: -50% 0; min-width: 200px; padding: 6px;
+  display: flex; flex-direction: column; gap: 4px; border-radius: 16px;
+  background: color-mix(in srgb, var(--text) 6%, var(--bg)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent), 0 18px 48px rgba(0, 0, 0, .45);
+}
+#videoTab .cv-qpop[hidden] { display: none; }
+#videoTab .cv-qpop .cv-seg { flex-direction: column; align-items: stretch; width: 100%; background: none; padding: 0; }
+#videoTab .cv-qpop .cv-seg button { justify-content: flex-start; text-align: left; height: 36px; }
+#videoTab .cv-qpop .volume-check { height: 38px; margin: 0; padding: 0 10px; border-radius: 10px; background: none; border-top: 1px solid color-mix(in srgb, var(--text) 8%, transparent); }
+#videoTab .cv-qpop .volume-check[hidden] { display: none; }
+:root[data-theme="light"] #videoTab .cv-qpop { background: var(--bg); box-shadow: 0 0 0 1px rgba(0, 0, 0, .06), 0 16px 40px rgba(0, 0, 0, .16); }
+
+/* Convert fills up while your download runs, then says Show file */
+#videoTab #form .convert { position: relative; overflow: hidden; isolation: isolate; }
+#videoTab #form .convert::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; width: 0; background: rgba(255, 255, 255, .38);
+  transition: width .6s var(--ease), opacity .3s;
+}
+#videoTab #form .convert.cv-busy::before { width: var(--p, 0%); }
+#videoTab #form .convert.cv-show::before { width: 100%; opacity: 0; }
+#videoTab #form .convert:is(.cv-busy, .cv-show) #convertText { display: none; }
+#videoTab #form .convert.cv-busy svg { display: none; }
+#videoTab #form #convertState { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* dragging a file over the window: the dunes light up and the strip says let go */
+#videoTab > .cv-scene { transition: filter .45s var(--ease); }
+.dragging #videoTab > .cv-scene { filter: brightness(1.45); }
+:root[data-theme="light"] .dragging #videoTab > .cv-scene { filter: brightness(1.06) saturate(1.2); }
+#videoTab .cv-drop-let { display: none; }
+.dragging #videoTab .cv-drop-text > strong:first-child, .dragging #videoTab .cv-drop-hint { display: none; }
+.dragging #videoTab .cv-drop-let { display: block; color: var(--accent); font-size: 16px; }
+html.no-gpu #videoTab > .cv-scene, html.no-gpu #videoTab #form .convert::before { transition: none; }
+#videoTab #form .convert { min-width: 192px; justify-content: center; } /* room for "Converting 99%" so the box never moves */

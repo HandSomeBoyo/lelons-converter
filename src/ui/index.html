@@ -768,6 +768,7 @@
     </div>
     <button class="convert" id="convert" type="submit">
       <span id="convertText">Convert</span>
+      <span id="convertState" hidden></span>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
     </button>
   </form>
@@ -802,9 +803,16 @@
     <div class="fmt-section fmt-kind cv-q">
       <span class="fmt-label">Quality</span>
       <label class="quality cv-qsel" hidden><select id="quality" aria-label="Quality" tabindex="-1"></select></label>
-      <div class="chips" id="cvQuality" role="group" aria-label="Quality"></div>
+      <!-- (3.25) Quality (and Even out volume) tucked into one small button next to the formats -->
+      <button type="button" class="cv-qbtn" id="cvQBtn" aria-haspopup="true" aria-expanded="false">
+        <span id="cvQBtnText">320 kbps</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div class="cv-qpop" id="cvQPop" hidden>
+        <div class="chips" id="cvQuality" role="group" aria-label="Quality"></div>
+        <label class="check volume-check" id="normalizeBox" title="Makes quiet and loud songs about as loud as each other"><input type="checkbox" id="normalize"> Even out volume</label>
+      </div>
     </div>
-    <label class="check volume-check" id="normalizeBox" title="Makes quiet and loud songs about as loud as each other"><input type="checkbox" id="normalize"> Even out volume</label>
   </div>
 
 
@@ -813,7 +821,7 @@
     <input type="file" id="mediaFiles" accept="video/*,audio/*,image/*,.mkv,.avi,.mov,.wmv,.flv,.webm,.m4a,.flac,.wav,.ogg,.opus,.wma,.aac,.ico,.tif,.tiff,.bmp,.webp" multiple hidden>
     <input type="file" id="imageFiles" accept="image/*,.ico,.tif,.tiff,.bmp,.webp" multiple hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
-    <span class="cv-drop-text"><strong>Or drop videos, songs, pictures or a folder</strong><span class="cv-drop-hint">anywhere on this page</span></span>
+    <span class="cv-drop-text"><strong>Or drop videos, songs, pictures or a folder</strong><strong class="cv-drop-let">Let go to add it</strong><span class="cv-drop-hint">anywhere on this page</span></span>
     <span class="cv-drop-links">
       <button type="button" class="link" id="fileDrop">Choose files</button>
       <button type="button" class="link" id="fileFolderPick">Choose a folder</button>
