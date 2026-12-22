@@ -12,7 +12,7 @@
 
 const SH_FRAME = 64 * 1024; // the most one message on the data channel carries
 const SH_HIGH = 512 * 1024; // how much may wait to go out before reading more (3.24.1: was 8 MB, see SL_HIGH)
-const SH_AHEAD = 4 * 1024 * 1024; // (3.24.1) how much of one answer may be on its way before the other PC took it
+const SH_AHEAD = 8 * 1024 * 1024; // (3.24.1) how much of one answer may be on its way before the other PC took it
 const sh = { sess: new Map() }; // nonce -> session
 
 const shBye = (to, nonce, why) => rdPost("/api/remote-signal", { to, kind: "bye", body: JSON.stringify({ st: "no", nonce, why }) });
@@ -97,7 +97,7 @@ function shSend(sess, msg) {
 
 function shReady(sess) {
   if (!sess.dc || sess.dc.readyState !== "open") return;
-  shSend(sess, sess.approved ? { ok: 1, name: rh.me.name, v: 2 } : { waiting: 1 });
+  shSend(sess, sess.approved ? { ok: 1, name: rh.me.name, v: 3 } : { waiting: 1 });
 }
 
 function shNo(sess, why) {
@@ -110,6 +110,7 @@ function shEnd(sess) {
   sh.sess.delete(sess.nonce);
   clearInterval(sess.timer);
   for (const job of sess.jobs.values()) shStop(job);
+  lnClose(sess.lanes);
   try { sess.pc.close(); } catch (e) { /* already closed */ }
   rdPost("/api/st-link-close", { prefix: sess.nonce });
 }
@@ -123,6 +124,10 @@ function shMessage(sess, data) {
   if (msg.ping) return shSend(sess, { pong: msg.ping });
   if (msg.bye) return shEnd(sess);
   if (!sess.approved) return;
+  if (msg.sdp) { // (3.24.2) big files go over several connections at once (stlanes.js)
+    if (!sess.lanes) sess.lanes = lnMake((m) => shSend(sess, m), (r, at, bytes) => { sess.last = Date.now(); shPut(sess, r, at, bytes); }, () => shEnd(sess));
+    return lnNote(sess.lanes, msg, true).catch(() => {});
+  }
   if (Number.isInteger(msg.r) && typeof msg.m === "string") return shOpen(sess, msg);
   if (Number.isInteger(msg.r) && (msg.a || msg.x)) { // (3.24.1) it took some of an answer, or doesn't want the rest
     const job = sess.jobs.get(msg.r);
@@ -135,7 +140,7 @@ function shMessage(sess, data) {
   }
   if (Number.isInteger(msg.r) && msg.e) {
     const job = sess.jobs.get(msg.r);
-    if (job) { job.ended = true; job.chain = job.chain.then(() => shFlush(sess, job, true)); }
+    if (job) lnEnd(job.order, Number(msg.b) || 0, () => { job.ended = true; job.chain = job.chain.then(() => shFlush(sess, job, true)); });
   }
 }
 
@@ -150,8 +155,9 @@ function shStop(job) {
 function shOpen(sess, msg) {
   const key = `${sess.nonce}:${msg.r}`;
   const job = { r: msg.r, key, n: Number(msg.n) || 0, parts: [], size: 0, ended: false, chain: Promise.resolve(), ok: true,
-    queued: false, flow: !!msg.f, sent: 0, taken: 0, stop: false, reader: null, wake: null, port: msg.r };
+    queued: false, flow: !!msg.f, sent: 0, taken: 0, stop: false, reader: null, wake: null, port: msg.r, order: lnOrder() };
   sess.jobs.set(msg.r, job);
+  if (msg.l) shSend(sess, { r: msg.r, o: 1 });
   job.chain = rdSidePost(0, "/api/st-link-open", { key, m: msg.m, p: msg.p, h: msg.h, n: job.n, via: sess.name, pc: sess.key }).then((res) => {
     if (job.stop) return rdSidePost(0, "/api/st-link-close", { key }); // (stopped while it opened)
     if (!res.ok) { job.ok = false; return shFail(sess, job, res.error === "not_allowed" ? "not_allowed" : "gone"); }
@@ -161,12 +167,18 @@ function shOpen(sess, msg) {
 
 function shPiece(sess, buf) {
   if (!sess.approved || !(buf instanceof ArrayBuffer) || buf.byteLength < 4) return;
-  const r = new DataView(buf).getUint32(0);
+  shPut(sess, new DataView(buf).getUint32(0), -1, new Uint8Array(buf, 4));
+}
+
+// A piece of an upload. at: where it goes (-1: right after the one before).
+function shPut(sess, r, at, bytes) {
   const job = sess.jobs.get(r);
   if (!job) return;
-  job.parts.push(new Uint8Array(buf, 4));
-  job.size += buf.byteLength - 4;
-  if (!job.queued) { job.queued = true; job.chain = job.chain.then(() => { job.queued = false; return shFlush(sess, job, false); }); }
+  lnPut(job.order, at < 0 ? job.order.at : at, bytes, (b) => {
+    job.parts.push(b);
+    job.size += b.byteLength;
+    if (!job.queued) { job.queued = true; job.chain = job.chain.then(() => { job.queued = false; return shFlush(sess, job, false); }); }
+  });
 }
 
 async function shFlush(sess, job, last) {
@@ -204,17 +216,22 @@ async function shAnswer(sess, job) {
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
-      for (let at = 0; at < value.byteLength; at += SH_FRAME - 4) {
-        const part = value.subarray(at, Math.min(value.byteLength, at + SH_FRAME - 4));
-        const out = new Uint8Array(part.byteLength + 4);
-        new DataView(out.buffer).setUint32(0, job.r);
-        out.set(part, 4);
+      for (let at = 0, step; at < value.byteLength; at += step) {
+        const fast = job.fast = job.fast || (job.sent >= LN_FROM && lnReady(sess.lanes));
+        step = fast ? LN_FRAME : SH_FRAME - 4;
+        const part = value.subarray(at, Math.min(value.byteLength, at + step));
         if (!sess.dc || sess.dc.readyState !== "open") throw new Error("closed");
         if (job.stop) return;
-        sess.dc.send(out);
+        if (fast) await lnSend(sess.lanes, job.r, job.sent, part, () => job.stop);
+        else {
+          const out = new Uint8Array(part.byteLength + 4);
+          new DataView(out.buffer).setUint32(0, job.r);
+          out.set(part, 4);
+          sess.dc.send(out);
+        }
         job.sent += part.byteLength;
         sess.last = Date.now();
-        if (sess.dc.bufferedAmount > SH_HIGH) await shRoom(sess);
+        if (!fast && sess.dc.bufferedAmount > SH_HIGH) await shRoom(sess);
         while (job.flow && job.sent - job.taken > SH_AHEAD && !job.stop) {
           await new Promise((ok) => { job.wake = ok; setTimeout(ok, 1000); });
         }
@@ -222,7 +239,7 @@ async function shAnswer(sess, job) {
     }
     if (job.stop) return;
     sess.jobs.delete(job.r);
-    shSend(sess, { r: job.r, end: 1 });
+    shSend(sess, { r: job.r, end: 1, b: job.sent });
   } catch (e) {
     reader.cancel().catch(() => {});
     shFail(sess, job, "gone");

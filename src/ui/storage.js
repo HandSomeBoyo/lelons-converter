@@ -1133,13 +1133,15 @@ async function stWalkDrop(entries) {
     const folder = st.path;
     const files = entries.some((x) => x.isDirectory) ? await stWalkDrop(entries) : loose.map((f) => ({ f, dir: "" }));
     setTimeout(() => stRefresh(false), 600);
-    for (const { f, dir } of files) {
+    const send = async ({ f, dir }) => {
       const res = await fetch("/api/st-drop", { method: "POST", body: f, headers: {
         "X-File-Name": encodeURIComponent(f.name), "X-Folder": encodeURIComponent([folder, dir].filter(Boolean).join("/")),
         "X-Mtime": String(Math.round(f.lastModified / 1000)), ...(dir ? { "X-Make-Folders": "1" } : {}),
       } }).then((r) => r.json()).catch(() => ({ ok: false }));
       if (!res.ok && res.error) callToast(stErr(res.error));
-    }
+    };
+    // (3.24.2) Three at once: with many small files most of the time went to starting the next one.
+    await Promise.all([0, 1, 2].map(async () => { for (let x; (x = files.shift()); ) await send(x); }));
     await stLoadList(st.path);
     stRefresh(false);
   });

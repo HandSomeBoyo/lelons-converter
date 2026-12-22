@@ -39,6 +39,7 @@ PORT = 47821
 STATE_FILE = os.path.join(settings.DATA_DIR, "storage.json")
 TRASH = ".vaulthub-trash"  # deleted files wait here on the server
 CHUNK = 1024 * 1024
+FILES_AT_ONCE = 5  # (3.24.2) how many files of a folder come at the same time
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 TAILNET = ipaddress.ip_network("100.64.0.0/10")
 TEST = os.environ.get("VH_STORAGE_TEST") == "1"  # (for testing two app copies on one machine: no Tailscale)
@@ -1663,7 +1664,8 @@ class Transfers:
             self.jobs = [j for j in self.jobs if j["state"] == "going"]
 
     def _tick(self, job, n):
-        job["done"] += n
+        with self.lock:  # (3.24.2: a folder comes with a few files at once)
+            job["done"] += n
         took = max(0.5, time.time() - job["started"])
         job["speed"] = round(job["done"] / took)
         if job["cancel"]:
@@ -1779,7 +1781,8 @@ class Transfers:
                                 raise Error("That file isn't there any more.")
                             size = int(r.headers.get("Content-Length") or 0) + (got if r.status == 206 else 0)
                             if got and (r.status != 206 or size != total):  # (the file changed: from the start)
-                                job["done"] -= got
+                                with self.lock:
+                                    job["done"] -= got
                                 got = before = 0
                                 if r.status == 206:
                                     raise OSError("changed")
@@ -1845,14 +1848,33 @@ class Transfers:
                 job["total"] = sum(size for _, size in files) or 1
                 base = _free_name(os.path.join(dest, name))
                 os.makedirs(base, exist_ok=True)
-                for sub, _ in files:
-                    inner = sub[len(rel) + 1:] if rel else sub
-                    try:
-                        local = os.path.join(base, *[_clean(x) for x in inner.split("/")])
-                    except Error:  # (a name Windows can't have: left out)
-                        continue
-                    os.makedirs(os.path.dirname(local), exist_ok=True)
-                    self._get(t, sub, local, job)
+                # (3.24.2) A few at once: with many small files most of the time went to asking for the next one.
+                left, wrong = iter(files), []
+
+                def some():
+                    while not wrong:
+                        with self.lock:
+                            sub = next(left, (None,))[0]
+                        if sub is None:
+                            return
+                        inner = sub[len(rel) + 1:] if rel else sub
+                        try:
+                            local = os.path.join(base, *[_clean(x) for x in inner.split("/")])
+                        except Error:  # (a name Windows can't have: left out)
+                            continue
+                        try:
+                            os.makedirs(os.path.dirname(local), exist_ok=True)
+                            self._get(t, sub, local, job)
+                        except Exception as e:  # noqa: BLE001 (handed to the thread that started these)
+                            wrong.append(e)
+
+                crew = [threading.Thread(target=some, daemon=True) for _ in range(min(FILES_AT_ONCE, len(files)))]
+                for w in crew:
+                    w.start()
+                for w in crew:
+                    w.join()
+                if wrong:
+                    raise wrong[0]
                 job["state"], job["path"] = "done", base
             except Error as e:
                 job["state"], job["error"] = self._why(e)
