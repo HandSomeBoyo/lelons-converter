@@ -250,3 +250,69 @@ html.no-gpu #sfxTab .lib-cats-pill, html.no-gpu #projectsTab .pj-seg-pill { tran
 #sfxTab .lib-rail > .lib-cats, #sfxTab .lib-rail > .lib-genres:not([hidden]) { padding: 6px; border-radius: var(--r); background: var(--panel); box-shadow: none; }
 #sfxTab .lib-rail > .lib-genres:not([hidden]) { padding-top: 12px; }
 #sfxTab .lib-cat.cat-playlists { margin-bottom: 8px; }
+
+/* ---------------------------------------------------------------- Library touches on the dunes (3.25) */
+/* 1. a big centered title like Convert's, with the search under it */
+#sfxTab .lib-head { flex-direction: column; align-items: center; gap: 0; margin-bottom: 30px; }
+#sfxTab .lib-head .headline { margin: 34px 0 26px; text-align: center; font: 760 clamp(32px, 4.8vw, 52px)/1.06 var(--head); letter-spacing: -.04em; text-wrap: balance; }
+#sfxTab .lib-head .headline em { display: block; margin-top: 10px; font: 500 16px var(--head); letter-spacing: -.01em; color: color-mix(in srgb, var(--text) 82%, transparent); }
+#sfxTab .lib-search { width: 100%; max-width: 760px; }
+#sfxTab .lib-search-box { width: 100%; height: 60px; border-radius: 22px; padding: 0 22px; gap: 12px; background: color-mix(in srgb, var(--text) 9%, var(--bg)); box-shadow: none; }
+#sfxTab .lib-search-box input { font-size: 16.5px; }
+#sfxTab .lib-search-box svg { width: 19px; height: 19px; }
+
+/* the list's heading and its few buttons on one line */
+#sfxTab .lib-main { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; }
+#sfxTab .lib-main > * { flex: 1 1 100%; min-width: 0; }
+#sfxTab .lib-main > .pl-bar { order: -2; }
+#sfxTab .lib-main > .lib-showing { order: -1; flex: 1 1 0; margin: 0; }
+#sfxTab .lib-main > .lib-tools { order: 0; flex: none; margin: 0; }
+#sfxTab .lib-main > .lib-showing, #sfxTab .lib-main > .lib-tools { margin-bottom: 14px; }
+#sfxTab .lib-tools .find-open .find-text { display: none; }
+#sfxTab .lib-tools .find-open { width: 40px; padding: 0; justify-content: center; }
+
+/* 4. one Filter button: sort + who uploaded it, in one small menu */
+#sfxTab .lib-people-button .lib-filter-ico { width: 16px; height: 16px; }
+#sfxTab .lib-people-button:not(.picked) .lib-faces { display: none; }
+#sfxTab .lib-people-button.picked { color: var(--accent); }
+#sfxTab .lib-filter-pop { width: 240px; padding: 8px; }
+#sfxTab .lib-filter-pop .lib-sort { display: flex; width: 100%; box-sizing: border-box; margin-bottom: 4px; }
+#sfxTab .lib-filter-pop .lib-sort select { flex: 1; }
+#sfxTab .lib-filter-head { margin: 6px 8px 6px; font: 600 12.5px var(--head); color: var(--muted); }
+
+/* 4. a row shows 4 buttons; the rest are in its ⋯ menu */
+#sfxTab .sound .actions { overflow: visible; }
+#sfxTab .sound .lib-more-btn { opacity: 0; transition: opacity .2s var(--ease); }
+#sfxTab .sound:hover .lib-more-btn, #sfxTab .sound .lib-more-btn:focus-visible, #sfxTab .sound .lib-more-btn.sure { opacity: 1; }
+#sfxTab .sound .lib-more-btn.sure { color: var(--red); }
+.lib-row-pop { position: fixed; z-index: 95; min-width: 230px; padding: 6px; border-radius: 16px; background: var(--panel); }
+.lib-row-pop button { display: flex; align-items: center; gap: 10px; border-radius: 10px; font-size: 13.5px; }
+.lib-row-pop button svg { width: 16px; height: 16px; flex: none; opacity: .8; }
+.lib-row-pop button.bad { color: var(--red); }
+
+/* 2. waveforms in the color of sand; the sound that plays glows a little */
+#sfxTab .sound { --bars: color-mix(in srgb, #d9c6a2 30%, transparent); --bars-hover: color-mix(in srgb, #d9c6a2 55%, transparent); }
+:root[data-theme="light"] #sfxTab .sound { --bars: color-mix(in srgb, #9a7f55 32%, transparent); --bars-hover: color-mix(in srgb, #9a7f55 60%, transparent); }
+#sfxTab .sound.playing { background-color: color-mix(in srgb, var(--accent) 7%, transparent); box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .16), 0 0 26px rgba(var(--accent-rgb), .08); }
+#sfxTab .sound.playing .bars i.on { box-shadow: 0 0 6px rgba(var(--accent-rgb), .45); }
+
+/* 3. the player at the bottom: a slim panel the width of the list, waveform in sand */
+body:has(#sfxTab:not([hidden])) .player-bar {
+  left: calc(var(--content-left) + 12px); right: 24px; max-width: 1060px; margin: 0 auto; height: 62px; border-radius: 22px;
+  background: var(--panel); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 10px 30px rgba(0, 0, 0, .35);
+  --bars: color-mix(in srgb, #d9c6a2 30%, transparent); --bars-hover: color-mix(in srgb, #d9c6a2 55%, transparent);
+}
+:root[data-theme="light"] body:has(#sfxTab:not([hidden])) .player-bar { box-shadow: 0 8px 24px rgba(60, 45, 20, .14); --bars: color-mix(in srgb, #9a7f55 32%, transparent); --bars-hover: color-mix(in srgb, #9a7f55 60%, transparent); }
+body:has(#sfxTab:not([hidden])) .player-bar::after { display: none; }
+body:has(#sfxTab:not([hidden])) .pb-done i { box-shadow: 0 0 6px rgba(var(--accent-rgb), .4); }
+
+/* 5. drag a file over the page: the sand lights up and says where it goes */
+#sfxTab > .lib-scene { transition: filter .45s var(--ease); }
+body.dragging #sfxTab.can-upload > .lib-scene { filter: brightness(1.45); }
+:root[data-theme="light"] body.dragging #sfxTab.can-upload > .lib-scene { filter: brightness(1.06) saturate(1.2); }
+#sfxTab .lib-search { position: relative; }
+#sfxTab .lib-drop-hint { position: absolute; z-index: 1; inset: 0; display: grid; place-items: center; border-radius: 22px; background: var(--panel);
+  box-shadow: inset 0 0 0 1.5px rgba(var(--accent-rgb), .7); color: var(--accent); font: 600 16px var(--head); pointer-events: none;
+  opacity: 0; transform: scale(.98); transition: opacity .3s var(--ease), transform .4s var(--spring); }
+body.dragging #sfxTab.can-upload .lib-drop-hint { opacity: 1; transform: none; }
+html.no-gpu #sfxTab > .lib-scene, html.no-gpu #sfxTab .lib-drop-hint, html.no-gpu #sfxTab .sound .lib-more-btn { transition: none; }

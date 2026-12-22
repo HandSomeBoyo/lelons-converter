@@ -2,6 +2,7 @@
 // Uses $, api(), clock(), openTrim(), ICONS from app.js, showTab() and sizeText() from images.js.
 
 const SFX_ICONS = {
+  more: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg>',
   play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>',
   pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="4" height="14" rx="1"/><rect x="13.5" y="5" width="4" height="14" rx="1"/></svg>',
   download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 17v1a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1"/></svg>',
@@ -152,6 +153,7 @@ function drawSfxAccount() {
   $("libMeCard").hidden = $("libMenuItems").hidden = !user;
   $("libLoggedOut").hidden = !a.configured || !!user;
   $("sfxMain").hidden = !a.configured || !user;
+  $("libSearchWrap").hidden = $("sfxMain").hidden;
   $("libMeButton").title = user ? `${user.username} (${user.roleName})` : "Log in or create an account";
   if (!$("sfxCategory").children.length) {
     for (const [value, label] of Object.entries(a.categories)) {
@@ -164,6 +166,7 @@ function drawSfxAccount() {
     }
   }
   if (!user) {
+    $("sfxTab").classList.remove("can-upload");
     $("libMeButton").classList.remove("has-news");
     $("libMeAvatar").replaceWith(Object.assign(document.createElement("span"), {
       id: "libMeAvatar", className: "avatar account-empty",
@@ -182,6 +185,7 @@ function drawSfxAccount() {
   $("libInboxCount").textContent = user.open_feedback || "";
   $("libMeButton").classList.toggle("has-news", !!(user.isOwner && user.open_feedback));
   $("sfxUploadOpen").hidden = !user.canUpload;
+  $("sfxTab").classList.toggle("can-upload", !!user.canUpload); // (the sand lights up when a file is dragged over)
 }
 
 // ---- log in / create account
@@ -385,14 +389,14 @@ function drawSfxSide() {
       return b;
     })]);
   // The people button shows who's picked (or the first few faces).
-  const faces = sfxUploader ? [sfxUploader] : names.slice(0, 3);
+  const faces = sfxUploader ? [sfxUploader] : [];
   const sig = faces.map((n) => n + (people.get(n) || {}).avatar).join("|");
   if ($("sfxPeopleFaces").dataset.sig !== sig) {
     $("sfxPeopleFaces").dataset.sig = sig;
     $("sfxPeopleFaces").replaceChildren(...faces.map((n) => avatarEl((people.get(n) || {}).avatar, n, "tiny")));
   }
-  $("sfxPeopleText").textContent = sfxUploader || "Everyone";
-  $("sfxPeopleButton").classList.toggle("picked", !!sfxUploader);
+  $("sfxPeopleText").textContent = sfxUploader || "Filter";
+  $("sfxPeopleButton").classList.toggle("picked", !!sfxUploader || sfxSort !== "favorites");
 }
 
 // Music, SFX and Ambience have genres: they show on the left side when you pick one of them.
@@ -556,15 +560,7 @@ function drawSfx() {
   }
   setChildren($("sfxList"), rows);
   // (every row's buttons get the same room, so the waveforms and lengths line up down the list)
-  // (the buttons that only show on hover make room for themselves on that row alone)
-  let always = 3;
-  for (const r of rows) {
-    const acts = r.querySelector(".actions");
-    if (!acts) continue;
-    acts.style.setProperty("--all", acts.childElementCount);
-    always = Math.max(always, acts.querySelectorAll(":scope > :not(.extra)").length);
-  }
-  $("sfxList").style.setProperty("--acts", always);
+  $("sfxList").style.setProperty("--acts", Math.max(3, ...rows.map((r) => (r.querySelector(".actions") || {}).childElementCount || 0)));
   const ids = new Set(sfxSounds.map((s) => s.id));
   for (const id of sfxRows.keys()) if (!ids.has(id)) sfxRows.delete(id);
   if (typeof drawPlaylistBar === "function") drawPlaylistBar();
@@ -761,8 +757,42 @@ function sfxRow(sound) {
     bin.classList.add("extra");
     if (sfxSure.has(sound.id)) { bin.style.color = "var(--red)"; bin.classList.add("sure"); }
   }
+  // (3.25) The less used buttons sit behind one ⋯ button, so a row shows 4 buttons, never 7.
+  const extras = [...actions.querySelectorAll(":scope > .extra")];
+  if (extras.length) {
+    extras.forEach((b) => b.remove());
+    const more = add(SFX_ICONS.more, "More", (b) => openSfxRowMenu(b, extras));
+    more.classList.add("lib-more-btn");
+    if (extras.some((b) => b.classList.contains("sure"))) more.classList.add("sure");
+  }
   return el;
 }
+
+// The ⋯ menu of a row: its less used buttons, with their names written out.
+const sfxRowPop = Object.assign(document.createElement("div"), { className: "lib-menu lib-row-pop", hidden: true });
+document.body.append(sfxRowPop);
+smoothHidden(sfxRowPop);
+let sfxRowPopFor = null;
+function openSfxRowMenu(button, extras) {
+  if (!sfxRowPop.hidden && sfxRowPopFor === button) { sfxRowPop.hidden = true; return; }
+  sfxRowPopFor = button;
+  sfxRowPop.replaceChildren(...extras.map((x) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.innerHTML = x.innerHTML + "<span></span>";
+    b.querySelector("span").textContent = x.classList.contains("sure") ? "Click again to delete it" : x.title;
+    if (x.classList.contains("sure") || x.style.color) b.classList.add("bad");
+    b.onclick = (e) => { e.stopPropagation(); sfxRowPop.hidden = true; x.onclick(); };
+    return b;
+  }));
+  sfxRowPop.hidden = false;
+  const box = button.getBoundingClientRect(), w = sfxRowPop.offsetWidth, h = sfxRowPop.offsetHeight;
+  sfxRowPop.style.left = Math.max(8, Math.min(innerWidth - w - 8, box.right - w)) + "px";
+  sfxRowPop.style.top = (box.bottom + 6 + h > innerHeight - 8 ? Math.max(8, box.top - h - 6) : box.bottom + 6) + "px";
+}
+document.addEventListener("click", (e) => { if (!sfxRowPop.hidden && !sfxRowPop.contains(e.target) && !e.target.closest(".lib-more-btn")) sfxRowPop.hidden = true; });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !sfxRowPop.hidden) sfxRowPop.hidden = true; });
+addEventListener("scroll", () => { sfxRowPop.hidden = true; }, { passive: true });
 
 async function toggleSfxFavorite(sound) {
   const on = !sound.favorite;
