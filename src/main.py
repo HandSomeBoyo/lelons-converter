@@ -1670,8 +1670,6 @@ class Handler(BaseHTTPRequestHandler):
                 result = p.open(pid)
             elif action == "people":
                 result = {"people": p.people()}
-            elif action == "setup":
-                result = p.setup(data.get("keyId"), data.get("key"))
             elif action == "create":
                 result = p.create(data)
             elif action == "edit":

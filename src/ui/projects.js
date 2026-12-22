@@ -135,7 +135,21 @@ function pjDialog({ title, sub = "", body = null, go = "OK", cancel = "Cancel", 
   const first = $("pjModalBody").querySelector("input:not([type=checkbox])");
   if (first) setTimeout(() => first.focus(), 30);
 }
-const pjCloseDialog = () => { $("pjModal").hidden = true; pjModalGo = null; };
+let pjAskDone = null;
+const pjCloseDialog = () => {
+  $("pjModal").hidden = true;
+  pjModalGo = null;
+  if (pjAskDone) { const done = pjAskDone; pjAskDone = null; done(false); }
+};
+// (3.25) a yes/no question in VaultHub's own box (not the plain Windows one): resolves true on the go button
+function pjAsk(title, sub, go = "OK") {
+  return new Promise((resolve) => {
+    pjDialog({ title, sub, go, onGo: async () => { pjAskDone = null; resolve(true); return true; } });
+    pjAskDone = resolve;
+  });
+}
+// (3.25) something went wrong: a small note in the corner (not the plain Windows box)
+const pjOops = (text) => pjToast("That didn't work", text || "Try again.");
 const pjDialogNote = (text) => { $("pjModalNote").textContent = text || ""; };
 $("pjModalGo").addEventListener("click", async () => {
   if (!pjModalGo) return pjCloseDialog();
@@ -165,7 +179,7 @@ function pjField(label, input) {
 
 // ---- the list of projects
 
-let pjData = null, pjFilter = "all", pjOpen = null, pjView = "overview", pjBinFolder = "", pjCutId = "";
+let pjData = null, pjFilter = "all", pjOpen = null, pjView = "watch", pjBinFolder = "", pjCutId = "";
 
 async function loadPj() {
   const res = await api("/api/pj-list", {}).catch(() => ({ ok: false, error: "Couldn't load the projects." }));
@@ -176,7 +190,10 @@ async function loadPj() {
     return;
   }
   $("pjStatus").hidden = true;
+  // (3.25) the 12 s look-again: nothing changed, nothing is drawn again (no flicker, hover and scroll stay)
+  const same = pjData && JSON.stringify(pjData) === JSON.stringify(res);
   pjData = res;
+  if (same) return;
   pjBadge();
   renderPjHome();
 }
@@ -191,8 +208,6 @@ function renderPjHome() {
   const loggedIn = pjLoggedIn();
   $("pjOut").hidden = loggedIn;
   const ready = !!(pjData && pjData.ready);
-  $("pjSetup").hidden = !loggedIn || !pjData || ready || !pjData.canSetup;
-  $("pjWait").hidden = !loggedIn || !pjData || ready || pjData.canSetup;
   $("pjNew").hidden = !loggedIn || !ready;
   $("pjBar").hidden = !loggedIn || !pjData || !pjData.projects.length;
   if (!loggedIn || !pjData) {
@@ -207,7 +222,7 @@ function renderPjHome() {
       document.createTextNode(" as "), pjEl("span", "pj-role y", pjRoleName(inv.role)));
     const answer = async (join) => {
       const res = await api("/api/pj-answer", { project: inv.id, join }).catch(() => ({ ok: false, error: "That didn't work." }));
-      if (!res.ok) return alert(res.error);
+      if (!res.ok) return pjOops(res.error);
       await loadPj();
       if (join) openPj(inv.id);
     };
@@ -249,8 +264,6 @@ window.addEventListener("resize", () => { if (!$("projectsTab").hidden) pjSegPil
 function pjTile(p) {
   const tile = pjEl("button", "pj-tile");
   const still = pjStill(pjData.store, p.cover);
-  const tag = pjEl("span", "pj-tag " + (p.stage === "done" ? "g" : p.stage === "footage" ? "" : "y"), pjStageName(p.stage));
-  still.append(tag);
   const title = pjEl("div");
   const bits = [pjKindName(p.kind)];
   if (p.seconds) bits.push(pjClock(p.seconds));
@@ -281,20 +294,6 @@ $("pjFilter").addEventListener("click", (e) => {
 });
 $("pjNew").addEventListener("click", () => pjNewProject());
 $("pjLogin").addEventListener("click", () => openLogin("login"));
-$("pjB2Site").addEventListener("click", () => api("/api/docs-open-link", { url: "https://www.backblaze.com/sign-up/cloud-storage" }));
-$("pjSetupGo").addEventListener("click", async () => {
-  const keyId = $("pjKeyId").value.trim(), key = $("pjKey").value.trim();
-  if (!keyId || !key) { $("pjSetupNote").textContent = "Paste both the keyID and the applicationKey."; return; }
-  $("pjSetupGo").disabled = true;
-  $("pjSetupNote").textContent = "Setting it up...";
-  const res = await api("/api/pj-setup", { keyId, key }).catch(() => ({ ok: false, error: "That didn't work. Try again." }));
-  $("pjSetupGo").disabled = false;
-  if (!res.ok) { $("pjSetupNote").textContent = res.error; return; }
-  $("pjKeyId").value = $("pjKey").value = "";
-  pjData = res;
-  renderPjHome();
-});
-
 function pjNewProject() {
   const body = pjEl("div");
   const name = pjEl("input");
@@ -330,14 +329,16 @@ function pjNewProject() {
 async function openPj(id, quiet = false) {
   const res = await api("/api/pj-open", { project: id }).catch(() => ({ ok: false, error: "Couldn't open the project." }));
   if (!res.ok) {
-    if (!quiet) alert(res.error);
+    if (!quiet) pjOops(res.error);
     if (!quiet) closePj();
     return;
   }
   const changed = !pjOpen || pjOpen.project.id !== id;
+  // (3.25) the 12 s look-again: nothing changed, so the page stays as it is (a playing cut keeps playing)
+  if (!changed && quiet && JSON.stringify(pjOpen) === JSON.stringify(res)) return;
   pjOpen = res;
   if (changed) {
-    pjView = "overview";
+    pjView = "watch";
     pjBinFolder = "";
     pjCutId = res.cuts[0] ? res.cuts[0].id : "";
   }
@@ -371,7 +372,7 @@ function renderPj() {
   if (!pjOpen) return;
   const keepScroll = $("pjPage").querySelector(".pj-notes") ? $("pjPage").querySelector(".pj-notes").scrollTop : 0;
   const video = $("pjPage").querySelector("video");
-  if (video && pjView === "notes" && video.dataset.cut === pjCutId) {
+  if (video && pjView === "watch" && video.dataset.cut === pjCutId) {
     // (the cut playing keeps playing: only the parts around it are drawn again)
     pjDrawNotesSide();
     return;
@@ -393,7 +394,7 @@ function renderPj() {
   }
   buttons.append(pjButton("", "ghost-button pj-more", pjMenu, "more"));
   buttons.lastChild.title = "More";
-  row.append(pjEl("h1", "", p.name), pjEl("span", "pj-tag " + (p.stage === "done" ? "g" : "y"), pjStageName(p.stage)), buttons);
+  row.append(pjEl("h1", "", p.name), buttons);  // (3.25) the stage shows once, in the steps under it
   const footage = pjFootage();
   const meta = [pjKindName(p.kind)];
   if (pjOpen.cuts[0]) meta.push(`Latest: Cut ${pjOpen.cuts[0].n}${pjOpen.cuts[0].seconds ? " (" + pjClock(pjOpen.cuts[0].seconds) + ")" : ""}`);
@@ -422,8 +423,9 @@ function renderPj() {
   const tabs = pjEl("div", "pj-subtabs");
   const openNotes = pjOpen.notes.filter((n) => !n.done).length;
   const openShots = (pjOpen.shots || []).filter((t) => !t.done).length;
-  for (const [key, label, count] of [["overview", "Overview"], ["footage", "Footage", footage.length], ["shots", "Shot list", openShots],
-    ["cuts", "Cuts", pjOpen.cuts.length], ["notes", "Notes", openNotes], ["sounds", "Music & sounds", pjSoundsIn().length]]) {
+  // (3.25) three tabs: watch the cut + notes (with everything else below it), footage + shot list, music
+  for (const [key, label, count] of [["watch", "Watch & notes", openNotes], ["footage", "Footage & shots", footage.length + openShots],
+    ["sounds", "Music & sounds", pjSoundsIn().length]]) {
     const b = pjEl("button", key === pjView ? "on" : "", label);
     if (count) b.append(pjEl("em", "", count));
     b.addEventListener("click", () => { pjView = key; renderPj(); });
@@ -431,10 +433,10 @@ function renderPj() {
   }
   parts.push(tabs);
   const view = pjEl("div", "pj-view");
-  ({ overview: pjOverview, footage: pjFootageView, shots: pjShotsView, cuts: pjCutsView, notes: pjNotesView, sounds: pjSoundsView })[pjView](view);
+  ({ watch: pjWatchView, footage: pjFootageAndShots, sounds: pjSoundsView })[pjView](view);
   parts.push(view);
   page.replaceChildren(...parts);
-  if (pjView === "notes") pjDrawNotesSide();
+  if (pjView === "watch") pjDrawNotesSide();
   const notes = page.querySelector(".pj-notes");
   if (notes) notes.scrollTop = keepScroll;
 }
@@ -478,8 +480,27 @@ function pjFold(icon, title, from, action) {
   return card;
 }
 
-function pjOverview(view) {
-  const two = pjEl("div", "pj-two");
+// (3.25) "Watch & notes" is one scroll: the latest cut big on top with its notes beside it, then every
+// cut, then footage, music and the crew.
+function pjWatchView(view) {
+  if (pjOpen.cuts.length) {
+    pjNotesView(view);
+    const cuts = pjEl("div", "pj-sec-block");
+    pjCutsView(cuts);
+    view.append(cuts);
+  } else {
+    const first = pjEl("div", "pj-card pj-firstcut");
+    const ic = pjEl("span", "pj-ic");
+    ic.innerHTML = pjIcon("film");
+    const text = pjEl("div");
+    text.append(pjEl("b", "", "No cut yet"), pjEl("span", "pj-muted pj-small", pjCanEdit()
+      ? "Press Edit in Resolve: you get a timeline with all the footage to start from. Upload it when you're done and everyone can watch it here."
+      : "The editors upload one when they're done. Then you can watch it here and leave notes."));
+    first.append(ic, text);
+    if (pjCanEdit() && !pjOpen.project.editor) first.append(pjButton("Edit in Resolve", "convert small-button", () => pjYourTurn(), "resolve"));
+    view.append(first);
+  }
+  const two = pjEl("div", "pj-two pj-sec-block");
   const folders = pjEl("div", "pj-folders");
   const footage = pjFootage();
   const here = footage.filter((f) => f.here).length;
@@ -491,43 +512,26 @@ function pjOverview(view) {
   if (footage.length) f1.append(mini);
   else f1.append(pjEl("p", "pj-help", pjCanAdd() ? "Drop everyone's clips here. They go straight to each friend's PC by themselves." : "The crew hasn't added footage yet."));
 
-  const f2 = pjFold("doc", "Cuts", "Every saved version of the edit", pjButton("See all", "link pj-small", () => { pjView = "cuts"; renderPj(); }));
-  const cuts = pjEl("ul", "pj-list");
-  cuts.append(...pjOpen.cuts.slice(0, 3).map((c) => {
-    const li = pjEl("li");
-    li.append(pjEl("span", "tx", `Cut ${c.n}${c.note ? " · " + c.note : ""}`), pjEl("span", "pj-muted pj-small", `${c.by || "?"} · ${pjAgo(c.created)}`));
-    return li;
-  }));
-  if (pjOpen.cuts.length) f2.append(cuts);
-  else f2.append(pjEl("p", "pj-help", "No cut yet. Press Edit in Resolve to start one from all the footage."));
-
-  const latest = pjOpen.cuts[0];
-  const notes = latest ? pjOpen.notes.filter((n) => n.cut === latest.id) : [];
-  const open = notes.filter((n) => !n.done);
-  const f3 = pjFold("note", latest ? `Notes on Cut ${latest.n}` : "Notes", latest ? `${open.length} to fix · ${notes.length - open.length} done` : "Waiting for the first cut",
-    latest ? pjButton("Watch", "link pj-small", () => { pjView = "notes"; pjCutId = latest.id; renderPj(); }) : null);
-  const list = pjEl("ul", "pj-list");
-  list.append(...notes.slice(0, 4).map((n) => {
-    const li = pjEl("li", n.done ? "done" : "");
-    li.append(pjEl("span", "pj-tag " + (n.done ? "" : "y"), pjClock(n.at)), pjEl("span", "tx", n.body), pjFace({ username: n.by }, "tiny"));
-    return li;
-  }));
-  if (notes.length) f3.append(list);
-  else if (latest) f3.append(pjEl("p", "pj-help", "Watch the cut and click to leave a note at an exact second."));
-
   const sounds = pjSoundsIn();
   const f4 = pjFold("music", "Music & sounds", "From the Library · comes along with the footage",
-    pjCanAdd() ? pjButton("Add", "link pj-small", pjAddSound) : null);
+    sounds.length ? pjButton("See all", "link pj-small", () => { pjView = "sounds"; renderPj(); }) : pjCanAdd() ? pjButton("Add", "link pj-small", pjAddSound) : null);
   const sl = pjEl("ul", "pj-list");
   sl.append(...sounds.slice(0, 4).map((s) => { const li = pjEl("li"); li.append(pjEl("span", "tx", pjStem(s.name))); return li; }));
   if (sounds.length) f4.append(sl);
   else f4.append(pjEl("p", "pj-help", "Pick songs and sound effects from the Library. Everyone gets the same files."));
-  folders.append(f1, f2, f3, f4);
+  folders.append(f1, f4);
 
   const side = pjEl("div");
   side.append(pjCrewBox(), pjNewsBox());
   two.append(folders, side);
   view.append(two);
+}
+
+function pjFootageAndShots(view) {
+  pjFootageView(view);
+  const shots = pjEl("div", "pj-sec-block");
+  pjShotsView(shots);
+  view.append(shots);
 }
 
 function pjCrewBox() {
@@ -550,14 +554,13 @@ function pjCrewBox() {
       pick.title = "What they can do";
       pick.addEventListener("change", async () => {
         const res = await api("/api/pj-role", { project: p.id, username: person.username, role: pick.value }).catch(() => ({ ok: false }));
-        if (!res.ok) alert(res.error || "Couldn't change it.");
+        if (!res.ok) pjOops(res.error || "Couldn't change it.");
         openPj(p.id, true);
       });
-      const x = pjButton("", "pj-x", async () => {
-        if (!confirm(`Take ${person.username} out of this project?`)) return;
+      const x = pjButton("", "pj-x", (e) => recSure(e.currentTarget, `Click again to take ${person.username} out`, async () => {
         await api("/api/pj-remove", { project: p.id, username: person.username }).catch(() => null);
         openPj(p.id, true);
-      }, "x");
+      }), "x");
       x.title = "Take out of the project";
       row.append(pick, x);
     } else {
@@ -584,7 +587,7 @@ function pjNewsBox() {
 async function pjSetStage(stage) {
   if (!pjCanEdit()) return;
   const res = await api("/api/pj-edit", { project: pjOpen.project.id, stage }).catch(() => ({ ok: false }));
-  if (!res.ok) return alert(res.error || "Couldn't change it.");
+  if (!res.ok) return pjOops(res.error || "Couldn't change it.");
   openPj(pjOpen.project.id, true);
 }
 
@@ -598,15 +601,15 @@ function pjMenu(e) {
   if (pjFootage().some((f) => !f.here) || pjSoundsIn().some((f) => !f.here)) add("Get everything now", pjGetAll);
   add("Sharing settings", () => psSettings());
   if (pjIsOwner()) add("Delete the project", async () => {
-    if (!confirm(`Delete "${p.name}" with all its footage and cuts for everyone? This can't be undone. (The files on your PC stay.)`)) return;
+    if (!(await pjAsk(`Delete "${p.name}"?`, "It goes for everyone, with all its footage and cuts. This can't be undone. The files on your PC stay.", "Delete"))) return;
     const res = await api("/api/pj-delete", { project: p.id }).catch(() => ({ ok: false, error: "Couldn't delete it." }));
-    if (!res.ok) return alert(res.error);
+    if (!res.ok) return pjOops(res.error);
     closePj();
   });
   else add("Leave the project", async () => {
-    if (!confirm(`Leave "${p.name}"? The files on your PC stay.`)) return;
+    if (!(await pjAsk(`Leave "${p.name}"?`, "The files on your PC stay.", "Leave"))) return;
     const res = await api("/api/pj-leave", { project: p.id }).catch(() => ({ ok: false, error: "Couldn't leave." }));
-    if (!res.ok) return alert(res.error);
+    if (!res.ok) return pjOops(res.error);
     closePj();
   });
   const r = e.currentTarget.getBoundingClientRect();
@@ -645,7 +648,7 @@ function pjRename() {
 async function pjInvite() {
   const p = pjOpen.project;
   const res = await api("/api/pj-people", {}).catch(() => ({ ok: false, error: "Couldn't load the people." }));
-  if (!res.ok) return alert(res.error);
+  if (!res.ok) return pjOops(res.error);
   const inside = new Set(p.people.map((x) => x.username.toLowerCase()));
   const body = pjEl("div", "pj-modal-body");
   let role = "editor";
@@ -744,12 +747,11 @@ function pjFootageView(view) {
     name.append(state);
     pjDrawClipState(clip, still, state, f);
     if (f.by === pjMe() || pjIsOwner()) {
-      const x = pjButton("", "pj-x", async () => {
-        if (!confirm(`Delete ${f.name} from the project for everyone? (A copy on your PC stays.)`)) return;
+      const x = pjButton("", "pj-x", (e) => recSure(e.currentTarget, "Click again to delete it for everyone (your copy stays)", async () => {
         const res = await api("/api/pj-delete-file", { project: pjOpen.project.id, id: f.id }).catch(() => ({ ok: false, error: "Couldn't delete it." }));
-        if (!res.ok) return alert(res.error);
+        if (!res.ok) return pjOops(res.error);
         openPj(pjOpen.project.id, true);
-      }, "x");
+      }), "x");
       x.title = "Delete";
       name.append(x);
     }
@@ -888,7 +890,7 @@ function pjToast(title, text) {
 async function pjPickFootage(shot = "", folder = pjBinFolder || "Footage") {
   const res = await api("/api/pj-pick-footage", { project: pjOpen.project.id, folder, shot }).catch(() => ({ ok: false, fallback: true }));
   if (res.fallback) return pjFileInput(folder, shot);
-  if (!res.ok) return alert(res.error);
+  if (!res.ok) return pjOops(res.error);
   if (res.added) pjPollJobs();
 }
 
@@ -911,7 +913,7 @@ async function pjSendFiles(files, folder, shot = "") {
     const res = await fetch("/api/pj-add", { method: "POST", headers: { "X-File-Name": encodeURIComponent(file.name),
       "X-Project": pjOpen.project.id, "X-Folder": encodeURIComponent(folder), "X-Shot": shot }, body: file })
       .then((r) => r.json()).catch(() => ({ ok: false, error: "Couldn't open " + file.name }));
-    if (!res.ok) alert(res.error);
+    if (!res.ok) pjOops(res.error);
     pjPollJobs();
   }
 }
@@ -920,7 +922,7 @@ async function pjGetAll() {
   if (typeof psGetNow === "function") psGetNow(pjOpen.files.filter((f) => f.p2p && !f.here).map((f) => f.id));  // (2.41.0) PC to PC
   if (!pjOpen.files.some((f) => !f.here && !f.p2p)) return;
   const res = await api("/api/pj-get-all", { project: pjOpen.project.id }).catch(() => ({ ok: false, error: "Couldn't start the download." }));
-  if (!res.ok) return alert(res.error);
+  if (!res.ok) return pjOops(res.error);
   pjPollJobs();
 }
 
@@ -1003,12 +1005,11 @@ async function pjShotDialog(t = null) {
   who.value = t ? t.who || "" : "";
   body.append(pjField("What's the shot?", title), pjField("Who gets it?", who), pjField("Notes (optional)", about));
   if (t && (t.by === pjMe() || pjIsOwner())) {
-    const del = pjButton("Delete this shot", "link pj-small", async () => {
-      if (!confirm(`Delete "${t.title}" from the shot list?`)) return;
+    const del = pjButton("Delete this shot", "link pj-small", (e) => recSure(e.currentTarget, "Click again to delete", async () => {
       await api("/api/pj-shot_delete", { project: pjOpen.project.id, id: t.id }).catch(() => null);
       pjCloseDialog();
       openPj(pjOpen.project.id, true);
-    });
+    }));
     del.style.color = "var(--red)";
     body.append(del);
   }
@@ -1044,15 +1045,14 @@ function pjCutsView(view) {
     const icon = pjEl("span", "pj-ic");
     icon.innerHTML = pjIcon("doc");
     const buttons = pjEl("div", "pj-buttons");
-    buttons.append(pjButton(c.video || c.file ? "Watch" : "Notes", "ghost-button", () => { pjCutId = c.id; pjView = "notes"; renderPj(); }));
+    buttons.append(pjButton(c.video || c.file ? "Watch" : "Notes", "ghost-button", () => { pjCutId = c.id; pjView = "watch"; renderPj(); $("pjPage").querySelector(".pj-player")?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }));
     if (pjCanEdit() && !pjOpen.project.editor) buttons.append(pjButton("Edit from this cut", "ghost-button", () => pjYourTurn(false, c.id)));
     if (c.by === pjMe() || pjIsOwner()) {
-      const x = pjButton("", "pj-x", async () => {
-        if (!confirm(`Delete Cut ${c.n} and its notes for everyone?`)) return;
+      const x = pjButton("", "pj-x", (e) => recSure(e.currentTarget, `Click again to delete Cut ${c.n} and its notes for everyone`, async () => {
         const res = await api("/api/pj-delete-cut", { project: pjOpen.project.id, id: c.id }).catch(() => ({ ok: false, error: "Couldn't delete it." }));
-        if (!res.ok) return alert(res.error);
+        if (!res.ok) return pjOops(res.error);
         openPj(pjOpen.project.id, true);
-      }, "x");
+      }), "x");
       x.title = "Delete this cut";
       buttons.append(x);
     }
@@ -1206,7 +1206,7 @@ function pjDrawNotesSide() {
     const typed = body.match(/^(?:(\d+):)?(\d{1,2}):(\d{2})\s+(.+)$/);  // "1:42 Cut this shorter"
     if (typed) { at = (+typed[1] || 0) * 3600 + +typed[2] * 60 + +typed[3]; body = typed[4]; }
     const res = await api("/api/pj-note", { project: pjOpen.project.id, cut: pjCutId, at, body }).catch(() => ({ ok: false, error: "Couldn't save the note." }));
-    if (!res.ok) return alert(res.error);
+    if (!res.ok) return pjOops(res.error);
     input.value = "";
     openPj(pjOpen.project.id, true);
   });
@@ -1389,7 +1389,7 @@ function pjUploadCut() {
 }
 
 async function pjStopEditing() {
-  if (!confirm("Stop editing without uploading a cut? Then someone else can take a turn.")) return;
+  if (!(await pjAsk("Stop editing without uploading a cut?", "Then someone else can take a turn.", "Stop editing"))) return;
   await api("/api/pj-edit-stop", { project: pjOpen.project.id }).catch(() => null);
   openPj(pjOpen.project.id, true);
 }

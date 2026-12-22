@@ -1593,22 +1593,6 @@
         <p>Log in to see your projects and the ones friends invited you to.</p>
         <button type="button" class="small-button" id="pjLogin">Log in</button>
       </div>
-      <div class="fx-setup" id="pjSetup" hidden>
-        <h2>Set up the storage (once)</h2>
-        <p>Footage is big, so it goes in your own free Backblaze storage: 10 GB free, no card needed. Projects get a folder of their own there.</p>
-        <ol>
-          <li>Make a free account on <button type="button" class="link" id="pjB2Site">backblaze.com</button> (pick <b>B2 Cloud Storage</b>).</li>
-          <li>On the left click <b>Application Keys</b>, then <b>Generate New Master Application Key</b>.</li>
-          <li>Copy the <b>keyID</b> and the <b>applicationKey</b> into the boxes here and click Set up.</li>
-        </ol>
-        <div class="fx-setup-keys">
-          <label class="input"><input id="pjKeyId" placeholder="keyID" autocomplete="off" spellcheck="false"></label>
-          <label class="input"><input id="pjKey" type="password" placeholder="applicationKey" autocomplete="off" spellcheck="false"></label>
-          <button type="button" class="convert small-button" id="pjSetupGo">Set up</button>
-        </div>
-        <p class="fx-setup-note" id="pjSetupNote">The app makes a private folder there and two keys only for it. Your master key isn't saved anywhere.</p>
-      </div>
-      <p class="fx-wait" id="pjWait" hidden>The owner is setting up the storage for Projects. You can still join projects friends invite you to.</p>
       <div class="pj-invites" id="pjInvites"></div>
       <div class="pj-bar" id="pjBar" hidden>
         <div class="pj-seg" id="pjFilter" role="tablist"><span class="pj-seg-pill" aria-hidden="true"></span><button type="button" data-f="all" class="on">All</button><button type="button" data-f="mine">Mine</button><button type="button" data-f="shared">Shared with me</button><button type="button" data-f="done">Done</button></div>
