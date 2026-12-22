@@ -299,7 +299,7 @@ function renderImageRow(el, item) {
       <span class="cv-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>`;
   }
   // (3.22) Just saved: the check mark pops in.
-  if (item.status === "done" && el.dataset.status && el.dataset.status !== "done") VHM.pop(el.querySelector(".cv-check"), { from: .3, dur: 520 });
+  if (item.status === "done" && el.dataset.status && el.dataset.status !== "done") { VHM.pop(el.querySelector(".cv-check"), { from: .3, dur: 520 }); cvGlow(el); }
   el.dataset.status = item.status;
   // Saved, but the choices changed since: it looks ready again (not "Saved as" the old one).
   const madeOther = item.status === "done" && !converting && !imageMade(item);

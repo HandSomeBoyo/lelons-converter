@@ -267,7 +267,7 @@ function fileRow(el, file) {
       <span class="cv-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>`;
   }
   // (3.22) Just finished converting: the check mark pops in.
-  if (file.status === "done" && el.dataset.status && el.dataset.status !== "done") VHM.pop(el.querySelector(".cv-check"), { from: .3, dur: 520 });
+  if (file.status === "done" && el.dataset.status && el.dataset.status !== "done") { VHM.pop(el.querySelector(".cv-check"), { from: .3, dur: 520 }); cvGlow(el); }
   el.dataset.status = file.status;
   // Finished, but the choices changed since: it looks ready to convert again (not "Saved as" the old one).
   const madeOther = file.status === "done" && !file.watch && !madeAlready(file);

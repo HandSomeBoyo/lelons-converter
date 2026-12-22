@@ -1164,6 +1164,12 @@ $("updateLater").addEventListener("click", () => {
 
 // ---- drawing the window from the app's state
 
+// (3.25) Something just finished: its row glows softly in yellow for a moment.
+function cvGlow(el) {
+  if (!window.VHM || VHM.calm()) return;
+  const glow = (n) => `inset 0 0 0 400px color-mix(in srgb, var(--accent) ${n}%, transparent)`;
+  el.animate([{ boxShadow: glow(0) }, { boxShadow: glow(20), offset: .16 }, { boxShadow: glow(0) }], { duration: 2200, easing: "ease-out" });
+}
 function renderJob(el, job) {
   if (!el) {
     el = document.createElement("div");
@@ -1186,7 +1192,7 @@ function renderJob(el, job) {
   const was = el.dataset.status;
   el.dataset.status = job.status;
   el.className = "job " + job.status;
-  if (job.status === "done" && was && was !== "done" && window.VHM) VHM.pop(el.querySelector(".cv-check"), { from: .3, dur: 520 });
+  if (job.status === "done" && was && was !== "done" && window.VHM) { VHM.pop(el.querySelector(".cv-check"), { from: .3, dur: 520 }); cvGlow(el); }
   const lib = job.library; // (3.1.3) went straight into the Library: there's no file on the PC
   setDrag(el, job.status === "done" && !lib ? { kind: "job", id: job.id } : null);
   el.title = job.status === "done" && !lib ? DRAG_HINT : "";
@@ -1387,7 +1393,10 @@ function cvPlaceScene() {
 }
 addEventListener("resize", cvPlaceScene);
 new ResizeObserver(cvPlaceScene).observe($("videoTab"));
-const cvDunes = VHDunes.attach($("cvScene")); // the sand moves (dunes.js)
+// The sand moves (dunes.js), and the wind blows harder while something is converting.
+const cvDunes = VHDunes.attach($("cvScene").firstElementChild, {
+  blowing: () => !!document.querySelector("#queue .job.active, #filesWork .image-row.active, #imagesWork .image-row.working"),
+});
 
 // (3.25) The Convert button shows how far the download you just started is, then turns into "Show file".
 let cvLastJobs = [], cvMine = null, cvShowTimer = null;
