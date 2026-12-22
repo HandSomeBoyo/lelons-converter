@@ -103,77 +103,70 @@ function rdDraw() {
   const page = $("remoteTab");
   if (!page || !rd.info) return;
   const me = rd.info;
-  // (3.0) Only PCs you can control get a card. A PC with "let my other PCs control this one" off (like a
-  // laptop you only use to control) is just named in a quiet line under them. (3.16) Phones get their own row.
-  // (3.22) Ready ones first, then on but busy/off, then asleep (each keeps the server's order).
-  const rank = (d) => (d.online && d.host ? (d.busy ? 1 : 0) : 2);
-  const others = rd.devices.filter((d) => !d.me && d.host).map((d, i) => [d, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([d]) => d);
-  const quiet = rd.devices.filter((d) => !d.me && !d.host && d.kind !== "phone");
-  const phones = rd.devices.filter((d) => !d.me && d.kind === "phone");
-  const card = (d) => {
+  // (3.25) One calm list: a slim row per PC (ready ones first, then busy, then off or asleep, each keeping
+  // the server's order), your phones under them, and this PC's own settings right on the page.
+  const rank = (d) => (d.kind === "phone" ? 4 : d.online && d.host ? (d.busy ? 1 : 0) : d.online ? 2 : 3);
+  const others = rd.devices.filter((d) => !d.me).map((d, i) => [d, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([d]) => d);
+  const row = (d) => {
+    if (d.kind === "phone") return `<div class="rd-pcrow phone" data-id="${rdEsc(d.id)}">
+      <div class="rd-thumb ic">${RD_ICONS.phone}</div>
+      <div class="rd-pcinfo"><b title="${rdEsc(d.name)}">${rdEsc(d.name)}</b><span class="rd-stat"><i class="rd-dot${d.online ? "" : " off"}"></i>${d.online ? "Open now" : `Seen ${rdAgo(d.seen)}`} · controls your PCs from the phone app</span></div></div>`;
     const ready = d.online && d.host;
-    const status = ready ? (d.busy ? "In use right now" : "Ready to connect") : d.online ? "Controlling is off on it" : "Offline";
+    const status = ready ? (d.busy ? "In use right now" : "Ready") : d.online ? "Controlling is off there" : "Offline";
     const shot = rdShotOf(d.id);
     const meta = [];
-    if (d.width && d.height) meta.push(`${RD_ICONS.size}${d.width} × ${d.height}`);
-    if (shot && shot.at) meta.push(`${RD_ICONS.clock}Used ${rdAgo(shot.at / 1000)}`);
-    else if (!ready && d.seen) meta.push(`${RD_ICONS.clock}Seen ${rdAgo(d.seen)}`);
-    return `<div class="rd-pc${ready ? " vh-lift" : " off"}" data-id="${rdEsc(d.id)}">
-      <div class="rd-shot${ready ? "" : " sleep"}">${ready
-        ? (shot && shot.img ? `<img src="${rdEsc(shot.img)}" alt=""><span class="rd-shot-tag">Last time you used it</span>` : `<div class="rd-shot-ic">${d.kind === "laptop" ? RD_ICONS.laptop : RD_ICONS.pc}</div>`)
-        : `<div>${RD_ICONS.moon}${d.online ? "Controlling is off there" : "Asleep, off or VaultHub closed"}</div>`}</div>
-      <div class="rd-name"><div><b>${rdEsc(d.name)}</b><span class="rd-stat"><i class="rd-dot${ready ? (d.busy ? " warn" : "") : " off"}"></i>${status}</span></div>
+    if (ready && d.width && d.height) meta.push(`${d.width} × ${d.height}`);
+    if (shot && shot.at) meta.push(`Used ${rdAgo(shot.at / 1000)}`);
+    else if (!ready && d.seen) meta.push(`Seen ${rdAgo(d.seen)}`);
+    const icon = d.kind === "laptop" ? RD_ICONS.laptop : RD_ICONS.pc;
+    return `<div class="rd-pcrow${ready ? (d.busy ? " busy" : "") : " off"}" data-id="${rdEsc(d.id)}">
+      <div class="rd-thumb${ready && shot && shot.img ? "" : " ic"}">${ready && shot && shot.img ? `<img src="${rdEsc(shot.img)}" alt="">` : ready ? icon : RD_ICONS.moon}</div>
+      <div class="rd-pcinfo"><b title="${rdEsc(d.name)}">${rdEsc(d.name)}</b>
+        <span class="rd-stat"><i class="rd-dot${ready ? (d.busy ? " warn" : "") : " off"}"></i>${status}${meta.map((m) => ` · ${m}`).join("")}</span></div>
+      <div class="rd-acts2">${ready
+        ? `<button type="button" class="${d.busy ? "ghost-button" : "convert"} rd-go vh-press" data-connect="${rdEsc(d.id)}" title="${d.busy ? "Another PC or phone is using it. You can only get in if that was you." : `Connect to ${rdEsc(d.name)}`}">${d.busy ? "" : RD_ICONS.play}${d.busy ? "Try anyway" : "Connect"}</button>`
+        : `<button type="button" class="ghost-button rd-go" data-why="${rdEsc(d.id)}">What can I do?</button>`}
         <button type="button" class="icon-button rd-more" title="More" data-more="${rdEsc(d.id)}">${RD_ICONS.dots}</button></div>
-      ${meta.length ? `<div class="rd-meta">${meta.map((m) => `<span>${m}</span>`).join("")}</div>` : ""}
-      ${ready ? `<button type="button" class="convert vh-press" data-connect="${rdEsc(d.id)}">${RD_ICONS.play}Connect</button>`
-        : `<button type="button" class="ghost-button" data-why="${rdEsc(d.id)}">What can I do?</button>`}
     </div>`;
   };
   const using = me.session && me.session.peer;
-  const html = `<div class="rd-page">
-    <div class="rd-top"><h1 class="headline">Remote.<br><em>Your own PCs, from anywhere.</em></h1>
-      <div class="rd-this${using ? " busy" : ""}">
-        <button type="button" class="rd-this-open" id="rdManage" title="Settings for this PC">${me.kind === "laptop" ? RD_ICONS.laptop : RD_ICONS.pc}<span><b>This PC: ${rdEsc(me.name)}</b><small>${
-          using ? `${rdEsc(using)} is using it now` : me.host ? `Others can control it${me.pin ? " · password on" : ""}` : `Others can't control it${me.windows ? "" : " (Windows only)"}`}</small></span></button>
-        ${using ? '<button type="button" class="ghost-button rd-small rd-red" id="rdStopHere">Stop</button>'
-          : `<button type="button" class="rd-sw${me.host ? " on" : ""}" id="rdHostSwitch" role="switch" aria-checked="${me.host}" title="Let my other PCs control this one"></button>`}
-      </div></div>
+  const html = `<div class="rd-page rd-calm">
+    <div class="rd-top"><h1 class="headline">Remote.<br><em>Your own PCs, from anywhere.</em></h1></div>
     ${rd.error ? `<p class="rd-error">${rdEsc(rd.error)}</p>` : ""}
-    <div class="rd-grid">${others.map(card).join("")}
-      <button type="button" class="rd-pc rd-add vh-press${others.length ? "" : " first"}" id="rdAdd"><span class="plus">${RD_ICONS.plus}</span><b>${others.length ? "Add a PC" : "No PCs to control yet"}</b><span>${RD_ADD_SHORT}</span></button></div>
-    ${quiet.length ? `<p class="rd-quiet">Not shown: ${quiet.map((d) => rdEsc(d.name)).join(", ")} (controlling is off there)</p>` : ""}
-    ${phones.length ? `<h3 class="rd-sec">Also on your account</h3>${phones.map((d) => `<div class="rd-phone">
-      <span class="rd-phone-ic">${RD_ICONS.phone}</span><span class="t"><b>${rdEsc(d.name)}</b><small>Can control your PCs from the VaultHub phone app</small></span>
-      <span class="rd-stat"><i class="rd-dot${d.online ? "" : " off"}"></i>${d.online ? "Open now" : `Seen ${rdAgo(d.seen)}`}</span></div>`).join("")}` : ""}
+    <h3 class="rd-sec">Your PCs</h3>
+    <div class="rd-list">${others.map(row).join("")}
+      <button type="button" class="rd-addrow vh-press" id="rdAdd"><span class="rd-thumb ic">${RD_ICONS.plus}</span><span class="rd-pcinfo"><b>${others.some((d) => d.kind !== "phone") ? "Add a PC" : "No PCs to control yet. Add one"}</b><span class="rd-stat">${RD_ADD_SHORT}</span></span></button></div>
+    <h3 class="rd-sec">This PC: ${rdEsc(me.name)}</h3>
+    ${using ? `<div class="rd-usingbar"><span><i class="rd-dot warn"></i><b>${rdEsc(using)}</b> is using this PC now</span><button type="button" class="ghost-button rd-small" id="rdStopHere">Stop</button></div>` : ""}
+    <div class="rd-sheet rd-inline">${rdSettingsHtml(me)}</div>
     <button type="button" class="rd-link" id="rdSafeInfo">${RD_ICONS.shield}How it stays safe</button>
     </div>`;
   // (3.0) Only draw it again when something changed: it's checked every 3 seconds, and drawing it anew
   // each time could swallow a click (the button under the mouse was swapped for a new one).
   if (html === rd.drawn && page.firstElementChild) return;
+  // (3.25) Not while you're typing a password or a new name here (it would wipe what you typed).
+  const typing = [...page.querySelectorAll("input")].some((i) => i === document.activeElement || (i.id === "rdPin" && i.value) || (i.id === "rdName" && i.value !== i.defaultValue));
+  if (typing) return;
   rd.drawn = html;
   // (3.22) A PC that changed (woke up, went to sleep, got used) cross-fades; the rest stay still.
-  const before = new Map([...page.querySelectorAll(".rd-pc[data-id]")].map((el) => [el.dataset.id, el.outerHTML]));
-  const had = before.size > 0 || !!page.querySelector(".rd-add");
+  const before = new Map([...page.querySelectorAll(".rd-pcrow[data-id]")].map((el) => [el.dataset.id, el.outerHTML]));
+  const had = before.size > 0 || !!page.querySelector(".rd-addrow");
   page.innerHTML = html;
-  if (had && window.VHM && !VHM.calm()) page.querySelectorAll(".rd-pc[data-id]").forEach((el) => {
-    if (before.get(el.dataset.id) !== el.outerHTML) el.animate([{ opacity: 0, transform: "scale(.98)" }, { opacity: 1, transform: "none" }], { duration: 360, easing: VHM.EASE });
+  if (had && window.VHM && !VHM.calm()) page.querySelectorAll(".rd-pcrow[data-id]").forEach((el) => {
+    if (before.get(el.dataset.id) !== el.outerHTML) el.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: VHM.EASE });
   });
   page.querySelectorAll("[data-connect]").forEach((b) => b.addEventListener("click", () => {
-    const card = b.closest(".rd-pc");
-    rd.from = card ? card.getBoundingClientRect() : null;  // (3.22) the connecting screen grows out of this card
+    const r = b.closest(".rd-pcrow");
+    rd.from = r ? r.getBoundingClientRect() : null;  // (3.22) the connecting screen grows out of this row
     rdConnect(b.dataset.connect);
   }));
   page.querySelectorAll("[data-more]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); rdMore(b, b.dataset.more); }));
   page.querySelectorAll("[data-why]").forEach((b) => b.addEventListener("click", () => rdWhyOff(b.dataset.why)));
   if ($("rdStopHere")) $("rdStopHere").addEventListener("click", async () => { await rdPost("/api/remote-stop"); rdLoop(true); });
-  if ($("rdHostSwitch")) $("rdHostSwitch").addEventListener("click", async () => {
-    const res = await rdPost("/api/remote-set", { host: !me.host });
-    if (res.ok) { rd.info = res; rdDraw(); }
-  });
-  $("rdManage").addEventListener("click", rdManage);
+  rdSettingsBind(page.querySelector(".rd-inline"));
   $("rdAdd").addEventListener("click", () => rdInfoBox(RD_ICONS.plus, "Add a PC", `<ol class="rd-howto">
       <li>Install VaultHub on the other PC</li><li>Log in there with the same account</li>
-      <li>Go to Remote there and turn on the switch at the top (Let my other PCs control this one)</li></ol>
+      <li>Go to Remote there and turn on "Let my other PCs control this one" (under This PC)</li></ol>
       <p>It shows up here by itself in a few seconds.</p>`));
   $("rdSafeInfo").addEventListener("click", () => rdInfoBox(RD_ICONS.shield, "How it stays safe", RD_SAFE_HTML));
 }
@@ -229,7 +222,7 @@ function rdWhyOff(id) {
   if (!d) return;
   const name = rdEsc(d.name);
   rdInfoBox(RD_ICONS.moon, d.online ? `Controlling is off on ${name}` : `${name} is offline`, d.online
-    ? `<p>${name} is on, but "Let my other PCs control this one" is turned off there.</p><ol class="rd-howto"><li>Go to ${name}</li><li>Open Remote in VaultHub</li><li>Turn on the switch at the top</li></ol>`
+    ? `<p>${name} is on, but "Let my other PCs control this one" is turned off there.</p><ol class="rd-howto"><li>Go to ${name}</li><li>Open Remote in VaultHub</li><li>Under This PC, turn on "Let my other PCs control this one"</li></ol>`
     : `<p>${name} was last seen ${rdAgo(d.seen)}. It shows up as ready again when:</p><ol class="rd-howto"><li>${name} is turned on and not asleep</li><li>VaultHub is open on it (minimized is fine)</li><li>It's connected to the internet</li></ol>
        <p class="rd-small-note">Tip: turn on "Keep this PC awake" and "Start VaultHub with Windows" in ${name}'s Remote settings, so it's always ready.</p>`);
 }
@@ -283,22 +276,18 @@ const rdCodeHtml = (code) => `<div class="rd-code">${[...code].map((c, i) => (i 
 
 const rdKindIcon = (id) => { const d = rd.devices.find((x) => x.id === id); return d && d.kind === "phone" ? RD_ICONS.phone : d && d.kind === "laptop" ? RD_ICONS.laptop : RD_ICONS.pc; };
 
-// ---- (3.16) Settings for this PC, in a panel from the right
-function rdManage() {
-  const me = rd.info;
+// ---- (3.25) Settings for this PC, right on the Remote page (they were in a panel from the right)
+const rdDay = (t) => new Date(t * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+function rdSettingsHtml(me) {
   const sw = (id, on) => `<button type="button" class="rd-sw${on ? " on" : ""}" data-opt="${id}" role="switch" aria-checked="${on}"></button>`;
   const row = (id, label, small, on) => `<div class="rd-row"><span>${label}${small ? `<small>${small}</small>` : ""}</span>${sw(id, on)}</div>`;
-  const keep = $("rdModal") && $("rdModal").querySelector(".rd-sheet");
-  const scroll = keep ? keep.scrollTop : 0;
-  const m = rdModal(`<button type="button" class="rd-x" id="rdDone" title="Close">${RD_ICONS.x}</button>
-    <h2>This PC: ${rdEsc(me.name)}</h2><p class="rd-sub">Choose who can control this PC, and how.</p>
-    <div class="rd-set">
+  return `<div class="rd-set">
       ${row("host", "Let my other PCs control this one", `Only PCs logged in to your account${me.windows ? "" : " (Windows only)"}`, me.host)}
       <div class="rd-row rd-pw-row"><span>Password<small>${me.pin ? "On. A new PC can type it instead of someone pressing Allow" : "Connect from anywhere by typing it, no one needs to press Allow"}</small></span>
         <input id="rdPin" class="rd-pin-in" type="password" autocomplete="new-password" maxlength="64" spellcheck="false" placeholder="${me.pin ? "New password" : "Set a password"}"><button type="button" class="ghost-button rd-small" id="rdPinSave">${me.pin ? "Change" : "Save"}</button>${me.pin ? '<button type="button" class="ghost-button rd-small" id="rdPinOff">Remove</button>' : ""}</div>
     </div>
     <h4 class="rd-lab">Allowed to control this PC</h4>
-    <div class="rd-set">${me.allowed.length ? me.allowed.map((a) => `<div class="rd-row rd-li"><span class="rd-li-ic">${rdKindIcon(a.device)}</span><span>${rdEsc(a.name)}<small>Allowed ${new Date(a.added * 1000).toLocaleDateString()}${a.last ? " · last used " + rdAgo(a.last) : ""}</small></span><button type="button" class="ghost-button rd-small" data-remove="${rdEsc(a.key)}">Remove</button></div>`).join("")
+    <div class="rd-set">${me.allowed.length ? me.allowed.map((a) => `<div class="rd-row rd-ali"><span class="rd-li-ic">${rdKindIcon(a.device)}</span><span>${rdEsc(a.name)}<small>Allowed ${rdDay(a.added)}${a.last ? " · last used " + rdAgo(a.last) : ""}</small></span><button type="button" class="ghost-button rd-small" data-remove="${rdEsc(a.key)}">Remove</button></div>`).join("")
       : '<p class="rd-none">No PCs allowed yet. The first time one connects, you allow it here.</p>'}</div>
     <h4 class="rd-lab">Ready when you're away</h4>
     <div class="rd-set">
@@ -312,31 +301,39 @@ function rdManage() {
       <div class="rd-row"><span>Name of this PC</span><input id="rdName" class="rd-pin-in" maxlength="40" value="${rdEsc(me.name)}"><button type="button" class="ghost-button rd-small" id="rdNameSave">Save</button></div>
     </div>
     <p class="rd-error" id="rdManageErr"></p>
-    ${me.allowed.length ? '<button type="button" class="rd-link rd-red" id="rdRemoveAll">Remove all allowed PCs</button>' : ""}`, "rd-sheet");
-  const sheet = m.querySelector(".rd-sheet");
-  if (keep) { m.classList.add("stay"); sheet.scrollTop = scroll; }
-  m.addEventListener("click", (e) => { if (e.target === m) rdModalClose(); });
+    ${me.allowed.length ? '<button type="button" class="rd-link rd-red" id="rdRemoveAll">Remove all allowed PCs</button>' : ""}`;
+}
+
+function rdSettingsBind(root) {
+  if (!root) return;
+  const me = rd.info;
+  const err = (t) => { $("rdManageErr").textContent = t; };
   const save = async (opts) => {
     const res = await rdPost("/api/remote-set", opts);
-    if (!res.ok) { $("rdManageErr").textContent = res.error; return; }
-    rd.info = res; rdManage(); if (rd.open) rdDraw();
+    if (!res.ok) return err(res.error);
+    rd.info = res; rdDraw();
   };
-  m.querySelectorAll("[data-opt]").forEach((b) => b.addEventListener("click", () => save({ [b.dataset.opt]: !me[b.dataset.opt] })));
-  m.querySelectorAll("[data-remove]").forEach((b) => b.addEventListener("click", () => save({ forget: b.dataset.remove })));
+  root.querySelectorAll("[data-opt]").forEach((b) => b.addEventListener("click", () => save({ [b.dataset.opt]: !me[b.dataset.opt] })));
+  root.querySelectorAll("[data-remove]").forEach((b) => b.addEventListener("click", () => save({ forget: b.dataset.remove })));
   // (3.0) An empty box used to save "no PIN", so pressing Change without typing took the PIN off.
   $("rdPinSave").addEventListener("click", () => {
     const pin = $("rdPin").value;
-    if (!pin.trim()) { $("rdManageErr").textContent = "Type the new password first (at least 4 characters)."; $("rdPin").focus(); return; }
+    if (!pin.trim()) { err("Type the new password first (at least 4 characters)."); $("rdPin").focus(); return; }
+    $("rdPin").value = ""; // (lets the page draw again)
     save({ pin });
   });
   $("rdPin").addEventListener("keydown", (e) => { if (e.key === "Enter") $("rdPinSave").click(); });
   if ($("rdPinOff")) $("rdPinOff").addEventListener("click", () => save({ pin: "" }));
-  $("rdNameSave").addEventListener("click", async () => {
-    await rdPost("/api/remote-rename", { name: $("rdName").value.trim() });
+  const saveName = async () => {
+    const name = $("rdName").value.trim();
+    if (!name) { err("Type a name first."); return; }
+    $("rdName").defaultValue = $("rdName").value; $("rdName").blur();
+    await rdPost("/api/remote-rename", { name });
     save({});
-  });
+  };
+  $("rdNameSave").addEventListener("click", saveName);
+  $("rdName").addEventListener("keydown", (e) => { if (e.key === "Enter") saveName(); });
   if ($("rdRemoveAll")) $("rdRemoveAll").addEventListener("click", () => save({ forgetAll: true }));
-  $("rdDone").addEventListener("click", rdModalClose);
 }
 
 // ---- a PC wants to control THIS PC (the first time): you allow it here
@@ -510,6 +507,10 @@ async function rdConnSignal(s) {
   try { body = JSON.parse(s.body); } catch (e) { return; }
   if (!body || body.nonce !== c.nonce) return;
   if (s.kind === "bye") {
+    if (body.why === "clock") { // (3.25)
+      const min = Math.max(2, Math.round(Math.abs(Number(body.skew) || 0) / 60));
+      return rdEnd(`The clocks on this PC and ${c.dev.name} are about ${min} min apart, so it was turned away to be safe. On the PC with the wrong time: Windows Settings > Time & language > Date & time > Sync now. Then connect again.`);
+    }
     return rdEnd(body.why === "busy" ? `Someone is already using ${c.dev.name}.` : `${c.dev.name} said no.`);
   }
   if (s.kind !== "answer" || c.phase !== "calling" || typeof body.sdp !== "string") return;
@@ -603,6 +604,11 @@ function rdCtl(c, data) {
     return;
   }
   if (typeof msg.cur === "string") { c.cur = msg.cur; rdCursorShow(); return; }
+  // (3.25) The window in front on that PC runs as admin: Windows doesn't let Remote's clicks and keys in.
+  if (typeof msg.admin === "boolean") {
+    if (msg.admin) rdGameHint(`That window runs as admin (like Task Manager), so Windows blocks clicks and keys in it. Click another window, or run VaultHub as admin on ${c.dev.name}.`);
+    return;
+  }
   if (msg.resList) {
     const open = $("rdResPop") && !$("rdResPop").hidden;
     c.res = msg.resList; c.resBusy = false;

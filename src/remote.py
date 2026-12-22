@@ -375,7 +375,60 @@ def stop_now():
 
 def host_state():
     """For the sender page, a few times a second while connected."""
-    return {"stop": _state["stop"], "session": bool(_state["session"]), "battery": on_battery(), "cur": cursor_shape()}
+    return {"stop": _state["stop"], "session": bool(_state["session"]), "battery": on_battery(), "cur": cursor_shape(),
+            "admin": admin_window()}
+
+
+# (3.25) Windows doesn't let an app click or type into a window that runs as admin (like Task Manager)
+# unless the app runs as admin too. It gives no error either, so the other PC is told when the window in
+# front is one of those, and can say why nothing happens.
+_admin = {"hwnd": None, "admin": False}
+
+
+def _elevated(handle):
+    advapi32 = ctypes.windll.advapi32
+    tok = ctypes.c_void_p()
+    if not advapi32.OpenProcessToken(ctypes.c_void_p(handle), 0x8, ctypes.byref(tok)):  # TOKEN_QUERY
+        return None
+    try:
+        val, size = ctypes.c_uint32(0), ctypes.c_uint32(0)
+        if not advapi32.GetTokenInformation(tok, 20, ctypes.byref(val), 4, ctypes.byref(size)):  # TokenElevation
+            return None
+        return bool(val.value)
+    finally:
+        ctypes.windll.kernel32.CloseHandle(tok)
+
+
+def admin_window():
+    """True when the window in front runs as admin and VaultHub doesn't (so Remote's clicks can't reach it)."""
+    if os.name != "nt":
+        return False
+    try:
+        user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
+        user32.GetForegroundWindow.restype = ctypes.c_void_p
+        hwnd = user32.GetForegroundWindow()
+        if not hwnd:
+            return False
+        if hwnd == _admin["hwnd"]:
+            return _admin["admin"]
+        pid = ctypes.c_uint32(0)
+        user32.GetWindowThreadProcessId(ctypes.c_void_p(hwnd), ctypes.byref(pid))
+        kernel32.OpenProcess.restype = ctypes.c_void_p
+        kernel32.GetCurrentProcess.restype = ctypes.c_void_p
+        if not pid.value or pid.value == os.getpid():
+            return False
+        h = kernel32.OpenProcess(0x1000, False, pid.value)  # PROCESS_QUERY_LIMITED_INFORMATION
+        theirs = None  # can't even look: it runs higher than us, so it's one of those too
+        if h:
+            try:
+                theirs = _elevated(h)
+            finally:
+                kernel32.CloseHandle(ctypes.c_void_p(h))
+        admin = theirs is not False and _elevated(kernel32.GetCurrentProcess()) is False
+        _admin.update(hwnd=hwnd, admin=admin)
+        return admin
+    except (OSError, AttributeError, ValueError):
+        return False
 
 
 # ---- (3.4.1) the instant mouse
