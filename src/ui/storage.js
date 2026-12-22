@@ -210,11 +210,12 @@ function stRing(space, kinds) {
 }
 
 // The top of Files: how full it is, split by kind, then small cards about the server PC.
-function stSplit(i) {
+function stSplit(i, barOnly) {
   const sp = i && i.space;
   if (!sp || !sp.total) return `<div class="st-line"><i class="free" style="flex:1"></i></div>`;
   const kinds = stKinds(i).filter(([, v]) => v > 0);
-  return `<div class="st-line" aria-hidden="true">${kinds.map(([k, v]) => `<i style="flex:${(v / sp.total).toFixed(4)};background:${ST_KCOL[k]}"></i>`).join("")}<i class="free" style="flex:${Math.max(0, sp.free / sp.total).toFixed(4)}"></i></div>
+  const bar = `<div class="st-line" aria-hidden="true">${kinds.map(([k, v]) => `<i style="flex:${(v / sp.total).toFixed(4)};background:${ST_KCOL[k]}"></i>`).join("")}<i class="free" style="flex:${Math.max(0, sp.free / sp.total).toFixed(4)}"></i></div>`;
+  return barOnly ? bar : bar + `
     <div class="st-key">${kinds.map(([k, v]) => `<span><i style="background:${ST_KCOL[k]}"></i>${ST_KLAB[k]}<b>${stSize(v)}</b></span>`).join("")}</div>`;
 }
 
@@ -222,23 +223,27 @@ function stFact(label, value, sub, bar) {
   return `<div class="st-fr st-fact"><span>${label}</span><b>${value}</b><small title="${stEsc(sub)}">${stEsc(sub)}</small>${bar || ""}</div>`;
 }
 
+// (Files first) One slim line over your files: how full it is, if the server PC is on, what's moving, and its screen.
+// The bigger cards live on Console now.
 function stSummary(target) {
   const i = st.info || {}, sp = i.space;
   const going = (st.status.transfers || []).filter((j) => j.state === "going");
   const speed = going.reduce((a, j) => a + (j.speed || 0), 0);
-  const temp = i.temp && i.temp.length ? Math.round(i.temp[i.temp.length - 1][1]) + "°C" : "";
   const how = target.via === "account" ? "Direct, through your account" : target.direct !== false ? "Direct, at home" : "Through Tailscale";
-  const ev = (i.events || [])[0];
-  // (the drive your storage is on is the big card already, so only the other ones get their own)
-  const drives = (i.drives || []).filter((d) => !d.storage && d.total).slice(0, 2)
-    .map((d) => stFact(`${stEsc(d.label || "Local disk")} (${stEsc(d.drive)})`, `${stSize(d.total - d.used)} free`, "of " + stSize(d.total)));
-  const facts = [stFact(stEsc(i.name || target.name), `<i class="st-dot"></i>Online`, [i.uptime ? stUp(i.uptime) : "", temp].filter(Boolean).join(" · ")),
-    stFact("Transfers", speed ? stSize(speed) + "/s" : "Quiet", how), ...drives];
-  if (ev && facts.length < 4) facts.push(stFact("Latest", stEsc(stAgo(ev[0])), ev[2]));
+  const key = stKinds(i).filter(([, v]) => v > 0).map(([k, v]) => `${ST_KLAB[k]} ${stSize(v)}`).join(" · ");
   const screen = typeof rdConnect === "function" ? `<button type="button" class="st-btn sm" data-st-act="screen"${st.screenBusy ? " disabled" : ""}>${ST_ICONS.mon}${st.screenBusy ? "Opening…" : "See its screen"}</button>` : "";
+  return `<div class="st-fr st-strip">
+      <div class="st-strip-sp" title="${stEsc(key)}"><span><b>${sp ? stSize(sp.used) : "…"}</b><span class="st-mute">${sp ? ` of ${stSize(sp.total)}` : ""}</span></span>${stSplit(i, true)}<span class="st-mute">${sp ? stSize(sp.free) + " free" : ""}</span></div>
+      <span class="st-strip-i"><i class="st-dot"></i>Online</span>
+      <span class="st-strip-i st-mute" title="${stEsc(how)}">${speed ? ST_ICONS.up + stSize(speed) + "/s" : "Quiet"}</span>
+      ${screen}</div>`;
+}
+
+// Console's top card: how full it is, split by kind.
+function stSpaceCard() {
+  const i = st.info || {}, sp = i.space;
   return `<div class="st-fr st-sum"><div class="st-sum-top"><div><b class="st-used-n">${sp ? stSize(sp.used) : "…"}</b><span class="st-mute">${sp ? `of ${stSize(sp.total)} used` : ""}</span></div><span class="st-mute">${sp ? stSize(sp.free) + " free" : ""}</span></div>
-      ${stSplit(i)}${screen ? `<div class="st-sum-act">${screen}</div>` : ""}</div>
-    <div class="st-facts">${facts.join("")}</div>`;
+      ${stSplit(i)}</div>`;
 }
 
 function stMain(target) {
@@ -277,7 +282,7 @@ const ST_FILTERS = [["all", "All"], ["video", "Videos"], ["photo", "Photos"], ["
 
 function stFiles() {
   const l = st.list;
-  const crumbs = ["Storage", ...(st.path ? st.path.split("/") : [])];
+  const crumbs = ["All files", ...(st.path ? st.path.split("/") : [])];
   const crumbHtml = crumbs.map((c, n) => n === crumbs.length - 1 ? `<b>${stEsc(c)}</b>` : `<button type="button" class="st-crumb" data-st-go="${stEsc(crumbs.slice(1, n + 1).join("/"))}">${stEsc(c)}</button><span class="st-mute">/</span>`).join("");
   const items = (l ? l.items : []).filter((it) => it.dir || st.filter === "all" || (st.filter === "other" ? !["video", "photo", "music"].includes(it.kind) : it.kind === st.filter));
   const files = items.filter((it) => !it.dir);
@@ -368,7 +373,7 @@ function stConsoleView() {
     const share = d.minutes / 1440;
     return `<i class="${share >= 0.98 ? "full" : share > 0 ? "part" : ""}" title="${stEsc(d.day)}: ${share >= 0.98 ? "on all day" : share > 0 ? "on for " + Math.round(d.minutes / 60) + " h" : "off"}"></i>`;
   }).join("");
-  return `<div class="st-facts">${gauges}</div>
+  return `${stSpaceCard()}<div class="st-facts">${gauges}</div>
     <div class="st-c2"><div class="st-fr st-pad"><div class="st-h3">Live<small><i style="background:var(--accent)"></i>Processor <i style="background:var(--st-cy)"></i>Transfers · last hour</small></div>${stScope(i)}</div>
       <div class="st-fr st-pad"><div class="st-h3">Drives${healthLine}</div><div class="st-drs">${drives || `<div class="st-mute">No drives found.</div>`}</div></div></div>
     <div class="st-c2 b"><div class="st-fr st-pad"><div class="st-h3">What happened</div><div class="st-evs">${evs}</div></div>
