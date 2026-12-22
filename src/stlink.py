@@ -24,6 +24,8 @@ import time
 import urllib.parse
 
 PIECE = 1024 * 1024
+ROOM_STEP = 512 * 1024
+HELD_MAX = 32 * 1024 * 1024
 ASK_HEADERS = ("x-vaulthub-token", "content-type", "range", "x-file-name")
 ANSWER_HEADERS = ("content-type", "content-length", "content-range", "accept-ranges", "cache-control")
 
@@ -38,7 +40,9 @@ class _Job:
     def __init__(self, jid, method, path, headers, length):
         self.id, self.method, self.path, self.headers, self.length = jid, method, path, headers, length
         self.inq = queue.Queue(maxsize=8)  # pieces of what's sent (an upload), b"" at the end
-        self.outq = queue.Queue(maxsize=32)  # pieces of the answer, None at the end, a str if it broke
+        self.outq = queue.Queue()  # pieces of the answer, None at the end, a str if it broke
+        self.held = 0  # (3.24.1) how much of the answer waits here for whoever asked
+        self.room = 0  # (3.24.1) how much they took since the page was last told (the server PC sends on then)
         self.head = None
         self.head_ev = threading.Event()
         self.taken = False
@@ -48,6 +52,7 @@ class Doorway:
     def __init__(self):
         self.lock = threading.Condition()
         self.jobs = {}
+        self.stops = []  # (3.24.1) requests nobody waits for anymore (a video closed halfway): the server PC stops sending
         self.ids = itertools.count(1)
         self.httpd = None
         self.port = 0
@@ -85,6 +90,7 @@ class Doorway:
                 for job in list(self.jobs.values()):
                     self._fail(job)
                 self.jobs.clear()
+                self.stops.clear()
             self.lock.notify_all()
         if was != self.up and self.on_change:
             self.on_change()
@@ -102,9 +108,19 @@ class Doorway:
             self.lock.notify_all()
             return job
 
-    def drop(self, job):
+    def drop(self, job, finished=True):
         with self.lock:
-            self.jobs.pop(job.id, None)
+            if self.jobs.pop(job.id, None) and job.taken and not finished:
+                self.stops.append(job.id)
+                self.lock.notify_all()
+
+    def took(self, job, n):
+        """(3.24.1) Whoever asked took n bytes of the answer."""
+        with self.lock:
+            job.held -= n
+            job.room += n
+            if job.room >= ROOM_STEP:
+                self.lock.notify_all()
 
     @staticmethod
     def _fail(job):
@@ -121,19 +137,25 @@ class Doorway:
             pass
 
     def next(self, wait=15):
-        """The page: requests not sent yet (waits a little for one)."""
+        """The page: requests not sent yet, ones to stop, and how much of the answers was taken (waits a little)."""
         until = time.time() + wait
         with self.lock:
             self.seen = time.time()
             while True:
                 new = [j for j in self.jobs.values() if not j.taken]
-                if new or time.time() >= until or not self.up:
+                room = [j for j in self.jobs.values() if j.room >= ROOM_STEP]
+                if new or room or self.stops or time.time() >= until or not self.up:
                     break
                 self.lock.wait(min(1.0, until - time.time()))
                 self.seen = time.time()
             for j in new:
                 j.taken = True
-            return [{"id": j.id, "m": j.method, "p": j.path, "h": j.headers, "n": j.length} for j in new]
+            stops, self.stops = self.stops, []
+            rooms = [[j.id, j.room] for j in room]
+            for j in room:
+                j.room = 0
+            return {"jobs": [{"id": j.id, "m": j.method, "p": j.path, "h": j.headers, "n": j.length} for j in new],
+                    "stops": stops, "rooms": rooms}
 
     def _job(self, jid):
         job = self.jobs.get(int(jid or 0))
@@ -155,10 +177,16 @@ class Doorway:
         job.head_ev.set()
 
     def answer_data(self, jid, data):
-        try:
-            self._job(jid).outq.put(data, timeout=120)
-        except queue.Full:
-            raise Gone() from None
+        job = self._job(jid)
+        # A server PC from before 3.24.1 sends without waiting for room: hold it up here then.
+        until = time.time() + 120
+        while job.held > HELD_MAX:
+            if time.time() > until or job.id not in self.jobs:
+                raise Gone()
+            time.sleep(0.05)
+        with self.lock:
+            job.held += len(data)
+        job.outq.put(data)
 
     def answer_end(self, jid, error=""):
         try:
@@ -168,10 +196,7 @@ class Doorway:
         if not job.head_ev.is_set():
             job.head = (502, {})
             job.head_ev.set()
-        try:
-            job.outq.put(str(error) if error else None, timeout=120)
-        except queue.Full:
-            pass
+        job.outq.put(str(error) if error else None)
 
 
 DOOR = Doorway()
@@ -192,12 +217,13 @@ class _DoorHandler(http.server.BaseHTTPRequestHandler):
             job = DOOR.add(self.command, self.path, headers, length)
         except Gone:
             return self.send_error(502)
+        finished = False
         try:
             left = length
             while left > 0:
                 piece = self.rfile.read(min(PIECE, left))
                 if not piece:
-                    break
+                    return  # (3.24.1) stopped halfway: the server PC is told, instead of taking it as the whole file
                 job.inq.put(piece, timeout=120)
                 left -= len(piece)
             if length:
@@ -210,16 +236,19 @@ class _DoorHandler(http.server.BaseHTTPRequestHandler):
                 self.send_header(k, v)
             self.end_headers()
             if status == 502 and not head:
+                finished = True
                 return
             while True:
                 piece = job.outq.get(timeout=120)
                 if piece is None or isinstance(piece, str):
+                    finished = True
                     break
                 self.wfile.write(piece)
+                DOOR.took(job, len(piece))
         except (queue.Full, queue.Empty, OSError):
             pass
         finally:
-            DOOR.drop(job)
+            DOOR.drop(job, finished)
 
     do_GET = do_POST = do_PUT = do_DELETE = _go
 

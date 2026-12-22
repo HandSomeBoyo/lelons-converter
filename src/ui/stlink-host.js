@@ -11,11 +11,10 @@
 // (remote-host.js).
 
 const SH_FRAME = 64 * 1024; // the most one message on the data channel carries
-const SH_POST = 1024 * 1024; // pieces of an upload are handed to the app in about this size
-const SH_HIGH = 8 * 1024 * 1024; // how much may wait to go out before reading more
+const SH_HIGH = 512 * 1024; // how much may wait to go out before reading more (3.24.1: was 8 MB, see SL_HIGH)
+const SH_AHEAD = 4 * 1024 * 1024; // (3.24.1) how much of one answer may be on its way before the other PC took it
 const sh = { sess: new Map() }; // nonce -> session
 
-const shPost = (path, body) => rdPost("/api/st-" + path, body);
 const shBye = (to, nonce, why) => rdPost("/api/remote-signal", { to, kind: "bye", body: JSON.stringify({ st: "no", nonce, why }) });
 
 async function shSignal(s, body) {
@@ -47,6 +46,7 @@ async function shOffer(s, body) {
   for (const old of sh.sess.values()) if (old.from === s.from && old.key === body.key) shEnd(old);
   if (sh.sess.size >= 4) return shBye(s.from, body.nonce, "busy");
   if (!rh.keys) rh.keys = await rdKeys("host");
+  await rdSideOpen();
   const known = (await rdPost("/api/remote-allowed", { key: body.key, what: "storage" })).allowed === true;
   const pc = new RTCPeerConnection({ iceServers: RD_ICE });
   const sess = {
@@ -97,7 +97,7 @@ function shSend(sess, msg) {
 
 function shReady(sess) {
   if (!sess.dc || sess.dc.readyState !== "open") return;
-  shSend(sess, sess.approved ? { ok: 1, name: rh.me.name } : { waiting: 1 });
+  shSend(sess, sess.approved ? { ok: 1, name: rh.me.name, v: 2 } : { waiting: 1 });
 }
 
 function shNo(sess, why) {
@@ -109,6 +109,7 @@ function shEnd(sess) {
   if (sh.sess.get(sess.nonce) !== sess) return;
   sh.sess.delete(sess.nonce);
   clearInterval(sess.timer);
+  for (const job of sess.jobs.values()) shStop(job);
   try { sess.pc.close(); } catch (e) { /* already closed */ }
   rdPost("/api/st-link-close", { prefix: sess.nonce });
 }
@@ -123,20 +124,38 @@ function shMessage(sess, data) {
   if (msg.bye) return shEnd(sess);
   if (!sess.approved) return;
   if (Number.isInteger(msg.r) && typeof msg.m === "string") return shOpen(sess, msg);
+  if (Number.isInteger(msg.r) && (msg.a || msg.x)) { // (3.24.1) it took some of an answer, or doesn't want the rest
+    const job = sess.jobs.get(msg.r);
+    if (!job) return;
+    if (msg.a) { job.taken += Number(msg.a) || 0; if (job.wake) job.wake(); return; }
+    shStop(job);
+    sess.jobs.delete(msg.r);
+    rdSidePost(0, "/api/st-link-close", { key: job.key });
+    return;
+  }
   if (Number.isInteger(msg.r) && msg.e) {
     const job = sess.jobs.get(msg.r);
     if (job) { job.ended = true; job.chain = job.chain.then(() => shFlush(sess, job, true)); }
   }
 }
 
+function shStop(job) {
+  job.ok = false;
+  job.stop = true;
+  if (job.reader) job.reader.cancel().catch(() => {});
+  if (job.wake) job.wake();
+}
+
 // A request came across: the app makes it to the storage server here (stlink.Outbound).
 function shOpen(sess, msg) {
   const key = `${sess.nonce}:${msg.r}`;
-  const job = { r: msg.r, key, n: Number(msg.n) || 0, parts: [], size: 0, ended: false, chain: Promise.resolve(), ok: true };
+  const job = { r: msg.r, key, n: Number(msg.n) || 0, parts: [], size: 0, ended: false, chain: Promise.resolve(), ok: true,
+    queued: false, flow: !!msg.f, sent: 0, taken: 0, stop: false, reader: null, wake: null, port: msg.r };
   sess.jobs.set(msg.r, job);
-  job.chain = shPost("link-open", { key, m: msg.m, p: msg.p, h: msg.h, n: job.n, via: sess.name, pc: sess.key }).then((res) => {
+  job.chain = rdSidePost(0, "/api/st-link-open", { key, m: msg.m, p: msg.p, h: msg.h, n: job.n, via: sess.name, pc: sess.key }).then((res) => {
+    if (job.stop) return rdSidePost(0, "/api/st-link-close", { key }); // (stopped while it opened)
     if (!res.ok) { job.ok = false; return shFail(sess, job, res.error === "not_allowed" ? "not_allowed" : "gone"); }
-    if (!job.n) return shAnswer(sess, job);
+    if (!job.n) shAnswer(sess, job);
   });
 }
 
@@ -147,38 +166,40 @@ function shPiece(sess, buf) {
   if (!job) return;
   job.parts.push(new Uint8Array(buf, 4));
   job.size += buf.byteLength - 4;
-  if (job.size >= SH_POST) job.chain = job.chain.then(() => shFlush(sess, job, false));
+  if (!job.queued) { job.queued = true; job.chain = job.chain.then(() => { job.queued = false; return shFlush(sess, job, false); }); }
 }
 
 async function shFlush(sess, job, last) {
   if (!job.ok) return;
   if (job.size) {
-    const blob = new Blob(job.parts);
+    const blob = new Blob(job.parts), size = job.size;
     job.parts = []; job.size = 0;
-    const res = await fetch("/api/stl-in", { method: "POST", headers: { "X-Id": job.key, ...(RD_TOKEN ? { "X-Lelons-Token": RD_TOKEN } : {}) }, body: blob })
-      .then((r) => r.json()).catch(() => ({ ok: false }));
+    const res = await rdSidePost(job.port, `/api/stl-in?id=${encodeURIComponent(job.key)}`, blob);
+    if (job.stop) return;
+    if (res.ok && job.flow) shSend(sess, { r: job.r, a: size });
     if (!res.ok) { job.ok = false; return shFail(sess, job, "gone"); }
   }
-  if (last) return shAnswer(sess, job);
+  if (last) shAnswer(sess, job);
 }
 
 function shFail(sess, job, err) {
   sess.jobs.delete(job.r);
-  shSend(sess, { r: job.r, end: 1, err });
-  rdPost("/api/st-link-close", { key: job.key });
+  if (!job.stop) shSend(sess, { r: job.r, end: 1, err });
+  rdSidePost(0, "/api/st-link-close", { key: job.key });
 }
 
 // The storage server's answer, sent back as it comes (and only as fast as the connection takes it).
 async function shAnswer(sess, job) {
   let res;
   try {
-    res = await fetch(`/api/stl-out?key=${encodeURIComponent(job.key)}`, { headers: RD_TOKEN ? { "X-Lelons-Token": RD_TOKEN } : {} });
+    res = await fetch(rdSideUrl(job.port, `/api/stl-out?key=${encodeURIComponent(job.key)}`));
   } catch (e) { return shFail(sess, job, "gone"); }
   if (!res.ok || !res.headers.get("X-Tun-Status")) return shFail(sess, job, "gone");
   let head = {};
   try { head = JSON.parse(res.headers.get("X-Tun-Headers") || "{}"); } catch (e) { head = {}; }
   shSend(sess, { r: job.r, s: Number(res.headers.get("X-Tun-Status")), h: head });
-  const reader = res.body.getReader();
+  const reader = job.reader = res.body.getReader();
+  if (job.stop) return void reader.cancel().catch(() => {});
   try {
     for (;;) {
       const { done, value } = await reader.read();
@@ -189,11 +210,17 @@ async function shAnswer(sess, job) {
         new DataView(out.buffer).setUint32(0, job.r);
         out.set(part, 4);
         if (!sess.dc || sess.dc.readyState !== "open") throw new Error("closed");
+        if (job.stop) return;
         sess.dc.send(out);
+        job.sent += part.byteLength;
         sess.last = Date.now();
         if (sess.dc.bufferedAmount > SH_HIGH) await shRoom(sess);
+        while (job.flow && job.sent - job.taken > SH_AHEAD && !job.stop) {
+          await new Promise((ok) => { job.wake = ok; setTimeout(ok, 1000); });
+        }
       }
     }
+    if (job.stop) return;
     sess.jobs.delete(job.r);
     shSend(sess, { r: job.r, end: 1 });
   } catch (e) {

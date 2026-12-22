@@ -910,6 +910,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.allowed():
             return self.refuse()
+        self.query = urllib.parse.urlsplit(self.path).query
         self.path = urllib.parse.urlsplit(self.path).path
         try:
             self.handle_post()
@@ -2044,7 +2045,9 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "link":  # the page: the connection to the server PC is up, or dropped
                 result = stlink.DOOR.state(bool(data.get("up")), data.get("name"), data.get("device"))
             elif action == "link-next":
-                result = {"jobs": stlink.DOOR.next(min(20, max(0, float(data.get("wait") or 15))))}
+                result = stlink.DOOR.next(min(20, max(0, float(data.get("wait") or 15))))
+            elif action == "link-doors":  # (3.24.1)
+                result = {"ports": side_doors()}
             elif action == "link-head":
                 stlink.DOOR.answer_head(data.get("id"), data.get("s"), data.get("h"))
                 result = {}
@@ -2739,11 +2742,12 @@ class Handler(BaseHTTPRequestHandler):
             body = self.rfile.read(length) if 0 <= length <= 8 * 1024 * 1024 else b""
             if not storage.is_owner():
                 return self.send_json({"ok": False, "error": "owner_only"})
+            job_id = self.headers.get("X-Id") or urllib.parse.parse_qs(self.query).get("id", [""])[0]
             try:
                 if self.path == "/api/stl-data":  # (the PC you use) a piece of the server PC's answer
-                    stlink.DOOR.answer_data(self.headers.get("X-Id") or "0", body)
+                    stlink.DOOR.answer_data(job_id or "0", body)
                 else:  # (the server PC) a piece of what a request sends
-                    stlink.OUT.feed(self.headers.get("X-Id") or "", body)
+                    stlink.OUT.feed(job_id, body)
             except (stlink.Gone, ValueError, OSError):
                 return self.send_json({"ok": False, "error": "gone"})
             return self.send_json({"ok": True})
@@ -3413,6 +3417,42 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"ok": True})
         else:
             self.send_error(404)
+
+
+class SideHandler(Handler):
+    """(3.24.1) Only what Storage through your account carries (stlink.py), on ports of its own (side_doors)."""
+
+    def end_headers(self):
+        self.send_header("Access-Control-Allow-Origin", f"http://127.0.0.1:{PORT[0]}")
+        self.send_header("Access-Control-Expose-Headers", "X-Tun-Status, X-Tun-Headers")
+        super().end_headers()
+
+    def do_GET(self):
+        if urllib.parse.urlsplit(self.path).path not in ("/api/stl-body", "/api/stl-out"):
+            return self.refuse()
+        super().do_GET()
+
+    def do_POST(self):
+        path = urllib.parse.urlsplit(self.path).path
+        if path not in ("/api/stl-data", "/api/stl-in") and not path.startswith("/api/st-link"):
+            return self.refuse()
+        super().do_POST()
+
+
+_side = {"ports": [], "lock": threading.Lock()}
+
+
+def side_doors():
+    """(3.24.1) Extra ports on this PC for Storage through your account. A page only gets 6 requests at a time to one
+    port. Pictures in Storage used all 6 while they waited for the connection, which then had none left to bring them:
+    everything stood still for 45 seconds. With its own ports the connection can't be held up by the page."""
+    with _side["lock"]:
+        while len(_side["ports"]) < 4:
+            server = ThreadingHTTPServer(("127.0.0.1", 0), SideHandler)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            _side["ports"].append(server.server_port)
+        return list(_side["ports"])
+
 
 
 # ---------------------------------------------------------------- window

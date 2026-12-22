@@ -20,6 +20,29 @@ async function rdPost(path, body) {
   }
 }
 
+// (3.24.1) Storage through your account talks to the app on ports of its own (main.py side_doors), so the page's
+// own requests (pictures, lists) can never hold up the connection they're waiting for. n picks one of the ports:
+// 0 is for the short notes, the rest for the bytes.
+const rdSide = { ports: [] };
+async function rdSideOpen() {
+  if (rdSide.ports.length || !RD_TOKEN) return;
+  const res = await rdPost("/api/st-link-doors");
+  if (res.ok && Array.isArray(res.ports)) rdSide.ports = res.ports;
+}
+function rdSideUrl(n, path) {
+  const ports = rdSide.ports;
+  const base = ports.length ? `http://127.0.0.1:${n === 0 ? ports[0] : ports[1 + (n % (ports.length - 1))]}` : "";
+  return `${base}${path}${path.includes("?") ? "&" : "?"}${RD_TOKEN ? "t=" + encodeURIComponent(RD_TOKEN) : ""}`;
+}
+async function rdSidePost(n, path, body) {
+  try {
+    const res = await fetch(rdSideUrl(n, path), { method: "POST", body: body instanceof Blob ? body : JSON.stringify(body || {}) });
+    return await res.json();
+  } catch (e) {
+    return { ok: false, error: "offline" };
+  }
+}
+
 const rdB64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const rdUnB64 = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 const rdBytes = (text) => new TextEncoder().encode(text);
