@@ -72,8 +72,9 @@ function pvLeft(expires) { // the timer on a POV
   const s = expires - Date.now() / 1000;
   if (s <= 0) return "Gone soon";
   if (s < 3600) return Math.max(1, Math.round(s / 60)) + " min left";
-  if (s < 48 * 3600) return Math.round(s / 3600) + " h left";
-  return Math.round(s / 86400) + " days left";
+  if (s < 23.5 * 3600) return Math.round(s / 3600) + " h left";
+  const d = Math.round(s / 86400);
+  return d === 1 ? "1 day left" : d + " days left";
 }
 function pvQuality(f) {
   if (!f.height) return "";
@@ -153,10 +154,10 @@ function renderPovsPage() {
 function renderPovs() {
   const files = pvFiles().filter(pvAlive).sort((x, y) => y.created - x.created);
   $("pvEmpty").hidden = files.length > 0;
-  $("pvGrid").hidden = !files.length;
-  $("pvGrid").replaceChildren(...files.map(pvCardEl));
-  // (3.22.0) A video a friend just shared pops in (the others were already there).
-  if (pvShownIds && window.VHM && pvTabOpen()) for (const card of $("pvGrid").children) if (!pvShownIds.has(card.dataset.id)) VHM.pop(card, { from: .92 });
+  // (3.25) A video a friend just shared pops in, one that's gone fades out, and the others glide over.
+  RecMo.list($("pvGrid"), files.map((f) => ({ key: f.id, sig: JSON.stringify([f, pvLeft(f.expires || 0), sfxAgo(f.created * 1000)]), make: () => pvCardEl(f) })),
+    { fresh: (card) => { if (pvShownIds && window.VHM) VHM.pop(card, { from: .92 }); } });
+  for (const card of $("pvGrid").children) { const f = pvFile(card.dataset.id); if (f && !card.classList.contains("rec-ghost")) pvDrawAct(card, f); }
   if (pvSig) pvShownIds = new Set(files.map((f) => f.id)); // (once the list came: not the empty page before it)
   pvDrawBadge();
   pvDrawSends();
@@ -187,7 +188,7 @@ function pvCardEl(f) {
   const title = pvEl("h3", "pv-title", f.sessionTitle);
   title.title = f.sessionTitle;
   const who = pvEl("div", "pv-who");
-  who.append(profileLink(avatarEl(f.by_avatar, f.by), f.by), pvEl("span", "", `${f.mine ? "You" : f.by}  ·  ${pvSize(f.size)}  ·  ${sfxAgo(f.created * 1000)}`));
+  who.append(profileLink(avatarEl(f.by_avatar, f.by), f.by), pvEl("span", "", `${f.mine ? "You" : f.by}  ·  ${f.mine ? pvSize(f.size) + "  ·  " : ""}${sfxAgo(f.created * 1000)}`));
   body.append(title, who);
   const act = pvEl("div", "pv-act");
   card.append(pic, body, act);
@@ -197,6 +198,16 @@ function pvCardEl(f) {
 
 // The bottom of a card: who can send it, and the download (or your sharing).
 function pvDrawAct(card, f) {
+  // (3.25) From "Download" to the bar to "Downloaded": the new part comes in and the cards under it glide.
+  const g = pvGets.get(f.id), kind = [f.mine && f.here, g ? (g.status === "paused" ? "paused" : g.status === "done" ? "done" : "going") : "", (f.download || {}).state].join();
+  const was = card._kind;
+  card._kind = kind;
+  if (was === undefined || was === kind || !card.isConnected) return pvFillAct(card, f);
+  RecMo.shift($("pvGrid"), () => pvFillAct(card, f));
+  if (window.VHM) VHM.stagger(card.querySelector(".pv-act").children, { y: 6, step: 40, dur: 360 });
+}
+
+function pvFillAct(card, f) {
   const act = card.querySelector(".pv-act");
   const parts = [];
   if (f.mine) {
@@ -240,7 +251,7 @@ function pvDrawAct(card, f) {
     const same = was && was.status === g.status && was.message === g.message && was.line.isConnected;
     const bar = same ? null : pvEl("div", "pv-bar" + (g.status === "getting" ? " live" : ""));
     const fill = same ? was.fill : pvEl("span");
-    fill.style.width = pct.toFixed(2) + "%";
+    fill.style.transform = `translateX(${(pct - 100).toFixed(2)}%)`; // (moved, not made wider: smoother)
     if (bar) bar.append(fill);
     const line = same ? was.line : pvEl("p", "pv-progress");
     line.replaceChildren();
@@ -305,7 +316,7 @@ function pvDrawBadge() {
   bar.hidden = !gets.length;
   if (!gets.length) return;
   const got = gets.reduce((a, g) => a + g.got, 0), size = gets.reduce((a, g) => a + g.size, 0);
-  bar.firstChild.style.width = Math.min(100, (got / size) * 100).toFixed(1) + "%";
+  bar.firstChild.style.transform = `translateX(${(Math.min(100, (got / size) * 100) - 100).toFixed(1)}%)`;
   bar.classList.toggle("paused", !gets.some((g) => g.status === "getting" || g.status === "connecting"));
   bar.title = `Downloading: ${Math.floor((got / size) * 100)}%`;
 }
@@ -315,29 +326,38 @@ function pvDrawSends() {
   const box = $("pvSends");
   const all = [...pvSends.values()];
   box.hidden = !all.length || !pvTabOpen(); // (sending goes on from any tab; the tab's number says so)
-  if (!all.length) return box.replaceChildren();
-  const head = pvEl("div", "pv-sends-head");
-  head.append(pvEl("b", "", "Sending from your PC"), pvEl("small", "", "Keep VaultHub open"));
+  if (!all.length) return; // (it fades out as it is)
+  let head = box.querySelector(".pv-sends-head");
+  if (!head) {
+    head = pvEl("div", "pv-sends-head");
+    head.append(pvEl("b", "", "Sending from your PC"), pvEl("small", "", "Keep VaultHub open"));
+  }
   const rows = all.map((s) => {
-    const row = pvEl("div", "pv-send " + s.status);
+    // (3.25) While it goes on, only the numbers and the bar change, so the bar runs smoothly.
+    const kept = s._row && s._row.status === s.status ? s._row : null;
+    const row = kept ? kept.el : pvEl("div", "pv-send " + s.status);
     const icon = pvEl("span", "pv-send-icon");
     icon.innerHTML = s.status === "done" ? PV_ICONS.check : s.status === "error" ? PV_ICONS.close : PV_ICONS.up;
     const text = pvEl("div", "pv-send-text");
     const speed = s.status === "sending" ? pvSpeed(s) : 0;
     const pct = s.size ? Math.floor((s.acked / s.size) * 100) : 0;
-    text.append(pvEl("b", "", `To ${s.to}: ${s.name}`),
-      pvEl("small", "", s.status === "done" ? "Sent!" : s.status === "error" ? s.message
-        : `${pct}%  ·  ${pvSize(s.acked)} of ${pvSize(s.size)}${speed ? "  ·  " + pvSize(speed) + "/s" : ""}`));
+    const say = s.status === "done" ? "Sent!" : s.status === "error" ? s.message
+      : `${pct}%  ·  ${pvSize(s.acked)} of ${pvSize(s.size)}${speed ? "  ·  " + pvSize(speed) + "/s" : ""}`;
+    const along = `translateX(${pct - 100}%)`;
+    if (kept) { row.querySelector("small").textContent = say; row.querySelector(".pv-bar span").style.transform = along; return row; }
+    text.append(pvEl("b", "", `To ${s.to}: ${s.name}`), pvEl("small", "", say));
     const bar = pvEl("div", "pv-bar small");
     const fill = pvEl("span");
-    fill.style.width = pct + "%";
+    fill.style.transform = along;
     bar.append(fill);
     text.append(bar);
     row.append(icon, text);
+    s._row = { status: s.status, el: row };
     return row;
   });
-  box.replaceChildren(head, ...rows);
+  setChildren(box, [head, ...rows]);
 }
+smoothHidden($("pvSends")); // (3.25) fades out when it's done
 
 // Bytes a second over the last ~8 seconds.
 function pvSpeed(x) {
@@ -723,12 +743,16 @@ function pvOpenNew() {
 }
 
 function pvDrawTimerPills() {
-  $("pvVideoTimers").replaceChildren(...pvTimers.map((h) =>
-    pvButton("gm-chip" + (h === pvAddHours ? " on" : ""), "", PV_TIMER_NAMES[h] || h + " hours", () => { pvAddHours = h; pvDrawTimerPills(); })));
+  const box = $("pvVideoTimers");
+  if (box.dataset.of !== pvTimers.join()) {
+    box.dataset.of = pvTimers.join();
+    box.replaceChildren(...pvTimers.map((h) => pvButton("gm-chip", "", PV_TIMER_NAMES[h] || h + " hours", () => { pvAddHours = h; pvDrawTimerPills(); })));
+  }
+  [...box.children].forEach((b, i) => b.classList.toggle("on", pvTimers[i] === pvAddHours)); // (same buttons: the color fades over)
 }
 
 function pvDrawPicked() {
-  $("pvVideoFile").textContent = pvPicked ? `${pvPicked.file}  ·  ${pvSize(pvPicked.size)}` : "No file chosen yet";
+  RecMo.text($("pvVideoFile"), pvPicked ? `${pvPicked.file}  ·  ${pvSize(pvPicked.size)}` : "No file chosen yet");
   $("pvVideoFile").classList.toggle("on", !!pvPicked);
   $("pvVideoPick").textContent = pvPicked ? "Choose another" : "Choose file";
   $("pvVideoSave").disabled = !pvPicked;

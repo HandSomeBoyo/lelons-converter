@@ -2273,9 +2273,13 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "delete":
                 replays.delete(cid)
                 result = {}
+            elif action == "trim":  # (3.25) keep only a part of a clip
+                v = data.get("vertical")
+                result = replays.trim(cid, data.get("start") or 0, data.get("end") or 0, bool(data.get("replace")),
+                                      v if isinstance(v, dict) else None)
             else:
                 return self.send_error(404)
-        except (replays.Error, OSError, ValueError) as e:
+        except (replays.Error, OSError, ValueError, TypeError) as e:
             return self.send_json({"ok": False, "error": str(e)})
         self.send_json({"ok": True, **result})
 
