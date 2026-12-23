@@ -16,12 +16,16 @@ const BD_BGS = {
   night: "linear-gradient(135deg, #172b4d 0%, #44546f 100%)", candy: "linear-gradient(135deg, #e774bb 0%, #fea362 100%)",
   aurora: "linear-gradient(135deg, #0055cc 0%, #6e5dc6 50%, #e774bb 100%)",
 };
+const BD_PIC = /^(\/board-bg\/[0-9a-f]{32}\.jpg|https:\/\/[^"\\\s]+)$/;
 // A board's background as CSS: one of the colors above, or "pic:<where>" for your own picture.
 function bdBg(key) {
   const pic = typeof key === "string" && key.startsWith("pic:") ? key.slice(4) : "";
-  if (pic && /^(\/board-bg\/[0-9a-f]{32}\.jpg|https:\/\/[^"\\\s]+)$/.test(pic)) return `#2c333a url("${pic}") center / cover no-repeat`;
+  if (pic && BD_PIC.test(pic)) return `#2c333a url("${pic}") center / cover no-repeat`;
+  if (/^#[0-9a-f]{6}$/i.test(key)) return key;  // (3.25) any color you like
   return BD_BGS[key] || BD_BGS.blue;
 }
+// (3.25) A color or gradient fills the whole board only when you ask for it; your own picture always does.
+const bdFills = (board) => bdIsPic(board.bg) || !!board.fill;
 // (3.25) The board sits on the dunes, so its color is a small mark: a strip on its tile, a dot by its name.
 // What's on a board, small, for its tile (the same as _summary in boards.py).
 function bdShape(board) {
@@ -46,6 +50,19 @@ const BD_HUES = {
 };
 const bdColor = (key) => { const hue = BD_HUES[String(key).slice(0, -1)]; return hue ? hue[+String(key).slice(-1)] || hue[1] : "#8590a2"; };
 const bdDarkText = (key) => String(key).endsWith("0") || /^(yellow|lime|sky|green|orange)1$/.test(key);
+
+// (3.25) A card's cover is a color, or a picture ("pic:<where>", like a board's background).
+function bdCoverEl(card, cls, ...kids) {
+  if (!card.cover) return null;
+  if (!bdIsPic(card.cover)) return bdEl("div", { class: cls, style: { background: bdColor(card.cover) } }, kids);
+  const url = card.cover.slice(4);
+  const el = bdEl("div", { class: cls + " pic" }, kids);
+  if (BD_PIC.test(url)) el.style.backgroundImage = `url("${url}")`;
+  return el;
+}
+const BD_YOUTUBE = /^https?:\/\/(?:[\w-]+\.)?(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([\w-]{11})(?![\w-])/i;
+const bdYouTubePic = (url) => { const m = BD_YOUTUBE.exec(url); return m ? `pic:https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg` : ""; };
+
 const BD_TEMPLATES = {
   empty: { name: "Empty board", lists: [] },
   todo: { name: "To do, Doing, Done", lists: ["To do", "Doing", "Done"] },
@@ -659,10 +676,10 @@ function bdDraw() {
   const caret = bdCaret();
   const rects = bdRects(root);
 
-  root.style.background = bdIsPic(bd.bg) ? bdBg(bd.bg) : "";
+  root.style.background = bdFills(bd) ? bdBg(bd.bg) : "";
   root.style.setProperty("--bdc", bdBg(bd.bg));
   if (bdTeam) bdShapes[bd.id] = bdShape(bd);
-  root.classList.toggle("bd-has-pic", bdIsPic(bd.bg));
+  root.classList.toggle("bd-has-pic", bdFills(bd));
   root.classList.toggle("labels-wide", !!bd.labelsWide);
   root.replaceChildren(bdBar(), bdEl("div", { class: "bd-main" }, bdCanvas(), bdMenu ? bdMenuPanel() : null));
 
@@ -727,7 +744,7 @@ function bdBar() {
     onclick: () => { bdMenu = bdMenu ? "" : "main"; bdDraw(); } });
   return bdEl("div", { class: "bd-bar" },
     bdEl("button", { type: "button", class: "bd-bar-btn bd-back", title: "All boards", onclick: bdClose }, bdEl("span", { html: BD_ICONS.back }), bdEl("span", { text: "Boards" })),
-    bdIsPic(bd.bg) ? null : bdEl("span", { class: "bd-dot", title: "The board's color" }), title, star, bdTeam ? bdEl("span", { class: "bd-team-tag", text: "Team" }) : null, bdEl("span", { class: "bd-spacer" }), filter, clear, me, share, menu);
+    bdFills(bd) ? null : bdEl("span", { class: "bd-dot", title: "The board's color" }), title, star, bdTeam ? bdEl("span", { class: "bd-team-tag", text: "Team" }) : null, bdEl("span", { class: "bd-spacer" }), filter, clear, me, share, menu);
 }
 
 function bdCanvas() {
@@ -877,9 +894,9 @@ function bdCardLabels(card) {
 }
 
 function bdCardEl(card, list) {
-  const el = bdEl("div", { class: "bd-card" + (card.cover ? " has-cover" : ""), "data-id": card.id, tabindex: "0",
+  const el = bdEl("div", { class: "bd-card" + (card.cover ? " has-cover" : "") + (bdCardBusy.has(card.id) ? " busy" : ""), "data-id": card.id, tabindex: "0",
     onclick: () => { if (!bdDragged) bdCardOpen(card.id); }, onkeydown: (e) => { if (e.key === "Enter") bdCardOpen(card.id); } },
-  card.cover ? bdEl("div", { class: "bd-cover", style: { background: bdColor(card.cover) } }) : null,
+  bdCoverEl(card, "bd-cover"),
   bdEl("div", { class: "bd-card-body" },
     bdCardLabels(card),
     bdEl("div", { class: "bd-card-title", text: card.title }),
@@ -1314,7 +1331,7 @@ function bdQuickEdit(el, card, list) {
     bdMenuItem("copy", "Copy", (e) => bdCopyPop(e.currentTarget, card)),
     bdMenuItem("archive", "Archive", () => { layer.remove(); document.removeEventListener("keydown", key, true); bdArchiveCard(card); }));
   const holder = bdEl("div", { class: "bd-quick-card", style: { left: r.left + "px", top: r.top + "px", width: r.width + "px" } },
-    bdEl("div", { class: "bd-quick-edit" }, card.cover ? bdEl("div", { class: "bd-cover", style: { background: bdColor(card.cover) } }) : null, text),
+    bdEl("div", { class: "bd-quick-edit" }, bdCoverEl(card, "bd-cover"), text),
     bdEl("button", { type: "button", class: "small-button", text: "Save", onclick: () => close(true) }));
   layer.append(holder, side);
   layer.addEventListener("pointerdown", (e) => { if (e.target === layer) close(true); });
@@ -1645,7 +1662,11 @@ function bdDatesPop(anchor, card) {
 
 function bdCoverPop(anchor, card) {
   bdPop(anchor, "Cover", (box) => {
-    box.append(bdEl("label", { class: "bd-label-text", text: "Colors" }),
+    const file = bdEl("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif,image/bmp", hidden: true });
+    file.addEventListener("change", () => { if (file.files[0]) { bdPopClose(); bdCardPicture(card.id, file.files[0]); } });
+    box.append(bdEl("button", { type: "button", class: "bd-plain-btn bd-wide", text: "Use a picture", onclick: () => file.click() }), file,
+      bdEl("p", { class: "bd-muted bd-small-note", text: "You can also drop a picture or a YouTube link right on a card." }),
+      bdEl("label", { class: "bd-label-text", text: "Colors" }),
       bdEl("div", { class: "bd-color-grid cover" }, Object.keys(BD_HUES).map((hue) => hue + "1").map((key) =>
         bdEl("button", { type: "button", class: "bd-swatch" + (card.cover === key ? " on" : ""), style: { background: bdColor(key) }, title: key.slice(0, -1),
           onclick: () => { card.cover = key; bdChanged(); bdPopAgain(); } }))),
@@ -1678,7 +1699,7 @@ function bdLinkPop(anchor, card) {
       let u = url.value.trim();
       if (!u) return url.focus();
       if (!/^(https?:|mailto:)/i.test(u)) u = "https://" + u;
-      card.links.push({ id: bdNewId(), url: u, name: name.value.trim(), at: Date.now() });
+      bdAddLink(card, u, name.value.trim());
       bdLog(`attached a link to "${card.title}"`, card);
       bdPopClose();
       bdChanged();
@@ -1761,8 +1782,8 @@ function bdDrawCard() {
   const caret = bdCaret();
 
   // the top: cover, title, which list
-  const cover = card.cover ? bdEl("div", { class: "bd-cd-cover", style: { background: bdColor(card.cover) } },
-    bdEl("button", { type: "button", class: "bd-plain-btn bd-on-cover", html: BD_ICONS.cover + "<span>Cover</span>", onclick: (e) => bdCoverPop(e.currentTarget, card) })) : null;
+  const cover = bdCoverEl(card, "bd-cd-cover",
+    bdEl("button", { type: "button", class: "bd-plain-btn bd-on-cover", html: BD_ICONS.cover + "<span>Cover</span>", onclick: (e) => bdCoverPop(e.currentTarget, card) }));
   const title = bdAutoGrow(bdEl("textarea", { class: "bd-cd-title", rows: "1", maxlength: "500", spellcheck: "false", "data-focus": "title" }));
   title.value = card.title;
   title.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); title.blur(); } });
@@ -1968,23 +1989,126 @@ $("bdCardModal").addEventListener("click", (e) => {
 // ---------------------------------------------------------------- the board menu (right side)
 
 // Your own picture as the background: the app makes it a good size and keeps it (online for team boards).
+// (3.25) Put a picture where boards keep theirs. Gives its "pic:" value, or "" (and says why).
+async function bdSendPicture(file, forCard) {
+  const res = await fetch("/api/boards-background", { method: "POST", body: file, headers: { "X-Team": bdTeam ? "1" : "0", "X-Card": forCard ? "1" : "0" } })
+    .then((r) => r.json()).catch(() => ({ ok: false }));
+  if (!res.ok) bdToast(res.error || "Couldn't use that picture. Try again.");
+  return res.ok ? res.bg : "";
+}
+
 async function bdUseBackground(file, btn) {
   if (!/^image\//.test(file.type)) return bdToast("That isn't a picture.");
   const board = bd;
   if (btn) btn.classList.add("busy");
-  let res;
-  try {
-    res = await fetch("/api/boards-background", { method: "POST", body: file, headers: { "X-Team": bdTeam ? "1" : "0" } }).then((r) => r.json());
-  } catch (e) {
-    res = { ok: false };
-  }
+  const pic = await bdSendPicture(file);
   if (btn) btn.classList.remove("busy");
-  if (!res.ok) return bdToast(res.error || "Couldn't use that picture. Try again.");
-  if (bd !== board) return;
-  bd.bgPics = [res.bg, ...(bd.bgPics || []).filter((k) => k !== res.bg)].slice(0, 8);
-  bd.bg = res.bg;
+  if (!pic || bd !== board) return;
+  bd.bgPics = [pic, ...(bd.bgPics || []).filter((k) => k !== pic)].slice(0, 8);
+  bd.bg = pic;
   bdChanged();
 }
+
+// ---------------------------------------------------------------- (3.25) dropping things on a card or a list
+// A picture becomes the card's cover. A YouTube link goes on the card and its picture becomes the cover;
+// any other link goes on the card. Dropped on a list instead, it becomes a new card there.
+
+const bdCardBusy = new Set();  // cards whose picture is on its way
+let bdDragInside = false;      // (something dragged from VaultHub itself, like a profile picture)
+document.addEventListener("dragstart", (e) => { bdDragInside = !e.defaultPrevented; });  // (stopped: Windows takes over the drag, see app.js)
+document.addEventListener("pointerdown", () => { bdDragInside = false; }, true);
+document.addEventListener("dragend", () => { bdDragInside = false; });
+
+function bdAddLink(card, url, name) {
+  card.links.push({ id: bdNewId(), url, name: name || "", at: Date.now() });
+  if (!card.cover) card.cover = bdYouTubePic(url);
+}
+
+// What a link is called ("" when it can't be found out).
+const bdLinkTitle = (url) => api("/api/boards-link", { url }).then((r) => (r.ok && r.card && r.card.title) || "").catch(() => "");
+// Until its real name is in: the site's.
+const bdLinkHost = (url) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch (e) { return url; } };
+
+async function bdCardPicture(cardId, file) {
+  const board = bd.id;
+  bdCardBusy.add(cardId);
+  bdDraw();
+  const pic = await bdSendPicture(file, true);
+  bdCardBusy.delete(cardId);
+  if (!bd || bd.id !== board) return;
+  const found = bdFind(cardId);
+  if (!pic || !found) return bdDraw();
+  found.card.cover = pic;
+  bdLog(`put a picture on "${found.card.title}"`, found.card);
+  bdChanged();
+}
+
+// A dropped link: the card gets it right away, and its real name a moment later.
+async function bdDropLink(url, card, isNew) {
+  const board = bd.id, before = card.title;
+  bdAddLink(card, url);
+  const link = card.links[card.links.length - 1].id;
+  if (bdYouTubePic(url)) card.cover = bdYouTubePic(url);
+  if (!isNew) bdLog(`attached a link to "${card.title}"`, card);
+  bdChanged();
+  const title = await bdLinkTitle(url);
+  if (!title || !bd || bd.id !== board) return;
+  const found = bdFind(card.id);
+  const l = found && found.card.links.find((x) => x.id === link);
+  if (!l) return;
+  if (!l.name) l.name = title.slice(0, 120);
+  if (isNew && found.card.title === before) found.card.title = title.slice(0, 300);
+  bdChanged();
+}
+
+function bdDropTarget(e) {
+  if (!bd || bdDragInside || !e.dataTransfer || !e.target.closest || e.target.closest("input, textarea, .bd-menu")) return null;
+  const types = [...e.dataTransfer.types];
+  if (!types.includes("Files") && !types.includes("text/uri-list")) return null;
+  if (e.target.closest("#bdCardDialog")) return bdCardId ? { el: $("bdCardDialog"), card: bdCardId } : null;
+  const el = e.target.closest("#bdBoard .bd-card[data-id], #bdBoard .bd-list:not(.collapsed)");
+  return el && (el.classList.contains("bd-card") ? { el, card: el.dataset.id } : { el, list: el.dataset.id });
+}
+function bdDropMark(el) {
+  document.querySelectorAll(".bd-drop-here").forEach((x) => x !== el && x.classList.remove("bd-drop-here"));
+  if (el) el.classList.add("bd-drop-here");
+}
+
+document.addEventListener("dragover", (e) => {
+  if ($("boardsTab").hidden) return;
+  const to = bdDropTarget(e);
+  bdDropMark(to && to.el);
+  if (to) { e.preventDefault(); e.dataTransfer.dropEffect = e.dataTransfer.effectAllowed === "link" ? "link" : "copy"; }
+});
+document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) bdDropMark(null); });
+document.addEventListener("drop", (e) => {
+  bdDropMark(null);
+  if ($("boardsTab").hidden) return;
+  const to = bdDropTarget(e);
+  if (!to) return;
+  const link = (e.dataTransfer.getData("text/uri-list") || "").split(/\r?\n/).find((l) => /^https?:\/\//i.test(l)) || "";
+  const pics = [...e.dataTransfer.files].filter((f) => /^image\//.test(f.type));
+  if (!link && !pics.length) return;  // (a video or a song still goes to Convert)
+  e.preventDefault();
+  const asLink = link && (bdYouTubePic(link) || !pics.length);  // (a video dragged from YouTube brings its picture along)
+  if (to.card) {
+    const found = bdFind(to.card);
+    if (!found) return;
+    return void (asLink ? bdDropLink(link, found.card) : bdCardPicture(to.card, pics[0]));
+  }
+  const list = bd.lists.find((l) => l.id === to.list);
+  if (!list) return;
+  const add = (title) => {
+    const card = bdNewCard(title);
+    bdLog(`added "${title}" to ${list.title}`, card);
+    list.cards.push(card);
+    return card;
+  };
+  if (asLink) return void bdDropLink(link, add(bdLinkHost(link)), true);
+  const made = pics.slice(0, 10).map((f) => [add(f.name.replace(/\.[^.]+$/, "").slice(0, 200) || "Picture").id, f]);
+  bdChanged();
+  (async () => { for (const [id, f] of made) if (bd) await bdCardPicture(id, f); })();
+});
 
 function bdMenuPanel() {
   const back = bdMenu !== "main" ? bdEl("button", { type: "button", class: "bd-x", title: "Back", html: BD_ICONS.back, onclick: () => { bdMenu = "main"; bdDraw(); } }) : bdEl("span", { class: "bd-x-space" });
@@ -2044,12 +2168,23 @@ function bdMenuPanel() {
     const pick = (keys, cls) => bdEl("div", { class: "bd-bg-grid " + cls }, keys.map((key) => bdEl("button", { type: "button", class: "bd-bg-pick" + (bd.bg === key ? " on" : ""), style: { background: BD_BGS[key] }, title: key, onclick: () => { bd.bg = key; bdChanged(); } })));
     const pics = [...new Set([...(bdIsPic(bd.bg) ? [bd.bg] : []), ...(bd.bgPics || [])])].slice(0, 8);
     const file = bdEl("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif,image/bmp", hidden: true });
+    const own = /^#/.test(bd.bg);
+    const any = bdEl("input", { type: "color", value: own ? bd.bg : "#3c5a78" });
+    any.addEventListener("input", () => {  // (shown while you slide around, saved once you've picked)
+      $("bdBoard").style.setProperty("--bdc", any.value);
+      if (bd.fill || bdIsPic(bd.bg)) $("bdBoard").style.background = any.value;
+    });
+    any.addEventListener("change", () => { if (bdIsPic(bd.bg)) bd.fill = true; bd.bg = any.value; bdChanged(); });
     const upload = bdEl("button", { type: "button", class: "bd-bg-pick bd-bg-upload", title: "Use your own picture", html: BD_ICONS.plus, onclick: () => file.click() });
     file.addEventListener("change", () => { if (file.files[0]) bdUseBackground(file.files[0], upload); });
     body.append(bdEl("h4", { text: "Your pictures" }),
       bdEl("div", { class: "bd-bg-grid" }, upload, ...pics.map((key) => bdEl("button", { type: "button", class: "bd-bg-pick" + (bd.bg === key ? " on" : ""), style: { background: bdBg(key) }, title: "Your picture", onclick: () => { bd.bg = key; bdChanged(); } }))), file,
       bdEl("p", { class: "bd-muted bd-small-note", text: bdTeam ? "Everyone on this board sees the picture." : "Pick any picture from your computer. You can also drop one here." }),
-      bdEl("h4", { text: "Gradients" }), pick(BD_BG_GRADIENTS, ""), bdEl("h4", { text: "Colors" }), pick(BD_BG_COLORS, ""));
+      bdEl("h4", { text: "Colors" }),
+      bdIsPic(bd.bg) ? null : bdEl("div", { class: "bd-seg" }, [[false, "Small dot"], [true, "Whole board"]].map(([on, text]) =>
+        bdEl("button", { type: "button", class: !!bd.fill === on ? "on" : "", text, onclick: () => { bd.fill = on; bdChanged(); } }))),
+      bdEl("label", { class: "bd-any-color" + (own ? " on" : "") }, any, bdEl("span", { text: "Pick any color" })),
+      pick(BD_BG_GRADIENTS, ""), bdEl("div", { class: "bd-bg-gap" }), pick(BD_BG_COLORS, ""));
     body.addEventListener("dragover", (e) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); body.classList.add("bd-drop-on"); } });
     body.addEventListener("dragleave", (e) => { if (!body.contains(e.relatedTarget)) body.classList.remove("bd-drop-on"); });
     body.addEventListener("drop", (e) => {

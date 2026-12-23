@@ -1630,6 +1630,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json({"ok": False, "error": str(e), "loggedOut": True})
             elif action == "list":
                 result = {"boards": boards.list_all()}
+            elif action == "link":  # what a link on a card is called
+                result = {"card": linkpreview.preview(data.get("url"))}
             elif action == "due":  # the Home widget: cards due soon
                 result = {"cards": boards.due_cards()}
             elif action == "create":
@@ -2902,7 +2904,7 @@ class Handler(BaseHTTPRequestHandler):
             if length > 40 * 1024 * 1024:
                 return self.send_json({"ok": False, "error": "That picture is too big."})
             try:
-                bg = boards.background(self.rfile.read(length), self.headers.get("X-Team") == "1")
+                bg = boards.background(self.rfile.read(length), self.headers.get("X-Team") == "1", self.headers.get("X-Card") == "1")
             except sfx.LoggedOut as e:
                 return self.send_json({"ok": False, "error": str(e), "loggedOut": True})
             except boards.Error as e:

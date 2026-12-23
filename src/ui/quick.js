@@ -17,6 +17,7 @@ const QK_ICONS = {
   script: QK_ICON('<path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/><path d="M10 12h4M8.5 15.5h7"/>'),
   board: QK_ICON('<rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M8 8v7M12 8v4M16 8v9"/>'),
   game: QK_ICON('<path d="M7.5 7h9a4.5 4.5 0 0 1 4.4 5.4l-.9 4.4a2.4 2.4 0 0 1-4.1 1.1L13.6 15.5h-3.2l-2.3 2.4a2.4 2.4 0 0 1-4.1-1.1l-.9-4.4A4.5 4.5 0 0 1 7.5 7z"/><path d="M8 10v3M6.5 11.5h3"/>'),
+  back: QK_ICON('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
   plus: QK_ICON('<path d="M12 5v14M5 12h14"/>'),
   gear: QK_ICON('<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>'),
   folder: QK_ICON('<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>'),
@@ -84,6 +85,7 @@ function qkActions() {
   const user = typeof sfxUser === "function" && sfxUser();
   return [
     { label: "New document", icon: QK_ICONS.plus, words: "write create script docs", run: () => qkNew("docs") },
+    { label: "Add a card", note: "To any of your boards", icon: QK_ICONS.plus, words: "new card board quick idea todo task add", stay: true, run: () => openQuickCard() },
     { label: "New board", icon: QK_ICONS.plus, words: "create plan trello boards", run: () => qkNew("boards") },
     { label: "Post a game", icon: QK_ICONS.plus, words: "add steam link games new", run: () => qkNew("games") },
     { label: "Where files are saved", note: "Settings", icon: QK_ICONS.folder, words: "folder save location downloads", run: () => openSettings("save") },
@@ -223,6 +225,7 @@ function qkScore(item, q) {
 }
 
 function qkDraw() {
+  if (qk.card) return qkRows(qkCardRows());
   const raw = $("quickInput").value;
   const q = raw.trim().toLowerCase();
   const links = qkLinks(raw);
@@ -234,6 +237,7 @@ function qkDraw() {
       { group: "Convert", label: many ? `Get ${links.length} songs as MP3` : "Get the song (MP3)", icon: QK_ICONS.music, run: () => quickConvert(all, "mp3") },
       { group: "Convert", label: many ? `Get ${links.length} videos as MP4` : "Get the video (MP4)", icon: QK_ICONS.video, run: () => quickConvert(all, "mp4") },
       { group: "Convert", label: "More options first", note: "Trim, quality, other formats", icon: QK_ICONS.sliders, run: () => homeConvert(all, false) },
+      ...(many ? [] : [{ group: "Boards", label: "Add it as a card", icon: QK_ICONS.board, stay: true, run: () => openQuickCard(links[0]) }]),
     ];
   } else if (!q) {
     // (3.3) Nothing typed yet: kept short. The pages you were on last, the side bar's pages, a few handy
@@ -261,7 +265,13 @@ function qkDraw() {
     // Each group stays together, the best group first.
     const groups = [...new Set(items.map((i) => i.group))];
     items = groups.flatMap((g) => items.filter((i) => i.group === g));
+    items.push({ group: "New card", label: `Add "${raw.trim()}" as a card`, icon: QK_ICONS.plus, stay: true, run: () => openQuickCard(raw.trim()) });
   }
+  qkRows(items);
+}
+
+function qkRows(items) {
+  const raw = $("quickInput").value;
   qk.items = items;
   qk.at = Math.min(qk.at, Math.max(0, items.length - 1));
   const box = $("quickList");
@@ -282,11 +292,11 @@ function qkDraw() {
     b.addEventListener("click", () => qkRun(item));
     box.append(b);
   });
-  if (!items.length) {
+  if (items.length === 1 && items[0].group === "New card") {  // (only the offer to make it a card)
     const none = Object.assign(document.createElement("div"), { className: "qk-empty" });
-    none.innerHTML = `${QK_ICON('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/><path d="M8.5 11h5"/>')}<b></b><small>Try another word, or paste a link to convert it.</small>`;
+    none.innerHTML = `${QK_ICON('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/><path d="M8.5 11h5"/>')}<b></b><small>Try another word, or paste a link to convert it. Or keep it as a card:</small>`;
     none.querySelector("b").textContent = `Nothing found for "${raw.trim()}"`;
-    box.append(none);
+    box.querySelector(".qk-group").before(none);
   }
   qkMark(false);
 }
@@ -306,12 +316,14 @@ function qkMark(slide = true) {
 }
 
 function qkRun(item) {
+  if (item.stay) return item.run();
   closeQuick();
   if (typeof chatIsOpen === "function" && chatIsOpen() && item.group !== "Quick actions" && item.label !== "Chat") closeChat();
   setTimeout(() => item.run(), 0);
 }
 
 function openQuick(text = "") {
+  qkCardMode(null);
   $("quickModal").hidden = false;
   $("quickInput").value = text;
   qk.at = 0;
@@ -328,7 +340,7 @@ function openQuick(text = "") {
 function closeQuick() { $("quickModal").hidden = true; }
 
 $("quickOpen").addEventListener("click", () => openQuick());
-$("quickInput").addEventListener("input", () => { qk.at = 0; qkDraw(); });
+$("quickInput").addEventListener("input", () => { if (!qk.card) qk.at = 0; qkDraw(); });
 $("quickInput").addEventListener("keydown", (e) => {
   if (e.key === "ArrowDown" || e.key === "ArrowUp" || (e.key === "Tab" && qk.items.length)) {
     e.preventDefault();
@@ -342,17 +354,113 @@ $("quickInput").addEventListener("keydown", (e) => {
   } else if (e.key === "Escape") {
     e.preventDefault();
     e.stopPropagation();
-    closeQuick();
+    if (qk.card && qk.card.board) { qk.card.board = null; qk.at = 0; qkDraw(); } else closeQuick();
   }
 });
 $("quickModal").addEventListener("mousedown", (e) => { if (e.target === $("quickModal")) closeQuick(); });
 smoothHidden($("quickModal"));
 
+// ---------------------------------------------------------------- (3.25) a new card from anywhere
+// The same box: what you type is the card, the rows are where it goes. The list you used last is on top,
+// so Enter is enough. qk.card = {board: the board picked, once one is, with its lists}.
+
+function qkCardMode(on) {
+  qk.card = on;
+  $("quickInput").placeholder = on ? "What's the card called? A link works too" : "Search VaultHub, or paste a link";
+  $("quickModal").querySelector(".quick-foot").children[1].lastChild.textContent = on ? " to add" : " to open";
+}
+
+function openQuickCard(text = "") {
+  openQuick(text);
+  qkCardMode({ board: null });
+  qkDraw();
+  requestAnimationFrame(() => $("quickInput").setSelectionRange(text.length, text.length));  // (typing on adds to it)
+}
+
+const qkCardLast = () => { const l = loadPref("cardTo"); return l && l.id && l.list ? l : null; };
+
+function qkCardRows() {
+  const pick = qk.card.board;
+  if (pick) {
+    return [...pick.lists.filter((l) => !l.archived).map((l) => ({ group: pick.title, label: l.title, icon: QK_ICONS.board, stay: true,
+      run: () => qkCardAdd({ id: pick.id, team: pick.team, board: pick.title, list: l.id, name: l.title }) })),
+    { group: "Or", label: "Another board", icon: QK_ICONS.back, stay: true, run: () => { qk.card.board = null; qk.at = 0; qkDraw(); } }];
+  }
+  const boards = [...qkList(() => bdBoards), ...qkList(() => bdTeamBoards)];
+  const last = qkCardLast();
+  const rows = boards.map((b) => ({ group: "Pick a board", label: b.title || "Untitled board", note: b.team ? "Team board" : "", icon: QK_ICONS.board, stay: true, run: () => qkCardBoard(b) }));
+  if (last && boards.some((b) => b.id === last.id)) rows.unshift({ group: "Same as last time", label: last.name, note: last.board, icon: QK_ICONS.plus, stay: true, run: () => qkCardAdd(last) });
+  return rows.length ? rows : [{ group: "Boards", label: "Make your first board", icon: QK_ICONS.plus, run: () => qkNew("boards") }];
+}
+
+// The newest version of a board: {ok, board, rev}. The one that's open is always the newest.
+async function qkBoardGet(id, team) {
+  if (bd && bd.id === id && !!bdTeam === !!team) return { ok: true, board: bd, open: true };
+  const res = await api(team ? "/api/boards-team-open" : "/api/boards-get", { id }).catch(() => ({ ok: false }));
+  if (res.ok) bdTidy(res.board);
+  return res;
+}
+
+async function qkCardBoard(b) {
+  const mode = qk.card;
+  const res = await qkBoardGet(b.id, b.team);
+  if (qk.card !== mode || $("quickModal").hidden) return;
+  if (!res.ok) return callToast(res.error || "Couldn't open that board.");
+  if (!res.board.lists.some((l) => !l.archived)) return callToast("That board has no lists yet. Open it and add one first.");
+  mode.board = { id: b.id, team: !!b.team, title: b.title || "Untitled board", lists: res.board.lists };
+  qk.at = 0;
+  qkDraw();
+  $("quickInput").focus();
+}
+
+async function qkCardAdd(to) {
+  const text = $("quickInput").value.replace(/\s+/g, " ").trim();
+  if (!text) { $("quickInput").focus(); return callToast("Type what the card is called first."); }
+  if (qk.adding) return;
+  qk.adding = true;
+  const card = await qkCardMake(text);
+  const res = await qkCardPut(to, card);
+  qk.adding = false;
+  if (!res.ok) return callToast(res.error || "Couldn't add the card. Try again.");
+  savePref("cardTo", to);
+  closeQuick();
+  callToast(`Added to ${to.name}`, "Open", () => qkOpenBoard(to.id, to.team));
+}
+
+async function qkCardMake(text) {
+  const link = /^https?:\/\/\S+$/i.test(text) ? text : "";
+  if (!link) return bdNewCard(text.slice(0, 500));
+  const title = await bdLinkTitle(link);
+  const card = bdNewCard(title || bdLinkHost(link));
+  bdAddLink(card, link, title.slice(0, 120));
+  return card;
+}
+
+async function qkCardPut(to, card) {
+  const entry = (list) => ({ at: Date.now(), who: bdMe(), text: `added "${card.title}" to ${list.title}` });
+  let res = await qkBoardGet(to.id, to.team);
+  for (let n = 0; res.ok && n < 4; n++) {
+    const board = res.board, list = board.lists.find((l) => l.id === to.list && !l.archived);
+    if (!list) return { ok: false, error: "That list isn't there any more. Pick another one." };
+    const e = entry(list);
+    card.log = [e];
+    list.cards.push(card);
+    board.log = [e, ...(board.log || [])].slice(0, 300);
+    if (res.open) { bdChanged(); return { ok: true }; }
+    if (!to.team) return api("/api/boards-save", { id: to.id, board }).catch(() => ({ ok: false }));
+    const { id, ...sent } = board;
+    const saved = await api("/api/boards-team-save", { id: to.id, board: sent, rev: res.rev }).catch(() => ({ ok: false }));
+    if (!saved.ok || !saved.conflict) return saved;
+    res = { ok: true, board: bdTidy(saved.board), rev: saved.rev };  // (someone saved in between: onto theirs)
+  }
+  return { ok: false, error: res.error };
+}
+
 // ---------------------------------------------------------------- the list of shortcuts
 
 const QK_SHEET = [
   ["Anywhere", [
-    ["Ctrl+K", "Search everything"],
+    ["Ctrl+K", "Search everything, or add a card"],
     ["Ctrl+1 … 9", "Go to a page in the side bar"],
     ["Alt+← / Alt+→", "Back and forward"],
     ["Ctrl+N", "Make something new on this page"],
