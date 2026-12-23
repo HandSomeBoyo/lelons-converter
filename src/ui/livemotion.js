@@ -115,3 +115,24 @@ document.addEventListener("DOMContentLoaded", () => {
   LVMO.watch($("lvStats"), ":scope > *, .lst-hero > *, .lst-trio > *, .lvr-stats > .lv-col > *");
   LVMO.watch($("lvTwitch"), ":scope > *, .lv-grid > .lv-col > *, .lv-nums > *");
 });
+
+// (3.25) The sand on Live: the wind picks up for a moment when something happens on your stream
+// (an alert or a raid pops up, a sound plays, you go live, you send a raid).
+(() => {
+  const gust = () => { if (typeof VHDunes !== "undefined" && document.body.classList.contains("dunes-on")) VHDunes.gust(); };
+  const wrap = (name, when = () => true) => {
+    const f = window[name];
+    if (typeof f !== "function") return;
+    window[name] = function (...a) { const r = f.apply(this, a); if (when(...a)) gust(); return r; };
+  };
+  document.addEventListener("DOMContentLoaded", () => {
+    wrap("lvToast", (t) => t && !t.quiet && t.emoji !== "⚠️");  // alerts, raids, channel points (not error notes)
+    wrap("lvPlayPad");                        // a sound pad
+    wrap("lvRaid");                           // you raid a friend
+    wrap("lvaPreview");                       // trying an alert in the editor
+    // going live
+    let was = document.body.classList.contains("lv-onair");
+    new MutationObserver(() => { const on = document.body.classList.contains("lv-onair"); if (on && !was) gust(); was = on; })
+      .observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  });
+})();
