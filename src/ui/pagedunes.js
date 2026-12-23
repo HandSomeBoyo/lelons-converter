@@ -1,5 +1,5 @@
 // (3.25) The moving dunes behind the rest of the pages: MyVault, YouTube, Live, Audio, Servers/Mods, Projects,
-// Resolve, Remote, Storage, Account, and the Chat and Settings windows. Home, Convert, Library, Boards, Docs and
+// Resolve, Remote, Storage, Account, and the Settings window (not Chat: it's on plain black, see pages/chat.css). Home, Convert, Library, Boards, Docs and
 // Recording have their own scene in the page; these share ONE (one picture, one moving canvas), fixed behind
 // the whole window, so it fills it and stays put while the page scrolls. dunes.js moves the sand.
 // pages/dunes-pages.css puts what you read on solid panels over it.
@@ -19,7 +19,8 @@ function dunesPagesCheck() {
   const open = document.querySelector("main > .tab-page:not([hidden])");
   const page = open ? open.id.replace(/Tab$/, "") : "";
   const settings = $("settingsModal"), chat = $("chatPanel");
-  const on = DUNE_PAGES.includes(page) || (settings && !settings.hidden) || (chat && !chat.hidden);
+  const chatOpen = chat && !chat.hidden; // (Chat covers the page: no sand moving behind it)
+  const on = !chatOpen && (DUNE_PAGES.includes(page) || (settings && !settings.hidden));
   document.body.classList.toggle("dunes-on", !!on);
   document.body.dataset.dunePage = DUNE_PAGES.includes(page) ? page : "";
 }

@@ -160,10 +160,12 @@ function chatCanPin() {
 
 // Everything in a message under the name line. Used by chatMessageEl in chat.js.
 function chatMessageParts(m, body, where) {
+  const invite = typeof chatInviteOf === "function" ? chatInviteOf(m.message) : null; // (3.25.0) a game server invite
+  const words = invite ? invite.rest : m.message;
   if (chatEditing === m.id) {
     body.append(chatEditor(m));
-  } else if (m.message) {
-    const text = chatText(m.message);
+  } else if (words) {
+    const text = chatText(words);
     text.title = chatTime(m.created_at);
     if (m.edited) text.append(cpEl("span", "chat-edited", " (edited)"));
     body.append(text);
@@ -174,8 +176,9 @@ function chatMessageParts(m, body, where) {
   else if (m.sound || m.file || m.shared_gone) body.append(chatAttachment(m));
   if (m.sticker) body.append(chatStickerEl(m.sticker));
   if (m.poll) body.append(chatPollEl(m, where));
+  if (invite && chatEditing !== m.id) body.append(chatInviteCard(invite));
   if (m.card && typeof srvCardEl === "function") { const card = srvCardEl(m.card); if (card) body.append(card); } // (servers) an auto-post's card
-  else if (m.message && chatEditing !== m.id) chatLinkCards(m, body);
+  else if (words && chatEditing !== m.id) chatLinkCards(invite ? { ...m, message: words } : m, body);
   if ((m.reactions || []).length) {
     const row = reactionRow(m);
     row.append(cpButton("reaction add", CP_ICONS.smilePlus, "Add a reaction", (e, b) => openEmojiPicker(b, (emoji) => {
@@ -792,7 +795,10 @@ function placePop(anchor) {
   const panel = $("chatPanel").getBoundingClientRect();
   const r = anchor.getBoundingClientRect();
   const w = pop.offsetWidth, h = pop.offsetHeight;
-  let left = Math.min(panel.width - w - 10, Math.max(10, r.right - panel.left - w));
+  // It stays inside the part of Chat its button is in (the + button's menu doesn't cover the chat list).
+  const part = anchor.closest(".chat-main, .chat-pane");
+  const least = 10 + (part ? part.getBoundingClientRect().left - panel.left : 0);
+  let left = Math.max(10, Math.min(panel.width - w - 10, Math.max(least, r.right - panel.left - w)));
   let top = r.top - panel.top - h - 8;
   if (top < 10) top = Math.min(panel.height - h - 10, r.bottom - panel.top + 8);
   pop.style.left = left + "px";

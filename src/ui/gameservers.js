@@ -434,7 +434,8 @@ function gsJoinCard(s) {
       ${running ? (s.address ? `<div class="gs-join"><small>Anywhere</small>${gsAddr(s.address)}</div>` : gsAnywhere(s))
         : `<div class="gs-join"><small>Anywhere</small><span class="gs-muted">${s.settings.share ? "The address shows here when the server runs." : "Turned off in Settings"}</span></div>`}
       ${s.lan ? `<div class="gs-join"><small>Same Wi-Fi only</small>${gsAddr(s.lan)}</div>` : ""}
-      <small class="gs-muted">In Minecraft: Multiplayer > Add Server, and paste the address.</small></div>`;
+      <small class="gs-muted">In Minecraft: Multiplayer > Add Server, and paste the address.</small>
+      ${running && s.address && typeof chatShareServer === "function" ? `<button type="button" class="gs-link gs-share-chat" data-share-chat>Share in chat</button>` : ""}</div>`;
 }
 
 function gsOnlineCard(s) {
@@ -1298,6 +1299,7 @@ document.addEventListener("click", async (e) => {
   if ((b = t("[data-unallow]"))) return gsDo("player", { name: b.dataset.unallow, allowed: false });
   if ((b = t("[data-op]"))) return gsDo("player", { name: b.dataset.op, op: !b.classList.contains("on") });
   if (t("[data-folder]")) return gsDo("open-folder");
+  if (t("[data-share-chat]")) return chatShareServer(GS.srv); // (3.25.0) an invite card in the chat
   if (t("[data-mgr-add]")) {
     const name = $("gsMgrName").value.trim();
     if (!name) return $("gsMgrName").focus();

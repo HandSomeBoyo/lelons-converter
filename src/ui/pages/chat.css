@@ -1,0 +1,172 @@
+/* ================================================================ 3.25.0: the tidier Chat (see chatnew.js)
+   Plain black, no dunes: the list, the talk and a server's members each sit on their own rounded panel.
+   The server strip on the left is gone (servers are in the list). Loaded last, so it wins over older Chat rules. */
+
+/* ---- the frame: rounded panels on the page's own background */
+body.chat-page::after { display: block; background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+body.chat-page .sidebar { z-index: 91; }
+#chatPanel, body.has-player #chatPanel { background: transparent; box-shadow: none; border-radius: 0; gap: 12px; overflow: visible; }
+#chatPanel > #srvRail { display: none; }
+#chatPanel .chat-side, #chatPanel > .srv-side, #chatPanel .chat-main, #chatPanel > .srv-members, #chatPanel > .chat-pane {
+  border: 0; border-radius: 22px; background: var(--panel); overflow: hidden; min-height: 0; }
+#chatPanel .chat-main { position: relative; display: flex; flex-direction: column; }
+#chatPanel .chat-head { border: 0; border-bottom: 1px solid color-mix(in srgb, var(--text) 8%, transparent); border-radius: 0; background: transparent; }
+#chatPanel .chat-form { margin-top: auto; padding: 12px; background: transparent; }
+#chatPanel #chatOut:not([hidden]) { flex: none; align-self: center; margin: auto; padding: 28px 34px; border-radius: 22px; background: var(--panel2); }
+
+/* Columns. Your chats: list | talk. A server: channels | talk | members. A thread or search: | pane on the right. */
+body #chatPanel.with-rail { grid-template-columns: 280px minmax(0, 1fr); }
+body #chatPanel.with-rail.has-pane { grid-template-columns: 280px minmax(0, 1fr) minmax(300px, 380px); }
+body #chatPanel.with-rail.srv-on { grid-template-columns: 260px minmax(0, 1fr) 232px; }
+body #chatPanel.with-rail.srv-on.members-off, body #chatPanel.with-rail.srv-on.has-pane { grid-template-columns: 260px minmax(0, 1fr); }
+body #chatPanel.with-rail.srv-on.has-pane:not(.cw-m) { grid-template-columns: 260px minmax(0, 1fr) minmax(300px, 360px); }
+body #chatPanel.with-rail.cw-m { grid-template-columns: 250px minmax(0, 1fr); }
+body #chatPanel.with-rail.has-pane.cw-m { grid-template-columns: 76px minmax(0, 1fr) minmax(280px, 340px); }
+body #chatPanel.with-rail.srv-on.cw-m { grid-template-columns: 232px minmax(0, 1fr) 212px; }
+body #chatPanel.with-rail.srv-on.cw-m.members-off, body #chatPanel.with-rail.srv-on.has-pane.cw-m { grid-template-columns: 232px minmax(0, 1fr); }
+body #chatPanel.with-rail.cw-s, body #chatPanel.with-rail.srv-on.cw-s { grid-template-columns: 210px minmax(0, 1fr); }
+#chatPanel.srv-on:not(.members-off):not(.has-pane) > .srv-members { display: block; }
+#chatPanel.srv-on.members-off > .srv-members { display: none; }
+/* a small chat window: the members slide in over the talk */
+#chatPanel.srv-on.members-over > .srv-members { display: block; position: absolute; top: 69px; right: 0; bottom: 0; width: min(260px, 70%); z-index: 6; border-radius: 0 0 20px 0;
+  box-shadow: -18px 0 40px -12px rgba(0, 0, 0, .55); animation: cn-slide-in .32s var(--vh-spring-soft, cubic-bezier(.2, .9, .3, 1)) both; }
+@keyframes cn-slide-in { from { transform: translateX(24px); opacity: 0; } }
+#chatPanel > .srv-members { padding: 14px 10px; overflow-y: auto; }
+#chatPanel .srv-role { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; margin: 12px 8px 4px; }
+#chatPanel .srv-role:first-child { margin-top: 2px; }
+
+/* ---- the list: title + join/make a server, the find box, no "Online now" box (the dots on faces say it) */
+#chatPanel .chat-side-online { display: none; }
+#chatPanel .chat-side-head { display: flex; align-items: center; gap: 6px; }
+#chatPanel .chat-side-head h3 { flex: 1; min-width: 0; }
+.cn-head-btn { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border: 0; border-radius: 10px; cursor: pointer;
+  background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); transition: background .18s, transform .18s var(--vh-spring, ease); }
+.cn-head-btn:hover { background: color-mix(in srgb, var(--text) 14%, transparent); }
+.cn-head-btn:active { transform: scale(.92); }
+.cn-head-btn svg { width: 17px; height: 17px; }
+.cn-find { margin: 2px 12px 8px; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 10px; flex: none;
+  background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--muted); transition: background .18s, box-shadow .18s; cursor: text; }
+.cn-find:focus-within { background: color-mix(in srgb, var(--text) 9%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 16%, transparent); }
+.cn-find svg { width: 15px; height: 15px; flex: none; }
+.cn-find input { all: unset; flex: 1; min-width: 0; font-size: 13px; color: var(--text); }
+.cn-find input::placeholder { color: var(--muted); }
+#chatConvos .chat-row[hidden], #chatConvos .chat-sec[hidden], #chatConvos.finding .chat-sec-empty { display: none; }
+#chatConvos .srv-row .srv-pic { width: 38px; height: 38px; border-radius: 12px; flex: none; overflow: hidden; display: grid; place-items: center; }
+#chatConvos .srv-row .srv-pic img { width: 100%; height: 100%; object-fit: cover; }
+#chatConvos .chat-row .at { margin-left: auto; }
+.cn-new { margin-left: auto; padding: 2px 7px; border-radius: 999px; font: 700 10.5px var(--head); flex: none; background: var(--accent); color: var(--ink); }
+#chatConvos .chat-row.muted .chat-row-text { opacity: .55; }
+.cn-muted-ico { margin-left: auto; display: grid; color: var(--muted); }
+.cn-muted-ico svg { width: 14px; height: 14px; }
+
+/* in a server: back to your chats, on the banner */
+#chatPanel .srv-banner { margin: 10px; border-radius: 16px; overflow: hidden; }
+.cn-back { all: unset; position: absolute; z-index: 2; top: 10px; left: 10px; display: flex; align-items: center; gap: 2px; padding: 4px 10px 4px 6px; border-radius: 999px;
+  cursor: pointer; font-size: 12px; font-weight: 600; color: #fff; background: rgba(0, 0, 0, .35); transition: background .18s; }
+.cn-back:hover { background: rgba(0, 0, 0, .55); }
+.cn-back svg { width: 15px; height: 15px; }
+#chatPanel > .srv-side > .chat-me { margin-top: auto; }
+
+/* the bell and people buttons at the top */
+#chatRoomTools .cn-bell.on, #chatRoomTools .cn-people.on { color: var(--text); background: color-mix(in srgb, var(--text) 10%, transparent); }
+
+/* ---- messages: the time only when you point at one, no lonely time line over your own */
+#chatList > .chat-msg .who-line .when { order: 9; opacity: 0; transition: opacity .18s ease; }
+#chatList > .chat-msg:hover .who-line .when { opacity: 1; }
+#chatList > .chat-msg.mine .who-line:not(:has(.pinned-tag)) { display: none; }
+#chatList > .chat-msg.mine:not(.follow) { margin-top: 16px; }
+#chatList > .chat-msg > .body > .text { background: var(--panel2); box-shadow: none; }
+:root[data-theme="light"] #chatList > .chat-msg:not(.mine) > .body > .text { background: color-mix(in srgb, var(--text) 7%, transparent); box-shadow: none; }
+#chatList > .chat-msg .who-line { color: var(--text); text-shadow: none; }
+#chatList .pinned-tag { color: var(--muted); }
+#chatPanel :is(.chat-typing, .chat-note):not([hidden]) { align-self: flex-start; margin-left: 18px; padding: 4px 12px; border-radius: 999px; background: var(--panel2); }
+@keyframes cn-fade { from { opacity: 0; } }
+#chatList > .chat-empty { animation: cn-fade .25s ease .2s both; } /* ("Loading..." only shows when it takes a moment) */
+
+/* the side bar: only Chat looks picked while Chat is open */
+body.chat-page #tabs .tab-line { opacity: 0 !important; }
+body.chat-page #tabs button.active { background: none; box-shadow: none; }
+
+/* small link cards: picture on the left, title and channel next to it */
+#chatList .chat-card.k-youtube { display: flex; flex-direction: row-reverse; align-items: center; gap: 12px; width: 400px; max-width: 100%;
+  padding: 8px; border: 0; border-radius: 14px; box-shadow: none; }
+#chatList .chat-card.k-youtube::before { display: none; }
+#chatList .chat-card.k-youtube .chat-card-shot { width: 136px; flex: none; aspect-ratio: 16 / 9; height: auto; border-radius: 9px; overflow: hidden; margin: 0; }
+#chatList .chat-card.k-youtube .chat-card-shot img { width: 100%; height: 100%; object-fit: cover; }
+#chatList .chat-card.k-youtube .chat-card-play { transform: scale(.7); }
+#chatList .chat-card.k-youtube .chat-card-text { min-width: 0; padding: 0; }
+#chatList .chat-card.k-youtube .chat-card-text b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13.5px; }
+#chatList .chat-card.k-youtube .chat-card-text span { font-size: 12px; color: var(--muted); }
+
+/* ---- game server invites */
+.cn-invite { width: 340px; max-width: 100%; margin-top: 6px; padding: 14px; border-radius: 16px; background: var(--panel2); display: grid; gap: 10px;
+  animation: cn-card-in .4s var(--vh-spring-soft, cubic-bezier(.2, .9, .3, 1)) both; }
+:root[data-theme="light"] .cn-invite { background: color-mix(in srgb, var(--text) 6%, transparent); }
+@keyframes cn-card-in { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+.cn-invite-top { display: flex; align-items: center; gap: 12px; }
+.cn-invite-ico { width: 42px; height: 42px; flex: none; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
+.cn-invite-ico svg { width: 22px; height: 22px; }
+.cn-invite-text { min-width: 0; display: grid; gap: 1px; }
+.cn-invite-text small { font-size: 11.5px; color: var(--muted); }
+.cn-invite-text b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cn-invite-state { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.cn-invite-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .5; flex: none; }
+.cn-invite-state.checking::before { animation: cn-pulse 1s ease-in-out infinite; }
+.cn-invite-state.up { color: var(--green, #3ecf6e); }
+.cn-invite-state.up::before { opacity: 1; box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 25%, transparent); }
+.cn-invite-state.down::before { opacity: .35; }
+@keyframes cn-pulse { 50% { opacity: .15; } }
+.cn-invite-addr { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 12px; border-radius: 11px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.cn-invite-addr code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 13px ui-monospace, Consolas, monospace; }
+.cn-invite-copy { all: unset; cursor: pointer; display: flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 8px; font-size: 12.5px; font-weight: 600;
+  background: var(--accent); color: var(--ink); transition: transform .18s var(--vh-spring, ease), filter .18s; }
+.cn-invite-copy:hover { filter: brightness(1.08); }
+.cn-invite-copy:active { transform: scale(.94); }
+.cn-invite-copy.done { animation: cn-pop .35s var(--vh-spring, ease); }
+@keyframes cn-pop { 40% { transform: scale(1.08); } }
+.cn-invite-copy svg { width: 14px; height: 14px; }
+.cn-invite-how { font-size: 12px; color: var(--muted); line-height: 1.35; }
+.cn-invite-steam { all: unset; cursor: pointer; justify-self: start; padding: 7px 12px; border-radius: 9px; font-size: 12.5px; font-weight: 600; background: color-mix(in srgb, var(--text) 10%, transparent); }
+.cn-pick { min-width: 280px; }
+.cn-pick-note { margin: 6px 10px; font-size: 13px; color: var(--muted); }
+.gs-share-chat { margin-top: 6px; }
+
+/* a narrow window: with a thread open the list is only faces; with a thread in a very small one, the thread takes over */
+#chatPanel.has-pane.cw-m :is(.cn-head-btn, .cn-find, .cn-new, .cn-muted-ico) { display: none; }
+body #chatPanel.with-rail.has-pane.cw-s { grid-template-columns: 76px minmax(0, 1fr); }
+body #chatPanel.with-rail.srv-on.has-pane.cw-m { grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); }
+body #chatPanel.with-rail.srv-on.has-pane.cw-s { grid-template-columns: minmax(0, 1fr); }
+#chatPanel.has-pane.cw-s > .chat-main { display: none; }
+#chatPanel.has-pane.cw-m .chat-row { position: relative; }
+#chatPanel.has-pane.cw-m .chat-row .at { position: absolute; top: 4px; right: 4px; min-width: 17px; box-sizing: border-box; padding: 0 4px; border-radius: 999px; background: var(--accent); color: var(--ink); font: 700 10.5px/17px var(--head); text-align: center; }
+#chatConvos .chat-row-text small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#chatPanel .chat-attach { margin: 0 18px 4px; padding: 6px 8px 6px 12px; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.srv-ch { min-height: 32px; }
+.srv-ch-edit { height: 20px; }
+#chatPanel.srv-on.has-pane > .srv-members, #chatPanel.srv-on.has-pane.cw-s > .srv-side { display: none; }
+/* not logged in: nothing to find or join yet */
+#chatPanel:has(#chatOut:not([hidden])) :is(.cn-head-btn, .cn-find) { display: none; }
+
+/* ---- motion (the rest is in chatnew.js) */
+#chatPanel .chat-side, #chatPanel > .srv-side { position: relative; }
+#chatPanel:not(.srv-on) > .chat-side { animation: cn-from-left .32s var(--ease-out) both; }
+#chatPanel.srv-on > .srv-side { animation: cn-from-right .32s var(--ease-out) both; }
+#chatPanel.srv-on:not(.members-over) > .srv-members, #chatPanel > .chat-pane { animation: cn-from-right .32s var(--ease-out) both; }
+@keyframes cn-from-left { from { opacity: 0; transform: translateX(-14px); } }
+@keyframes cn-from-right { from { opacity: 0; transform: translateX(18px); } }
+.cn-glide { position: absolute; z-index: 0; pointer-events: none; }
+#chatConvos, #srvSide > .srv-chans { position: relative; z-index: 1; }
+#chatConvos.cn-gliding .chat-row.active, .srv-chans.cn-gliding .srv-ch.on { background: none !important; box-shadow: none !important; }
+#chatConvos.cn-gliding .chat-row, .srv-chans.cn-gliding .srv-ch { transition: none; }
+#chatPanel .srv-ch, #chatPanel .srv-mem, #chatRoomTools .icon-button, .srv-menu button, #chatPop .pop-item { transition: background-color .18s var(--ease), color .18s var(--ease), transform .25s var(--ease-out); }
+#chatPanel .srv-ch:active, #chatPanel .srv-mem:active { transform: scale(.98); }
+#chatRoomTools .icon-button:active { transform: scale(.9); }
+#chatRoomTools .cn-bell.rang svg { animation: cn-ring .5s ease both; transform-origin: 50% 15%; }
+@keyframes cn-ring { 20% { transform: rotate(14deg); } 45% { transform: rotate(-11deg); } 70% { transform: rotate(6deg); } }
+#chatConvos .fresh { animation: cn-pop-in .3s var(--ease-out) both; }
+@keyframes cn-pop-in { from { opacity: 0; transform: scale(.6); } }
+
+html.no-gpu #chatPanel.srv-on.members-over > .srv-members, html.no-gpu :is(#chatPanel .chat-side, #chatPanel > .srv-side, #chatPanel > .srv-members, #chatPanel > .chat-pane), html.no-gpu .cn-invite, html.no-gpu #chatConvos .fresh, html.no-gpu .cn-invite-copy.done { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  #chatPanel .chat-side, #chatPanel > .srv-side, #chatPanel > .srv-members, #chatPanel > .chat-pane, #chatRoomTools .cn-bell svg, #chatConvos .fresh, .cn-invite, .cn-invite-copy.done, .cn-invite-state.checking::before { animation: none !important; }
+}

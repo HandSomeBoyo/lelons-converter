@@ -1517,6 +1517,9 @@ class Handler(BaseHTTPRequestHandler):
                 result = {}
             elif action == "chat-link":
                 result = {"card": linkpreview.preview(data.get("url"))}
+            elif action == "chat-server-ping":  # (3.25.0) is the game server in an invite card online?
+                import serverping
+                result = {"status": serverping.ping(data.get("address"))}
             elif action == "chat-group":
                 result = library.chat_group(data.get("what"), data.get("group"), data.get("name"), data.get("usernames"))
             elif action == "group-picture-pick":
