@@ -1917,7 +1917,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if action == "info":  # the cover: how big the picture is and where the windows are on it
                 accent = state.accent
-                result = {**snip.frozen_info(), "accent": accent if accent.startswith("#") else CLIP_ACCENTS.get(accent, "#ffcf3f")}
+                result = {**snip.frozen_info(), "accent": accent if accent.startswith("#") else CLIP_ACCENTS.get(accent, "#f1f1ee")}
             elif action == "ready":  # the cover has the new picture: show it
                 appwindow.snip_reveal()
                 result = {}
@@ -1930,7 +1930,7 @@ class Handler(BaseHTTPRequestHandler):
                 result = {"started": snip.start(appwindow.own_windows())}
             elif action == "last":
                 accent = state.accent
-                result = {"last": {**snip.last(), "accent": accent if accent.startswith("#") else CLIP_ACCENTS.get(accent, "#ffcf3f"),
+                result = {"last": {**snip.last(), "accent": accent if accent.startswith("#") else CLIP_ACCENTS.get(accent, "#f1f1ee"),
                                    "theme": state.theme}}
             elif action == "popup-hide":
                 appwindow.snip_popup(None, None, None, False)
@@ -2195,7 +2195,7 @@ class Handler(BaseHTTPRequestHandler):
                 result = {}
             elif action == "last":
                 accent = state.accent
-                result = {"last": {**replays.last(), "accent": accent if accent.startswith("#") else CLIP_ACCENTS.get(accent, "#ffcf3f")}}
+                result = {"last": {**replays.last(), "accent": accent if accent.startswith("#") else CLIP_ACCENTS.get(accent, "#f1f1ee")}}
             elif action == "popup-hide":
                 appwindow.clip_popup(None, None, None, False)
                 result = {}
@@ -3567,7 +3567,7 @@ def show_window():
         pass
 
 
-CLIP_ACCENTS = {"yellow": "#ffcf3f", "orange": "#ff9a4d", "red": "#ff6b5e", "pink": "#ff7ab8", "purple": "#b495ff",
+CLIP_ACCENTS = {"white": "#f1f1ee", "yellow": "#ffcf3f", "orange": "#ff9a4d", "red": "#ff6b5e", "pink": "#ff7ab8", "purple": "#b495ff",
                 "blue": "#62adff", "teal": "#45dccb", "green": "#8fdc6a"}  # (the same as ui/theme.js)
 
 
