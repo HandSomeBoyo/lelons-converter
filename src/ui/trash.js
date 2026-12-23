@@ -100,8 +100,16 @@ async function trashAct(what, i, btn) {
     $("trashNote").textContent = res.error || "That didn't work. Try again.";
     return;
   }
+  // (3.25) The row slides out, then the ones under it glide up.
+  const move = typeof setMotionOk === "function" && setMotionOk(), row = btn.closest(".trash-row");
+  if (move && row) await row.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(24px)" }], { duration: 180, easing: "ease-in", fill: "forwards" }).finished.catch(() => {});
+  const under = [];
+  if (row) for (let r = row.nextElementSibling; r; r = r.nextElementSibling) under.push(r);
+  const step = row ? row.offsetHeight : 0;
   trashItems = trashItems.filter((x) => x !== i);
   drawTrash();
+  if (move && under.length) [...$("trashList").children].slice(-under.length).forEach((r) =>
+    r.animate([{ transform: `translateY(${step}px)` }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(.32,.72,0,1)" }));
   if (what === "restore") trashRefreshTabs(i.kind);
 }
 
@@ -132,6 +140,8 @@ $("trashEmpty").addEventListener("click", async () => {
 document.querySelectorAll("#trashFilters button").forEach((b) => b.addEventListener("click", () => {
   trashKind = b.dataset.kind;
   drawTrash();
+  if (typeof setMotionOk === "function" && setMotionOk()) [...$("trashList").children].slice(0, 14).forEach((r, n) =>
+    r.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 280, delay: n * 20, easing: "ease-out", fill: "backwards" }));
 }));
 
 // The "Trash" buttons on the Docs, Boards and Library pages open this page.

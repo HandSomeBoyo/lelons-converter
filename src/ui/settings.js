@@ -82,12 +82,14 @@ function customAccentPick(light) {
 function drawPageBg() {
   const url = loadPref("pageBg");
   const on = typeof url === "string" && url !== "";
+  const fade = $("setMini") && !$("settingsModal").hidden && setMotionOk() ? [fadeOld($("setMini").firstElementChild), fadeOld($("pageBgSample"))] : [];
   $("pageBgTitle").textContent = on ? "Your picture" : "The normal background";
   $("pageBgPick").textContent = on ? "Change" : "Choose picture";
   $("pageBgClear").hidden = !on;
   $("pageBgSample").style.backgroundImage = on ? `url("${url}")` : "";
   $("pageBgSample").classList.toggle("empty", !on);
   if ($("setMini")) $("setMini").firstElementChild.style.backgroundImage = on ? `url("${url}")` : "";  // the preview shows your picture
+  fade.forEach((f) => f());
   if ($("setUndo")) drawLookUndo();
 }
 function setPageBg(url) {
@@ -130,7 +132,9 @@ function syncSettings(s) {
 
 async function changeSettings(changes) {
   appSettings = { ...appSettings, ...changes };
+  const fade = lookFade(changes);
   applyTheme(appSettings.theme, appSettings.accent);  // straight away; the app saves it
+  fade();
   if (!nativeZoom) applyZoom(appSettings.zoom, false);
   drawSettings();
   const s = await api("/api/settings", changes).catch(() => null);
@@ -185,7 +189,6 @@ function drawNoteSettings() {
 $("setNoteWindows").addEventListener("change", () => noteSetOn("windows", $("setNoteWindows").checked));
 
 function openSettings(part) {
-  clearTimeout(setLeaveTimer); $("settingsModal").classList.remove("leaving");
   lookWas = lookNow();
   drawSettings();
   showSettingsPage(part === "save" || part === "notes" ? "general" : part === "trash" ? "trash" : loadPref("settingsPage") || "general");
@@ -200,16 +203,11 @@ function openSettings(part) {
     setTimeout(() => group.classList.remove("glow"), 1600);
   }
 }
-// (3.25) Closing: the mic lets go at once, the window drops away quickly, then it's hidden.
-let setLeaveTimer = 0;
+// Closing: the mic lets go at once. (motion.js plays the closing animation when .hidden is set.)
 function closeSettings() {
-  const modal = $("settingsModal");
-  if (modal.hidden) return;
+  if ($("settingsModal").hidden) return;
   stopMicTest(); micMonStop(); setFindClear();
-  if (!setMotionOk()) { modal.hidden = true; return; }
-  if (modal.classList.contains("leaving")) return;
-  modal.classList.add("leaving");
-  setLeaveTimer = setTimeout(() => { modal.hidden = true; modal.classList.remove("leaving"); }, 200);
+  $("settingsModal").hidden = true;
 }
 
 $("settingsOpen").addEventListener("click", () => openSettings());
@@ -386,7 +384,10 @@ function drawSoundSettings() {
     return b;
   };
   const extra = NOISE_LEVELS.slice(3);
+  const noiseCount = $("setNoise").children.length;
   setChildren($("setNoise"), NOISE_LEVELS.filter((l) => !extra.includes(l) || l === noise).map(noiseButton));
+  if (noiseCount === 3 && $("setNoise").children.length === 4 && setMotionOk())
+    $("setNoise").lastElementChild.animate([{ opacity: 0, transform: "translateX(-10px)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: SET_EASE });
   setChildren($("setNoiseMore"), extra.map(noiseButton));
   // (3.0) Sound quality and Music mode sit behind "More call options"; open when one isn't the normal choice.
   if (!setMoreTouched) setMoreOpen(music || kbps !== 128);
@@ -697,3 +698,47 @@ document.addEventListener("keydown", (e) => {
   const top = ["whatsNewModal", "phoneAppModal"].map($).find((m) => !m.hidden);
   if (top) { e.stopPropagation(); top.hidden = true; }
 }, true);
+
+// ---- (3.25) A new theme or color fades in. The old picture lies on top and fades away (opacity only), and the
+// window's own colors ease over while it does.
+function fadeOld(el) {
+  const now = getComputedStyle(el), old = document.createElement("div");
+  const was = now.backgroundImage;
+  old.className = "set-old";
+  Object.assign(old.style, { backgroundImage: was, backgroundColor: now.backgroundColor, backgroundSize: now.backgroundSize, backgroundPosition: now.backgroundPosition, backgroundRepeat: now.backgroundRepeat });
+  return () => {
+    if (getComputedStyle(el).backgroundImage === was) return;
+    el.append(old);
+    old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: "ease", fill: "forwards" }).finished.finally(() => old.remove());
+  };
+}
+let lookFadeTimer = 0;
+function lookFade(changes) {
+  if (!("theme" in changes || "accent" in changes) || $("settingsModal").hidden || !setMotionOk()) return () => {};
+  const view = document.querySelector(".vh-dunes-view");
+  const olds = [view, $("setMini").firstElementChild, $("pageBgSample")].filter(Boolean).map(fadeOld);
+  const newTheme = document.documentElement.dataset.theme !== appSettings.theme, sand = newTheme && view && view.querySelector("canvas");
+  $("settingsDialog").classList.add("theming");
+  void $("settingsDialog").offsetWidth;  // (the easing has to be on before the colors change)
+  clearTimeout(lookFadeTimer);
+  lookFadeTimer = setTimeout(() => $("settingsDialog").classList.remove("theming"), 460);
+  return () => {
+    olds.forEach((f) => f());
+    // the moving sand needs a moment to load the new picture: the still one shows until then
+    if (sand) sand.animate([{ opacity: 0 }, { opacity: 0, offset: .7 }, { opacity: 1 }], { duration: 1500 });
+  };
+}
+
+// Words that change by themselves (what a choice does, the mic's hint, the update check) fade over.
+["setMeterNote", "setMicNote", "setNoiseNote", "setAudioNote", "setMusicNote", "setVersionLine", "setAboutState", "setHearBtn", "pageBgTitle", "snipKeyNote", "snipFolder"].forEach((id) => {
+  const el = $(id);
+  let was = el.textContent;
+  new MutationObserver(() => {
+    if (el.textContent === was) return;
+    was = el.textContent;
+    if (was && el.offsetWidth && setMotionOk()) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: "ease-out" });
+  }).observe(el, { childList: true, characterData: true, subtree: true });
+});
+
+// The page behind keeps its dunes while the shared scene is up here with Settings, so nothing pops when it closes.
+document.body.prepend(Object.assign(document.createElement("div"), { className: "vh-dunes-back", ariaHidden: "true" }));

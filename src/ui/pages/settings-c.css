@@ -199,14 +199,15 @@ html.no-gpu .set3, html.no-gpu .set3 .set-side, html.no-gpu .set3 .set-row.found
 #settingsModal .settings-dialog.set3.morph > .set-nav, #settingsModal .settings-dialog.set3.morph > .set-main { will-change: transform; }
 
 /* Closing: the dim behind fades with the card */
-#settingsModal.leaving { animation: set3-fade-out .2s ease both; pointer-events: none; }
+#settingsModal.leaving { animation: set3-fade-out .22s ease both; pointer-events: none; }
+#settingsModal.leaving > .settings-dialog.set3 { animation: scx-sheet-out .22s cubic-bezier(.4, 0, 1, 1) both; }
 @keyframes set3-fade-out { to { opacity: 0; } }
 
 /* Segmented pickers: one pill slides to the picked part (settings.js segPlace) */
 .set3 .set-seg.pilled { position: relative; isolation: isolate; }
 .set3 .set-seg.pilled::before { content: ""; position: absolute; left: 0; top: 0; z-index: -1; width: var(--pw, 0); height: var(--ph, 0);
   border-radius: 8px; background: var(--accent); opacity: var(--po, 0); transform: translate(var(--px, 0), var(--py, 0)); pointer-events: none; }
-.set3 .set-seg.pilled.glide::before { transition: transform .42s var(--vh-spring-soft, cubic-bezier(.32, .72, 0, 1)), width .3s var(--ease), opacity .2s var(--ease); }
+.set3 .set-seg.pilled.glide::before { transition: background-color .35s ease, transform .42s var(--vh-spring-soft, cubic-bezier(.32, .72, 0, 1)), width .3s var(--ease), opacity .2s var(--ease); }
 .set3 .set-seg.pilled > .active { background: transparent; }
 .set3 .set-seg.pilled > button { transition: color .25s var(--ease), transform .2s var(--spring), background-color .2s var(--ease); }
 
@@ -243,3 +244,21 @@ html.no-gpu .set3 .set-find-list > *, html.no-gpu #settingsModal.leaving { anima
 .set-news ul { margin: 0; padding: 16px 18px 14px 34px; display: flex; flex-direction: column; gap: 9px; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
 .set-news ul + .set-row { box-shadow: inset 0 1px 0 var(--gl-line); }
 body:has(#settingsModal:not([hidden])) :is(#whatsNewModal, #phoneAppModal) { z-index: 120; }
+
+/* ---------------------------------------------------------------- 3.25: motion, second pass */
+.set-old { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; will-change: opacity; }
+.set3 .page-bg-sample { position: relative; }
+/* a new theme or color: the window's colors ease over (settings.js lookFade) */
+#settingsDialog.theming, #settingsDialog.theming :is(div, aside, nav, section, button, input, select, label, span, i) {
+  transition: background-color .4s ease, border-color .4s ease, box-shadow .4s ease !important; }
+#settingsDialog.theming :is(b, small, p, h2, h3, li, svg, button, select, .set-label) { transition: color .4s ease, background-color .4s ease, border-color .4s ease, box-shadow .4s ease !important; }
+/* closing: the scene fades with the window, so the page behind comes back softly */
+body:has(#settingsModal.leaving) .vh-dunes { animation: set3-fade-out .22s ease both; }
+.vh-dunes-back { display: none; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: url("../scene/dunes-dark.jpg") 50% 34% / cover no-repeat; }
+:root[data-theme="light"] .vh-dunes-back { background-image: url("../scene/dunes-light.jpg"); }
+body[data-dune-page]:not([data-dune-page=""]):has(#settingsModal:not([hidden])) .vh-dunes-back { display: block; }
+/* things that come and go */
+.set3 #setMicMeter:not([hidden]) { animation: set3-fold .3s var(--ease-out) both; }
+.set3 #pageBgClear:not([hidden]) { animation: set3-side .3s var(--ease-out) both; }
+html.no-gpu body:has(#settingsModal.leaving) .vh-dunes, html.no-gpu .set3 #setMicMeter, html.no-gpu .set3 #pageBgClear { animation: none; }
+@media (prefers-reduced-motion: reduce) { .set3 #setMicMeter, .set3 #pageBgClear { animation: none !important; } }
