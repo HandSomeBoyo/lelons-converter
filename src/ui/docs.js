@@ -659,6 +659,7 @@ function docCard(d, pinned, hit, search) {
     // (3.25) A row in a clean list: what kind it is, its name, its first line and when it changed. Before, each
     // document was a big white page picture with text too small to read.
     card.className = "doc-card doc-row" + (pinned ? " pinned" : "");
+    card.dataset.key = docsWhere + d.id; // (docsmotion.js)
     card.tabIndex = 0;
     card.innerHTML = `<span class="doc-card-icon"></span>
       <div class="doc-row-text"><b></b><span class="doc-row-line"></span></div>
@@ -873,6 +874,7 @@ function folderCard(f, docs) {
   return keptNode(folderCards, docsWhere + f.id, sig, () => {
     const card = document.createElement("div");
     card.className = "folder-card";
+    card.dataset.key = "folder:" + f.id; // (docsmotion.js)
     card.tabIndex = 0;
     card.innerHTML = `<span class="folder-icon">${docIcon("folder")}</span><div><b></b><small></small></div>
       <button type="button" class="icon-button doc-card-more" title="More"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18.5" cy="12" r="1.8"/></svg></button>`;

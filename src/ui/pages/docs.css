@@ -240,3 +240,30 @@ body.tp-open #docsScene { display: none; } /* (so the moving dunes don't cost an
 @media (max-width: 760px) { .tp-speed span, .tp-sep { display: none; } .tp-bar { gap: 10px; } .tp-speed input { width: 90px; } }
 @media (prefers-reduced-motion: reduce) { .tp, .tp-count.in { animation: none; } }
 @media print { .tp { display: none; } }
+
+/* ---------------------------------------------------------------- motion (docsmotion.js) */
+.dm-ghost { position: absolute !important; margin: 0 !important; max-height: none !important; box-sizing: border-box !important; pointer-events: none; animation: none !important; z-index: 1; }
+#docsGrid, #docsFolders { position: relative; }
+#docEditor .doc-sheet { transform-origin: 50% 0; }
+.dm-sheet { position: fixed; z-index: 5; transform-origin: 0 0; pointer-events: none; will-change: transform, opacity; }
+#docsHome .doc-row.dm-move { position: relative; background: var(--panel); }
+#docsHome .doc-row.dm-up { z-index: 1; }
+#docsHome .doc-row.dm-lift { z-index: 2; background: var(--panel2); }
+#docsTab :is(.doc-pop, .doc-suggest, .docs-card-menu).leaving, .doc-tab-menu.leaving { animation: dm-menu-out .16s ease-out both; pointer-events: none; }
+@keyframes dm-menu-out { to { opacity: 0; transform: translateY(-4px) scale(.98); } }
+#docsHome .docs-new.main { transition: transform .35s var(--spring), background-color .2s var(--ease); }
+#docsHome .docs-new.main:hover { filter: none; background: color-mix(in srgb, var(--accent) 90%, #fff); }
+#docEditor .doc-part { transition: background-color .25s var(--ease), color .25s var(--ease), box-shadow .25s var(--ease), transform .35s var(--spring); }
+#docEditor .doc-part:active, #docsHome .docs-crumb:active, #docsHome .docs-sort:active, #docsHome .dbx-folder-add:active, #docEditor .doc-menubar button:active { transform: scale(.96); transition-duration: .12s; }
+#docsHome :is(.docs-crumb, .docs-sort, .dbx-folder-add), #docEditor .doc-menubar button { transition: background-color .2s var(--ease), color .2s var(--ease), transform .35s var(--spring); }
+@media (prefers-reduced-motion: no-preference) {
+  /* The parts of this page move by themselves: not the whole page too, with the dunes and all */
+  html:not(.no-gpu) #docsTab:not([hidden]) { animation: none; }
+  html:not(.no-gpu) :is(#docsScene, #docsHome).mo-rise { animation: none; }
+  html:not(.no-gpu) #docsTab:not([hidden]) > .docs-scene { animation: tp-in .5s var(--ease) backwards; }
+  html:not(.no-gpu) #docEditor:not([hidden]), html:not(.no-gpu) #docsHome:not([hidden]), html:not(.no-gpu) #docEditor:not([hidden]) .doc-page { animation: none; }
+}
+.tp.bye { animation: dm-fade-out .24s ease-out both; pointer-events: none; }
+@keyframes dm-fade-out { to { opacity: 0; } }
+html.no-gpu .tp.bye, html.no-gpu :is(.doc-pop, .doc-suggest, .docs-card-menu).leaving { animation: none; opacity: 0; }
+@media print { .dm-sheet, .dm-ghost { display: none !important; } }

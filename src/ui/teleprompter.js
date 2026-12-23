@@ -89,7 +89,7 @@ function tpOpen() {
     return p;
   }));
   const saved = (key, or, min, max) => { const v = Number(loadPref(key)); return loadPref(key) !== null && v >= min && v <= max ? v : or; };
-  tp = { el, q, y: 0, playing: false, count: 0, last: 0, at: -1, raf: 0, idle: 0, lock: null, spots: [], end: 0,
+  tp = { el, q, y: 0, push: 0, playing: false, count: 0, last: 0, at: -1, raf: 0, idle: 0, lock: null, spots: [], end: 0,
          words: lines.reduce((n, l) => n + (l.note ? 0 : l.text.split(" ").length), 0),
          speed: saved("tpSpeed", 140, 60, 300), size: saved("tpSize", 4, 0, TP_SIZES.length - 1), mirror: loadPref("tpMirror") === true };
   document.body.append(el);
@@ -107,7 +107,7 @@ function tpOpen() {
     const i = [...e.currentTarget.children].indexOf(e.target.closest("p"));
     if (i >= 0) tpGo(i);
   });
-  el.addEventListener("wheel", (e) => { e.preventDefault(); tpMove(tp.y + e.deltaY * (e.deltaMode ? 30 : 1)); }, { passive: false });
+  el.addEventListener("wheel", (e) => { e.preventDefault(); tpPush(e.deltaY * (e.deltaMode ? 30 : 1)); }, { passive: false });
   el.addEventListener("pointermove", (e) => { if (e.movementX || e.movementY) tpAwake(); });
   tp.sized = new ResizeObserver(tpLayout);
   tp.sized.observe(el);
@@ -134,7 +134,9 @@ function tpClose() {
   if (t.lock) t.lock.release().catch(() => {});
   if (document.fullscreenElement === t.el) document.exitFullscreen().catch(() => {});
   document.body.classList.remove("tp-open");
-  t.el.remove();
+  t.el.removeAttribute("id");
+  t.el.classList.add("bye"); // fades out
+  setTimeout(() => t.el.remove(), 240);
   if (doc) docsText.focus({ preventScroll: true });
 }
 
@@ -158,11 +160,9 @@ function tpCount() {
 function tpPlay(on = !tp.playing) {
   clearTimeout(tp.timer);
   tp.count = 0;
-  if (on && tp.y >= tp.end) tp.y = 0; // at the end: from the top again
+  if (on && tp.y + tp.push >= tp.end) tpPush(-tp.end); // at the end: glides back to the top
   tp.playing = on;
-  tp.last = 0;
-  cancelAnimationFrame(tp.raf);
-  if (on) tp.raf = requestAnimationFrame(tpFrame);
+  tpWake();
   tpDraw();
   tpAwake();
 }
@@ -170,12 +170,24 @@ function tpPlay(on = !tp.playing) {
 const tpToggle = () => tpPlay(!tp.playing && !tp.count);
 
 function tpFrame(now) {
-  if (!tp || !tp.playing) return;
+  if (!tp) return;
+  tp.raf = 0;
   const dt = tp.last ? Math.min(.1, (now - tp.last) / 1000) : 0;
   tp.last = now;
-  tpMove(tp.y + tpPace() * dt);
-  if (tp.y >= tp.end) return tpPlay(false);
-  tp.raf = requestAnimationFrame(tpFrame);
+  // A jump (a key, a click, the wheel) isn't done at once: it glides there, also while the text scrolls.
+  const step = Math.abs(tp.push) < .5 ? tp.push : tp.push * (1 - Math.exp(-dt * 11));
+  tp.push -= step;
+  tpMove(tp.y + step + (tp.playing && Math.abs(tp.push) < tp.end / 2 ? tpPace() * dt : 0));
+  if (tp.playing && tp.y >= tp.end && !tp.push) return tpPlay(false);
+  if (tp.playing || tp.push) tpWake(true);
+}
+function tpWake(going) {
+  if (!going && !tp.raf) tp.last = 0;
+  if (!tp.raf) tp.raf = requestAnimationFrame(tpFrame);
+}
+function tpPush(by) {
+  tp.push = Math.max(-tp.y, Math.min(tp.end - tp.y, tp.push + by));
+  tpWake();
 }
 const tpPace = () => tp.end / Math.max(1, tp.words) * tp.speed / 60; // pixels a second
 
@@ -183,10 +195,7 @@ function tpMove(y) {
   tp.y = Math.max(0, Math.min(tp.end, y));
   const mark = tp.el.clientHeight * TP_MARK;
   tp.q(".tp-text").style.transform = `translate3d(0, ${mark - tp.first - tp.y}px, 0)`;
-  // The line you're at: the last one that starts above the mark (a small gray one is never it).
-  const read = tp.first + tp.y;
-  let at = -1;
-  tp.spots.forEach((s, i) => { if (!s.note && (at < 0 || s.top - s.lead <= read)) at = i; });
+  const at = tpLineAt(tp.first + tp.y);
   if (at !== tp.at) {
     if (tp.spots[tp.at]) tp.spots[tp.at].el.classList.remove("on");
     tp.spots[at].el.classList.add("on");
@@ -196,6 +205,13 @@ function tpMove(y) {
   const s = Math.ceil((tp.end - tp.y) / Math.max(1, tpPace()));
   const left = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} left`;
   if (left !== tp.left) tp.q(".tp-left").textContent = tp.left = left;
+}
+
+// The line you're at: the last one that starts above the mark (a small gray one is never it).
+function tpLineAt(read) {
+  let at = -1;
+  tp.spots.forEach((s, i) => { if (!s.note && (at < 0 || s.top - s.lead <= read)) at = i; });
+  return at;
 }
 
 // Where every line is. Again when the window or the text size changes; you stay on the line you were at.
@@ -214,11 +230,11 @@ function tpLayout() {
 function tpGo(i) {
   let at = Math.max(0, Math.min(tp.spots.length - 1, i));
   while (tp.spots[at] && tp.spots[at].note) at++;
-  if (tp.spots[at]) tpMove(tp.spots[at].top + parseFloat(getComputedStyle(tp.spots[at].el).fontSize) * .66 - tp.first);
+  if (tp.spots[at]) tpPush(tp.spots[at].top + parseFloat(getComputedStyle(tp.spots[at].el).fontSize) * .66 - tp.first - tp.y - tp.push);
   tpAwake();
 }
 function tpStep(n) {
-  let i = tp.at + n;
+  let i = tpLineAt(tp.first + tp.y + tp.push + 1) + n; // (from where a jump on its way will end)
   while (tp.spots[i] && tp.spots[i].note) i += n;
   if (tp.spots[i]) tpGo(i);
 }
