@@ -5,7 +5,7 @@
 
 #settingsModal .settings-dialog.set3 {
   width: min(880px, calc(100vw - 48px)); max-width: none; height: min(700px, calc(100vh - 48px));
-  grid-template-columns: 210px minmax(0, 1fr) 0px; transition: grid-template-columns .45s var(--ease), width .45s var(--ease);
+  grid-template-columns: 210px minmax(0, 1fr) 0px;  /* (the size change glides with transforms: settings.js setMorph) */
   animation: set3-in .4s var(--ease-out) both;
 }
 #settingsModal .settings-dialog.set3[data-page="look"], #settingsModal .settings-dialog.set3[data-page="voice"] { width: min(1080px, calc(100vw - 48px)); grid-template-columns: 210px minmax(0, 1fr) 340px; }
@@ -69,7 +69,8 @@
 .set3 .set-device-row .call-select { height: 34px; }
 .set3 .set-mic-test { flex-direction: column; align-items: stretch; gap: 8px; min-height: 0; padding-top: 4px; }
 .set3 .set-mic-bar { height: 8px; border-radius: 8px; overflow: hidden; background: color-mix(in srgb, var(--text) 10%, transparent); }
-.set3 .set-mic-bar span { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--green); transition: width .08s linear; }
+.set3 .set-mic-bar span { display: block; height: 100%; width: 100%; border-radius: inherit; background: var(--green);
+  transform-origin: 0 50%; transform: scaleX(0); transition: transform .08s linear; }
 .set3 .set-mic-test .set-mic-note { margin: 0; font-size: 12.5px; color: var(--muted); }
 .set3 .set-switch { display: inline-flex; flex: none; margin: 0; cursor: pointer; }
 .set3 .set-switch input { margin: 0; }
@@ -127,8 +128,9 @@
 .set-side-small { font-size: 11.5px; opacity: .8; }
 .set-meter { display: flex; align-items: flex-end; gap: 3px; height: 120px; padding: 14px; border-radius: 14px;
   background: color-mix(in srgb, var(--text) 4%, transparent); box-shadow: inset 0 0 0 1px var(--gl-line); }
-.set-meter i { flex: 1; height: 6%; min-height: 4px; border-radius: 3px; background: color-mix(in srgb, var(--text) 13%, transparent);
-  transition: height .09s linear, background-color .2s var(--ease); }
+.set-meter i { flex: 1; height: 100%; border-radius: 3px; background: color-mix(in srgb, var(--text) 13%, transparent);
+  transform-origin: 50% 100%; transform: scaleY(.06); will-change: transform;  /* (grows with transform: no layout 20 times a second) */
+  transition: transform .09s linear, background-color .2s var(--ease); }
 .set-meter i.on { background: var(--green); }
 .set-meter i.hot { background: var(--red); }
 :root[data-theme="light"] .set-meter { background: #fff; }
@@ -179,4 +181,45 @@
 html.no-gpu .set3, html.no-gpu .set3 .set-side, html.no-gpu .set3 .set-row.found, html.no-gpu .set-side-look, html.no-gpu .set-side-mic, html.no-gpu .set-meter i, html.no-gpu .set3 .set-seg > button, html.no-gpu .set3 .set-more-box { animation: none; transition: none; }
 @media (prefers-reduced-motion: reduce) {
   .set3, .set3 .set-side, .set3 .set-seg > button, .set3 .set-more-box { animation: none !important; transition: none !important; }
+}
+
+/* ---------------------------------------------------------------- 3.25: smooth motion (transform and opacity only)
+   The window glides between its two sizes: while it does, the card is drawn by ::before so it can stretch. */
+#settingsModal .settings-dialog.set3.morph { overflow: visible; background: transparent; box-shadow: none; isolation: isolate; }
+#settingsModal .settings-dialog.set3.morph::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+  background: var(--panel); box-shadow: 0 0 0 1px var(--gl-line), 0 40px 90px -30px rgba(0, 0, 0, .7); transform-origin: 50% 50%; will-change: transform; }
+:root[data-theme="light"] #settingsModal .settings-dialog.set3.morph::before { background: #f6f6f8; box-shadow: 0 0 0 1px rgba(20, 25, 40, .08), 0 24px 60px rgba(20, 25, 40, .18); }
+#settingsModal .settings-dialog.set3.morph > .set-nav, #settingsModal .settings-dialog.set3.morph > .set-main { will-change: transform; }
+
+/* Closing: the dim behind fades with the card */
+#settingsModal.leaving { animation: set3-fade-out .2s ease both; pointer-events: none; }
+@keyframes set3-fade-out { to { opacity: 0; } }
+
+/* Segmented pickers: one pill slides to the picked part (settings.js segPlace) */
+.set3 .set-seg.pilled { position: relative; isolation: isolate; }
+.set3 .set-seg.pilled::before { content: ""; position: absolute; left: 0; top: 0; z-index: -1; width: var(--pw, 0); height: var(--ph, 0);
+  border-radius: 8px; background: var(--accent); opacity: var(--po, 0); transform: translate(var(--px, 0), var(--py, 0)); pointer-events: none; }
+.set3 .set-seg.pilled.glide::before { transition: transform .42s var(--vh-spring-soft, cubic-bezier(.32, .72, 0, 1)), width .3s var(--ease), opacity .2s var(--ease); }
+.set3 .set-seg.pilled > .active { background: transparent; }
+.set3 .set-seg.pilled > button { transition: color .25s var(--ease), transform .2s var(--spring), background-color .2s var(--ease); }
+
+/* More call options folds away */
+.set3 .set-more-box.closing { animation: set3-fold-out .18s cubic-bezier(.4, 0, 1, 1) both; }
+@keyframes set3-fold-out { to { opacity: 0; transform: translateY(-6px); } }
+
+/* Find a setting: the matches come in one after another */
+.set3 .set-find-list > * { animation: set3-side .3s var(--ease-out) both; }
+.set3 .set-find-list > :nth-child(2) { animation-delay: .03s; } .set3 .set-find-list > :nth-child(3) { animation-delay: .06s; }
+.set3 .set-find-list > :nth-child(4) { animation-delay: .09s; } .set3 .set-find-list > :nth-child(n+5) { animation-delay: .12s; }
+
+/* Small things: buttons give a little when pressed, Undo fades between on and off, rows light up softly */
+.set3 .set-row { transition: background-color .25s var(--ease); }
+.set3 .set-main button:not(:disabled):active, .set3 .set-side button:not(:disabled):active { transform: scale(.97); }
+.set3 .set-main button, .set3 .set-side button { transition: transform .2s var(--spring), background-color .2s var(--ease), color .2s var(--ease), opacity .25s var(--ease); }
+
+html.no-gpu .set3 .set-seg.pilled::before, html.no-gpu .set-meter i, html.no-gpu .set3 .set-mic-bar span { transition: none !important; }
+html.no-gpu .set3 .set-find-list > *, html.no-gpu #settingsModal.leaving { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .set3 .set-seg.pilled::before, .set-meter i, .set3 .set-mic-bar span { transition: none !important; }
+  .set3 .set-find-list > * { animation: none; }
 }

@@ -162,7 +162,9 @@ function showSettingsPage(page) {
   const main = document.querySelector("#settingsModal .set-main");
   if (was !== now) { main.dataset.dir = now < was ? "up" : "down"; main.scrollTop = 0; }
   navs.forEach((b) => b.classList.toggle("active", b.dataset.set === page));
-  $("settingsDialog").dataset.page = page;  // (3.25) the preview on the right only shows for Appearance
+  const before = $("settingsModal").hidden ? null : $("settingsDialog").getBoundingClientRect();
+  $("settingsDialog").dataset.page = page;
+  setMorph(before);  // (3.25) the preview on the right only shows for Appearance
   document.querySelectorAll(".set-page").forEach((p) => { p.hidden = p.dataset.set !== page; });
   setxMovePill(true);
   if (page === "general") drawNoteSettings();
@@ -183,6 +185,7 @@ function drawNoteSettings() {
 $("setNoteWindows").addEventListener("change", () => noteSetOn("windows", $("setNoteWindows").checked));
 
 function openSettings(part) {
+  clearTimeout(setLeaveTimer); $("settingsModal").classList.remove("leaving");
   lookWas = lookNow();
   drawSettings();
   showSettingsPage(part === "save" || part === "notes" ? "general" : part === "trash" ? "trash" : loadPref("settingsPage") || "general");
@@ -197,7 +200,17 @@ function openSettings(part) {
     setTimeout(() => group.classList.remove("glow"), 1600);
   }
 }
-function closeSettings() { $("settingsModal").hidden = true; stopMicTest(); micMonStop(); setFindClear(); }
+// (3.25) Closing: the mic lets go at once, the window drops away quickly, then it's hidden.
+let setLeaveTimer = 0;
+function closeSettings() {
+  const modal = $("settingsModal");
+  if (modal.hidden) return;
+  stopMicTest(); micMonStop(); setFindClear();
+  if (!setMotionOk()) { modal.hidden = true; return; }
+  if (modal.classList.contains("leaving")) return;
+  modal.classList.add("leaving");
+  setLeaveTimer = setTimeout(() => { modal.hidden = true; modal.classList.remove("leaving"); }, 200);
+}
 
 $("settingsOpen").addEventListener("click", () => openSettings());
 document.querySelectorAll('input[name="saveMode"]').forEach((r) => r.addEventListener("change", () => {
@@ -210,7 +223,7 @@ $("setFolderChange").addEventListener("click", async () => {
 });
 $("settingsClose").addEventListener("click", closeSettings);
 $("settingsModal").addEventListener("click", (e) => { if (e.target === $("settingsModal")) closeSettings(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSettings(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("settingsModal").hidden) closeSettings(); });
 $("setChatSound").addEventListener("change", () => {
   savePref("chatSound", $("setChatSound").checked);
   if ($("setChatSound").checked && typeof chatDing === "function") chatDing();  // what it sounds like
@@ -227,7 +240,11 @@ document.querySelectorAll("#themePicks button").forEach((b) => b.addEventListene
 
 function drawSize() {
   const zoom = appSettings.zoom;
-  $("sizeValue").textContent = Math.round(zoom * 100) + "%";
+  const size = Math.round(zoom * 100) + "%";
+  if ($("sizeValue").textContent !== size && $("sizeValue").textContent && setMotionOk()) {
+    $("sizeValue").animate([{ opacity: 0, transform: "translateY(5px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }
+  $("sizeValue").textContent = size;
   setChildren($("sizeTrack"), ZOOMS.map((z) => {
     const b = document.createElement("button");
     b.type = "button";
@@ -415,7 +432,7 @@ let micMon = null;     // {test, hear}: the microphone while Voice & calls is op
 let micTest = false;   // hearing yourself
 let micPeaks = [], micPeakAt = 0, micLoud = [];
 function micLevel(v) {
-  $("setMicLevel").style.width = v * 100 + "%";
+  $("setMicLevel").style.transform = `scaleX(${v})`;
   const now = performance.now();
   if (now - micPeakAt < 50) { micPeaks[micPeaks.length - 1] = Math.max(micPeaks[micPeaks.length - 1] || 0, v); }
   else { micPeakAt = now; micPeaks.push(v); if (micPeaks.length > MIC_BARS) micPeaks.shift(); drawMicBars(); }
@@ -426,7 +443,7 @@ function drawMicBars() {
   const bars = $("setMeter").children;
   for (let i = 0; i < MIC_BARS; i++) {
     const v = micPeaks[i - (MIC_BARS - micPeaks.length)] || 0;
-    bars[i].style.height = Math.max(6, Math.round(v * 100)) + "%";
+    bars[i].style.transform = `scaleY(${Math.max(0.06, Math.round(v * 100) / 100)})`;
     bars[i].classList.toggle("on", v > 0.06);
     bars[i].classList.toggle("hot", v > 0.92);
   }
@@ -436,11 +453,10 @@ function drawMicBars() {
     : top > 0.12 ? "Sounds good. This is how loud friends hear you."
     : "Say something. The bars move when your mic hears you.";
 }
-async function micMonStart() {
-  micMonStop();
+async function micMonStart(keep) {
+  micMonStop(keep);
   const mine = micMon = { hear: micTest };
-  micPeaks = []; micLoud = [];
-  $("setMeterNote").textContent = "Starting your microphone...";
+  if (!keep) { micPeaks = []; micLoud = []; $("setMeterNote").textContent = "Starting your microphone..."; }
   try {
     const test = await micMonitorStart({ hear: false, onLevel: micLevel });
     if (micMon !== mine) return test.stop();
@@ -454,15 +470,16 @@ async function micMonStart() {
     if (micTest) { $("setMicNote").hidden = false; $("setMicNote").textContent = "Couldn't use that microphone. Is it plugged in?"; }
   }
 }
-function micMonStop() {
+function micMonStop(keep) {
   if (micMon && micMon.test) micMon.test.stop();
   micMon = null;
+  if (keep) return;  // (a quick restart: the bars stay put instead of dropping to nothing)
   micPeaks = []; micLoud = [];
   if ($("setMeter").children.length) drawMicBars();
-  $("setMicLevel").style.width = "0";
+  $("setMicLevel").style.transform = "scaleX(0)";
 }
 // A new microphone or noise setting: listen again, the same way.
-function micRestart() { if (micMon) micMonStart(); }
+function micRestart() { if (micMon) micMonStart(true); }
 function startMicTest() {
   micTest = true;
   $("setMicTest").textContent = "Stop";
@@ -488,7 +505,11 @@ $("setHearBtn").addEventListener("click", () => (micTest ? stopMicTest() : start
 // "More call options": the call sound quality and Music mode, folded away unless you open them.
 let setMoreTouched = false;
 function setMoreOpen(open) {
-  $("setMoreBox").hidden = !open;
+  const box = $("setMoreBox");
+  if (!open && !box.hidden && setMotionOk()) {  // (3.25) folds away instead of vanishing
+    box.classList.add("closing");
+    setTimeout(() => { box.hidden = true; box.classList.remove("closing"); }, 180);
+  } else { box.classList.remove("closing"); box.hidden = !open; }
   $("setMore").setAttribute("aria-expanded", String(open));
   $("setMore").firstElementChild.textContent = open ? "Fewer call options" : "More call options";
 }
@@ -525,6 +546,11 @@ function setFindRows() {
 }
 function setFindDraw() {
   const q = $("setFind").value.trim().toLowerCase();
+  if (!q && $("setNav").classList.contains("finding") && setMotionOk()) {  // (3.25) the menu comes back in
+    $("setNav").querySelectorAll(":scope > button").forEach((b, i) => b.animate(
+      [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }],
+      { duration: 320, delay: i * 22, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" }));
+  }
   $("setNav").classList.toggle("finding", !!q);
   $("setFindList").hidden = !q;
   if (!q) { setFindHits = []; setxMovePill(false); return; }
@@ -590,3 +616,54 @@ document.addEventListener("keydown", (e) => {
     $("setFind").select();
   }
 }, true);
+
+
+// ---- (3.25) Smooth motion in Settings. Everything moves with transform and opacity only, so the
+// window never has to be laid out again while something moves. Off in flat mode and with reduced motion.
+function setMotionOk() {
+  return !document.documentElement.classList.contains("no-gpu") && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+const SET_EASE = "cubic-bezier(.32,.72,0,1)";
+
+// The window is wider on the pages with a panel on the right. It takes its new size at once, then glides
+// there from the old one: the card behind stretches, the menu and the page slide along with its edge.
+function setMorph(before) {
+  const d = $("settingsDialog");
+  if (!before || !setMotionOk()) return;
+  const after = d.getBoundingClientRect();
+  if (!after.width || Math.abs(after.width - before.width) < 2) return;
+  const dx = before.left - after.left;
+  const opts = { duration: 480, easing: SET_EASE };
+  d.classList.add("morph");
+  const card = d.animate([{ transform: `scaleX(${before.width / after.width})` }, { transform: "none" }], { ...opts, pseudoElement: "::before" });
+  d.querySelectorAll(":scope > .set-nav, :scope > .set-main").forEach((el) =>
+    el.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], opts));
+  if (before.width > after.width) {  // getting smaller: the close button rides the right edge back in
+    const x = $("settingsClose"); if (x) x.animate([{ transform: `translateX(${before.right - after.right}px)` }, { transform: "none" }], opts);
+  }
+  card.finished.then(() => d.classList.remove("morph"), () => d.classList.remove("morph"));
+}
+
+// Segmented pickers: one pill slides to the picked part instead of the color jumping.
+function segPlace(seg, glide) {
+  const on = seg.querySelector(":scope > .active");
+  if (!on) { seg.style.setProperty("--po", "0"); return; }
+  if (!on.offsetWidth) return;  // (its page is closed: placed when it opens)
+  seg.classList.toggle("glide", !!glide && seg.dataset.placed === "1" && setMotionOk());
+  seg.style.setProperty("--px", on.offsetLeft + "px");
+  seg.style.setProperty("--py", on.offsetTop + "px");
+  seg.style.setProperty("--pw", on.offsetWidth + "px");
+  seg.style.setProperty("--ph", on.offsetHeight + "px");
+  seg.style.setProperty("--po", "1");
+  seg.dataset.placed = "1";
+}
+{
+  const segRo = new ResizeObserver((all) => all.forEach((e) => segPlace(e.target, false)));
+  document.querySelectorAll("#settingsModal .set-seg:not(.size-seg)").forEach((seg) => {
+    seg.classList.add("pilled");
+    new MutationObserver((ms) => { if (ms.some((m) => m.type === "childList" || m.target !== seg)) requestAnimationFrame(() => segPlace(seg, true)); })
+      .observe(seg, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+    segRo.observe(seg);
+    segPlace(seg, false);
+  });
+}
