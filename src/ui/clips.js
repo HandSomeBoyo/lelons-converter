@@ -179,7 +179,7 @@ function clDrawGrid() {
     <div class="cl-card" data-id="${c.id}">
       <div class="cl-thumb"><img src="/clip-thumb/${c.id}?${c.size}" alt="" loading="lazy"><span class="cl-play">${CL_I.play}</span>
         ${clBroken(c) ? `<i class="cl-len">Empty</i>` : c.seconds ? `<i class="cl-len">${clLength(c.seconds)}</i>` : ""}${c.fav ? `<i class="cl-fav">${CL_I.star}</i>` : ""}</div>
-      <div class="cl-info"><div><b title="${clEsc(c.name)}">${clEsc(c.game || c.name)}</b><small>${clWhen(c.at)}</small></div>
+      <div class="cl-info"><div><b title="${clEsc(c.name)}">${clEsc(clTitle(c))}</b><small>${clWhen(c.at)}</small></div>
         <button type="button" class="cl-icon-btn" data-more="${c.id}" title="More">${CL_I.more}</button></div>
     </div>`).join("");
   grid.querySelectorAll(".cl-card").forEach((card) => {
@@ -213,6 +213,7 @@ function clMove(grid, before, shown) {
 async function clNow() {
   const res = await api("/api/clips-now", {}).catch(() => null);
   if (!res || !res.ok) return callToast((res && res.error) || "Couldn't reach VaultHub.");
+  if (window.VHDunes) VHDunes.gust(); // (3.25) a little wind when a clip is saved
   if (!(window.chrome && window.chrome.webview)) clWatchLast(); // (no pop-up window of our own here)
   setTimeout(clLoad, 1500);
   setTimeout(clLoad, 4000);
@@ -445,6 +446,9 @@ api("/api/clips-list", {}).then((res) => {
   if (CL.prefs.key && CL.prefs.key.vk) lvSendHotkeys();
 }).catch(() => {});
 if (!$("clipsTab").hidden) clipsTabChanged("clips");
+
+// (3.25) The name on a clip's card: the game, until you give it a name of your own.
+function clTitle(c) { return c.game && /\d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.\d{2}( \(\d+\))?$/.test(c.name) ? c.game : c.name; }
 
 // (3.5.1) A clip from when the recorder got stuck: a tiny file with no picture.
 function clBroken(c) { return !c.w && c.size < 50000; }

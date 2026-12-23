@@ -212,7 +212,7 @@ function gameCard(game) {
     tag.append(gmEl("i", "gm-dot"), GM_STATUS_ONE[game.status]);
     pic.append(tag);
   }
-  if (info.price && info.price.discount) pic.append(gmEl("span", "gm-sale", "-" + info.price.discount + "%"));
+  // (3.25) the sale shows once, by the price (it was on the picture too)
   let ytPill = null;
   if (game.youtube && game.youtube.count) {
     const yt = gmEl("span", "gm-yt-pill " + gmYtKind(game.youtube));
@@ -244,7 +244,7 @@ function gameCard(game) {
   foot.append(gmEl("span", "gm-grow"), gmVoteButton(game));
 
   const by = gmEl("p", "gm-by");
-  by.append(`Posted by ${game.by || "someone"} · ${gmAgo(game.created)}`);
+  by.append(gmEl("span", "gm-by-who", `Posted by ${game.by || "someone"} · ${gmAgo(game.created)}`)); // (3.25) cut short, not off the card
   if (ytPill) by.append(ytPill);
   if (game.comments) {
     const c = gmEl("span", "gm-count");
@@ -308,6 +308,7 @@ $("gmAdd").addEventListener("submit", async (e) => {
   }
   $("gmLink").value = $("gmNote").value = "";
   gmShowNote();
+  if (res.added.length && window.VHDunes) VHDunes.gust(); // (3.25)
   const parts = [];
   if (res.added.length) parts.push(res.added.length === 1 ? `Posted ${res.added[0].info.name}.` : `Posted ${res.added.length} games.`);
   if (res.already.length) parts.push(res.already.length === 1 ? `${res.already[0].info.name} was already here (posted by ${res.already[0].by || "someone"}).` : `${res.already.length} were already here.`);

@@ -1,0 +1,55 @@
+/* ================================================================ Recording on the dunes (3.25, same as Home, Convert, Library, Boards, Docs)
+   Games, POVs and Clips each have the picture behind them, filling the window; recording.js places it and
+   dunes.js moves the sand. Everything you read sits on solid panels. Effects stay small. */
+.rec-page { position: relative; }
+.rec-page > .rec-scene { position: absolute; z-index: -1; pointer-events: none; box-sizing: content-box; }
+.rec-page .rec-view { position: sticky; top: 0; height: 100vh; background: url("../scene/dunes-dark.jpg") 50% 34% / cover no-repeat; }
+:root[data-theme="light"] .rec-page .rec-view { background-image: url("../scene/dunes-light.jpg"); }
+.rec-page .rec-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rec-page .rec-view canvas[hidden] { display: none; }
+body:has(.rec-page:not([hidden])) .top { z-index: 2; }
+
+/* one centered column, a big centered title */
+.rec-page > :not(.rec-scene, .sub-tabs) { width: 100%; max-width: 1080px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
+.rec-page .headline { margin: 34px auto 40px; text-align: center; font: 760 clamp(32px, 4.8vw, 52px)/1.06 var(--head); letter-spacing: -.04em; text-wrap: balance; }
+.rec-page .headline em { display: block; margin-top: 10px; font: 500 16px var(--head); letter-spacing: -.01em; color: color-mix(in srgb, var(--text) 82%, transparent); }
+#clipsTab .cl-top { max-width: none; }
+.rec-page > .sub-tabs { margin-left: auto; margin-right: auto; background: var(--panel); }  /* the Games | POVs | Clips switch, centered over the title */
+#clipsTab .cl-top .headline em { max-width: 520px; margin-left: auto; margin-right: auto; }
+
+/* Games: the add box and the tools on one panel each */
+#gamesTab .gm-add .input { background: var(--panel); }
+#gamesTab .gm-add-msg:empty { display: none; }
+#gamesTab .gm-bar { margin-top: 18px; }
+#gamesTab .gm-tools .fx-search, #gamesTab .gm-tools .fx-sort select, #gamesTab .gm-filter-btn { background: var(--panel); }
+#gamesTab .gm-card:hover { transform: translateY(-3px); box-shadow: 0 18px 36px -16px rgba(0, 0, 0, .6); }
+:root[data-theme="light"] #gamesTab .gm-card:hover { box-shadow: 0 16px 30px -16px rgba(60, 45, 20, .35); }
+#gamesTab .gm-by-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#gamesTab .gm-by :is(.gm-yt-pill, .gm-count) { flex: none; }
+#gamesTab .gm-empty { background: var(--panel); border-style: solid; border-color: transparent; }
+
+/* POVs: each video on its own panel (they were on the bare page) */
+#povsTab .pv-top { padding: 12px 12px 12px 18px; border-radius: var(--r); background: var(--panel); }
+#povsTab .pv-card, #povsTab .pv-card.mine { padding: 8px 8px 12px; border-radius: var(--r); background: var(--panel);
+  transition: transform .4s var(--spring), box-shadow .35s var(--ease); }
+#povsTab .pv-card:hover { transform: translateY(-3px); box-shadow: 0 18px 36px -16px rgba(0, 0, 0, .6); }
+:root[data-theme="light"] #povsTab .pv-card:hover { box-shadow: 0 16px 30px -16px rgba(60, 45, 20, .35); }
+#povsTab .pv-card:hover .pv-pic { transform: none; box-shadow: none; }
+#povsTab .pv-body, #povsTab .pv-act { padding-left: 8px; padding-right: 8px; }
+#povsTab .pv-empty { background: var(--panel); }
+
+/* Clips: the key bar, the game chips and every clip on panels */
+#clipsTab .cl-bar { border-color: transparent; }
+#clipsTab .cl-chips button:not(.on) { background: var(--panel); }
+#clipsTab .cl-card { padding: 8px 8px 10px; border-radius: var(--r); background: var(--panel); transition: transform .4s var(--spring), box-shadow .35s var(--ease); }
+#clipsTab .cl-card:hover { transform: translateY(-3px); box-shadow: 0 18px 36px -16px rgba(0, 0, 0, .6); }
+:root[data-theme="light"] #clipsTab .cl-card:hover { box-shadow: 0 16px 30px -16px rgba(60, 45, 20, .35); }
+#clipsTab .cl-info { padding: 10px 4px 0 6px; }
+#clipsTab .cl-setup { background: var(--panel); }
+
+/* logged out / nothing yet: the shared empty card, solid */
+.rec-page .nothing { background: var(--panel); }
+
+@media (prefers-reduced-motion: reduce) {
+  #gamesTab .gm-card:hover, #povsTab .pv-card:hover, #clipsTab .cl-card:hover { transform: none; }
+}

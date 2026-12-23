@@ -72,8 +72,9 @@ function pvLeft(expires) { // the timer on a POV
   const s = expires - Date.now() / 1000;
   if (s <= 0) return "Gone soon";
   if (s < 3600) return Math.max(1, Math.round(s / 60)) + " min left";
-  if (s < 48 * 3600) return Math.round(s / 3600) + " h left";
-  return Math.round(s / 86400) + " days left";
+  if (s < 23.5 * 3600) return Math.round(s / 3600) + " h left";
+  const d = Math.round(s / 86400);
+  return d === 1 ? "1 day left" : d + " days left";
 }
 function pvQuality(f) {
   if (!f.height) return "";
@@ -187,7 +188,7 @@ function pvCardEl(f) {
   const title = pvEl("h3", "pv-title", f.sessionTitle);
   title.title = f.sessionTitle;
   const who = pvEl("div", "pv-who");
-  who.append(profileLink(avatarEl(f.by_avatar, f.by), f.by), pvEl("span", "", `${f.mine ? "You" : f.by}  ·  ${pvSize(f.size)}  ·  ${sfxAgo(f.created * 1000)}`));
+  who.append(profileLink(avatarEl(f.by_avatar, f.by), f.by), pvEl("span", "", `${f.mine ? "You" : f.by}  ·  ${f.mine ? pvSize(f.size) + "  ·  " : ""}${sfxAgo(f.created * 1000)}`));
   body.append(title, who);
   const act = pvEl("div", "pv-act");
   card.append(pic, body, act);
