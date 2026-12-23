@@ -160,6 +160,12 @@
 @keyframes set3-found { 0%, 35% { background: color-mix(in srgb, var(--accent) 16%, transparent); } 100% { background: transparent; } }
 
 /* ---- Smaller windows: the preview goes first, then the menu turns into a row on top */
+/* Trash and About aren't settings: they sit at the bottom of the menu */
+#settingsModal .set3 .set-nav button[data-set="trash"] { margin-top: auto; }
+/* The panel on the right tests the mic; the button in the row is only for small windows, where the panel is hidden */
+@media (min-width: 1001px) { .set3 #setMicTest, .set3 #setMicMeter { display: none; } }
+.set3 .set-text small:empty { display: none; }
+
 @media (max-width: 1000px) {
   #settingsModal .settings-dialog.set3, #settingsModal .settings-dialog.set3[data-page="look"], #settingsModal .settings-dialog.set3[data-page="voice"] { width: min(880px, calc(100vw - 48px)); grid-template-columns: 190px minmax(0, 1fr) 0px; }
   .set3 .set-side { display: none; }
@@ -172,6 +178,7 @@
   .set3 .set-nav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--gl-line); padding: 12px; }
   .set3 .set-nav h2, .set3 .set-find, .set3 .set-find-list { display: none; }
   .set3 .set-nav button { width: auto; flex: none; }
+  #settingsModal .set3 .set-nav button[data-set="trash"] { margin-top: 0; }
   .set3 .set-pill { display: none; }
   .set3 .set-row { flex-wrap: wrap; }
   .set3 .set-device-row, .set3 .volume-row { width: 100%; }

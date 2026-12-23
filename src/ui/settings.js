@@ -363,7 +363,7 @@ function drawSoundSettings() {
   $("setMicHear").checked = callHearSelfOn();
   const kbps = callBitrate(), music = callMusicOn();
   setChildren($("setAudio"), AUDIO_RATES.map((v) => {
-    const b = Object.assign(document.createElement("button"), { type: "button", textContent: v + " kbps" });
+    const b = Object.assign(document.createElement("button"), { type: "button", textContent: String(v), title: v + " kbps" });
     b.classList.toggle("active", v === kbps);
     b.addEventListener("click", () => callSetBitrate(v));
     return b;
@@ -377,13 +377,17 @@ function drawSoundSettings() {
   }));
   $("setMusicNote").textContent = AUDIO_MUSIC_NOTES[music ? "on" : "off"];
   const noise = callNoiseUsed();
-  setChildren($("setNoise"), NOISE_LEVELS.map((level) => {
+  // (3.25) Three choices here; Max and DeepFilter sit under More call options (one of them joins these while it's picked).
+  const noiseButton = (level) => {
     const b = Object.assign(document.createElement("button"), { type: "button", textContent: NOISE_NAMES[level] });
     b.classList.toggle("active", level === noise);
     b.disabled = music;
     b.addEventListener("click", () => { callSetNoise(level); micRestart(); });
     return b;
-  }));
+  };
+  const extra = NOISE_LEVELS.slice(3);
+  setChildren($("setNoise"), NOISE_LEVELS.filter((l) => !extra.includes(l) || l === noise).map(noiseButton));
+  setChildren($("setNoiseMore"), extra.map(noiseButton));
   // (3.0) Sound quality and Music mode sit behind "More call options"; open when one isn't the normal choice.
   if (!setMoreTouched) setMoreOpen(music || kbps !== 128);
   // (3.25) Push to talk: a switch like everything else, and the key next to it.
@@ -394,8 +398,8 @@ function drawSoundSettings() {
   key.classList.toggle("picking", !!callPttPicking);
   key.addEventListener("click", (e) => { e.stopPropagation(); callPttPick((k) => callPttSet({ ...k, on: true })); });
   $("setPtt").replaceChildren(key);
-  $("setPttNote").textContent = "Your mic is only on while you hold the key. Works in games and with mouse side buttons.";
-  $("setNoiseNote").textContent = music ? AUDIO_MUSIC_NOISE : (noise === "strong" ? "Best for most people. " : "") + NOISE_NOTES[noise];
+  $("setPttNote").textContent = "Works in games and with mouse side buttons.";
+  $("setNoiseNote").textContent = music ? AUDIO_MUSIC_NOISE : noise === "strong" ? "Best for most people. Takes away keyboard clicks, fans and background noise." : NOISE_NOTES[noise];
 }
 
 $("setPttOn").addEventListener("change", () => callPttSet({ on: $("setPttOn").checked }));
@@ -508,7 +512,7 @@ function setMoreOpen(open) {
   const box = $("setMoreBox");
   if (!open && !box.hidden && setMotionOk()) {  // (3.25) folds away instead of vanishing
     box.classList.add("closing");
-    setTimeout(() => { box.hidden = true; box.classList.remove("closing"); }, 180);
+    setTimeout(() => { if (box.classList.contains("closing")) { box.hidden = true; box.classList.remove("closing"); } }, 180);
   } else { box.classList.remove("closing"); box.hidden = !open; }
   $("setMore").setAttribute("aria-expanded", String(open));
   $("setMore").firstElementChild.textContent = open ? "Fewer call options" : "More call options";
@@ -520,12 +524,13 @@ $("setMore").addEventListener("click", () => { setMoreTouched = true; setMoreOpe
 const SET_FIND_WORDS = {  // other words people use for a row (by its title)
   "Theme": "dark light black dim warm mode look", "Color": "accent colour", "Text and buttons": "size zoom bigger smaller scale",
   "Moving sand": "dunes animation background still motion", "Microphone": "mic input", "Push to talk": "ptt key hold",
-  "Noise suppression": "noise background deepfilter fan keyboard", "Speakers or headphones": "output audio device",
+  "Noise suppression": "noise background fan keyboard", "Speakers or headphones": "output audio device",
   "Volume": "loud quiet sound", "Use my graphics card": "gpu hardware performance speed glitch",
   "Desktop notifications": "notify pop-up popup alerts", "Update automatically": "update version",
   "Check for updates": "version new about", "What's new": "changes news version notes",
   "Get the phone app": "iphone mobile qr", "Take the tour again": "help guide tutorial",
-  "Screenshot key": "snip hotkey shortcut", "Hear my own microphone": "monitor echo",
+  "Screenshot key": "snip hotkey shortcut", "Hear myself during calls": "hear my own microphone monitor echo",
+  "Extra noise suppression": "max deepfilter ai", "Ask me every time": "folder download save", "New messages": "ding chat sound",
 };
 let setFindHits = [], setFindAt = 0;
 function setFindRows() {

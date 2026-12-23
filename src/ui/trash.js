@@ -51,6 +51,7 @@ function drawTrash() {
   $("trashFilters").hidden = !trashItems.length;  // (3.25) nothing in the Trash: nothing to sort
   if (trashKind === "sound" && $("trashSoundsFilter").hidden) trashKind = "";
   document.querySelectorAll("#trashFilters button").forEach((b) => b.classList.toggle("active", b.dataset.kind === trashKind));
+  document.querySelector("#settingsModal .trash-intro").hidden = !trashItems.length;  // (the empty card says it already)
   const shown = trashItems.filter((i) => !trashKind || i.kind === trashKind);
   $("trashEmpty").disabled = !trashItems.length;
   $("trashEmpty").hidden = !trashItems.length;  // (3.0) nothing to empty: no button

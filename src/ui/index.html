@@ -2669,17 +2669,17 @@
         <div class="set-label">Where to save</div>
         <div class="set-group" id="setSaveBlock">
           <label class="set-row set-choice"><input type="radio" name="saveMode" value="ask" id="setAsk">
-            <span class="set-text"><b>Ask me every time</b><small>You pick a folder for each download.</small></span></label>
+            <span class="set-text"><b>Ask me every time</b></span></label>
           <div class="set-row set-choice">
             <label class="set-choice-label"><input type="radio" name="saveMode" value="folder" id="setAlways">
-              <span class="set-text"><b>Always save to <span class="set-folder" id="setFolderName"></span></b><small>Everything goes straight into this folder.</small></span></label>
+              <span class="set-text"><b>Always save to <span class="set-folder" id="setFolderName"></span></b></span></label>
             <button type="button" class="ghost-button set-button" id="setFolderChange">Change</button>
           </div>
         </div>
         <div class="set-label">App</div>
         <div class="set-group">
-          <label class="check set-row"><span class="set-text"><b>Desktop notifications</b><small>Messages, calls and invites while VaultHub is in the background. Quiet while you're live.</small></span><input type="checkbox" id="setNoteWindows"></label>
-          <label class="check set-row"><span class="set-text"><b>Use my graphics card</b><small>Smoother window and faster videos. Turn it off if things look glitchy (works after a restart).</small></span><input type="checkbox" id="setHardware"></label>
+          <label class="check set-row"><span class="set-text"><b>Desktop notifications</b><small>Quiet while you're live.</small></span><input type="checkbox" id="setNoteWindows"></label>
+          <label class="check set-row"><span class="set-text"><b>Use my graphics card</b><small>Turn it off if things look glitchy. Needs a restart.</small></span><input type="checkbox" id="setHardware"></label>
         </div>
       </section>
 
@@ -2699,10 +2699,10 @@
         </div>
         <div class="set-label">Background</div>
         <div class="set-group">
-          <label class="check set-row"><span class="set-text"><b>Moving sand</b><small>The dunes drift slowly behind your pages.</small></span><input type="checkbox" id="setDunesMove"></label>
+          <label class="check set-row"><span class="set-text"><b>Moving sand</b></span><input type="checkbox" id="setDunesMove"></label>
           <div class="set-row page-bg-row">
             <span class="page-bg-sample" id="pageBgSample"></span>
-            <span class="set-text page-bg-text"><b id="pageBgTitle">The normal background</b><small>Or put your own picture behind every page.</small></span>
+            <span class="set-text page-bg-text"><b id="pageBgTitle">The normal background</b></span>
             <button type="button" class="ghost-button set-button" id="pageBgPick">Choose picture</button>
             <button type="button" class="ghost-button set-button" id="pageBgClear" hidden>Remove</button>
             <input type="file" id="pageBgFile" accept="image/*" hidden>
@@ -2711,7 +2711,7 @@
         </div>
         <div class="set-label">Size</div>
         <div class="set-group">
-          <div class="set-row"><span class="set-text"><b>Text and buttons</b><small>Ctrl and scroll works too. Ctrl and 0 goes back to normal.</small></span>
+          <div class="set-row"><span class="set-text"><b>Text and buttons</b><small>Ctrl and scroll works too.</small></span>
             <div class="set-seg size-seg">
               <button type="button" class="size-step" id="sizeDown" title="Smaller (Ctrl and -)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg>
@@ -2743,8 +2743,8 @@
         </div>
         <div class="set-label">Sounds</div>
         <div class="set-group">
-          <label class="check set-row"><span class="set-text"><b>New messages</b><small>A soft ding when someone writes to you.</small></span><input type="checkbox" id="setChatSound"></label>
-          <label class="check set-row"><span class="set-text"><b>Calls</b><small>When people join or leave, mute, deafen or share a screen.</small></span><input type="checkbox" id="setCallSounds"></label>
+          <label class="check set-row"><span class="set-text"><b>New messages</b></span><input type="checkbox" id="setChatSound"></label>
+          <label class="check set-row"><span class="set-text"><b>Calls</b><small>When people join, leave, mute or share a screen.</small></span><input type="checkbox" id="setCallSounds"></label>
         </div>
       </section>
 
@@ -2752,7 +2752,7 @@
         <h3 class="set-title">Voice &amp; calls</h3>
         <div class="set-label">Microphone</div>
         <div class="set-group">
-          <div class="set-row"><span class="set-text"><b>Microphone</b><small>Calls use it too.</small></span>
+          <div class="set-row"><span class="set-text"><b>Microphone</b></span>
             <div class="set-device-row">
               <select class="call-select set-device" id="setMic" aria-label="Microphone"></select>
               <button type="button" class="ghost-button set-button" id="setMicTest">Test it</button>
@@ -2761,7 +2761,7 @@
             <div class="set-mic-bar"><span id="setMicLevel"></span></div>
             <p class="set-mic-note" id="setMicNote" hidden>Say something. You'll hear yourself the way friends hear you.</p>
           </div>
-          <label class="check set-row"><span class="set-text"><b>Hear my own microphone</b><small>Your voice plays back to you in calls. Use headphones.</small></span><input type="checkbox" id="setMicHear"></label>
+          <label class="check set-row"><span class="set-text"><b>Hear myself during calls</b><small>Use headphones, or it may echo.</small></span><input type="checkbox" id="setMicHear"></label>
           <div class="set-row"><span class="set-text"><b>Push to talk</b><small id="setPttNote"></small></span>
             <span class="set-ptt" id="setPtt"></span><label class="check set-switch"><input type="checkbox" id="setPttOn" aria-label="Push to talk"></label></div>
         </div>
@@ -2773,10 +2773,12 @@
         <button type="button" class="set-more" id="setMore" aria-expanded="false"><span>More call options</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
         <div class="set-more-box" id="setMoreBox" hidden>
           <div class="set-group">
-            <div class="set-row set-stack"><span class="set-text"><b>Call sound quality</b><small id="setAudioNote"></small></span>
+            <div class="set-row set-stack"><span class="set-text"><b>Call sound quality (kbps)</b><small id="setAudioNote"></small></span>
               <div class="set-seg" id="setAudio"></div></div>
             <div class="set-row set-stack"><span class="set-text"><b>Music mode</b><small id="setMusicNote"></small></span>
               <div class="set-seg" id="setMusic"></div></div>
+            <div class="set-row set-stack"><span class="set-text"><b>Extra noise suppression</b><small>Max is for loud places. DeepFilter sounds best, but uses more of your computer.</small></span>
+              <div class="set-seg" id="setNoiseMore"></div></div>
           </div>
         </div>
       </section>
@@ -2795,7 +2797,7 @@
           <label class="set-row set-choice"><input type="radio" name="snipAfter" value="popup" checked>
             <span class="set-text"><b>Show a preview</b><small>A small pop-up in the corner. Click it to edit.</small></span></label>
           <label class="set-row set-choice"><input type="radio" name="snipAfter" value="edit">
-            <span class="set-text"><b>Open the editor right away</b><small>Draw, add text and arrows, crop or blur.</small></span></label>
+            <span class="set-text"><b>Open the editor right away</b></span></label>
         </div>
         <div class="set-label">Saving</div>
         <div class="set-group">
@@ -2830,21 +2832,21 @@
         </div>
         <div class="set-label">Updates</div>
         <div class="set-group">
-          <div class="set-row"><span class="set-text"><b id="setVersionName">Check for updates</b><small id="setVersionLine">See if there's something new right now.</small></span>
+          <div class="set-row"><span class="set-text"><b id="setVersionName">Check for updates</b><small id="setVersionLine"></small></span>
             <button type="button" class="ghost-button set-button" id="checkNow">Check now</button></div>
-          <label class="check set-row"><span class="set-text"><b>Update automatically</b><small>Looks for a new version when the app opens.</small></span><input type="checkbox" id="autoUpdate"></label>
+          <label class="check set-row"><span class="set-text"><b>Update automatically</b><small>When the app opens.</small></span><input type="checkbox" id="autoUpdate"></label>
         </div>
         <div class="set-label" id="setNewsLabel">New in this version</div>
         <div class="set-group set-news">
           <ul id="setNews"></ul>
-          <div class="set-row"><span class="set-text"><b>What's new</b><small>Everything that changed in the last few updates.</small></span>
+          <div class="set-row"><span class="set-text"><b>What's new</b></span>
             <button type="button" class="ghost-button set-button" id="setNewsAll">See all</button></div>
         </div>
         <div class="set-label">More</div>
         <div class="set-group">
-          <div class="set-row"><span class="set-text"><b>Get the phone app</b><small>VaultHub on your iPhone: chats, your PCs and more.</small></span>
+          <div class="set-row"><span class="set-text"><b>Get the phone app</b></span>
             <button type="button" class="ghost-button set-button" id="setPhoneApp">Show</button></div>
-          <div class="set-row"><span class="set-text"><b>Take the tour again</b><small>A quick look at what's where.</small></span>
+          <div class="set-row"><span class="set-text"><b>Take the tour again</b></span>
             <button type="button" class="ghost-button set-button" id="setTourAgain">Start</button></div>
         </div>
       </section>
