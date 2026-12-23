@@ -160,10 +160,12 @@ function chatCanPin() {
 
 // Everything in a message under the name line. Used by chatMessageEl in chat.js.
 function chatMessageParts(m, body, where) {
+  const invite = typeof chatInviteOf === "function" ? chatInviteOf(m.message) : null; // (3.25.0) a game server invite
+  const words = invite ? invite.rest : m.message;
   if (chatEditing === m.id) {
     body.append(chatEditor(m));
-  } else if (m.message) {
-    const text = chatText(m.message);
+  } else if (words) {
+    const text = chatText(words);
     text.title = chatTime(m.created_at);
     if (m.edited) text.append(cpEl("span", "chat-edited", " (edited)"));
     body.append(text);
@@ -174,8 +176,9 @@ function chatMessageParts(m, body, where) {
   else if (m.sound || m.file || m.shared_gone) body.append(chatAttachment(m));
   if (m.sticker) body.append(chatStickerEl(m.sticker));
   if (m.poll) body.append(chatPollEl(m, where));
+  if (invite && chatEditing !== m.id) body.append(chatInviteCard(invite));
   if (m.card && typeof srvCardEl === "function") { const card = srvCardEl(m.card); if (card) body.append(card); } // (servers) an auto-post's card
-  else if (m.message && chatEditing !== m.id) chatLinkCards(m, body);
+  else if (words && chatEditing !== m.id) chatLinkCards(invite ? { ...m, message: words } : m, body);
   if ((m.reactions || []).length) {
     const row = reactionRow(m);
     row.append(cpButton("reaction add", CP_ICONS.smilePlus, "Add a reaction", (e, b) => openEmojiPicker(b, (emoji) => {

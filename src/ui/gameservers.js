@@ -412,7 +412,8 @@ function gsConsole(s) {
   const join = running ? `<div class="gs-card"><p class="gs-cardh">Friends join with</p>
       ${s.address ? `<div class="gs-join"><small>Anywhere</small>${gsAddr(s.address)}</div>` : gsAnywhere(s)}
       ${s.lan ? `<div class="gs-join"><small>Same Wi-Fi only</small>${gsAddr(s.lan)}</div>` : ""}
-      <small class="gs-muted">In Minecraft: Multiplayer > Add Server, and paste the address.</small></div>` : "";
+      <small class="gs-muted">In Minecraft: Multiplayer > Add Server, and paste the address.</small>
+      ${s.address && typeof chatShareServer === "function" ? `<button type="button" class="gs-link gs-share-chat" data-share-chat>Share in chat</button>` : ""}</div>` : "";
   const knock = (s.knocked || []).length ? `<div class="gs-card gs-knock"><p class="gs-cardh">Tried to join</p>
       ${s.knocked.map((n) => `<div class="gs-pl">${gsFace(n)}<span>${gsEsc(n)}</span><button type="button" class="gs-btn go" data-allow-name="${gsEsc(n)}">Let in</button></div>`).join("")}
       <small class="gs-muted">They're not on your Allowed players list yet.</small></div>` : "";
@@ -1258,6 +1259,7 @@ document.addEventListener("click", async (e) => {
   if ((b = t("[data-unallow]"))) return gsDo("player", { name: b.dataset.unallow, allowed: false });
   if ((b = t("[data-op]"))) return gsDo("player", { name: b.dataset.op, op: !b.classList.contains("on") });
   if (t("[data-folder]")) return gsDo("open-folder");
+  if (t("[data-share-chat]")) return chatShareServer(GS.srv); // (3.25.0) an invite card in the chat
   if (t("[data-mgr-add]")) {
     const name = $("gsMgrName").value.trim();
     if (!name) return $("gsMgrName").focus();

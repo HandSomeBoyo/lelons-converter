@@ -27,20 +27,7 @@ body:has(#settingsModal:not([hidden])) .vh-dunes { z-index: 99; animation: vhd-i
 #settingsModal .settings-dialog { box-shadow: 0 40px 90px -30px rgba(0, 0, 0, .7); }
 @keyframes vhd-in { from { opacity: 0; } }
 
-/* ---------------------------------------------------------------- Chat: the list and the talk on solid panels, the dunes around and behind the messages */
-body.chat-page .vh-dunes { z-index: 89; animation: vhd-in .3s ease both; }
-body.chat-page::after { display: none; }
-body.chat-page .sidebar { z-index: 91; }
-#chatPanel, body.has-player #chatPanel { background: transparent; box-shadow: none; border-radius: 0; gap: 12px; overflow: visible; }
-#chatPanel .chat-side { border: 0; border-radius: 22px; background: var(--panel); overflow: hidden; }
-#chatPanel .chat-main { position: relative; }
-#chatPanel .chat-head { border: 0; border-radius: 22px; background: var(--panel); }
-#chatPanel .chat-form { margin-top: auto; padding: 12px; border-radius: 22px; background: var(--panel); }
-#chatPanel #chatOut:not([hidden]) { flex: none; align-self: center; margin: auto; padding: 28px 34px; border-radius: 22px; background: var(--panel); }
-#chatList > .chat-msg > .body > .text { background: var(--panel2); box-shadow: 0 6px 16px -10px rgba(0, 0, 0, .6); }
-#chatList > .chat-msg .who-line { color: var(--text); text-shadow: 0 1px 6px rgba(0, 0, 0, .8); }
-:root[data-theme="light"] #chatList > .chat-msg .who-line { text-shadow: 0 1px 6px rgba(255, 255, 255, .9); }
-#chatPanel :is(.chat-typing, .chat-note):not([hidden]) { align-self: flex-start; margin-left: 18px; padding: 4px 12px; border-radius: 999px; background: var(--panel); }
+/* (Chat has no dunes: it's on plain black, see pages/chat.css) */
 
 /* ---------------------------------------------------------------- page by page: bits that sat on the bare page get a solid panel */
 #myvaultTab .mv-lock-box { width: min(440px, 100%); box-sizing: border-box; padding: 30px 34px 26px; border-radius: 24px; background: var(--panel); box-shadow: 0 30px 70px -34px rgba(0, 0, 0, .7); }

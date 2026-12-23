@@ -28,6 +28,21 @@ const chatSure = new Set(); // messages whose delete button was clicked once
 let chatSeen = loadPref("chatSeen") || {};
 
 function chatIsOpen() { return !$("chatPanel").hidden; }
+
+// (3.25.0) Muted chats and servers: no ding and no pop-up (an @mention still gets through). Keys are chat keys
+// ("" = everyone, "g:<id>", a username), lower case, or "srv:<id>" for a whole server. Kept on this PC.
+let chatMutedSet = new Set(loadPref("chatMuted") || []);
+function chatIsMuted(key) { return chatMutedSet.has(String(key == null ? "" : key).toLowerCase()); }
+function chatSetMuted(key, on) {
+  key = String(key || "").toLowerCase();
+  if (on) chatMutedSet.add(key); else chatMutedSet.delete(key);
+  savePref("chatMuted", [...chatMutedSet]);
+  convosDrawn = "";
+  roomDrawn = "";
+  drawUnread();
+  drawRoom();
+  if (typeof callToast === "function") callToast(on ? "Muted. You'll only hear about @mentions." : "Unmuted.");
+}
 function chatSoundOn() { return loadPref("chatSound") !== false; }
 
 // ---- "3 online"
@@ -101,21 +116,21 @@ function notifyChats() {
   if (typeof notifyAdd !== "function") return;
   const looking = (key) => key === chatWith && chatIsOpen() && !document.hidden;
   for (const p of chatPrivate) {
-    if (!unreadIn(p.username) || looking(p.username)) continue;
+    if (!unreadIn(p.username) || looking(p.username) || chatIsMuted(p.username)) continue;
     notifyAdd({ key: "chat:" + p.username.toLowerCase(), stamp: p.last_id, kind: "chat", title: p.username,
       text: p.last_message || "New message", pic: p.avatarUrl, open: { chat: p.username }, quiet: true });
   }
   for (const g of chatGroups) {
     const key = "g:" + g.id;
-    if (!unreadIn(key) || looking(key)) continue;
+    if (!unreadIn(key) || looking(key) || chatIsMuted(key)) continue;
     notifyAdd({ key: "chat:" + key.toLowerCase(), stamp: g.last_id, kind: "chat", title: g.name,
       text: g.last_message || "New message", pic: g.pictureUrl, open: { chat: key }, quiet: true });
   }
 }
 
 function drawUnread() {
-  const count = (unreadIn("") ? 1 : 0) + chatPrivate.filter((p) => unreadIn(p.username)).length
-    + chatGroups.filter((g) => unreadIn("g:" + g.id)).length;
+  const count = (unreadIn("") && !chatIsMuted("") ? 1 : 0) + chatPrivate.filter((p) => unreadIn(p.username) && !chatIsMuted(p.username)).length
+    + chatGroups.filter((g) => unreadIn("g:" + g.id) && !chatIsMuted("g:" + g.id)).length;
   for (const badge of [$("chatUnread"), $("chatBadge")]) {
     badge.hidden = !count;
     badge.textContent = chatMention ? "@" : count > 9 ? "9+" : count;
@@ -261,7 +276,8 @@ function drawConvos() {
     const row = (key, label, pic, sub) => {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "chat-row" + (key === chatWith ? " active" : "") + (unreadIn(key) && key !== chatWith ? " unread" : "");
+      b.className = "chat-row" + (key === chatWith ? " active" : "") + (unreadIn(key) && key !== chatWith && !chatIsMuted(key) ? " unread" : "");
+      b.dataset.key = key;
       b.append(pic);
       const text = document.createElement("span");
       text.className = "chat-row-text";
@@ -518,7 +534,7 @@ function addChat(res) {
   chatPrivate = res.private || [];
   if (chatListsLoaded) {
     for (const p of chatPrivate) {
-      if (!p.last_mine && p.last_id > (before.get(p.username) || 0)
+      if (!p.last_mine && p.last_id > (before.get(p.username) || 0) && !chatIsMuted(p.username)
           && (p.username !== chatWith || !chatIsOpen() || document.hidden)) ding = true;
     }
   }
@@ -526,7 +542,7 @@ function addChat(res) {
   chatGroups = res.groups || [];
   if (chatListsLoaded) {
     for (const g of chatGroups) {
-      if (!g.last_mine && g.last_id > (groupsBefore.get(g.id) || 0)
+      if (!g.last_mine && g.last_id > (groupsBefore.get(g.id) || 0) && !chatIsMuted("g:" + g.id)
           && ("g:" + g.id !== chatWith || !chatIsOpen() || document.hidden)) ding = true;
     }
   }
@@ -554,7 +570,7 @@ function addChat(res) {
         if (!chatIsOpen() || document.hidden) chatMention = true;
         ding = true;
       }
-      if (theirs.length && (!chatIsOpen() || document.hidden)) ding = ding || !!chatWith || !chatIsOpen();
+      if (theirs.length && (!chatIsOpen() || document.hidden) && !chatIsMuted(chatWith)) ding = ding || !!chatWith || !chatIsOpen();
     }
   }
   if (!chatWith && !chatLoaded) {
@@ -892,6 +908,7 @@ function drawAttach() {
   const text = document.createElement("span");
   text.className = "attach-name";
   text.textContent = (chatAttached.sound ? chatAttached.sound.name : chatAttached.name) + (chatAttached.clip ? " (clip)" : "");
+  if (chatAttached.server && typeof CN_I !== "undefined") label.innerHTML = CN_I.game;
   const x = document.createElement("button");
   x.type = "button";
   x.className = "icon-button";
@@ -903,8 +920,10 @@ function drawAttach() {
 
 $("chatForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const message = $("chatInput").value.trim();
+  let message = $("chatInput").value.trim();
   if ((!message && !chatAttached) || $("chatSend").disabled) return;
+  // (3.25.0) a game server invite: its line goes under what you typed (see chatnew.js)
+  if (chatAttached && chatAttached.server) message = ((message ? message + "\n" : "") + chatInviteText(chatAttached.server)).slice(-500);
   $("chatSend").disabled = true;
   $("chatSuggest").hidden = true;
   const attached = chatAttached;
