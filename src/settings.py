@@ -33,7 +33,7 @@ DEFAULT_QUALITY = {"mp3": "320", "m4a": "256", "wav": "lossless", "flac": "lossl
 
 THEMES = ("dark", "black", "dim", "warm", "light")
 SAVE_MODES = ("ask", "folder")
-ACCENTS = ("yellow", "orange", "red", "pink", "purple", "blue", "teal", "green")
+ACCENTS = ("white", "yellow", "orange", "red", "pink", "purple", "blue", "teal", "green")
 
 
 def is_accent(value):
@@ -259,7 +259,16 @@ def load():
     if settings.get("theme") not in THEMES:
         settings["theme"] = "dark"
     if not is_accent(settings.get("accent")):
-        settings["accent"] = "yellow"
+        settings["accent"] = "white"
+    if settings.get("accent_white") is not True:
+        # 3.25: the app's color became white. Yellow was the old default, so it moves over once;
+        # picking yellow again in Settings after that keeps it.
+        if settings["accent"] == "yellow":
+            settings["accent"] = "white"
+        try:
+            save(accent=settings["accent"], accent_white=True)
+        except OSError:
+            pass
     for fmt in QUALITIES:
         if not is_valid_quality(fmt, settings.get(f"quality_{fmt}")):
             settings[f"quality_{fmt}"] = DEFAULT_QUALITY[fmt]
