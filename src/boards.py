@@ -79,7 +79,12 @@ def _clean(board):
 def _summary(board):
     cards = [c for l in board.get("lists") or [] if isinstance(l, dict) and not l.get("archived")
              for c in l.get("cards") or [] if isinstance(c, dict) and not c.get("archived")]
-    return {"id": board["id"], "title": _title(board.get("title")), "bg": str(board.get("bg") or "blue")[:400],
+    # what's on it, small, for the picture on its tile: per list how many cards, and each card's first label
+    colors = {l.get("id"): str(l.get("color") or "") for l in board.get("labels") or [] if isinstance(l, dict)}
+    shape = [[colors.get(str((c.get("labels") or [""])[0]), "") for c in l.get("cards") or []
+              if isinstance(c, dict) and not c.get("archived")][:6]
+             for l in board.get("lists") or [] if isinstance(l, dict) and not l.get("archived")][:5]
+    return {"shape": shape, "id": board["id"], "title": _title(board.get("title")), "bg": str(board.get("bg") or "blue")[:400],
             "starred": bool(board.get("starred")), "opened": board.get("opened", 0), "updated": board.get("updated", 0),
             "created": board.get("created", 0), "cards": len(cards)}
 

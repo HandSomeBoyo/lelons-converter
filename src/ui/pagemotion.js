@@ -13,7 +13,7 @@
   const MAX = 12; // at most this many parts rise in; the rest just show
 
   const shown = (el) => !el.hidden && el.getClientRects().length > 0;
-  const kidsOf = (el) => [...el.children].filter((k) => !k.classList.contains("sub-tabs") && k.tagName !== "SCRIPT" && k.tagName !== "TEMPLATE" && shown(k));
+  const kidsOf = (el) => [...el.children].filter((k) => !k.classList.contains("sub-tabs") && k.id !== "bdScene" && k.tagName !== "SCRIPT" && k.tagName !== "TEMPLATE" && shown(k));
 
   // ---- parts of a page rising in
 

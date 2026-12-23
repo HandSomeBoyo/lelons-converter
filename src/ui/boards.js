@@ -22,6 +22,17 @@ function bdBg(key) {
   if (pic && /^(\/board-bg\/[0-9a-f]{32}\.jpg|https:\/\/[^"\\\s]+)$/.test(pic)) return `#2c333a url("${pic}") center / cover no-repeat`;
   return BD_BGS[key] || BD_BGS.blue;
 }
+// (3.25) The board sits on the dunes, so its color is a small mark: a strip on its tile, a dot by its name.
+// What's on a board, small, for its tile (the same as _summary in boards.py).
+function bdShape(board) {
+  const color = (id) => ((board.labels || []).find((l) => l.id === id) || {}).color || "";
+  return board.lists.filter((l) => !l.archived).slice(0, 5).map((l) => l.cards.filter((c) => !c.archived).slice(0, 6).map((c) => color((c.labels || [])[0])));
+}
+const bdShapes = {};   // the team boards you've had open (their list doesn't say what's on them)
+function bdCover(bg, shape) {
+  return bdEl("span", { class: "dbx-cover-art" + (bdIsPic(bg) ? " pic" : ""), style: { "--bdc": bdBg(bg) } },
+    (shape || []).map((cards) => bdEl("i", {}, cards.map((c) => bdEl("b", { style: c ? { "--lbl": bdColor(c) } : null })))));
+}
 const bdIsPic = (key) => typeof key === "string" && key.startsWith("pic:");
 
 const BD_BG_GRADIENTS = ["ocean", "dusk", "sunset", "forest", "night", "candy", "aurora"];
@@ -136,7 +147,7 @@ function bdEl(tag, props, ...kids) {
     if (k === "class") el.className = v;
     else if (k === "html") el.innerHTML = v;
     else if (k === "text") el.textContent = v;
-    else if (k === "style" && typeof v === "object") Object.assign(el.style, v);
+    else if (k === "style" && typeof v === "object") for (const [n, x] of Object.entries(v)) { if (n.startsWith("--")) el.style.setProperty(n, x); else el.style[n] = x; }  // (3.25) "--list" never got set
     else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
     else if (k in el && typeof v !== "string") el[k] = v;
     else el.setAttribute(k, v === true ? "" : v);
@@ -430,7 +441,7 @@ function bdTile(b) {
   // (3.22) A cover: the board's background on top, its name and card count under it.
   return bdEl("div", { class: "bd-tile dbx-cover", tabindex: "0",
     onclick: open, onkeydown: (e) => { if (e.key === "Enter") open(); } },
-  bdEl("span", { class: "dbx-cover-art", style: { background: bdBg(b.bg) } }, bdEl("i"), bdEl("i"), bdEl("i")),
+  bdCover(b.bg, b.shape || bdShapes[b.id]),
   bdEl("span", { class: "dbx-cover-info" }, bdEl("span", { class: "bd-tile-title", text: b.title }),
     bdEl("span", { class: "bd-tile-foot" }, bdEl("span", { class: "bd-tile-count", text: b.cards === 1 ? "1 card" : b.cards + " cards" }), faces)), star,
   !b.team || b.mine ? bdEl("button", { type: "button", class: "bd-tile-delete", title: "Delete board", html: BD_ICONS.trash,
@@ -501,7 +512,7 @@ function bdCreatePop(anchor, forTeam) {
     const swatches = (keys, cls) => bdEl("div", { class: "bd-swatches " + cls }, keys.map((key) =>
       bdEl("button", { type: "button", class: "bd-swatch" + (key === bg ? " on" : ""), title: key, style: { background: BD_BGS[key] },
         onclick: (e) => { bg = key; box.querySelectorAll(".bd-swatch").forEach((s) => s.classList.toggle("on", s === e.currentTarget)); paint(); } })));
-    const paint = () => { preview.style.background = BD_BGS[bg]; };
+    const paint = () => { preview.style.setProperty("--bdc", BD_BGS[bg]); };
     const title = bdEl("input", { class: "bd-input", maxlength: "120", placeholder: "Like My next video", autocomplete: "off", spellcheck: "false" });
     const pick = bdEl("select", { class: "bd-input" }, Object.entries(BD_TEMPLATES).map(([key, t]) => bdEl("option", { value: key, text: t.name, selected: key === template })));
     pick.addEventListener("change", () => { template = pick.value; });
@@ -541,7 +552,7 @@ function bdCreatePop(anchor, forTeam) {
       bdShow(res.board);
     }
     paint();
-    box.append(preview, bdEl("label", { class: "bd-label-text", text: "Background" }), swatches([...BD_BG_GRADIENTS, ...BD_BG_COLORS], "all"),
+    box.append(preview, bdEl("label", { class: "bd-label-text", text: "Color" }), swatches([...BD_BG_GRADIENTS, ...BD_BG_COLORS], "all"),
       bdEl("label", { class: "bd-label-text", text: "Board title" }), title,
       bdEl("label", { class: "bd-label-text", text: "Who can see it" }), whoPick, whoNote,
       bdEl("label", { class: "bd-label-text", text: "Start with" }), pick, go);
@@ -600,7 +611,8 @@ function bdFadeIn(el) {
   el.classList.remove("bd-in");
   void el.offsetWidth;
   el.classList.add("bd-in");
-  el.addEventListener("animationend", () => el.classList.remove("bd-in"), { once: true });
+  clearTimeout(el._bdIn);
+  el._bdIn = setTimeout(() => el.classList.remove("bd-in"), 900);  // the lists come in one after another
 }
 
 async function bdClose() {
@@ -647,7 +659,9 @@ function bdDraw() {
   const caret = bdCaret();
   const rects = bdRects(root);
 
-  root.style.background = bdBg(bd.bg);
+  root.style.background = bdIsPic(bd.bg) ? bdBg(bd.bg) : "";
+  root.style.setProperty("--bdc", bdBg(bd.bg));
+  if (bdTeam) bdShapes[bd.id] = bdShape(bd);
   root.classList.toggle("bd-has-pic", bdIsPic(bd.bg));
   root.classList.toggle("labels-wide", !!bd.labelsWide);
   root.replaceChildren(bdBar(), bdEl("div", { class: "bd-main" }, bdCanvas(), bdMenu ? bdMenuPanel() : null));
@@ -706,14 +720,14 @@ function bdBar() {
     const f = bdFaceLink(p.username, p.here ? "here" : "");
     f.title = p.username + (p.here ? " (looking at this board)" : "");
     return f;
-  })) : bdEl("span", { class: "bd-me", title: bdMe(), text: bdMe()[0].toUpperCase() });
+  })) : null;
   const share = bdTeam ? bdEl("button", { type: "button", class: "bd-bar-btn bd-share", onclick: (e) => bdSharePop(e.currentTarget) },
     bdEl("span", { html: BD_ICONS.people }), bdEl("span", { text: "Share" })) : null;
   const menu = bdEl("button", { type: "button", class: "bd-bar-btn" + (bdMenu ? " on" : ""), title: "Menu", html: BD_ICONS.dots,
     onclick: () => { bdMenu = bdMenu ? "" : "main"; bdDraw(); } });
   return bdEl("div", { class: "bd-bar" },
     bdEl("button", { type: "button", class: "bd-bar-btn bd-back", title: "All boards", onclick: bdClose }, bdEl("span", { html: BD_ICONS.back }), bdEl("span", { text: "Boards" })),
-    title, star, bdTeam ? bdEl("span", { class: "bd-team-tag", text: "Team" }) : null, bdEl("span", { class: "bd-spacer" }), filter, clear, me, share, menu);
+    bdIsPic(bd.bg) ? null : bdEl("span", { class: "bd-dot", title: "The board's color" }), title, star, bdTeam ? bdEl("span", { class: "bd-team-tag", text: "Team" }) : null, bdEl("span", { class: "bd-spacer" }), filter, clear, me, share, menu);
 }
 
 function bdCanvas() {
@@ -721,8 +735,8 @@ function bdCanvas() {
   bdPanning(canvas);
   for (const list of bdOpenLists()) canvas.append(bdListEl(list));
   if (bdAddingList === null) {
-    canvas.append(bdEl("button", { type: "button", class: "bd-add-list", onclick: () => { bdAddingList = ""; bdDraw(); } },
-      bdEl("span", { html: BD_ICONS.plus }), bdEl("span", { text: bdOpenLists().length ? "Add another list" : "Add a list" })));
+    canvas.append(bdEl("button", { type: "button", class: "bd-add-list", title: "Add a list", onclick: () => { bdAddingList = ""; bdDraw(); } },
+      bdEl("span", { html: BD_ICONS.plus }), bdEl("span", { text: "Add list" })));
   } else {
     const input = bdEl("input", { class: "bd-input", placeholder: "Enter list name...", maxlength: "120", value: bdAddingList, "data-focus": "new-list", spellcheck: "false" });
     const add = () => {
@@ -1974,7 +1988,7 @@ async function bdUseBackground(file, btn) {
 
 function bdMenuPanel() {
   const back = bdMenu !== "main" ? bdEl("button", { type: "button", class: "bd-x", title: "Back", html: BD_ICONS.back, onclick: () => { bdMenu = "main"; bdDraw(); } }) : bdEl("span", { class: "bd-x-space" });
-  const titles = { main: "Menu", about: "About this board", bg: "Change background", labels: "Labels", archive: "Archived items", activity: "Activity" };
+  const titles = { main: "Menu", about: "About this board", bg: "Color or picture", labels: "Labels", archive: "Archived items", activity: "Activity" };
   const body = bdSafe(bdEl("div", { class: "bd-menu-body" }));
   if (bdMenu === "main") {
     body.append(
@@ -1982,7 +1996,7 @@ function bdMenuPanel() {
       bdMenuItem("activity", "Activity", () => { bdMenu = "activity"; bdDraw(); }),
       bdMenuItem("archive", "Archived items", () => { bdMenu = "archive"; bdDraw(); }),
       bdEl("div", { class: "bd-pop-sep" }),
-      bdEl("button", { type: "button", class: "bd-menu-item", onclick: () => { bdMenu = "bg"; bdDraw(); } }, bdEl("span", { class: "bd-menu-swatch", style: { background: bdBg(bd.bg) } }), bdEl("span", { text: "Change background" })),
+      bdEl("button", { type: "button", class: "bd-menu-item", onclick: () => { bdMenu = "bg"; bdDraw(); } }, bdEl("span", { class: "bd-menu-swatch", style: { background: bdBg(bd.bg) } }), bdEl("span", { text: "Color or picture" })),
       bdMenuItem("tag", "Labels", () => { bdMenu = "labels"; bdDraw(); }),
       bdMenuItem("eye", bd.labelsWide ? "Hide label names on cards" : "Show label names on cards", () => { bd.labelsWide = !bd.labelsWide; bdChanged(); }),
       bdEl("div", { class: "bd-pop-sep" }),
@@ -2141,3 +2155,18 @@ setTimeout(bdCheckInvites, 5000);
 setInterval(bdCheckInvites, 120000);
 // (minimized, a shared board is checked only now and then: back again, it's checked right away)
 document.addEventListener("visibilitychange", () => { if (!document.hidden && bd && bdTeam && !$("boardsTab").hidden) bdPoll(); });
+
+// ---------------------------------------------------------------- (3.25) the dunes behind the page, as big as the
+// window (like Home, Convert and the Library). The wind picks up while you drag a card or a list.
+function bdPlaceScene() {
+  const tab = $("boardsTab"), scene = $("bdScene");
+  if (!tab || tab.hidden) return;
+  const box = tab.getBoundingClientRect(), top = box.top + scrollY;
+  scene.style.left = -box.left + "px";
+  scene.style.top = -top + "px";
+  scene.style.width = document.documentElement.clientWidth + "px";
+  scene.style.height = Math.round(Math.max(innerHeight, top + tab.offsetHeight + (document.body.classList.contains("board-open") ? 0 : 40))) + "px";
+}
+addEventListener("resize", bdPlaceScene);
+new ResizeObserver(bdPlaceScene).observe($("boardsTab"));
+const bdDunes = VHDunes.attach($("bdScene").firstElementChild, { blowing: () => document.body.classList.contains("bd-dragging") });
