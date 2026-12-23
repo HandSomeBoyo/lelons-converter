@@ -1,0 +1,176 @@
+/* ================================================================ 3.25: Docs on the dunes
+   Docs home: a clean list (no big white page pictures), folders as a row of chips, over the same moving dunes as
+   Home, Convert and Library. The editor: a focus editor. The page stays in the middle, the outline and the writing
+   guide wait behind two buttons, the formatting bar shows when you need it, the dunes stay dimmed behind the page.
+   Loaded after docs-boards.css, so it wins over the 3.22 Docs rules there. Boards are not touched here. */
+
+/* ---------------------------------------------------------------- the dunes behind the page (same as Library) */
+#docsTab { position: relative; }
+#docsTab > .docs-scene { position: absolute; z-index: -1; pointer-events: none; box-sizing: content-box; }
+#docsTab > .docs-scene > .docs-view { position: sticky; top: 0; height: 100vh; background: url("../scene/dunes-dark.jpg") 50% 34% / cover no-repeat; }
+:root[data-theme="light"] #docsTab > .docs-scene > .docs-view { background-image: url("../scene/dunes-light.jpg"); }
+#docsTab > .docs-scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#docsTab > .docs-scene canvas[hidden] { display: none; }
+body:has(#docsTab:not([hidden])) .top { z-index: 2; }
+/* while you write, the dunes go quiet behind the page */
+#docsTab > .docs-scene > .docs-view::after { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, .5); opacity: 0; transition: opacity .6s var(--ease); }
+:root[data-theme="light"] #docsTab > .docs-scene > .docs-view::after { background: rgba(255, 255, 255, .55); }
+#docsTab:has(> #docEditor:not([hidden])) > .docs-scene > .docs-view::after { opacity: 1; }
+
+/* ---------------------------------------------------------------- Docs home */
+#docsHome { max-width: 860px; margin: 0 auto; }
+#docsHome > .headline { margin: 34px 0 30px; text-align: center; font: 760 clamp(32px, 4.8vw, 52px)/1.06 var(--head); letter-spacing: -.04em; text-wrap: balance; }
+#docsHome > .headline em { display: block; margin-top: 10px; font: 500 16px var(--head); letter-spacing: -.01em; color: color-mix(in srgb, var(--text) 82%, transparent); }
+#docsHome .dbx-docs { display: block; }
+
+/* one line: Local | Collab, then Import a PDF and New document */
+#docsHome .dbx-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+#docsHome .dbx-bar .spacer { flex: 1; }
+#docsHome .dbx-bar .docs-switch { width: auto; margin: 0; background: var(--panel); }
+#docsHome .dbx-bar .docs-switch button { flex: none; padding: 8px 16px; }
+#docsHome .docs-new-row { display: flex; gap: 10px; margin: 0; }
+#docsHome .docs-new { height: 42px; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px 0 14px; border-radius: 999px; font: 600 14px var(--head); letter-spacing: -.01em; }
+#docsHome .docs-new svg { width: 18px; height: 18px; }
+#docsHome:has(#docsMain[hidden]) .docs-new-row { display: none; } /* logged out of Collab: log in first */
+#docsHome .docs-new:nth-child(2) { display: none; } /* New folder: in the folders row now */
+#docsHome .docs-new .dbx-new-note, #docsHome .docs-new.main .dbx-new-note { display: none; }
+#docsHome .docs-new:not(.main) { background: var(--panel); color: var(--text); box-shadow: none; }
+#docsHome .docs-new:not(.main):hover { background: var(--panel2); }
+#docsHome .docs-new.main {
+  display: inline-flex; gap: 8px; height: 42px; padding: 0 20px 0 14px; background: var(--accent); color: var(--ink); box-shadow: none;
+  font: 650 14px var(--head); transition: transform .35s var(--spring), filter .2s var(--ease);
+}
+#docsHome .docs-new.main svg { grid-row: auto; width: 18px; height: 18px; padding: 0; border-radius: 0; background: none; color: inherit; }
+#docsHome .docs-new.main:hover { background: var(--accent); filter: brightness(1.06); transform: translateY(-1px); }
+#docsHome .docs-new.main:active { transform: scale(.96); }
+#docsHome .docs-where { justify-content: center; margin: 14px 0 30px; color: color-mix(in srgb, var(--text) 70%, transparent); }
+
+/* the list's heading: name, sort and search on one line */
+#docsHome .docs-list-head { align-items: center; margin: 0 0 12px; }
+#docsHome .docs-recent { display: none !important; } /* the list is newest first already */
+
+/* folders: a row of chips, with + New folder at the end */
+#docsHome .dbx-folders { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+#docsHome .docs-folders { display: contents; }
+#docsHome .folder-card {
+  display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 6px 0 12px; box-sizing: border-box; border-radius: 999px;
+  background: var(--panel); box-shadow: none; transition: background-color .2s var(--ease), transform .3s var(--spring);
+}
+#docsHome .folder-card > div { flex: none; display: flex; flex-direction: row; align-items: baseline; gap: 8px; min-width: 0; }
+#docsHome .folder-card b { font: 600 13.5px var(--head); white-space: nowrap; }
+#docsHome .folder-card small { font-size: 12px; color: var(--muted); white-space: nowrap; }
+#docsHome .folder-icon { width: 18px; height: 18px; border-radius: 0; background: none; }
+#docsHome .folder-icon svg { width: 17px; height: 17px; }
+#docsHome .folder-card .doc-card-more { width: 26px; height: 26px; padding: 0; opacity: 0; transition: opacity .2s var(--ease); }
+#docsHome .folder-card:hover .doc-card-more, #docsHome .folder-card:focus-within .doc-card-more { opacity: 1; }
+#docsHome .folder-card:hover { background: var(--panel2); transform: none; }
+#docsHome .folder-card.drop-in { background: rgba(var(--accent-rgb), .16); box-shadow: inset 0 0 0 1.5px var(--accent); transform: scale(1.04); }
+#docsHome .dbx-folder-add {
+  width: auto; height: 38px; padding: 0 14px 0 10px; gap: 6px; display: inline-flex; border-radius: 999px; color: var(--muted);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 16%, transparent); font: 600 13px var(--head);
+}
+#docsHome .dbx-folder-add:hover { color: var(--text); background: var(--panel); }
+
+/* the documents: one solid panel, a row each */
+#docsHome .docs-grid.docs-rows { display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: var(--r); background: var(--panel); }
+#docsHome .docs-grid.docs-rows:empty { display: none; }
+#docsHome .doc-row {
+  display: flex; flex-direction: row; align-items: center; gap: 14px; min-width: 0; padding: 11px 10px 11px 12px; border-radius: 14px; cursor: pointer;
+  transition: background-color .2s var(--ease), transform .35s var(--spring);
+}
+#docsHome .doc-row:hover { background: var(--panel2); }
+#docsHome .doc-row:active { transform: scale(.99); transition-duration: .1s; }
+#docsHome .doc-row:focus-visible { outline: none; box-shadow: inset 0 0 0 2px rgba(var(--accent-rgb), .8); }
+#docsHome .doc-row.dragging { opacity: .45; }
+#docsHome .doc-row .doc-card-icon {
+  flex: none; width: 36px; height: 36px; margin: 0; border-radius: 11px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text);
+}
+#docsHome .doc-row .doc-card-icon svg { width: 18px; height: 18px; opacity: .85; }
+#docsHome .doc-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+#docsHome .doc-row-text b { font: 600 14.5px var(--head); letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#docsHome .doc-row-line { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#docsHome .doc-row-line.empty { opacity: .65; font-style: italic; }
+#docsHome .doc-row small { flex: none; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+#docsHome .doc-row-kind { width: 104px; text-align: right; }
+#docsHome .doc-row-when { width: 92px; text-align: right; }
+#docsHome .doc-row .doc-faces { flex: none; }
+#docsHome .doc-row .doc-card-more { flex: none; width: 30px; height: 30px; padding: 0; opacity: 0; transition: opacity .2s var(--ease); }
+#docsHome .doc-row:hover .doc-card-more, #docsHome .doc-row:focus-within .doc-card-more { opacity: 1; }
+#docsHome .nothing { background: var(--panel); }
+#docsHome .docs-empty { padding: 18px; border-radius: var(--r); background: var(--panel); text-align: center; }
+#docsHome #docsTrash { display: flex; margin: 18px auto 30px; padding: 7px 14px 7px 10px; border-radius: 999px; color: color-mix(in srgb, var(--text) 70%, transparent); }
+#docsHome #docsTrash:hover { background: var(--panel); color: var(--text); }
+
+@container page (max-width: 720px) {
+  #docsHome .doc-row-kind { display: none; }
+  #docsHome .dbx-bar { justify-content: center; }
+  #docsHome .dbx-bar .spacer { display: none; }
+}
+@container page (max-width: 520px) {
+  #docsHome .docs-new:not(.main) span { display: none; }
+  #docsHome .docs-new:not(.main) { padding: 0 12px; }
+  #docsHome .doc-row-when { width: auto; }
+}
+
+/* ---------------------------------------------------------------- the editor: just you and the page */
+/* the top: one line (back, title, the menus next to it, then the buttons) */
+#docEditor .doc-top { position: relative; z-index: 15; }
+#docEditor .doc-name { flex-direction: row; align-items: center; flex-wrap: wrap; column-gap: 18px; row-gap: 2px; }
+#docEditor .doc-name-row { align-items: center; }
+#docEditor .doc-name-row input { max-width: min(560px, 46cqw); text-overflow: ellipsis; } /* (100% of a row as wide as the title itself cut the last letter) */
+#docEditor .doc-menubar { margin-left: 0; }
+#docEditor .doc-side-button.on { background: rgba(var(--accent-rgb), .16); color: var(--accent); }
+:root[data-theme="light"] #docEditor .doc-side-button.on { color: var(--accent-text, var(--accent)); }
+#docEditor .doc-side-button svg { width: 18px; height: 18px; }
+
+@container page (max-width: 760px) {
+  #docEditor .doc-menubar { flex-wrap: nowrap; }
+  #docEditor .doc-menubar-item { padding: 3px 5px; font-size: 13px; }
+  #docEditor .doc-top { gap: 8px; }
+  #docEditor .doc-top .doc-share span { display: none; } /* (the lock or the people icon says it) */
+  #docEditor .doc-top .doc-share { padding: 0 12px; }
+}
+
+/* the Save button already says "Saved": the words next to the title only show when something is wrong, or without that button */
+#docEditor .doc-top:has(#docSave:not([hidden])) .doc-saved:not(.bad) { display: none; }
+
+/* the formatting bar: there when you select text, point at it, or use it */
+#docEditor .doc-toolbar { transition: opacity .22s var(--ease), transform .3s var(--spring); }
+#docEditor:not(.tools-on) .doc-toolbar { opacity: 0; transform: translateY(-6px) scale(.985); }
+
+/* the page in the middle; a side panel you open takes its own room next to it (in a small window it lies over the page) */
+#docEditor .doc-body { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: start; }
+#docEditor .doc-body > * { grid-row: 1; }
+#docEditor .doc-canvas { grid-column: 2; }
+#docEditor .doc-outline {
+  grid-column: 1; z-index: 6; width: 224px; display: block; opacity: 1; padding: 10px 6px; border-radius: 18px;
+  background: var(--panel); box-shadow: 0 18px 40px -16px rgba(0, 0, 0, .55); animation: docs-side-in-l .4s var(--spring);
+}
+#docEditor .doc-outline[hidden] { display: none; }
+#docEditor .doc-guide {
+  grid-column: 3; z-index: 6; order: 0; position: sticky; top: 124px; width: 270px; max-height: calc(100vh - 210px);
+  box-shadow: 0 18px 40px -16px rgba(0, 0, 0, .55); animation: docs-side-in-r .4s var(--spring);
+}
+#docEditor .doc-guide[hidden] { display: none; }
+:root[data-theme="light"] #docEditor :is(.doc-outline, .doc-guide) { box-shadow: 0 0 0 1px var(--line), 0 16px 34px -18px rgba(0, 0, 0, .28); }
+@keyframes docs-side-in-l { from { opacity: 0; transform: translateX(-14px); } }
+@keyframes docs-side-in-r { from { opacity: 0; transform: translateX(14px); } }
+@container page (max-width: 960px) {
+  #docEditor .doc-body { flex-wrap: nowrap; }
+  #docEditor .doc-outline, #docEditor .doc-guide { position: absolute; top: 0; max-height: calc(100vh - 200px); overflow: auto; }
+  #docEditor .doc-outline { left: 0; }
+  #docEditor .doc-guide { right: 0; width: 260px; }
+  #docEditor .doc-outline:not([hidden]) { display: block; }
+}
+/* the dark page shows its edge on the dark dunes */
+@media print { body.doc-printing #docEditor .doc-body { display: block; } }
+@media screen { #docEditor .doc-page[data-dark="1"] { box-shadow: 0 0 0 1px rgba(255, 255, 255, .07), 0 18px 50px rgba(0, 0, 0, .45); } }
+#docEditor .doc-status { background: color-mix(in srgb, var(--bg) 78%, transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  #docEditor .doc-toolbar, #docsHome .doc-row, #docsHome .docs-new.main { transition: none; }
+  #docEditor .doc-outline, #docEditor .doc-guide { animation: none; }
+}
+html.no-gpu #docEditor .doc-outline, html.no-gpu #docEditor .doc-guide { animation: none; }
+html.no-gpu #docEditor .doc-toolbar { transition: none; }

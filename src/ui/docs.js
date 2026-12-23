@@ -612,16 +612,23 @@ function docCard(d) {
   const sig = JSON.stringify([d.title, d.updated_at, d.preview, d.people && d.people.map((x) => x.username), d.updated_by, d.settings, d.pages]);
   return keptNode(docCards, docsWhere + d.id, sig, () => {
     const card = document.createElement("div");
-    card.className = "doc-card";
+    // (3.25) A row in a clean list: what kind it is, its name, its first line and when it changed. Before, each
+    // document was a big white page picture with text too small to read.
+    card.className = "doc-card doc-row";
     card.tabIndex = 0;
-    card.innerHTML = `<span class="doc-thumb ${d.kind === "script" ? "is-script" : ""}"><span class="doc-thumb-page"></span></span>
-      <div class="doc-card-info"><span class="doc-card-icon"></span><div><b></b><small></small></div>
-      <button type="button" class="icon-button doc-card-more" title="More"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18.5" cy="12" r="1.8"/></svg></button></div>`;
-    drawThumb(card.querySelector(".doc-thumb-page"), d.preview || [], d.kind, d.settings);
+    card.innerHTML = `<span class="doc-card-icon"></span>
+      <div class="doc-row-text"><b></b><span class="doc-row-line"></span></div>
+      <small class="doc-row-kind"></small><small class="doc-row-when"></small>
+      <button type="button" class="icon-button doc-card-more" title="More"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18.5" cy="12" r="1.8"/></svg></button>`;
     card.querySelector(".doc-card-icon").innerHTML = docIcon(docTypeOf(d).icon);
-    card.querySelector(".doc-card-info b").textContent = d.title;
+    card.querySelector(".doc-row-text b").textContent = d.title;
+    const line = docFirstLine(d.preview);
+    card.querySelector(".doc-row-line").textContent = line || "Nothing written yet";
+    card.querySelector(".doc-row-line").classList.toggle("empty", !line);
+    const kindName = docTypeOf(d).name || "";
+    card.querySelector(".doc-row-kind").textContent = kindName === "Blank document" ? "Document" : kindName;
     const when = timeAgo(whenOf(d));
-    card.querySelector(".doc-card-info small").textContent = (collab && d.updated_by ? `${d.updated_by}, ${when}` : when) + (d.pages > 1 ? ` · ${d.pages} pages` : "");
+    card.querySelector(".doc-row-when").textContent = (collab && d.updated_by ? `${d.updated_by}, ${when}` : when) + (d.pages > 1 ? ` · ${d.pages} pages` : "");
     card.draggable = true;
     card.addEventListener("dragstart", (e) => { docsDrag = { doc: d.id }; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/x-vh-doc", d.id); card.classList.add("dragging"); document.body.classList.add("docs-dragging"); });
     card.addEventListener("dragend", () => { docsDrag = null; card.classList.remove("dragging"); document.body.classList.remove("docs-dragging"); });
@@ -629,7 +636,7 @@ function docCard(d) {
       const faces = document.createElement("span");
       faces.className = "doc-faces";
       faces.append(...d.people.filter((x) => x.joined).slice(0, 4).map((x) => docAvatar(x, "tiny")));
-      card.querySelector(".doc-card-info > div").append(faces);
+      card.querySelector(".doc-row-text").after(faces);
     }
     const more = card.querySelector(".doc-card-more");
     more.addEventListener("click", (e) => { e.stopPropagation(); docCardMenu(d, collab, more); });
@@ -639,6 +646,18 @@ function docCard(d) {
     card.addEventListener("contextmenu", (e) => { e.preventDefault(); docCardMenu(d, collab, more); }); // (3.0) right-click = the ... menu
     return card;
   });
+}
+
+// The first words of a document, for its row on the Docs home (from the preview blocks the list already has).
+// DOMParser, not innerHTML: a shared document's text comes from someone else, and nothing in it may load or run here.
+function docFirstLine(htmls) {
+  for (const html of htmls || []) {
+    if (/^<!--/.test(html || "")) continue; // (a PDF's picture, a page's name)
+    const spaced = String(html).replace(/<(br|\/p|\/div|\/li|\/td|\/h\d)\b[^>]*>/gi, "$& ");
+    const t = new DOMParser().parseFromString(spaced, "text/html").body.textContent.replace(/\s+/g, " ").trim();
+    if (t) return t.length > 160 ? t.slice(0, 160) + "…" : t;
+  }
+  return "";
 }
 
 async function docCardRemove(d, collab) {
@@ -656,35 +675,6 @@ async function docCardRemove(d, collab) {
   loadDocsList();
   return !!(res && res.ok);
 }
-
-// The little page picture: the first blocks, drawn small.
-function drawThumb(page, htmls, kind, settings) {
-  const pdfThumb = /^<!--pdfthumb (data:image\/jpeg;base64,[\w+/=]+)-->$/.exec(htmls[0] || "");
-  if (pdfThumb || (settings && settings.type === "pdf")) { // a PDF that keeps its look: a picture of its first page
-    page.dataset.paper = "white";
-    const img = Object.assign(document.createElement("img"), { className: "doc-thumb-pdf", alt: "" });
-    if (pdfThumb) img.src = pdfThumb[1];
-    page.replaceChildren(img);
-    return;
-  }
-  const s = { ...docDefaults(kind), ...docCleanSettings(settings) };
-  page.dataset.paper = s.paper;
-  page.style.setProperty("--doc-font", docFontCss(s.font));
-  page.style.setProperty("--doc-line", s.line);
-  const text = document.createElement("div");
-  text.className = "doc-text thumb" + (kind === "script" ? " script" : "");
-  for (const html of htmls) {
-    const el = blockFromHtml({ id: "t", pos: "t", html });
-    el.querySelectorAll("img").forEach((img) => img.replaceWith(Object.assign(document.createElement("span"), { className: "thumb-img" })));
-    text.append(el);
-  }
-  page.replaceChildren(text);
-  docThumbSizer.observe(page);
-}
-// The little page is the real page made small, so it has to know how wide it is.
-const docThumbSizer = new ResizeObserver((entries) => {
-  for (const e of entries) e.target.style.setProperty("--thumb-scale", (e.contentRect.width / 816).toFixed(4));
-});
 
 function drawInvites() {
   const invites = (docsWhere === "collab" && sfxUser() && docsCollab && docsCollab.invites) || [];
@@ -1024,7 +1014,7 @@ async function openDoc(where, id, opts = {}) {
   drawHere();
   drawMenubar();
   docSaveState();
-  $("docOutline").hidden = loadPref(doc.kind === "script" ? "docOutlineScript" : "docOutlineDoc") === "0";
+  $("docOutline").hidden = loadPref(doc.kind === "script" ? "docOutlineScript" : "docOutlineDoc") !== "1"; // (3.25) closed until you open it
   drawGuide();
   drawTabs();
   docNotesOpenDoc();
@@ -1619,7 +1609,7 @@ function docShowTab(id) {
     buildToolbar();
     drawMenubar();
     drawGuide();
-    $("docOutline").hidden = loadPref(doc.kind === "script" ? "docOutlineScript" : "docOutlineDoc") === "0";
+    $("docOutline").hidden = loadPref(doc.kind === "script" ? "docOutlineScript" : "docOutlineDoc") !== "1"; // (3.25) closed until you open it
     $("docHint").textContent = ""; // (3.0) not docHint(""): that's the "Title page." hint, which showed on every new page
   }
   docApplySettings();
@@ -1736,7 +1726,13 @@ function docTabMenu(t, button) {
 
 // ---------------------------------------------------------------- dark page (just for you, the document keeps its paper)
 
-const docDark = () => loadPref("docDarkPage") === "1";
+// (3.25) Until you pick, the page follows the app: dark paper in the dark look, white paper in the light look.
+const docDark = () => { const p = loadPref("docDarkPage"); return p === "1" || (p !== "0" && document.documentElement.dataset.theme !== "light"); };
+new MutationObserver(() => {
+  $("docPage").dataset.dark = docDark() ? "1" : "";
+  drawDarkButton();
+  if (doc) docDarkInk();
+}).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 function docSetDark(on) {
   savePref("docDarkPage", on ? "1" : "0");
   $("docPage").dataset.dark = on ? "1" : "";
@@ -1783,6 +1779,7 @@ function drawDarkButton() {
 }
 $("docDarkButton").addEventListener("mousedown", (e) => e.preventDefault());
 $("docDarkButton").addEventListener("click", () => docSetDark(!docDark()));
+$("docPage").dataset.dark = docDark() ? "1" : ""; // (from the start, or the first page you open flashes white)
 drawDarkButton();
 
 // ---------------------------------------------------------------- the writing guide (next to the page)
@@ -1793,7 +1790,9 @@ function drawGuide() {
   docsText.dataset.hint = t.hint || "";
   docsText.style.setProperty("--hint", JSON.stringify(t.hint || ""));
   docEmptyCheck();
-  $("docGuide").hidden = !g || loadPref("docGuideOff:" + t.key) === "1" || !$("docNotes").hidden;
+  // (3.25) The guide waits behind the "How to" button in the top bar until you open it (it used to squeeze the page).
+  $("docGuide").hidden = !g || loadPref("docGuideOff:" + t.key) !== "0" || !$("docNotes").hidden;
+  drawSideButtons();
   if (!g) return;
   // (3.0) Once you've seen a kind's guide in 3 documents, it starts folded to one line ("Show how" opens it).
   if (!$("docGuide").hidden && !docGuideCounted.has(doc.id + ":" + t.key)) {
@@ -2110,7 +2109,7 @@ async function docSaveLocalOnce() {
   docSaveState("Saving...");
   const res = await api("/api/docs-save", { id: d.id, title, blocks, settings: d.settings }).catch(() => null);
   if (doc !== d) return false;
-  if (res && res.ok) { d.title = title; docSaveState(); return true; }
+  if (res && res.ok) { d.title = title; docSaveState(); VHDunes.gust(); return true; } // (3.25) the wind picks up for a moment
   docDirty = true; docTitleDirty = true; docSettingsDirty = true;
   docSaveState((res && res.error) || "Couldn't save. Try again.", true);
   return false;
@@ -2623,6 +2622,7 @@ function docCommand(cmd) {
     $("docOutline").hidden = !$("docOutline").hidden;
     savePref(doc.kind === "script" ? "docOutlineScript" : "docOutlineDoc", $("docOutline").hidden ? "0" : "1");
     docFit();
+    drawSideButtons();
     return drawOutline();
   }
   if (cmd === "numbers-scene") {
@@ -3706,7 +3706,9 @@ function docFit() {
   if (!doc) return;
   if (pdfeIsPage(docTab)) return pdfeFit();
   const width = (DOC_PAGES[docSettings().page] || DOC_PAGES.letter).w;
-  const room = $("docCanvas").clientWidth - 24;
+  // (3.25) In a small window the side panels lie over the page, so they don't make it smaller.
+  const overlay = (document.querySelector("#docEditor .doc-body").clientWidth || 0) <= 960 - 40;
+  const room = (overlay ? document.querySelector("#docEditor .doc-body") : $("docCanvas")).clientWidth - 24;
   const fit = Math.min(1, Math.max(0.45, room / width));
   const want = loadPref("docZoom") || "fit";
   const zoom = want === "fit" ? fit : Math.max(0.25, Math.min(3, +want / 100 || 1));
@@ -3828,7 +3830,8 @@ $("docTitle").addEventListener("input", () => {
   docMarkDirty();
 });
 $("docTitle").addEventListener("keydown", (e) => {
-  if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); docsText.focus(); }
+  // (3.25) Tab too: it used to jump to the File menu, so what you typed next was lost.
+  if (e.key === "Enter" || e.key === "Escape" || (e.key === "Tab" && !e.shiftKey)) { e.preventDefault(); docsText.focus(); }
 });
 $("docTitle").addEventListener("blur", () => {
   if (doc && !$("docTitle").value.trim()) { $("docTitle").value = "Untitled document"; docTitleDirty = true; docMarkDirty(); }
@@ -4853,3 +4856,65 @@ async function docCardCopy(d, collab, where) {
 
 // The tab may already be open (the app opens on the tab used last).
 if (!$("docsTab").hidden) docsTabChanged("docs");
+
+// ---------------------------------------------------------------- (3.25) the focus editor and the dunes
+// The page sits in the middle with nothing pushing it aside. The outline and the writing guide wait behind two
+// buttons in the top bar. The formatting bar shows when you select text, point at the top or use it (scripts
+// keep it, you need it to pick Scene/Action/Character). The moving dunes (dunes.js, same as Home, Convert and
+// Library) fill the window behind the Docs home, and stay, dimmed, behind the page while you write.
+
+function drawSideButtons() {
+  if (!doc) return;
+  const ob = $("docOutlineButton"), gb = $("docGuideButton");
+  ob.innerHTML = docIcon("outline");
+  ob.title = doc.kind === "script" ? "Pages and scenes" : "Pages and outline";
+  ob.classList.toggle("on", !$("docOutline").hidden);
+  const g = docTypeOf(doc).guide;
+  gb.hidden = !g;
+  gb.innerHTML = docIcon("quote");
+  gb.title = g ? g.title : "";
+  gb.classList.toggle("on", !$("docGuide").hidden);
+  docToolsWanted();
+}
+for (const id of ["docOutlineButton", "docGuideButton"]) $(id).addEventListener("mousedown", (e) => e.preventDefault());
+$("docOutlineButton").addEventListener("click", () => docCommand("outline"));
+$("docGuideButton").addEventListener("click", () => docShowGuide($("docGuide").hidden));
+
+let docToolsHover = false, docToolsLeave = 0;
+function docToolsWanted() {
+  const ed = $("docEditor");
+  if (!doc || ed.hidden) return;
+  const sel = getSelection();
+  const picked = !!(sel && sel.rangeCount && !sel.isCollapsed && docsText.contains(sel.anchorNode));
+  const on = picked || docToolsHover || docsText.classList.contains("script") || !$("docPop").hidden
+    || !!ed.querySelector(".doc-toolbar:focus-within") || !$("docFind").hidden;
+  ed.classList.toggle("tools-on", on);
+}
+document.addEventListener("selectionchange", docToolsWanted);
+for (const el of [document.querySelector("#docEditor .doc-top"), $("docToolbar")]) {
+  el.addEventListener("pointerenter", () => { clearTimeout(docToolsLeave); docToolsHover = true; docToolsWanted(); });
+  el.addEventListener("pointerleave", () => { clearTimeout(docToolsLeave); docToolsLeave = setTimeout(() => { docToolsHover = false; docToolsWanted(); }, 450); });
+}
+$("docToolbar").addEventListener("focusin", docToolsWanted);
+$("docToolbar").addEventListener("focusout", () => setTimeout(docToolsWanted, 0));
+new MutationObserver(docToolsWanted).observe($("docPop"), { attributes: true, attributeFilter: ["hidden"] });
+new MutationObserver(docToolsWanted).observe($("docFind"), { attributes: true, attributeFilter: ["hidden"] });
+new MutationObserver(drawSideButtons).observe($("docGuide"), { attributes: true, attributeFilter: ["hidden"] });
+
+// The New folder button lives in the row of folders now (as "+ New folder"), not next to New document.
+$("dbxNewFolder").insertAdjacentHTML("beforeend", "<span>New folder</span>");
+$("dbxNewFolder").title = "Keep a project together";
+
+// The dunes, as big as the window, standing still while the page scrolls over them.
+function docsPlaceScene() {
+  const tab = $("docsTab"), scene = $("docsScene");
+  if (!tab || tab.hidden) return;
+  const box = tab.getBoundingClientRect(), top = box.top + scrollY;
+  scene.style.left = -box.left + "px";
+  scene.style.top = -top + "px";
+  scene.style.width = document.documentElement.clientWidth + "px";
+  scene.style.height = Math.round(Math.max(innerHeight, top + tab.offsetHeight + 40)) + "px";
+}
+addEventListener("resize", docsPlaceScene);
+new ResizeObserver(docsPlaceScene).observe($("docsTab"));
+VHDunes.attach($("docsScene").firstElementChild);

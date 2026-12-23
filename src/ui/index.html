@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="pages/convert.css">
 <link rel="stylesheet" href="pages/library.css">
 <link rel="stylesheet" href="pages/docs-boards.css">
+<link rel="stylesheet" href="pages/docs.css">
 <link rel="stylesheet" href="pages/recording-resolve.css">
 <link rel="stylesheet" href="pages/youtube.css">
 <link rel="stylesheet" href="pages/live.css">
@@ -1431,23 +1432,20 @@
   </section>
 
   <section class="tab-page" id="docsTab" hidden>
+    <div class="docs-scene" id="docsScene" aria-hidden="true"><div class="docs-view"></div></div>
     <div id="docsHome">
       <h1 class="headline">Write it down.<br><em>Scripts, notes and plans.</em></h1>
       <div class="dbx-docs">
-        <aside class="dbx-side">
+        <div class="dbx-bar">
           <div class="docs-switch" id="docsSwitch">
           <button type="button" data-where="local" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>Local</button>
           <button type="button" data-where="collab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3 2.8-4.8 5.5-4.8s4.9 1.8 5.5 4.8"/><path d="M15.5 5.6a3.2 3.2 0 0 1 0 5.8M17.5 14.9c1.6.7 2.7 2.2 3 4.6"/></svg>Collab<b class="tab-badge" id="docsCollabBadge" hidden></b></button>
           <span class="docs-switch-pill" aria-hidden="true"></span>
           </div>
-          <p class="docs-where" id="docsWhere"></p>
-          <div class="dbx-side-group">
-            <div class="dbx-side-head"><h3 class="docs-label">Folders</h3><button type="button" class="dbx-side-add" id="dbxNewFolder" title="New folder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button></div>
-            <div class="docs-folders" id="docsFolders"></div>
-            <p class="dbx-side-empty">No folders yet. Make one to keep a project together.</p>
-          </div>
-          <button type="button" class="docs-sort" id="docsTrash" title="Deleted documents wait here for 30 days"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/></svg><span>Trash</span></button>
-        </aside>
+          <span class="spacer"></span>
+          <div class="docs-new-row" id="docsTemplates"></div>
+        </div>
+        <p class="docs-where" id="docsWhere"></p>
         <div class="dbx-main">
           <div class="docs-invites" id="docsInvites" hidden></div>
           <div class="nothing docs-out" id="docsLoggedOut" hidden>
@@ -1461,7 +1459,6 @@
           </div>
           <div id="docsMain">
             <nav class="docs-crumbs" id="docsCrumbs" hidden></nav>
-            <div class="docs-new-row" id="docsTemplates"></div>
             <div class="docs-recent" id="docsRecent" hidden>
             <h3 class="docs-label">Jump back in</h3>
             <div class="docs-recent-list" id="docsRecentList"></div>
@@ -1472,7 +1469,8 @@
               <button type="button" class="docs-sort" id="docsSort" title="Sort"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M14 6h7M14 12h5M14 18h3"/></svg><span>Newest first</span></button>
               <label class="input docs-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="docsSearch" placeholder="Search" autocomplete="off" spellcheck="false"></label>
             </div>
-            <div class="docs-grid" id="docsGrid"></div>
+            <div class="dbx-folders" id="dbxFolders"><div class="docs-folders" id="docsFolders"></div><button type="button" class="dbx-side-add dbx-folder-add" id="dbxNewFolder" title="New folder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button></div>
+            <div class="docs-grid docs-rows" id="docsGrid"></div>
             <div class="nothing" id="docsNothing" hidden>
               <span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5M9 12.5h6M9 16h4"/></svg></span>
               <h2>No documents yet</h2>
@@ -1480,6 +1478,7 @@
             </div>
             <p class="docs-empty" id="docsEmpty" hidden></p>
           </div>
+          <button type="button" class="docs-sort" id="docsTrash" title="Deleted documents wait here for 30 days"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/></svg><span>Trash</span></button>
         </div>
       </div>
       <div class="lib-menu docs-card-menu" id="docsCardMenu" hidden></div>
@@ -1497,6 +1496,8 @@
           <nav class="doc-menubar" id="docMenubar"></nav>
         </div>
         <div class="doc-here" id="docHere"></div>
+        <button type="button" class="icon-button doc-notes-button doc-side-button" id="docOutlineButton" title="Outline"></button>
+        <button type="button" class="icon-button doc-notes-button doc-side-button" id="docGuideButton" title="How to write it" hidden></button>
         <button type="button" class="icon-button doc-notes-button doc-dark-button" id="docDarkButton" title="Dark page"></button>
         <button type="button" class="icon-button doc-notes-button" id="docNotesButton" title="Comments" hidden></button>
         <button type="button" class="outline-button doc-save" id="docSave"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 12.5l4 4 9-9"/></svg><span>Saved</span></button>
@@ -2916,6 +2917,7 @@
 <script src="vhmotion.js"></script>
 <script src="volume.js"></script>
 <script src="player.js"></script>
+<script src="dunes.js"></script>
 <script src="app.js"></script>
 <script src="notify.js"></script>
 <script src="clip.js"></script>
