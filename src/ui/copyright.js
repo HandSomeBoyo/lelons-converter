@@ -146,3 +146,14 @@ $("copyClear").addEventListener("click", async () => {
 });
 
 if (!$("copyrightTab").hidden) openCopyright(); // (the app opened on this tab)
+
+// (3.25) The small print opens from the "?" under the drop box.
+$("copyHelp").onclick = (e) => {
+  e.stopPropagation();
+  const pop = $("copyHelpPop");
+  pop.hidden = !pop.hidden;
+  $("copyHelp").setAttribute("aria-expanded", String(!pop.hidden));
+};
+const copyHelpClose = () => { $("copyHelpPop").hidden = true; $("copyHelp").setAttribute("aria-expanded", "false"); };
+document.addEventListener("click", (e) => { if (!e.target.closest || !e.target.closest("#copyHelpPop")) copyHelpClose(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") copyHelpClose(); });

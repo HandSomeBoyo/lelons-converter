@@ -81,3 +81,12 @@ html.no-gpu :is(#commentsTab .cm-caught, #commentsTab .cm-caught .cm-empty-ico *
   #commentsTab .cm-caught, #commentsTab .cm-caught .cm-empty-ico *, #titlesTab .tt-ring.tt-hit, #titlesTab .tt-ring.tt-hit::after { animation: none !important; stroke-dashoffset: 0 !important; }
 }
 .vh-sand-burst { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 120; }
+
+/* (3.25) Copyright: the small print behind a "?" under the drop box */
+#copyrightTab .copy-help { display: flex; justify-content: flex-end; position: relative; margin-top: 10px; }
+#copyrightTab .copy-help-btn { width: 30px; height: 30px; border-radius: 50%; background: var(--panel); font: 700 14px var(--head); color: var(--muted); }
+#copyrightTab .copy-help-btn:hover, #copyrightTab .copy-help-btn[aria-expanded="true"] { color: var(--text); }
+#copyrightTab .copy-help .copy-note { position: absolute; right: 0; top: 38px; z-index: 5; width: min(360px, 90vw); max-width: none; margin: 0; padding: 14px 16px;
+  display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.5; color: var(--muted); background: var(--panel); }
+#copyrightTab .copy-help .copy-note p { margin: 0; }
+#copyrightTab .copy-help .copy-note b { color: var(--text); }

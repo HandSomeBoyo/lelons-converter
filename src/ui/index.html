@@ -688,13 +688,13 @@
           <div class="home-card-head"><h3>How it looks on YouTube</h3></div>
           <p class="tt-where">On a phone</p>
           <div class="tt-phone">
-            <div class="tt-thumb"><span>Your thumbnail</span><i id="ttLen1">10:24</i></div>
-            <div class="tt-meta"><span class="tt-dot"></span><div><b id="ttPhoneTitle"></b><small>Your channel · 12K views · 2 days ago</small></div></div>
+            <div class="tt-thumb"><span>Your thumbnail</span><i id="ttLen1" hidden></i></div>
+            <div class="tt-meta"><span class="tt-dot" id="ttDot"></span><div><b id="ttPhoneTitle"></b><small id="ttPhoneMeta">Your channel</small></div></div>
           </div>
           <p class="tt-where">In search on a computer</p>
           <div class="tt-search">
             <div class="tt-thumb small"><span>Your thumbnail</span></div>
-            <div><b id="ttSearchTitle"></b><small>12K views · 2 days ago</small></div>
+            <div><b id="ttSearchTitle"></b><small id="ttSearchMeta">Your channel</small></div>
           </div>
           <p class="tt-cut" id="ttCut"></p>
         </div>
@@ -1710,14 +1710,21 @@
       <span class="drop-text"><strong>Drop a song, sound or video here</strong> or <span class="link">choose files</span></span>
       <span class="drop-hint">It listens and looks it up in a database of millions of songs</span>
     </label>
+    <!-- (3.25) the small print sits behind a "?" -->
+    <div class="help-menu copy-help">
+      <button type="button" class="icon-button copy-help-btn" id="copyHelp" title="How sure is this?" aria-haspopup="dialog" aria-expanded="false">?</button>
+      <div class="lib-menu help-pop copy-note" id="copyHelpPop" hidden>
+        <p><b>A match</b> means it's a released song, so a video using it will probably get a copyright claim.</p>
+        <p><b>No match</b> is a good sign, but not a promise: sound effects, memes and short bits of songs usually aren't in the database.</p>
+        <p>You can also check any Library sound with its shield button.</p>
+      </div>
+    </div>
     <div class="copy-head" id="copyHead" hidden>
       <h3>Checked</h3>
       <button type="button" class="link" id="copyClear">Clear</button>
     </div>
     <div class="copy-list" id="copyList"></div>
-    <p class="copy-note">A match means it's a released song, so a video using it will probably get a copyright claim.
-      No match is a good sign, but not a promise: sound effects, memes and short bits of songs usually
-      aren't in the database. You can also check any Library sound with its shield button.</p>
+
   </section>
 
   <section class="tab-page" id="historyTab" hidden>

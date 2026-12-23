@@ -429,7 +429,36 @@ async function ttCopy(text, note) {
 }
 
 function titlesTabChanged(tab) {
-  if (tab === "titles") ttDraw();
+  if (tab === "titles") { ttDraw(); ttLoadMe(); }
+}
+
+// (3.25) The previews show your own channel: its name and picture, what your videos usually get, and how
+// long they usually are. It comes from Channel stats (the same numbers, asked again only when there are none yet).
+let ttMe = null;
+async function ttLoadMe() {
+  const have = (d) => d && d.channel && (d.newest || []).length;
+  if (typeof chData !== "undefined" && have(chData)) ttMe = chData;
+  else if (!have(ttMe)) {
+    try { const r = await api("/api/ch-page", { days: 28 }); if (r.ok && r.channel) ttMe = r; } catch (e) { /* closing */ }
+  }
+  ttDrawMe();
+}
+function ttMiddle(list) {
+  const s = list.filter((n) => n > 0).sort((a, b) => a - b);
+  return s.length ? s[Math.floor(s.length / 2)] : 0;
+}
+function ttDrawMe() {
+  const c = ttMe && ttMe.channel;
+  const vids = ((ttMe && ttMe.newest) || []).filter((v) => !v.short);
+  const views = ttMiddle(vids.map((v) => v.views || 0)), secs = ttMiddle(vids.map((v) => v.seconds || 0));
+  const name = (c && c.name) || "Your channel";
+  const seen = views ? shortNumber(views) + " views" : "";
+  $("ttPhoneMeta").textContent = [name, seen].filter(Boolean).join(" · ");
+  $("ttSearchMeta").textContent = seen || name;
+  setChildren($("ttDot"), c && (c.avatar || c.name) ? [avatarEl(c.avatar, name.replace(/^@/, ""))] : []);
+  $("ttLen1").hidden = !secs;
+  if (secs) $("ttLen1").textContent = secs >= 3600 ? `${Math.floor(secs / 3600)}:${String(Math.floor(secs / 60) % 60).padStart(2, "0")}:${String(secs % 60).padStart(2, "0")}`
+    : `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
 }
 
 $("ttTitle").value = loadPref("ttTitle") || "";
