@@ -27,4 +27,4 @@ for (const el of [...document.querySelectorAll("main > .tab-page"), $("settingsM
   if (el) new MutationObserver(dunesPagesCheck).observe(el, { attributes: true, attributeFilter: ["hidden"] });
 dunesPagesCheck();
 
-if (window.VHDunes) VHDunes.attach(dunesScene.firstElementChild);
+if (typeof VHDunes !== "undefined") VHDunes.attach(dunesScene.firstElementChild);
