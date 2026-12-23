@@ -8,6 +8,7 @@ const LV_CARDS = [
   { id: "nums", name: "Numbers", desc: "Watching now, most this stream, chat speed, followers and subs.", w: 12 },
   { id: "preview", name: "Preview", desc: "Your stream with sound, the way viewers see it.", w: 8 },
   { id: "chat", name: "Chat", desc: "Twitch and YouTube chat, with writing and mod tools.", w: 4 },
+  { id: "raid", name: "Raid a friend", desc: "While you're live, your friends who stream right now, with a Raid button. Hidden when none are live.", w: 4 },
   { id: "ads", name: "Ad timer", desc: "When your next Twitch ad comes, and run or snooze it at a good moment.", w: 4 },
   { id: "graph", name: "Watching graph", desc: "Viewers over time, with raids marked.", w: 8 },
   { id: "health", name: "Stream health", desc: "Upload speed, dropped frames, CPU, graphics card and recording.", w: 8 },
@@ -41,7 +42,7 @@ const LVL_ICONS = {
 
 // (3.0) A new console starts calm with these cards; the rest wait in Customize > Add a card.
 // Layouts saved before 3.0 start over once with this (v: 3).
-const LV_START = ["info", "nums", "health", "chat", "obs"];
+const LV_START = ["info", "nums", "health", "chat", "raid", "obs"];
 
 function lvLayout() {
   let saved = loadPref("lvLayout") || {};

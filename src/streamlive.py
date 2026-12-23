@@ -25,7 +25,7 @@ STREAMS_DIR = os.path.join(settings.DATA_DIR, "streams")
 KEEP = 600  # chat lines kept in memory
 END_AFTER = 180  # seconds of nothing live before a stream counts as over
 SAMPLE = 60  # one point on the viewer graph per minute
-EVENT_KINDS = ("follow", "sub", "gift", "raid", "bits", "superchat", "sticker", "member")
+EVENT_KINDS = ("follow", "sub", "gift", "raid", "bits", "superchat", "sticker", "member", "points")
 
 _lock = threading.Lock()
 _items = deque(maxlen=KEEP)  # (seq, item)
@@ -98,7 +98,7 @@ def emit(items):
                     s["first"].append({k: item.get(k) for k in ("p", "user", "login", "text", "at")})
                     del s["first"][:-300]
             elif item.get("type") == "event" and item.get("kind") in EVENT_KINDS:
-                ev = {k: item.get(k) for k in ("kind", "p", "user", "amount", "money", "months", "text", "to", "tier") if item.get(k) not in (None, "")}
+                ev = {k: item.get(k) for k in ("kind", "p", "user", "amount", "money", "months", "text", "to", "tier", "login", "reward") if item.get(k) not in (None, "")}
                 ev["at"] = item.get("at") or now
                 s["events"].append(ev)
                 del s["events"][:-2000]
