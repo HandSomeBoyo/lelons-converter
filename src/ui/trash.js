@@ -48,6 +48,7 @@ function trashAgo(when) {
 
 function drawTrash() {
   $("trashSoundsFilter").hidden = !trashItems.some((i) => i.kind === "sound");
+  $("trashFilters").hidden = !trashItems.length;  // (3.25) nothing in the Trash: nothing to sort
   if (trashKind === "sound" && $("trashSoundsFilter").hidden) trashKind = "";
   document.querySelectorAll("#trashFilters button").forEach((b) => b.classList.toggle("active", b.dataset.kind === trashKind));
   const shown = trashItems.filter((i) => !trashKind || i.kind === trashKind);

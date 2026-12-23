@@ -89,7 +89,7 @@ void main() {
   let gustAt = -1e9;   // shared, so a gust keeps going when the page changes
   const all = [];
   const reduce = matchMedia("(prefers-reduced-motion: reduce)"), root = document.documentElement;
-  const calm = () => reduce.matches || root.classList.contains("no-gpu");
+  const calm = () => reduce.matches || root.classList.contains("no-gpu") || root.classList.contains("dunes-still"); // (3.25 Settings > Moving sand)
   const picture = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = "scene/" + src; });
 
   // scene: the element with the still picture as its background (background-position 50% 34%, cover).

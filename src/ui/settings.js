@@ -27,7 +27,39 @@ function drawSettings() {
     return b;
   }).concat(customAccentPick(light)));
   drawPageBg();
+  $("setDunesMove").checked = loadPref("dunesStill") !== true;
+  drawLookUndo();
 }
+
+// (3.25) Moving sand: off keeps the dunes as a still picture (dunes.js looks for html.dunes-still).
+function applyDunesStill() { document.documentElement.classList.toggle("dunes-still", loadPref("dunesStill") === true); }
+applyDunesStill();
+$("setDunesMove").addEventListener("change", () => {
+  savePref("dunesStill", !$("setDunesMove").checked);
+  applyDunesStill();
+  drawLookUndo();
+});
+
+// (3.25) Appearance shows its changes right away; Undo puts back how it looked when Settings opened.
+let lookWas = null;
+function lookNow() {
+  return { theme: appSettings.theme, accent: appSettings.accent, zoom: appSettings.zoom,
+    pageBg: loadPref("pageBg") || "", still: loadPref("dunesStill") === true };
+}
+function lookChanged() {
+  if (!lookWas) return false;
+  const now = lookNow();
+  return Object.keys(lookWas).some((k) => lookWas[k] !== now[k]);
+}
+function drawLookUndo() { $("setUndo").disabled = !lookChanged(); }
+$("setUndo").addEventListener("click", () => {
+  if (!lookWas) return;
+  const was = lookWas;
+  if ((loadPref("pageBg") || "") !== was.pageBg) setPageBg(was.pageBg);
+  savePref("dunesStill", was.still);
+  applyDunesStill();
+  changeSettings({ theme: was.theme, accent: was.accent, zoom: was.zoom });
+});
 
 // The last round pick: your own color. Shows a rainbow until you pick one, then your color.
 function customAccentPick(light) {
@@ -55,6 +87,8 @@ function drawPageBg() {
   $("pageBgClear").hidden = !on;
   $("pageBgSample").style.backgroundImage = on ? `url("${url}")` : "";
   $("pageBgSample").classList.toggle("empty", !on);
+  if ($("setMini")) $("setMini").firstElementChild.style.backgroundImage = on ? `url("${url}")` : "";  // the preview shows your picture
+  if ($("setUndo")) drawLookUndo();
 }
 function setPageBg(url) {
   savePref("pageBg", url);
@@ -128,6 +162,7 @@ function showSettingsPage(page) {
   const main = document.querySelector("#settingsModal .set-main");
   if (was !== now) { main.dataset.dir = now < was ? "up" : "down"; main.scrollTop = 0; }
   navs.forEach((b) => b.classList.toggle("active", b.dataset.set === page));
+  $("settingsDialog").dataset.page = page;  // (3.25) the preview on the right only shows for Appearance
   document.querySelectorAll(".set-page").forEach((p) => { p.hidden = p.dataset.set !== page; });
   setxMovePill(true);
   if (page === "general") drawNoteSettings();
@@ -147,6 +182,7 @@ function drawNoteSettings() {
 $("setNoteWindows").addEventListener("change", () => noteSetOn("windows", $("setNoteWindows").checked));
 
 function openSettings(part) {
+  lookWas = lookNow();
   drawSettings();
   showSettingsPage(part === "save" || part === "notes" ? "general" : part === "trash" ? "trash" : loadPref("settingsPage") || "general");
   $("settingsModal").hidden = false;
@@ -332,11 +368,19 @@ function drawSoundSettings() {
   }));
   // (3.0) Sound quality and Music mode sit behind "More call options"; open when one isn't the normal choice.
   if (!setMoreTouched) setMoreOpen(music || kbps !== 128);
-  $("setPtt").replaceChildren(callPttRows("set-chips"));
-  $("setPttNote").textContent = PTT_NOTE;
-  $("setNoiseNote").textContent = music ? AUDIO_MUSIC_NOISE : NOISE_NOTES[noise];
+  // (3.25) Push to talk: a switch like everything else, and the key next to it.
+  const ptt = callPtt();
+  $("setPttOn").checked = !!ptt.on;
+  const key = Object.assign(document.createElement("button"), { type: "button", className: "ghost-button set-button ptt-key",
+    textContent: callPttPicking ? "Press a key..." : ptt.name, title: "Click, then press the key you want" });
+  key.classList.toggle("picking", !!callPttPicking);
+  key.addEventListener("click", (e) => { e.stopPropagation(); callPttPick((k) => callPttSet({ ...k, on: true })); });
+  $("setPtt").replaceChildren(key);
+  $("setPttNote").textContent = "Your mic is only on while you hold the key. Works in games and with mouse side buttons.";
+  $("setNoiseNote").textContent = music ? AUDIO_MUSIC_NOISE : (noise === "strong" ? "Best for most people. " : "") + NOISE_NOTES[noise];
 }
 
+$("setPttOn").addEventListener("change", () => callPttSet({ on: $("setPttOn").checked }));
 $("setSpeaker").addEventListener("change", () => callUseSpeaker($("setSpeaker").value));
 $("setMic").addEventListener("change", () => { callUseMic($("setMic").value); if (micTest) startMicTest(); });
 navigator.mediaDevices && navigator.mediaDevices.addEventListener("devicechange", () => {
@@ -379,6 +423,7 @@ async function startMicTest() {
   } catch {
     if (micTest !== mine) return;
     stopMicTest();
+    $("setMicMeter").hidden = false;
     $("setMicNote").hidden = false;
     $("setMicNote").textContent = "Couldn't use that microphone. Is it plugged in?";
   }
