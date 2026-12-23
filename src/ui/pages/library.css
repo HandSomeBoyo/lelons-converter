@@ -323,17 +323,6 @@ html.no-gpu #sfxTab > .lib-scene, html.no-gpu #sfxTab .lib-drop-hint, html.no-gp
 #sfxTab .lib-rail { align-items: center; }
 #sfxTab .lib-rail > .lib-cats { max-width: 100%; }
 #sfxTab .lib-rail > .lib-genres:not([hidden]) { justify-content: center; padding: 6px; background: none; }
-
-/* ---------------------------------------------------------------- (3.25) Library accent: clean white instead of yellow
-   (the user picked it for the Library; near-black in the light theme, where white wouldn't show) */
-#sfxTab, .lib-row-pop, body:has(#sfxTab:not([hidden])) .player-bar {
-  --accent: #f1f1ee; --accent-rgb: 241, 241, 238; --ink: #141414;
-}
-:root[data-theme="light"] :is(#sfxTab, .lib-row-pop), :root[data-theme="light"] body:has(#sfxTab:not([hidden])) .player-bar {
-  --accent: #1d1d1f; --accent-rgb: 29, 29, 31; --ink: #fff; --accent-text: #1d1d1f;
-}
-#sfxTab .cat-sfx { --cat: #c9c9c4; }
-:root[data-theme="light"] #sfxTab .cat-sfx { --cat: #6e6e6a; }
 /* the playing sound: a quiet white glow instead of a yellow one */
 #sfxTab .sound.playing { background-color: color-mix(in srgb, var(--text) 7%, transparent); }
 
