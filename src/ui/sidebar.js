@@ -62,6 +62,82 @@ document.addEventListener("pointerdown", (e) => { if (!sideMenu.contains(e.targe
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !sideMenu.hidden) { e.stopPropagation(); closeSideMenu(); } }, true);
 window.addEventListener("blur", closeSideMenu);
 
+// ---- icons only: a group shows as one icon, and pointing at it (or clicking it) slides out a small list with its pages
+const sideFly = Object.assign(document.createElement("div"), { className: "side-fly" });
+sideFly.setAttribute("role", "group");
+document.body.append(sideFly);
+let sideFlyHead = null, sideFlyTimer = 0;
+const sideIsSmall = () => document.documentElement.classList.contains("side-small");
+function openSideFly(head) {
+  clearTimeout(sideFlyTimer);
+  if (!sideIsSmall() || head === sideFlyHead) return;
+  const wasOpen = !!sideFlyHead;
+  if (wasOpen) sideFlyHead.classList.remove("fly-open");
+  sideFlyHead = head;
+  const name = head.querySelector("span").textContent;
+  const list = Object.assign(document.createElement("div"), { className: "side-fly-list" });
+  list.append(Object.assign(document.createElement("b"), { textContent: name }));
+  for (const b of groupButtons(head)) {
+    const on = b.classList.contains("active");
+    if (b.hidden || (b.classList.contains("side-hidden") && !on)) continue;
+    const row = Object.assign(document.createElement("button"), { type: "button", className: (on ? "on" : "") + (sidePageNews(b) ? " news" : "") });
+    row.append(b.querySelector("svg").cloneNode(true), Object.assign(document.createElement("span"), { textContent: sideName(b) }));
+    row.addEventListener("click", () => { closeSideFly(); b.click(); });
+    list.append(row);
+  }
+  sideFly.replaceChildren(list);
+  sideFly.setAttribute("aria-label", name);
+  // It lines up with the icon, and stays inside the window. Going from one icon to the next, it glides along.
+  if (!wasOpen) sideFly.style.transition = "none";
+  const box = head.getBoundingClientRect();
+  sideFly.style.left = document.getElementById("sidebar").getBoundingClientRect().right + "px";
+  sideFly.style.top = Math.max(8, Math.min(box.top - 6, innerHeight - sideFly.offsetHeight - 8)) + "px";
+  void sideFly.offsetWidth;
+  sideFly.style.transition = "";
+  sideFly.classList.add("open");
+  head.classList.add("fly-open");
+}
+function closeSideFly() {
+  clearTimeout(sideFlyTimer);
+  if (!sideFlyHead) return;
+  sideFlyHead.classList.remove("fly-open");
+  sideFlyHead = null;
+  sideFly.classList.remove("open");
+}
+const closeSideFlySoon = (e) => { if (e.pointerType === "mouse") { clearTimeout(sideFlyTimer); sideFlyTimer = setTimeout(closeSideFly, 220); } };
+for (const head of sideGroupHeads()) {
+  head.addEventListener("pointerenter", (e) => {
+    if (e.pointerType !== "mouse") return;
+    clearTimeout(sideFlyTimer);
+    sideFlyTimer = setTimeout(() => openSideFly(head), 70);
+  });
+  head.addEventListener("pointerleave", closeSideFlySoon);
+  head.addEventListener("click", (e) => {
+    openSideFly(head);
+    if (sideFlyHead && !e.detail) sideFly.querySelector("button").focus(); // (opened with the keyboard)
+  });
+}
+sideFly.addEventListener("pointerenter", () => clearTimeout(sideFlyTimer));
+sideFly.addEventListener("pointerleave", closeSideFlySoon);
+sideFly.addEventListener("focusout", (e) => { if (e.relatedTarget && !sideFly.contains(e.relatedTarget)) closeSideFly(); });
+sideFly.addEventListener("keydown", (e) => {
+  const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  const rows = [...sideFly.querySelectorAll("button")];
+  rows[(rows.indexOf(document.activeElement) + step + rows.length) % rows.length].focus();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !sideFlyHead) return;
+  e.stopPropagation();
+  const head = sideFlyHead, inside = sideFly.contains(document.activeElement);
+  closeSideFly();
+  if (inside) head.focus();
+}, true);
+document.addEventListener("pointerdown", (e) => { if (sideFlyHead && !sideFly.contains(e.target) && !sideFlyHead.contains(e.target)) closeSideFly(); });
+window.addEventListener("blur", closeSideFly);
+window.addEventListener("resize", closeSideFly);
+
 // (Storage and Remote only turn up once you're logged in)
 new MutationObserver(drawSideHidden).observe(document.getElementById("tabs"), { subtree: true, attributes: true, attributeFilter: ["hidden"] });
 drawSideHidden();

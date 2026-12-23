@@ -76,8 +76,8 @@ document.getElementById("tabs").append(tabLine);
 let tabLineReady = false;
 
 function moveTabLine(instant) {
-  // (a page in a closed group: the highlight sits on the group's name)
-  const active = document.querySelector("html:not(.side-small) #tabs .tab-group.here") || document.querySelector("#tabs button.active");
+  // (a page in a closed group, or icons only: the highlight sits on the group)
+  const active = document.querySelector("html:not(.side-small) #tabs .tab-group.here, html.side-small #tabs .tab-group.has-page") || document.querySelector("#tabs button.active");
   if (!active || !active.offsetHeight || document.querySelector("#accountTab:not([hidden])")) {
     tabLine.style.opacity = "0";
     return;
@@ -166,9 +166,10 @@ function groupButtons(head) {
   for (let el = head.nextElementSibling; el && !el.classList.contains("tab-group") && el.id !== "mvSideBtn"; el = el.nextElementSibling) if (el.matches("button[data-tab]")) out.push(el);
   return out;
 }
+const sidePageNews = (b) => !b.hidden && !!b.querySelector(":is(.tab-badge, .tab-dot, .lv-onair):not([hidden])");
 const sideGroupHeads = () => [...document.querySelectorAll("#tabs .tab-group[data-group]")];
 function drawSideGroups() {
-  const page = document.querySelector("#tabs button.active");
+  const page = document.querySelector("#tabs button.active"), small = document.documentElement.classList.contains("side-small");
   if (page !== sideGroupPage) { // went to another page
     sideGroupPage = page;
     const home = page && sideGroupHeads().find((h) => groupButtons(h).includes(page));
@@ -177,14 +178,17 @@ function drawSideGroups() {
   for (const head of sideGroupHeads()) {
     const shut = head.dataset.group !== sideGroupOpen, pages = groupButtons(head);
     head.classList.toggle("shut", shut);
+    head.classList.toggle("has-page", pages.includes(page));
     head.classList.toggle("here", shut && pages.includes(page));
-    head.setAttribute("aria-expanded", String(!shut));
+    head.setAttribute("aria-expanded", String(small ? head.classList.contains("fly-open") : !shut));
     for (const b of pages) {
       b.classList.toggle("in-group", true);
       b.classList.toggle("group-shut", shut);
       if (shut) b.tabIndex = -1; else b.removeAttribute("tabindex");
     }
-    head.classList.toggle("news", shut && pages.some((b) => !b.hidden && b.querySelector(":is(.tab-badge, .tab-dot, .lv-onair):not([hidden])")));
+    const news = pages.some(sidePageNews);
+    head.classList.toggle("has-news", news);
+    head.classList.toggle("news", shut && news);
   }
 }
 function openSideGroup(group) {
