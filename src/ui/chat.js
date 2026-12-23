@@ -33,6 +33,10 @@ function chatIsOpen() { return !$("chatPanel").hidden; }
 // ("" = everyone, "g:<id>", a username), lower case, or "srv:<id>" for a whole server. Kept on this PC.
 let chatMutedSet = new Set(loadPref("chatMuted") || []);
 function chatIsMuted(key) { return chatMutedSet.has(String(key == null ? "" : key).toLowerCase()); }
+// Quiet about this message? Muted, and it doesn't @mention you.
+function chatQuiet(key, text) { return chatIsMuted(key) && !mentionsMe(text); }
+// The chat that's open (a server's channels go by the whole server).
+function chatHereMuted() { return chatIsMuted(typeof srvId !== "undefined" && srvId ? "srv:" + srvId : chatWith); }
 function chatSetMuted(key, on) {
   key = String(key || "").toLowerCase();
   if (on) chatMutedSet.add(key); else chatMutedSet.delete(key);
@@ -116,13 +120,13 @@ function notifyChats() {
   if (typeof notifyAdd !== "function") return;
   const looking = (key) => key === chatWith && chatIsOpen() && !document.hidden;
   for (const p of chatPrivate) {
-    if (!unreadIn(p.username) || looking(p.username) || chatIsMuted(p.username)) continue;
+    if (!unreadIn(p.username) || looking(p.username) || chatQuiet(p.username, p.last_message)) continue;
     notifyAdd({ key: "chat:" + p.username.toLowerCase(), stamp: p.last_id, kind: "chat", title: p.username,
       text: p.last_message || "New message", pic: p.avatarUrl, open: { chat: p.username }, quiet: true });
   }
   for (const g of chatGroups) {
     const key = "g:" + g.id;
-    if (!unreadIn(key) || looking(key) || chatIsMuted(key)) continue;
+    if (!unreadIn(key) || looking(key) || chatQuiet(key, g.last_message)) continue;
     notifyAdd({ key: "chat:" + key.toLowerCase(), stamp: g.last_id, kind: "chat", title: g.name,
       text: g.last_message || "New message", pic: g.pictureUrl, open: { chat: key }, quiet: true });
   }
@@ -534,7 +538,7 @@ function addChat(res) {
   chatPrivate = res.private || [];
   if (chatListsLoaded) {
     for (const p of chatPrivate) {
-      if (!p.last_mine && p.last_id > (before.get(p.username) || 0) && !chatIsMuted(p.username)
+      if (!p.last_mine && p.last_id > (before.get(p.username) || 0) && !chatQuiet(p.username, p.last_message)
           && (p.username !== chatWith || !chatIsOpen() || document.hidden)) ding = true;
     }
   }
@@ -542,7 +546,7 @@ function addChat(res) {
   chatGroups = res.groups || [];
   if (chatListsLoaded) {
     for (const g of chatGroups) {
-      if (!g.last_mine && g.last_id > (groupsBefore.get(g.id) || 0) && !chatIsMuted("g:" + g.id)
+      if (!g.last_mine && g.last_id > (groupsBefore.get(g.id) || 0) && !chatQuiet("g:" + g.id, g.last_message)
           && ("g:" + g.id !== chatWith || !chatIsOpen() || document.hidden)) ding = true;
     }
   }
@@ -570,7 +574,7 @@ function addChat(res) {
         if (!chatIsOpen() || document.hidden) chatMention = true;
         ding = true;
       }
-      if (theirs.length && (!chatIsOpen() || document.hidden) && !chatIsMuted(chatWith)) ding = ding || !!chatWith || !chatIsOpen();
+      if (theirs.length && (!chatIsOpen() || document.hidden) && (!chatHereMuted() || theirs.some(aboutMe))) ding = ding || !!chatWith || !chatIsOpen();
     }
   }
   if (!chatWith && !chatLoaded) {
@@ -923,7 +927,11 @@ $("chatForm").addEventListener("submit", async (e) => {
   let message = $("chatInput").value.trim();
   if ((!message && !chatAttached) || $("chatSend").disabled) return;
   // (3.25.0) a game server invite: its line goes under what you typed (see chatnew.js)
-  if (chatAttached && chatAttached.server) message = ((message ? message + "\n" : "") + chatInviteText(chatAttached.server)).slice(-500);
+  if (chatAttached && chatAttached.server) {
+    const invite = chatInviteText(chatAttached.server);
+    if (message.length + invite.length > 499) { $("chatNote").textContent = "That's a bit long to send with a server invite. Make it shorter, or send it on its own."; return; }
+    message = (message ? message + "\n" : "") + invite;
+  }
   $("chatSend").disabled = true;
   $("chatSuggest").hidden = true;
   const attached = chatAttached;

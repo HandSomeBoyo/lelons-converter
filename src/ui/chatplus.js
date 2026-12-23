@@ -795,7 +795,10 @@ function placePop(anchor) {
   const panel = $("chatPanel").getBoundingClientRect();
   const r = anchor.getBoundingClientRect();
   const w = pop.offsetWidth, h = pop.offsetHeight;
-  let left = Math.min(panel.width - w - 10, Math.max(10, r.right - panel.left - w));
+  // It stays inside the part of Chat its button is in (the + button's menu doesn't cover the chat list).
+  const part = anchor.closest(".chat-main, .chat-pane");
+  const least = 10 + (part ? part.getBoundingClientRect().left - panel.left : 0);
+  let left = Math.max(10, Math.min(panel.width - w - 10, Math.max(least, r.right - panel.left - w)));
   let top = r.top - panel.top - h - 8;
   if (top < 10) top = Math.min(panel.height - h - 10, r.bottom - panel.top + 8);
   pop.style.left = left + "px";
