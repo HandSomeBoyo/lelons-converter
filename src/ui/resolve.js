@@ -1164,7 +1164,7 @@ function drawLane() {
   g.clearRect(0, 0, w, h);
   const css = getComputedStyle(document.documentElement);
   const text = css.getPropertyValue("--text").trim() || "#fff";
-  const accent = css.getPropertyValue("--accent").trim() || "#ffd23c";
+  const accent = css.getPropertyValue("--accent").trim() || "#f1f1ee";
   const top = 4, height = h - 8;
   const [from, to] = tlRange();
   const scale = w / (to - from);

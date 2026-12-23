@@ -124,7 +124,7 @@
 #accountTab #acctNameSave:disabled { background: transparent; color: var(--muted); border: 1px solid var(--line2); box-shadow: none; cursor: default; }
 #accountTab .small-button.acct-out-all { margin-top: 10px; }
 /* People: the picked role is clearly yellow */
-#accountTab .person .chips button.active { background: var(--accent); border-color: var(--accent); color: #141414; box-shadow: none; }
+#accountTab .person .chips button.active { background: var(--accent); border-color: var(--accent); color: var(--ink); box-shadow: none; }
 
 @container page (max-width: 820px) {
   #accountTab form.pe { grid-template-columns: minmax(0, 1fr); }
