@@ -5,7 +5,8 @@
 // ripples.jpg (their cosine on top, sine below), depth.png (how far away each spot is; last row = the skyline).
 // The wind picks up while the page is busy (see blowing in attach). VHDunes.gust() lets the wind pick up for
 // a moment (press Convert), and puff(button) blows a little dust off a button when the mouse gets there.
-// Easy on the PC: 30 pictures a second at most, a capped size, and it stands still when the page isn't
+// Easy on the PC: 60 pictures a second at most (30 on a PC that can't keep up), a capped size, sky and sand
+// each only work out their own part, and it stands still when the page isn't
 // showing, when another window is in front (a game), with "reduce motion" and in the flat look (html.no-gpu).
 const VHDunes = (() => {
   const VERT = `#version 300 es
@@ -33,7 +34,7 @@ void main() {
   float z = exp(texture(depth, uv).r * 8.);                     // metres away
   vec2 w = vec2((uv.x - .5) / 1.02 * z, z);                     // the spot on the ground
   vec2 wind = vec2(dot(w, vec2(.88, .475)), dot(w, vec2(-.475, .88)));
-  float gust = smoothstep(.3, .75, noise(vec2(wind.x / 70. - t * .13, wind.y / 45. + t * .02)));
+  float shade = 1., streak = 0., plume = 0.;
 
   // the ripples creep with the wind
   vec2 rp = vec2(uv.x, clamp((uv.y - TOP) / (1. - TOP), .001, .999) * .5);
@@ -42,21 +43,25 @@ void main() {
   float wave = r.x * ca + r.y * sa;
   float ripple = (wave + .35 * (2. * wave * wave / a - a)) * sand;
 
-  // clouds drifting over: soft light and shade
-  float shade = mix(1., .74 + .52 * fbm(vec2(w.x / 150. - t * .035, w.y / 210. - t * .012)), sand);
-
-  // loose sand blowing low over the ground, in long thin streaks
-  float bend = noise(wind / 9. - vec2(t * .5, 0)) * 1.6;
-  float near = fbm(vec2(wind.x / 5.5 - t * 1.15, wind.y / .55 + bend));
-  float far = fbm(vec2(wind.x / 26. - t * .42, wind.y / 3.2 + bend));
-  float streak = mix(smoothstep(.5, .86, near), smoothstep(.48, .84, far), smoothstep(14., 45., z));
-  streak *= sand * (.2 + .8 * gust) * exp(-z / 420.) * smoothstep(3., 9., z) * (1. + .9 * gale);
+  if (sand > 0.) {
+    float gust = smoothstep(.3, .75, noise(vec2(wind.x / 70. - t * .13, wind.y / 45. + t * .02)));
+    // clouds drifting over: soft light and shade
+    shade = mix(1., .74 + .52 * fbm(vec2(w.x / 150. - t * .035, w.y / 210. - t * .012)), sand);
+    // loose sand blowing low over the ground, in long thin streaks
+    float bend = noise(wind / 9. - vec2(t * .5, 0)) * 1.6;
+    float near = fbm(vec2(wind.x / 5.5 - t * 1.15, wind.y / .55 + bend));
+    float far = fbm(vec2(wind.x / 26. - t * .42, wind.y / 3.2 + bend));
+    streak = mix(smoothstep(.5, .86, near), smoothstep(.48, .84, far), smoothstep(14., 45., z));
+    streak *= sand * (.2 + .8 * gust) * exp(-z / 420.) * smoothstep(3., 9., z) * (1. + .9 * gale);
+  }
 
   // and off the top of the ridges, into the air
-  float up = max(above, 0.);
-  float puff = fbm(vec2(uv.x * 9. - t * .3 - up * 22., uv.y * 30. - up * 14. + t * .05));
-  float blow = smoothstep(.3, .7, noise(vec2(uv.x * 3.2 - t * .11, t * .07)));
-  float plume = (1. - sand) * exp(-up / .016) * smoothstep(.3, .75, puff) * mix(blow, 1., gale * .6) * (1. + .5 * gale);
+  if (sand < 1. && above < .12) {
+    float up = max(above, 0.);
+    float puff = fbm(vec2(uv.x * 9. - t * .3 - up * 22., uv.y * 30. - up * 14. + t * .05));
+    float blow = smoothstep(.3, .7, noise(vec2(uv.x * 3.2 - t * .11, t * .07)));
+    plume = (1. - sand) * exp(-up / .016) * smoothstep(.3, .75, puff) * mix(blow, 1., gale * .6) * (1. + .5 * gale);
+  }
 
   // a breath of dust off the bottom of a button, gone in a second
   float spill = 0.;
@@ -85,8 +90,16 @@ void main() {
   }
   color = vec4(c + (hash(gl_FragCoord.xy + fract(t) * 91.) - .5) / 255., 1);
 }`;
-  const PIC = 2400 / 1733, MAX_PIXELS = 2.2e6, FRAME = 1000 / 30, GUST = 1500;
+  const PIC = 2400 / 1733, MAX_PIXELS = 2.2e6, FAST = 1000 / 60, SLOW = 1000 / 30, GUST = 1500;
+  let pace = FAST, late = 0, seen = 0; // (shared: how this PC keeps up, see keepingUp)
   let gustAt = -1e9;   // shared, so a gust keeps going when the page changes
+  // On a PC that can't draw it 60 times a second, 30 steady ones look calmer than 60 that stumble.
+  function keepingUp(gap) {
+    if (pace === SLOW || gap > 250) return; // (a long gap: the page was busy with something else)
+    seen++;
+    if (gap > 24) late++;
+    if (seen === 120) { if (late > 40) pace = SLOW; seen = late = 0; }
+  }
   const all = [];
   const reduce = matchMedia("(prefers-reduced-motion: reduce)"), root = document.documentElement;
   const calm = () => reduce.matches || root.classList.contains("no-gpu");
@@ -95,7 +108,7 @@ void main() {
   // scene: the element with the still picture as its background (background-position 50% 34%, cover).
   // blowing: says if the page is busy (converting), then the wind blows harder.
   function attach(scene, { blowing = () => false } = {}) {
-    let gl, canvas, u, theme = "", raf = 0, last = 0, clock = 0, speed = 0, wind = 0, looked = 0, busy = false, state = "off", from = null, sandy = 0, spot = [0, 0, 0];
+    let gl, canvas, u, theme = "", raf = 0, last = 0, clock = 0, speed = 0, wind = 0, looked = 0, busy = false, state = "off", tick = 0, from = null, sandy = 0, spot = [0, 0, 0];
     const lightTheme = () => root.dataset.theme === "light";
     const wanted = () => !calm() && !document.hidden && document.hasFocus() && scene.offsetWidth > 0;
 
@@ -187,7 +200,9 @@ void main() {
     function frame(now) {
       raf = 0;
       if (state !== "on") return;
-      if (last && now - last < FRAME - 4) { raf = requestAnimationFrame(frame); return; }
+      if (tick) keepingUp(now - tick);
+      tick = now;
+      if (last && now - last < pace - 4) { raf = requestAnimationFrame(frame); return; }
       const dt = last ? Math.min(.1, (now - last) / 1000) : 0;
       last = now;
       // the wind picks up and dies down instead of stopping dead
@@ -208,7 +223,7 @@ void main() {
       if (state === "never" || state === "loading") return;
       if (state === "off") { if (wanted()) start(); return; }
       canvas.hidden = calm();
-      if (!raf) { last = 0; raf = requestAnimationFrame(frame); }
+      if (!raf) { last = tick = 0; raf = requestAnimationFrame(frame); }
     }
     for (const e of ["focus", "blur"]) addEventListener(e, wake);
     document.addEventListener("visibilitychange", wake);
