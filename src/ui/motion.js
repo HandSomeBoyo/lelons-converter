@@ -76,8 +76,9 @@ document.getElementById("tabs").append(tabLine);
 let tabLineReady = false;
 
 function moveTabLine(instant) {
-  const active = document.getElementById("tabs").querySelector("button.active");
-  if (!active || document.querySelector("#accountTab:not([hidden])")) {
+  // (a page in a closed group, or icons only: the highlight sits on the group)
+  const active = document.querySelector("html:not(.side-small) #tabs .tab-group.here, html.side-small #tabs .tab-group.has-page") || document.querySelector("#tabs button.active");
+  if (!active || !active.offsetHeight || document.querySelector("#accountTab:not([hidden])")) {
     tabLine.style.opacity = "0";
     return;
   }
@@ -156,46 +157,55 @@ document.getElementById("sidebar").addEventListener("transitionend", (e) => {
 });
 drawSideFold();
 
-// ---- side bar groups (Convert, Create, Tools): click a group's name to fold its pages away, and again to bring
-// them back. Remembered. The open page always stays in view, and a folded group shows a dot when a page in it has news.
-const sideGroupsShut = new Set(Array.isArray(loadPref("sideGroupsShut")) ? loadPref("sideGroupsShut") : []);
+// ---- side bar groups (Create, Plan, Stream, Your PCs): click one to open it, and the one that was open closes.
+// Remembered. Going to a page opens its group. When the open page's own group is closed, the group's name gets the
+// highlight instead. A closed group shows a dot when a page in it has news.
+let sideGroupOpen = loadPref("sideGroupOpen") || "", sideGroupPage = null;
 function groupButtons(head) {
   const out = [];
-  for (let el = head.nextElementSibling; el && !el.classList.contains("tab-group"); el = el.nextElementSibling) if (el.matches("button[data-tab]")) out.push(el);
+  for (let el = head.nextElementSibling; el && !el.classList.contains("tab-group") && el.id !== "mvSideBtn"; el = el.nextElementSibling) if (el.matches("button[data-tab]")) out.push(el);
   return out;
 }
+const sidePageNews = (b) => !b.hidden && !!b.querySelector(":is(.tab-badge, .tab-dot, .lv-onair):not([hidden])");
+const sideGroupHeads = () => [...document.querySelectorAll("#tabs .tab-group[data-group]")];
 function drawSideGroups() {
-  for (const head of document.querySelectorAll("#tabs .tab-group[data-group]")) {
-    const shut = sideGroupsShut.has(head.dataset.group);
+  const page = document.querySelector("#tabs button.active"), small = document.documentElement.classList.contains("side-small");
+  if (page !== sideGroupPage) { // went to another page
+    sideGroupPage = page;
+    const home = page && sideGroupHeads().find((h) => groupButtons(h).includes(page));
+    if (home && home.dataset.group !== sideGroupOpen) openSideGroup(home.dataset.group);
+  }
+  for (const head of sideGroupHeads()) {
+    const shut = head.dataset.group !== sideGroupOpen, pages = groupButtons(head);
     head.classList.toggle("shut", shut);
-    head.setAttribute("aria-expanded", String(!shut));
-    let news = false;
-    for (const b of groupButtons(head)) {
-      const hide = shut && !b.classList.contains("active");
-      b.classList.toggle("group-shut", hide);
-      if (hide) b.tabIndex = -1; else b.removeAttribute("tabindex");
-      const badge = b.querySelector(".tab-badge");
-      if (hide && badge && !badge.hidden) news = true;
+    head.classList.toggle("has-page", pages.includes(page));
+    head.classList.toggle("here", shut && pages.includes(page));
+    head.setAttribute("aria-expanded", String(small ? head.classList.contains("fly-open") : !shut));
+    for (const b of pages) {
+      b.classList.toggle("in-group", true);
+      b.classList.toggle("group-shut", shut);
+      if (shut) b.tabIndex = -1; else b.removeAttribute("tabindex");
     }
-    head.classList.toggle("news", news);
+    const news = pages.some(sidePageNews);
+    head.classList.toggle("has-news", news);
+    head.classList.toggle("news", shut && news);
   }
 }
-function toggleSideGroup(head) {
-  const g = head.dataset.group;
-  sideGroupsShut.has(g) ? sideGroupsShut.delete(g) : sideGroupsShut.add(g);
-  savePref("sideGroupsShut", [...sideGroupsShut]);
+function openSideGroup(group) {
+  sideGroupOpen = group;
+  savePref("sideGroupOpen", group);
   drawSideGroups();
   followTabLine();
 }
 document.getElementById("tabs").addEventListener("click", (e) => {
   const head = e.target.closest(".tab-group[data-group]");
-  if (head && !document.documentElement.classList.contains("side-small")) toggleSideGroup(head);
+  if (head && !document.documentElement.classList.contains("side-small")) openSideGroup(head.classList.contains("shut") ? head.dataset.group : "");
 });
 document.getElementById("tabs").addEventListener("keydown", (e) => {
   const head = e.target.closest(".tab-group[data-group]");
-  if (head && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggleSideGroup(head); }
+  if (head && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); head.click(); }
 });
-// A page opened (or a badge changed) while its group is folded: keep things right.
+// A page opened (or a badge changed) while its group is closed: keep things right.
 new MutationObserver(() => drawSideGroups()).observe(document.getElementById("tabs"), { subtree: true, attributes: true, attributeFilter: ["class", "hidden"] });
 drawSideGroups();
 
