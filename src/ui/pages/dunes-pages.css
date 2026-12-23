@@ -59,3 +59,37 @@ body.chat-page .sidebar { z-index: 91; }
 /* Storage on the light dunes: the white accent vanishes on white cards, so the Videos part of the space bar uses dark ink */
 :root[data-theme="light"] body.dunes-on #storageTab { --st-video: var(--text); }
 :root[data-theme="light"] body.dunes-on #storageTab .st-head > .st-lk-anchor > .st-mute { color: var(--text); text-shadow: 0 1px 8px rgba(255, 255, 255, .9); }
+/* (3.25) YouTube: "all caught up" sits small and centered on a solid card, so the dunes fill the rest.
+   The check draws itself, then the card settles. A good title makes the score ring pop. */
+#commentsTab .cm-list:has(.cm-caught) { background: none; box-shadow: none; }
+#commentsTab .cm-empty.cm-caught { width: min(420px, 100%); margin: 40px auto 0; padding: 30px 28px 26px; border-radius: 22px;
+  background: var(--panel); box-shadow: 0 18px 50px rgba(0, 0, 0, .35); text-align: center; animation: cm-caught-in .7s var(--ease-out) backwards; }
+#commentsTab .cm-caught .cm-empty-ico { width: 64px; height: 64px; margin: 0 auto 12px; }
+#commentsTab .cm-caught .cm-empty-ico svg { width: 30px; height: 30px; }
+#commentsTab .cm-caught .cm-empty-ico circle { stroke-dasharray: 57; stroke-dashoffset: 57; animation: cm-draw .6s .15s var(--ease-out) forwards; }
+#commentsTab .cm-caught .cm-empty-ico path { stroke-dasharray: 14; stroke-dashoffset: 14; animation: cm-draw .35s .6s var(--ease-out) forwards; }
+#commentsTab .cm-caught b { font: 700 20px var(--head); }
+#commentsTab .cm-caught span { color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+@keyframes cm-caught-in { from { opacity: 0; transform: translateY(18px) scale(.97); } }
+@keyframes cm-draw { to { stroke-dashoffset: 0; } }
+
+#titlesTab .tt-ring { border-radius: 50%; }
+#titlesTab .tt-ring.tt-hit { animation: tt-hit .7s var(--ease-out); }
+#titlesTab .tt-ring.tt-hit::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--tone) 55%, transparent); animation: tt-halo .9s var(--ease-out) forwards; }
+@keyframes tt-hit { 40% { transform: scale(1.07); } }
+@keyframes tt-halo { to { box-shadow: 0 0 0 22px transparent; } }
+html.no-gpu :is(#commentsTab .cm-caught, #commentsTab .cm-caught .cm-empty-ico *, #titlesTab .tt-ring.tt-hit, #titlesTab .tt-ring.tt-hit::after) { animation: none !important; stroke-dashoffset: 0 !important; }
+@media (prefers-reduced-motion: reduce) {
+  #commentsTab .cm-caught, #commentsTab .cm-caught .cm-empty-ico *, #titlesTab .tt-ring.tt-hit, #titlesTab .tt-ring.tt-hit::after { animation: none !important; stroke-dashoffset: 0 !important; }
+}
+.vh-sand-burst { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 120; }
+
+/* (3.25) Copyright: the small print behind a "?" under the drop box */
+#copyrightTab .copy-help { display: flex; justify-content: flex-end; position: relative; margin-top: 10px; }
+#copyrightTab .copy-help-btn { width: 30px; height: 30px; border-radius: 50%; background: var(--panel); font: 700 14px var(--head); color: var(--muted); }
+#copyrightTab .copy-help-btn:hover, #copyrightTab .copy-help-btn[aria-expanded="true"] { color: var(--text); }
+#copyrightTab .copy-help .copy-note { position: absolute; right: 0; top: 38px; z-index: 5; width: min(360px, 90vw); max-width: none; margin: 0; padding: 14px 16px;
+  display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.5; color: var(--muted); background: var(--panel); }
+#copyrightTab .copy-help .copy-note p { margin: 0; }
+#copyrightTab .copy-help .copy-note b { color: var(--text); }
