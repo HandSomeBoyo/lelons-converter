@@ -129,10 +129,8 @@ body:has(#sfxTab:not([hidden])) .top { z-index: 2; }
 #sfxTab .sound.playing .time { font-weight: 600; }
 
 /* actions: star, playlist and download always; the rest slide in on hover */
-#sfxTab .sound .actions { flex: none; justify-content: flex-start; width: calc(var(--acts, 3) * 28px); min-width: 0; gap: 0; overflow: hidden;
-  transition: width .3s var(--ease); }
+#sfxTab .sound .actions { flex: none; justify-content: flex-start; width: calc(var(--acts, 3) * 28px); min-width: 0; gap: 0; overflow: hidden; }
 #sfxTab .sound:hover .actions, #sfxTab .sound .actions:focus-within, #sfxTab .sound .actions:has(.extra.sure) { width: calc(max(var(--all, 3), var(--acts, 3)) * 28px); }
-html.no-gpu #sfxTab .sound .actions { transition: none; }
 #sfxTab .sound .actions .icon-button { transition: color .2s var(--ease), background-color .2s var(--ease), transform .35s var(--spring), opacity .25s var(--ease); }
 #sfxTab .sound .actions .icon-button:active { transform: scale(.88); transition-duration: .1s; }
 #sfxTab .sound .actions .extra { transform: translateX(8px) scale(.9); }
@@ -140,10 +138,8 @@ html.no-gpu #sfxTab .sound .actions { transition: none; }
 #sfxTab .sound:hover .actions .extra:nth-last-child(1) { transition-delay: 60ms; }
 #sfxTab .sound:hover .actions .extra:nth-last-child(2) { transition-delay: 40ms; }
 #sfxTab .sound:hover .actions .extra:nth-last-child(3) { transition-delay: 20ms; }
-#sfxTab .sound .actions .star.on svg { animation: lib-icon-in .4s var(--spring) both; }
 
 /* switching what's shown: rows rise in one after another */
-#sfxTab #sfxList.list-in > .sound:nth-child(-n+14) { animation: lib-row-in .44s var(--ease-out) both; animation-delay: calc(var(--in, 0) * 26ms); }
 #sfxTab .lib-more { margin-top: 18px; }
 #sfxTab .history-empty:not([hidden]) { padding: 40px 0; text-align: center; animation: lib-rise .4s var(--ease-out) both; }
 
@@ -293,7 +289,6 @@ html.no-gpu #sfxTab .lib-cats-pill, html.no-gpu #projectsTab .pj-seg-pill { tran
 #sfxTab .sound { --bars: color-mix(in srgb, #d9c6a2 30%, transparent); --bars-hover: color-mix(in srgb, #d9c6a2 55%, transparent); }
 :root[data-theme="light"] #sfxTab .sound { --bars: color-mix(in srgb, #9a7f55 32%, transparent); --bars-hover: color-mix(in srgb, #9a7f55 60%, transparent); }
 #sfxTab .sound.playing { background-color: color-mix(in srgb, var(--accent) 7%, transparent); box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .16), 0 0 26px rgba(var(--accent-rgb), .08); }
-#sfxTab .sound.playing .bars i.on { box-shadow: 0 0 6px rgba(var(--accent-rgb), .45); }
 
 /* 3. the player at the bottom: a slim panel the width of the list, waveform in sand */
 body:has(#sfxTab:not([hidden])) .player-bar {
@@ -303,7 +298,6 @@ body:has(#sfxTab:not([hidden])) .player-bar {
 }
 :root[data-theme="light"] body:has(#sfxTab:not([hidden])) .player-bar { box-shadow: 0 8px 24px rgba(60, 45, 20, .14); --bars: color-mix(in srgb, #9a7f55 32%, transparent); --bars-hover: color-mix(in srgb, #9a7f55 60%, transparent); }
 body:has(#sfxTab:not([hidden])) .player-bar::after { display: none; }
-body:has(#sfxTab:not([hidden])) .pb-done i { box-shadow: 0 0 6px rgba(var(--accent-rgb), .4); }
 
 /* 5. drag a file over the page: the sand lights up and says where it goes */
 #sfxTab > .lib-scene { transition: filter .45s var(--ease); }
@@ -338,7 +332,6 @@ html.no-gpu #sfxTab > .lib-scene, html.no-gpu #sfxTab .lib-drop-hint, html.no-gp
 #sfxTab .sound:hover .play .play-ico, #sfxTab .sound.playing .play .play-ico, #sfxTab .sound .play:focus-visible .play-ico { opacity: 1; transform: none; }
 #sfxTab .sound:hover .play svg.play-art, #sfxTab .sound.playing .play svg.play-art { opacity: .35; transform: scale(1.06); }
 #sfxTab .sound .play:hover, #sfxTab .sound.playing .play { color: var(--text); }
-#sfxTab .sound.playing .play { background: radial-gradient(120% 90% at 30% 20%, color-mix(in srgb, var(--text) 22%, var(--panel2)), color-mix(in srgb, var(--text) 8%, var(--panel2))); }
 html.no-gpu #sfxTab .sound .play svg.play-art, html.no-gpu #sfxTab .sound .play .play-ico { transition: none; }
 
 /* ---------------------------------------------------------------- (3.25) calmer: one color, words on Find, date on hover */
@@ -350,3 +343,36 @@ html.no-gpu #sfxTab .sound .play svg.play-art, html.no-gpu #sfxTab .sound .play 
 /* 4. the date only shows on the row you point at (or the one playing) */
 #sfxTab .sound .when, #sfxTab .sound .when-sep { opacity: 0; transition: opacity .25s var(--ease); }
 #sfxTab .sound:is(:hover, :focus-within, .playing) :is(.when, .when-sep) { opacity: 1; }
+
+/* ---------------------------------------------------------------- (3.25) smooth everywhere (the list itself: libmotion.js) */
+/* copies of what just left, fading out in their old spot, and the panel shrinking to its new size */
+#sfxTab .lib-ghosts { position: absolute; z-index: 2; overflow: hidden; pointer-events: none; }
+#sfxTab .lib-ghosts > .lib-ghost { position: absolute; margin: 0 !important; box-sizing: border-box; animation: none; max-width: none; }
+#sfxTab .lib-ghosts > .lib-ghost * { animation: none; }
+#sfxTab .lib-panel-ghost { position: absolute; z-index: -1; background: var(--panel); pointer-events: none; }
+/* rows: the glow of the playing one and the lighter tile fade in instead of switching on */
+#sfxTab .sound { transition: background-color .3s var(--ease), box-shadow .4s var(--ease); }
+#sfxTab .sound .play { position: relative; }
+#sfxTab .sound .play::before { content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: 0; transition: opacity .3s var(--ease);
+  background: radial-gradient(120% 90% at 30% 20%, color-mix(in srgb, var(--text) 22%, var(--panel2)), color-mix(in srgb, var(--text) 8%, var(--panel2))); }
+#sfxTab .sound.playing .play::before { opacity: 1; }
+#sfxTab .sound .play .play-ico { z-index: 1; }
+/* rows out of sight aren't laid out or drawn, so a long list moves as easily as a short one */
+#sfxTab #sfxList > .sound { content-visibility: auto; contain-intrinsic-size: auto 60px; }
+#sfxTab .sound .bars { transform-origin: 50% 50%; }
+/* the row's ⋯ menu grows out of its button, and goes back into it */
+.lib-row-pop { animation: pop-in .26s var(--ease-out) both; }
+.lib-row-pop.leaving { animation: pop-out .16s ease-in both; pointer-events: none; }
+.lib-row-pop button, #sfxTab .lib-filter-pop .side-item, .pl-pop-item { transition: background-color .18s var(--ease), color .18s var(--ease); }
+.pl-check { transition: background-color .2s var(--ease), box-shadow .2s var(--ease); }
+/* parts that open inside the playlist menu, the upload window and the edit window */
+#plPopNew:not([hidden]), #sfxForm:not([hidden]), #sfxModal .genre-row:not([hidden]), #editSoundModal .genre-row:not([hidden]) { animation: lib-rise .36s var(--ease-out) both; }
+/* search: the ring and the background fade in */
+#sfxTab .lib-search-box { transition: background-color .25s var(--ease), box-shadow .25s var(--ease); }
+/* the player changes shape between the Library and other pages: a soft fade covers it */
+body:has(#sfxTab:not([hidden])) .player-bar:not(.leaving) { animation: lib-player-in .45s var(--ease) both; }
+@keyframes lib-player-in { from { opacity: 0; transform: translateY(calc(100% + 24px)); } }
+html.no-gpu :is(.lib-row-pop, #plPopNew, #sfxForm, #sfxModal .genre-row, #editSoundModal .genre-row), html.no-gpu #sfxTab .sound .play::before { animation: none !important; transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .lib-row-pop, #plPopNew, #sfxForm, #sfxModal .genre-row, #editSoundModal .genre-row, body:has(#sfxTab:not([hidden])) .player-bar { animation: none !important; }
+}

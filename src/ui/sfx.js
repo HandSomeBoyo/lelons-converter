@@ -330,7 +330,7 @@ function sideButton(label, count, active, onclick, extraClass = "", key = extraC
   b.className = "side-item " + extraClass + (active ? " active" : "");
   b.querySelector(".side-label").textContent = label;
   b.querySelector(".count").textContent = count;
-  b.onclick = () => { onclick(); sfxLimit = 200; drawSfx(); sfxListIn(); };
+  b.onclick = () => { onclick(); sfxLimit = 200; drawSfx(); };
   return b;
 }
 
@@ -395,7 +395,10 @@ function drawSfxSide() {
     $("sfxPeopleFaces").dataset.sig = sig;
     $("sfxPeopleFaces").replaceChildren(...faces.map((n) => avatarEl((people.get(n) || {}).avatar, n, "tiny")));
   }
-  $("sfxPeopleText").textContent = sfxUploader || "Filter";
+  if ($("sfxPeopleText").textContent !== (sfxUploader || "Filter")) {
+    $("sfxPeopleText").textContent = sfxUploader || "Filter";
+    if (window.VHM) VHM.swap($("sfxPeopleText"), () => {}, { dist: 0, dur: 260 });
+  }
   $("sfxPeopleButton").classList.toggle("picked", !!sfxUploader || sfxSort !== "favorites");
 }
 
@@ -431,7 +434,9 @@ function drawGenres() {
     "lib-genre", "genre|" + sfxCategory + "|" + value);
   setChildren(box, [head, pick("", "All " + label.toLowerCase().replace("sfx", "SFX"), all),
     ...genres.map((g) => pick(g, g, counts[g] || 0))]);
-  if (box.hidden) { box.hidden = false; box.classList.remove("genres-in"); void box.offsetWidth; box.classList.add("genres-in"); }
+  const other = box.dataset.kind !== sfxCategory; // (from SFX to Music: the new genres rise in too)
+  box.dataset.kind = sfxCategory;
+  if (box.hidden || other) { box.hidden = false; box.classList.remove("genres-in"); void box.offsetWidth; box.classList.add("genres-in"); }
 }
 
 // The highlight slides to the picked category.
@@ -486,9 +491,7 @@ const SORTS = {
 $("sfxSort").addEventListener("change", () => {
   sfxSort = $("sfxSort").value;
   savePref("sfxSort", sfxSort);
-  // (3.22) the rows on screen glide to their new places
-  const rows = [...$("sfxList").children].slice(0, 30);
-  if (window.VHM) VHM.flip(rows, drawSfx); else drawSfx();
+  drawSfx(); // (the rows glide to their new places)
 });
 
 // Rows are kept and only made again when something on them changed, so typing in the search stays quick.
@@ -505,7 +508,12 @@ function rowFor(sound) {
   // A row being dragged right now keeps its node (a new one would lose the drag and the animation).
   if (kept && kept.el.classList.contains("drag-lift")) return kept.el;
   const el = sfxRow(sound);
-  sfxRows.set(sound.id, { el, sig, sound });
+  if (kept && window.VHM) {
+    // What changed on the row moves a little; the rest of it stays still.
+    if (kept.favorite !== !!sound.favorite) VHM.pop(el.querySelector(".star svg"), { from: .5 });
+    if (kept.text !== (note && note.text)) VHM.swap(el.querySelector(".meta"), () => {}, { dir: 1, dist: 6, dur: 320 });
+  }
+  sfxRows.set(sound.id, { el, sig, sound, favorite: !!sound.favorite, text: note && note.text });
   return el;
 }
 
@@ -520,6 +528,7 @@ function markSfxPlaying(el, sound) {
   const play = el.querySelector(".play");
   const ico = play.querySelector(".play-ico") || play;
   ico.innerHTML = playing ? SFX_PLAYING_ICON : SFX_ICONS.play;
+  if (window.VHM && el.isConnected) VHM.pop(ico.firstElementChild, { from: .5, dur: 340 });
   play.title = playing ? "Pause" : "Play";
   if (!current) {
     el.querySelectorAll(".bars i.on").forEach((bar) => bar.classList.remove("on"));
@@ -536,8 +545,11 @@ function showUploader(name) {
   drawSfx();
 }
 
+// (3.25: every change to the list glides, see libmotion.js)
 function drawSfx() {
-  if (!sfxAccount) return;
+  if (sfxAccount) libGlide(drawSfxNow);
+}
+function drawSfxNow() {
   drawSfxSide();
   const words = $("sfxSearch").value.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = sfxSounds.filter((s) => (sfxCategory === "all" || s.category === sfxCategory ||
@@ -568,17 +580,15 @@ function drawSfx() {
   const what = sfxCategory === "all" ? "All sounds" : sfxCategory === "favorites" ? "Favorites"
     : sfxCategory === "playlists" ? (plCurrent() ? plCurrent().name : "Playlists")
     : sfxGenre || sfxAccount.categories[sfxCategory] || "Sounds";
-  // (3.22) a title and its count; a new title cross-fades in
+  // (3.22) a title and its count (a new title cross-fades in, libmotion.js)
   const showing = $("sfxShowing");
   const title = what + (sfxUploader ? " from " + sfxUploader : "");
   const count = `${shown.length} sound${shown.length === 1 ? "" : "s"}`;
   if (showing.dataset.title !== title || showing.dataset.count !== count) {
-    const fresh = showing.dataset.title !== undefined && showing.dataset.title !== title;
     showing.dataset.title = title;
     showing.dataset.count = count;
-    const put = () => showing.replaceChildren(Object.assign(document.createElement("b"), { textContent: title }),
+    showing.replaceChildren(Object.assign(document.createElement("b"), { textContent: title }),
       Object.assign(document.createElement("span"), { textContent: count }));
-    if (fresh && window.VHM && !showing.hidden) VHM.swap(showing, put, { dir: 0, dur: 260 }); else put();
   }
   $("sfxEmpty").hidden = shown.length > 0;
   $("sfxEmpty").textContent = sfxError ||
@@ -589,17 +599,6 @@ function drawSfx() {
       : sfxUploader ? `${sfxUploader} hasn't uploaded anything here.`
       : sfxGenre ? `No ${sfxGenre} sounds yet. Click the pencil on a sound to put it in ${sfxGenre}, or upload one.`
       : "No sounds in this category yet.");
-}
-
-// (3.0) The list fades in, row after row, when you switch what's shown (not while typing in the search).
-function sfxListIn() {
-  const list = $("sfxList");
-  [...list.children].slice(0, 14).forEach((row, i) => row.style.setProperty("--in", i));
-  list.classList.remove("list-in");
-  void list.offsetWidth;
-  list.classList.add("list-in");
-  clearTimeout(list._in);
-  list._in = setTimeout(() => list.classList.remove("list-in"), 900);
 }
 
 function sfxSep() {
@@ -792,7 +791,10 @@ function openSfxRowMenu(button, extras) {
   sfxRowPop.hidden = false;
   const box = button.getBoundingClientRect(), w = sfxRowPop.offsetWidth, h = sfxRowPop.offsetHeight;
   sfxRowPop.style.left = Math.max(8, Math.min(innerWidth - w - 8, box.right - w)) + "px";
-  sfxRowPop.style.top = (box.bottom + 6 + h > innerHeight - 8 ? Math.max(8, box.top - h - 6) : box.bottom + 6) + "px";
+  const up = box.bottom + 6 + h > innerHeight - 8;
+  sfxRowPop.style.top = (up ? Math.max(8, box.top - h - 6) : box.bottom + 6) + "px";
+  sfxRowPop.style.transformOrigin = up ? "bottom right" : "top right"; // (it grows out of the button)
+  sfxRowPop.getAnimations().forEach((a) => { a.cancel(); a.play(); });
 }
 document.addEventListener("click", (e) => { if (!sfxRowPop.hidden && !sfxRowPop.contains(e.target) && !e.target.closest(".lib-more-btn")) sfxRowPop.hidden = true; });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !sfxRowPop.hidden) sfxRowPop.hidden = true; });
@@ -982,6 +984,9 @@ async function fetchPeaks() {
           const wave = row.querySelector(".sound-wave");
           wave.querySelector(".bars").replaceChildren();
           drawSoundWave(wave, sound);
+          // the wave grows out of the flat line
+          if (window.VHM && !VHM.calm()) wave.querySelector(".bars").animate([{ transform: "scaleY(.15)", opacity: .4 }, { transform: "none", opacity: 1 }],
+            { duration: 480, easing: VHM.EASE });
         }
         playerRefresh();
       }
@@ -1009,10 +1014,12 @@ function pickUploadCategory(value, genre = "") {
 function drawGenreChips(box, category, picked, onPick) {
   const genres = (sfxAccount.genres || {})[category] || [];
   box.closest(".genre-row").hidden = !genres.length;
+  // (the same chips stay, so the picked one fades over instead of being swapped)
+  const old = new Map([...box.children].map((b) => [b.textContent, b]));
   setChildren(box, genres.map((g) => {
-    const b = document.createElement("button");
+    const b = old.get(g) || document.createElement("button");
     b.type = "button";
-    b.textContent = g;
+    if (b.textContent !== g) b.textContent = g;
     b.className = g === picked ? "active" : "";
     b.onclick = () => onPick(g === picked ? "" : g);
     return b;
@@ -1239,10 +1246,11 @@ function openEditSound(sound) {
 }
 function drawEditCats() {
   const cats = (sfxAccount && sfxAccount.categories) || {};
+  const old = new Map([...$("editSoundCats").children].map((b) => [b.textContent, b]));
   setChildren($("editSoundCats"), Object.entries(cats).map(([value, label]) => {
-    const b = document.createElement("button");
+    const b = old.get(label) || document.createElement("button");
     b.type = "button";
-    b.textContent = label;
+    if (b.textContent !== label) b.textContent = label;
     b.className = value === editingSound.category ? "active" : "";
     b.onclick = () => {
       if (editingSound.category !== value) editingSound.genre = "";
