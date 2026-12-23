@@ -292,7 +292,7 @@ function stFiles() {
   const empty = !items.length && !st.making ? `<div class="st-empty">${l ? (st.filter === "all" ? "Nothing here yet. Drop files on this page, or press Upload." : "Nothing of that kind in this folder.") : "Loading…"}</div>` : "";
   const grid = stIsGrid();
   const look = `<div class="st-look" role="group" aria-label="View">${[["grid", ST_X.grid, "Icons"], ["list", ST_X.rows, "List"]].map(([id, ic, l]) => `<button type="button" data-st-look="${id}" class="${grid === (id === "grid") ? "on" : ""}" aria-pressed="${grid === (id === "grid")}" title="${l}">${ic}</button>`).join("")}</div>`;
-  return `<div class="st-files${grid ? " icons" : ""}"><div class="st-fr st-flist">
+  return `${stPinRow()}<div class="st-files${grid ? " icons" : ""}"><div class="st-fr st-flist">
       <div class="st-tool"><div class="st-crumbs">${st.path ? `<button type="button" class="st-crumb back" data-st-go="${stEsc(st.path.split("/").slice(0, -1).join("/"))}" title="Back">${ST_ICONS.back}</button>` : ""}${crumbHtml}</div>
         <div class="st-pills" role="group" aria-label="Show">${ST_FILTERS.map(([id, label]) => `<button type="button" class="st-chip${st.filter === id ? " on" : ""}" data-st-filter="${id}">${label}</button>`).join("")}</div>
         <div class="st-row st-tool-r">${look}<button type="button" class="st-ico big" data-st-act="mkdir" title="New folder">${ST_X.newdir}</button><button type="button" class="st-btn sm y" data-st-act="upload">${ST_ICONS.up}Upload</button></div></div>
@@ -311,11 +311,29 @@ function stFolderCol(rel) {
   const id = stFolderCols()[rel] || "";
   return (ST_FCOLS.find((c) => c[0] === id) || ST_FCOLS[0])[2];
 }
-function stSetFolderCol(rel, id, to) {
+function stSetFolderCol(rel, id) {
   const all = stFolderCols();
-  if (to !== undefined) { if (all[rel]) all[to] = all[rel]; delete all[rel]; }  // (renamed: the color goes along)
-  else if (id) all[rel] = id; else delete all[rel];
+  if (id) all[rel] = id; else delete all[rel];
   savePref("stFolderColors", JSON.stringify(all));
+}
+// Pinned folders: starred ones show as colored cards over All files. Saved on this PC, in the order you pinned them [pref stPins].
+const stPins = () => { try { const l = JSON.parse(loadPref("stPins") || "[]"); return Array.isArray(l) ? l : []; } catch { return []; } };
+function stPinRow() {
+  if (st.path || !st.list) return "";
+  const top = new Map(st.list.items.filter((it) => it.dir).map((it) => [it.name, it]));
+  const cards = stPins().filter((p) => top.has(p.split("/")[0])).map((p) => {  // (one that's gone from the server stays away)
+    const parts = p.split("/"), name = parts.pop(), n = (top.get(p) || {}).count || 0;
+    const sub = parts.length ? "in " + parts.join(" / ") : `${n} item${n === 1 ? "" : "s"}`;
+    return `<div class="st-pin" data-st-go="${stEsc(p)}" style="--fc:${stFolderCol(p)}"><button type="button" class="st-pin-go" title="${stEsc(p)}">${ST_ICONS.folder}<span><b>${stEsc(name)}</b><small>${stEsc(sub)}</small></span></button>
+      <button type="button" class="st-ico st-star on" data-st-act="pin" data-p="${stEsc(p)}" title="Unpin" aria-label="Unpin ${stEsc(name)}">${ST_X.star}</button></div>`;
+  });
+  return cards.length ? `<div class="st-pins" role="group" aria-label="Pinned folders">${cards.join("")}</div>` : "";
+}
+// A folder was renamed (to = its new path) or deleted (no to): its color and pin, and those of folders inside it, follow.
+function stFolderMoved(from, to) {
+  const at = (p) => p !== from && !p.startsWith(from + "/") ? p : to ? to + p.slice(from.length) : "";
+  savePref("stFolderColors", JSON.stringify(Object.fromEntries(Object.entries(stFolderCols()).map(([p, c]) => [at(p), c]).filter(([p]) => p))));
+  savePref("stPins", JSON.stringify(stPins().map(at).filter(Boolean)));
 }
 function stColorPop(rel, x, y) {
   stColorClose();
@@ -332,7 +350,7 @@ function stColorPop(rel, x, y) {
     if (!b) return;
     stSetFolderCol(rel, b.dataset.fc);
     stColorClose();
-    document.querySelectorAll("#storageTab .st-fl.dir[data-st-go]").forEach((r) => { if (r.dataset.stGo === rel) r.style.setProperty("--fc", stFolderCol(rel)); });
+    document.querySelectorAll("#storageTab :is(.st-fl.dir, .st-pin)[data-st-go]").forEach((r) => { if (r.dataset.stGo === rel) r.style.setProperty("--fc", stFolderCol(rel)); });
   };
   setTimeout(() => document.addEventListener("pointerdown", stColorOut, true));
   document.addEventListener("keydown", stColorKey, true);
@@ -348,11 +366,11 @@ function stColorClose() {
 
 function stTile(it, n) {
   const rel = (st.path ? st.path + "/" : "") + it.name;
-  const renaming = st.renaming === rel;
+  const renaming = st.renaming === rel, pinned = it.dir && stPins().includes(rel);
   const name = renaming ? `<input class="st-name-in" id="stRenameIn" value="${stEsc(it.name)}" maxlength="120" aria-label="New name">` : `<b title="${stEsc(it.name)}">${stEsc(it.name)}</b>`;
   const sub = it.dir ? `${it.count || 0} item${it.count === 1 ? "" : "s"}` : stEsc((stExt(it.name) || "file").toUpperCase());
   const actions = renaming ? `<div class="st-row"><button type="button" class="st-mini y" data-st-act="rename-ok" data-p="${stEsc(rel)}">Save</button><button type="button" class="st-mini" data-st-act="rename-no">Cancel</button></div>`
-    : `<div class="st-acts">${it.dir ? `<button type="button" class="st-ico st-paint" data-st-act="folder-color" data-p="${stEsc(rel)}" title="Folder color"><i></i></button><button type="button" class="st-ico" data-st-act="download" data-p="${stEsc(rel)}" data-dir="1" title="Download the whole folder">${ST_ICONS.down}</button>` : `<button type="button" class="st-ico" data-st-act="download" data-p="${stEsc(rel)}" data-size="${it.size}" title="Download">${ST_ICONS.down}</button>`}<button type="button" class="st-ico" data-st-act="rename" data-p="${stEsc(rel)}" title="Rename">${ST_ICONS.pen}</button><button type="button" class="st-ico danger" data-st-act="delete" data-p="${stEsc(rel)}" title="Delete">${ST_ICONS.trash}</button></div>`;
+    : `<div class="st-acts">${it.dir ? `<button type="button" class="st-ico st-star${pinned ? " on" : ""}" data-st-act="pin" data-p="${stEsc(rel)}" title="${pinned ? "Unpin" : "Pin to the top"}">${ST_X.star}</button><button type="button" class="st-ico st-paint" data-st-act="folder-color" data-p="${stEsc(rel)}" title="Folder color"><i></i></button><button type="button" class="st-ico" data-st-act="download" data-p="${stEsc(rel)}" data-dir="1" title="Download the whole folder">${ST_ICONS.down}</button>` : `<button type="button" class="st-ico" data-st-act="download" data-p="${stEsc(rel)}" data-size="${it.size}" title="Download">${ST_ICONS.down}</button>`}<button type="button" class="st-ico" data-st-act="rename" data-p="${stEsc(rel)}" title="Rename">${ST_ICONS.pen}</button><button type="button" class="st-ico danger" data-st-act="delete" data-p="${stEsc(rel)}" title="Delete">${ST_ICONS.trash}</button></div>`;
   const pic = stHasThumb(it) ? `<img class="st-img" src="/st-thumb?p=${encodeURIComponent(rel)}&v=${it.mtime}-${it.size}" alt="" loading="lazy" decoding="async">` : "";
   const thumb = `<span class="st-fl-t ${it.dir ? "folder" : it.kind}">${it.dir ? ST_ICONS.folder : ST_ICONS[it.kind] || ST_ICONS.file}${pic}</span>`;
   const attrs = renaming ? "" : it.dir ? `data-st-go="${stEsc(rel)}"` : `data-st-file="${stEsc(rel)}" data-size="${it.size}"`;
@@ -516,6 +534,7 @@ function stSpark(series, color, max) {
 // (3.17.0) The Console: Overview (the server PC right now, the last 24 hours, drives, what happened) and Settings
 // (the server PC's own settings, changed from here, in a list on the left).
 const ST_X = {
+  star: stIc('<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/>'),
   moon: stIc('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
   upd: stIc('<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>'),
   rocket: stIc('<path d="M5 15c-1.5 1.5-2 5-2 5s3.5-.5 5-2M9 11l4 4M14 4c3 0 6 3 6 6-2 4-6 7-8 8l-6-6c1-2 4-6 8-8z"/>'),
@@ -938,7 +957,7 @@ function stDrawKeep() {
 // ---- clicks
 function stWire(page) {
   page.oncontextmenu = (e) => {
-    const dir = e.target.closest(".st-fl.dir[data-st-go]");
+    const dir = e.target.closest(".st-fl.dir[data-st-go], .st-pin[data-st-go]");
     if (!dir) return;
     e.preventDefault();
     stColorPop(dir.dataset.stGo, e.clientX, e.clientY);
@@ -1084,6 +1103,11 @@ async function stAct(what, el) {
   }
   if (what === "rename") { st.renaming = d.p; st.making = false; return stDraw(); }
   if (what === "rename-no") { st.renaming = ""; return stDraw(); }
+  if (what === "pin") {
+    const pins = stPins();
+    savePref("stPins", JSON.stringify(pins.includes(d.p) ? pins.filter((p) => p !== d.p) : [...pins, d.p]));
+    return stDrawKeep();
+  }
   if (what === "folder-color") {
     const r = el.getBoundingClientRect();
     return stColorPop(d.p, r.left, r.bottom + 6);
@@ -1092,7 +1116,7 @@ async function stAct(what, el) {
     const name = ($("stRenameIn") || {}).value || "";
     const res = await stPost("do", { what: "rename", p: d.p, name });
     if (!res.ok) return callToast(stErr(res.error));
-    stSetFolderCol(d.p, "", d.p.split("/").slice(0, -1).concat(name.trim()).filter(Boolean).join("/"));
+    stFolderMoved(d.p, d.p.split("/").slice(0, -1).concat(name.trim()).join("/"));
     st.renaming = "";
     await stLoadList(st.path);
     return stDraw();
@@ -1101,6 +1125,7 @@ async function stAct(what, el) {
     return recSure(el, "Delete?", async () => {
       const res = await stPost("do", { what: "delete", p: d.p });
       if (!res.ok) return callToast(stErr(res.error));
+      stFolderMoved(d.p);
       callToast("Moved to the server's trash. It's emptied after 30 days.");
       await stLoadList(st.path);
       stDraw();
