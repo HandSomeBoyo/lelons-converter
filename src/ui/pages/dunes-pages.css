@@ -56,7 +56,6 @@ body.chat-page .sidebar { z-index: 91; }
 
 @media (prefers-reduced-motion: reduce) { .vh-dunes { animation: none !important; } }
 
-/* Storage on the light dunes: the white accent vanishes on white cards, so folders and the Videos part of the space bar use dark ink */
+/* Storage on the light dunes: the white accent vanishes on white cards, so the Videos part of the space bar uses dark ink */
 :root[data-theme="light"] body.dunes-on #storageTab { --st-video: var(--text); }
-:root[data-theme="light"] body.dunes-on #storageTab .icons .st-fl-t.folder { color: color-mix(in srgb, var(--text) 78%, transparent); }
 :root[data-theme="light"] body.dunes-on #storageTab .st-head > .st-lk-anchor > .st-mute { color: var(--text); text-shadow: 0 1px 8px rgba(255, 255, 255, .9); }

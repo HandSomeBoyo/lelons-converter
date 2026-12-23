@@ -302,17 +302,61 @@ function stFiles() {
     <div class="st-drop" id="stDrop" hidden><div>${ST_ICONS.up}<b>Drop to put it on your server</b><span class="st-mute">into ${stEsc(st.path || "Storage")}</span></div></div>`;
 }
 
+// Folder colors: every folder is the same warm yellow, until you right-click one (or press its paint button) and pick
+// another. Saved on this PC by the folder's path [pref stFolderColors].
+const ST_FCOLS = [["", "Yellow", "#f5b83d"], ["orange", "Orange", "#f08a3c"], ["red", "Red", "#e5534b"], ["pink", "Pink", "#e86aa6"],
+  ["purple", "Purple", "#9a74e8"], ["blue", "Blue", "#4d94f0"], ["teal", "Teal", "#2fb8a8"], ["green", "Green", "#5cbf62"], ["gray", "Gray", "#8e9399"]];
+const stFolderCols = () => { try { return JSON.parse(loadPref("stFolderColors") || "{}") || {}; } catch { return {}; } };
+function stFolderCol(rel) {
+  const id = stFolderCols()[rel] || "";
+  return (ST_FCOLS.find((c) => c[0] === id) || ST_FCOLS[0])[2];
+}
+function stSetFolderCol(rel, id, to) {
+  const all = stFolderCols();
+  if (to !== undefined) { if (all[rel]) all[to] = all[rel]; delete all[rel]; }  // (renamed: the color goes along)
+  else if (id) all[rel] = id; else delete all[rel];
+  savePref("stFolderColors", JSON.stringify(all));
+}
+function stColorPop(rel, x, y) {
+  stColorClose();
+  const now = stFolderCols()[rel] || "";
+  const box = document.createElement("div");
+  box.className = "st-cpop"; box.id = "stCpop"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Folder color");
+  box.innerHTML = `<b>Folder color</b><div class="st-cpop-row">${ST_FCOLS.map(([id, label, hex]) => `<button type="button" class="${id === now ? "on" : ""}" data-fc="${id}" title="${label}" aria-label="${label}" style="--fc:${hex}"></button>`).join("")}</div>`;
+  document.body.appendChild(box);
+  const w = box.offsetWidth, h = box.offsetHeight;
+  box.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + "px";
+  box.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + "px";
+  box.onclick = (e) => {
+    const b = e.target.closest("[data-fc]");
+    if (!b) return;
+    stSetFolderCol(rel, b.dataset.fc);
+    stColorClose();
+    document.querySelectorAll("#storageTab .st-fl.dir[data-st-go]").forEach((r) => { if (r.dataset.stGo === rel) r.style.setProperty("--fc", stFolderCol(rel)); });
+  };
+  setTimeout(() => document.addEventListener("pointerdown", stColorOut, true));
+  document.addEventListener("keydown", stColorKey, true);
+}
+function stColorOut(e) { if (!e.target.closest("#stCpop")) stColorClose(); }
+function stColorKey(e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); stColorClose(); } }
+function stColorClose() {
+  const box = $("stCpop");
+  if (box) box.remove();
+  document.removeEventListener("pointerdown", stColorOut, true);
+  document.removeEventListener("keydown", stColorKey, true);
+}
+
 function stTile(it, n) {
   const rel = (st.path ? st.path + "/" : "") + it.name;
   const renaming = st.renaming === rel;
   const name = renaming ? `<input class="st-name-in" id="stRenameIn" value="${stEsc(it.name)}" maxlength="120" aria-label="New name">` : `<b title="${stEsc(it.name)}">${stEsc(it.name)}</b>`;
   const sub = it.dir ? `${it.count || 0} item${it.count === 1 ? "" : "s"}` : stEsc((stExt(it.name) || "file").toUpperCase());
   const actions = renaming ? `<div class="st-row"><button type="button" class="st-mini y" data-st-act="rename-ok" data-p="${stEsc(rel)}">Save</button><button type="button" class="st-mini" data-st-act="rename-no">Cancel</button></div>`
-    : `<div class="st-acts">${it.dir ? `<button type="button" class="st-ico" data-st-act="download" data-p="${stEsc(rel)}" data-dir="1" title="Download the whole folder">${ST_ICONS.down}</button>` : `<button type="button" class="st-ico" data-st-act="download" data-p="${stEsc(rel)}" data-size="${it.size}" title="Download">${ST_ICONS.down}</button>`}<button type="button" class="st-ico" data-st-act="rename" data-p="${stEsc(rel)}" title="Rename">${ST_ICONS.pen}</button><button type="button" class="st-ico danger" data-st-act="delete" data-p="${stEsc(rel)}" title="Delete">${ST_ICONS.trash}</button></div>`;
+    : `<div class="st-acts">${it.dir ? `<button type="button" class="st-ico st-paint" data-st-act="folder-color" data-p="${stEsc(rel)}" title="Folder color"><i></i></button><button type="button" class="st-ico" data-st-act="download" data-p="${stEsc(rel)}" data-dir="1" title="Download the whole folder">${ST_ICONS.down}</button>` : `<button type="button" class="st-ico" data-st-act="download" data-p="${stEsc(rel)}" data-size="${it.size}" title="Download">${ST_ICONS.down}</button>`}<button type="button" class="st-ico" data-st-act="rename" data-p="${stEsc(rel)}" title="Rename">${ST_ICONS.pen}</button><button type="button" class="st-ico danger" data-st-act="delete" data-p="${stEsc(rel)}" title="Delete">${ST_ICONS.trash}</button></div>`;
   const pic = stHasThumb(it) ? `<img class="st-img" src="/st-thumb?p=${encodeURIComponent(rel)}&v=${it.mtime}-${it.size}" alt="" loading="lazy" decoding="async">` : "";
   const thumb = `<span class="st-fl-t ${it.dir ? "folder" : it.kind}">${it.dir ? ST_ICONS.folder : ST_ICONS[it.kind] || ST_ICONS.file}${pic}</span>`;
   const attrs = renaming ? "" : it.dir ? `data-st-go="${stEsc(rel)}"` : `data-st-file="${stEsc(rel)}" data-size="${it.size}"`;
-  return `<div class="st-fl${it.dir ? " dir" : ""}${!it.dir && st.sel === rel ? " sel" : ""}" ${attrs} style="--i:${Math.min(n || 0, 14)}">${thumb}<div class="st-fl-n">${name}${renaming ? "" : `<small>${sub}</small>`}</div>
+  return `<div class="st-fl${it.dir ? " dir" : ""}${!it.dir && st.sel === rel ? " sel" : ""}" ${attrs} style="--i:${Math.min(n || 0, 14)}${it.dir ? ";--fc:" + stFolderCol(rel) : ""}">${thumb}<div class="st-fl-n">${name}${renaming ? "" : `<small>${sub}</small>`}</div>
     <span class="st-fl-s">${it.dir ? "" : stSize(it.size)}</span><small class="st-fl-d">${stWhen(it.mtime)}</small>${actions}</div>`;
 }
 
@@ -893,6 +937,12 @@ function stDrawKeep() {
 
 // ---- clicks
 function stWire(page) {
+  page.oncontextmenu = (e) => {
+    const dir = e.target.closest(".st-fl.dir[data-st-go]");
+    if (!dir) return;
+    e.preventDefault();
+    stColorPop(dir.dataset.stGo, e.clientX, e.clientY);
+  };
   page.onclick = async (e) => {
     if (st.linkPop && !e.target.closest(".st-lk-pop, [data-st-act=link-pop]")) { st.linkPop = false; stDrawKeep(); }  // (3.23.0) a click outside closes it
     const htab = e.target.closest("[data-st-htab]");
@@ -1034,10 +1084,15 @@ async function stAct(what, el) {
   }
   if (what === "rename") { st.renaming = d.p; st.making = false; return stDraw(); }
   if (what === "rename-no") { st.renaming = ""; return stDraw(); }
+  if (what === "folder-color") {
+    const r = el.getBoundingClientRect();
+    return stColorPop(d.p, r.left, r.bottom + 6);
+  }
   if (what === "rename-ok") {
     const name = ($("stRenameIn") || {}).value || "";
     const res = await stPost("do", { what: "rename", p: d.p, name });
     if (!res.ok) return callToast(stErr(res.error));
+    stSetFolderCol(d.p, "", d.p.split("/").slice(0, -1).concat(name.trim()).filter(Boolean).join("/"));
     st.renaming = "";
     await stLoadList(st.path);
     return stDraw();
