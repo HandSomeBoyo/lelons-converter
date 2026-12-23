@@ -190,6 +190,7 @@ $("historyKinds").querySelectorAll("button").forEach((b) => b.addEventListener("
 }));
 
 $("historySearch").addEventListener("input", drawHistory);
+smoothHidden($("historyMenu"));
 cvSeg($("historyKinds")); // (3.22) the kind picked gets a sliding pill
 
 // Clearing needs a second click, so it can't happen by accident.

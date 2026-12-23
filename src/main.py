@@ -3252,16 +3252,24 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": False, "fallback": True})
             import folder_picker
             try:
-                paths = folder_picker.pick_files("Pick videos or songs", files.PICK_KINDS)
+                # (3.25) The one Convert page picks pictures too (they go to its Pictures list).
+                kinds = files.PICK_ALL_KINDS if data.get("all") else files.PICK_KINDS
+                paths = folder_picker.pick_files("Pick videos, songs or pictures" if data.get("all") else "Pick videos or songs", kinds)
             except OSError:
                 return self.send_json({"ok": False, "fallback": True})
-            added, errors = [], []
+            added, pictures, errors = [], [], []
             for path in paths:
                 try:
+                    if data.get("all") and os.path.splitext(path)[1].lower() in files.PICTURE_EXTS:
+                        if os.path.getsize(path) > images.MAX_BYTES:
+                            raise ValueError(f"{os.path.basename(path)} is too big.")
+                        with open(path, "rb") as f:
+                            pictures.append(images.add(os.path.basename(path), f.read()))
+                        continue
                     added.append(local_files.add_path(path))
                 except (ValueError, OSError) as e:
                     errors.append(str(e) if isinstance(e, ValueError) else f"Couldn't open {os.path.basename(path)}.")
-            self.send_json({"ok": True, "files": added, "errors": errors})
+            self.send_json({"ok": True, "files": added, "images": pictures, "errors": errors})
         elif self.path == "/api/files-pick-folder":
             # A whole folder: everything in it (and its subfolders) is added where it is, nothing copied.
             folder = data.get("path") if isinstance(data.get("path"), str) and not windows.NATIVE_PICK else ""
