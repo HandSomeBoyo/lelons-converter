@@ -101,7 +101,7 @@ function dragCard(el, what) {
   c.translate(pad, pad);
   const css = getComputedStyle(document.documentElement);
   const color = (name, fallback) => (css.getPropertyValue(name) || fallback).trim();
-  const accent = color("--accent", "#ffcf3f"), panel = color("--panel", "#1d1d1d"), text = color("--text", "#f1efe9"),
+  const accent = color("--accent", "#f1f1ee"), panel = color("--panel", "#1d1d1d"), text = color("--text", "#f1efe9"),
     muted = color("--muted", "#8d8a83"), ink = color("--ink", "#141414");
   const round = (x, y, rw, rh, r) => { c.beginPath(); c.roundRect(x, y, rw, rh, r); };
   c.shadowColor = "rgba(0,0,0,.45)";
