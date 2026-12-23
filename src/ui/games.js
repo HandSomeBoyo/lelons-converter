@@ -317,7 +317,7 @@ $("gmAdd").addEventListener("submit", async (e) => {
   }
   $("gmLink").value = $("gmNote").value = "";
   gmShowNote();
-  if (res.added.length && window.VHDunes) VHDunes.gust(); // (3.25)
+  if (res.added.length && typeof VHDunes !== "undefined") VHDunes.gust(); // (3.25)
   const parts = [];
   if (res.added.length) parts.push(res.added.length === 1 ? `Posted ${res.added[0].info.name}.` : `Posted ${res.added.length} games.`);
   if (res.already.length) parts.push(res.already.length === 1 ? `${res.already[0].info.name} was already here (posted by ${res.already[0].by || "someone"}).` : `${res.already.length} were already here.`);

@@ -23,5 +23,5 @@ for (const id of REC_TABS) {
   const tab = $(id);
   if (!tab) continue;
   new ResizeObserver(recPlaceScene).observe(tab);
-  if (window.VHDunes) VHDunes.attach(tab.querySelector(":scope > .rec-scene > .rec-view"), { blowing: recMoving });
+  if (typeof VHDunes !== "undefined") VHDunes.attach(tab.querySelector(":scope > .rec-scene > .rec-view"), { blowing: recMoving });
 }

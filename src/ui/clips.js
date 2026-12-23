@@ -214,7 +214,7 @@ function clCardEl(c) {
 async function clNow() {
   const res = await api("/api/clips-now", {}).catch(() => null);
   if (!res || !res.ok) return callToast((res && res.error) || "Couldn't reach VaultHub.");
-  if (window.VHDunes) VHDunes.gust(); // (3.25) a little wind when a clip is saved
+  if (typeof VHDunes !== "undefined") VHDunes.gust(); // (3.25) a little wind when a clip is saved
   if (!(window.chrome && window.chrome.webview)) clWatchLast(); // (no pop-up window of our own here)
   setTimeout(clLoad, 1500);
   setTimeout(clLoad, 4000);
@@ -637,7 +637,7 @@ async function clTrimSave(c, replace) {
     btns.forEach((b) => { b.disabled = false; });
     return callToast((res && res.error) || "Couldn't trim it.");
   }
-  if (window.VHDunes) VHDunes.gust();
+  if (typeof VHDunes !== "undefined") VHDunes.gust();
   callToast(vertical ? "Saved as a vertical clip, ready for Shorts and TikTok." : replace ? `Trimmed. The old one is in the ${clBin}.` : "Saved as a new clip.");
   CL.sig = "";
   await clLoad();
