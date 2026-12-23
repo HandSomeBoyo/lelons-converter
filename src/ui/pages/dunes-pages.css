@@ -55,3 +55,7 @@ body.chat-page .sidebar { z-index: 91; }
 #audioTab .au-side .btn, .au-page .au-side .btn { background: var(--panel); }
 
 @media (prefers-reduced-motion: reduce) { .vh-dunes { animation: none !important; } }
+
+/* Storage on the light dunes: the white accent vanishes on white cards, so the Videos part of the space bar uses dark ink */
+:root[data-theme="light"] body.dunes-on #storageTab { --st-video: var(--text); }
+:root[data-theme="light"] body.dunes-on #storageTab .st-head > .st-lk-anchor > .st-mute { color: var(--text); text-shadow: 0 1px 8px rgba(255, 255, 255, .9); }

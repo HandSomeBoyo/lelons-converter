@@ -157,7 +157,7 @@ function stDraw() {
 // ---- One calm look, like every other page: Files opens with one card (how full it is, and what fills it) and a few
 // small ones (the server PC, transfers, drives), then your files as icons or a list with a preview. Moving parts are
 // CSS on transform/opacity only, and are off for html.no-gpu.
-const ST_KCOL = { video: "var(--accent)", photo: "var(--st-vi)", other: "var(--st-cy)" };
+const ST_KCOL = { video: "var(--st-video, var(--accent))", photo: "var(--st-vi)", other: "var(--st-cy)" };
 const ST_KLAB = { video: "Videos", photo: "Photos", other: "Other" };
 function stTabs() {
   const tabs = [["files", "Files", ST_ICONS.folder], ["console", "Console", ST_ICONS.chart], ["gs", "Game servers", ST_X.cube], ["settings", "Settings", ST_X.sliders]];
@@ -210,11 +210,12 @@ function stRing(space, kinds) {
 }
 
 // The top of Files: how full it is, split by kind, then small cards about the server PC.
-function stSplit(i) {
+function stSplit(i, barOnly) {
   const sp = i && i.space;
   if (!sp || !sp.total) return `<div class="st-line"><i class="free" style="flex:1"></i></div>`;
   const kinds = stKinds(i).filter(([, v]) => v > 0);
-  return `<div class="st-line" aria-hidden="true">${kinds.map(([k, v]) => `<i style="flex:${(v / sp.total).toFixed(4)};background:${ST_KCOL[k]}"></i>`).join("")}<i class="free" style="flex:${Math.max(0, sp.free / sp.total).toFixed(4)}"></i></div>
+  const bar = `<div class="st-line" aria-hidden="true">${kinds.map(([k, v]) => `<i style="flex:${(v / sp.total).toFixed(4)};background:${ST_KCOL[k]}"></i>`).join("")}<i class="free" style="flex:${Math.max(0, sp.free / sp.total).toFixed(4)}"></i></div>`;
+  return barOnly ? bar : bar + `
     <div class="st-key">${kinds.map(([k, v]) => `<span><i style="background:${ST_KCOL[k]}"></i>${ST_KLAB[k]}<b>${stSize(v)}</b></span>`).join("")}</div>`;
 }
 
@@ -222,23 +223,27 @@ function stFact(label, value, sub, bar) {
   return `<div class="st-fr st-fact"><span>${label}</span><b>${value}</b><small title="${stEsc(sub)}">${stEsc(sub)}</small>${bar || ""}</div>`;
 }
 
+// (Files first) One slim line over your files: how full it is, if the server PC is on, what's moving, and its screen.
+// The bigger cards live on Console now.
 function stSummary(target) {
   const i = st.info || {}, sp = i.space;
   const going = (st.status.transfers || []).filter((j) => j.state === "going");
   const speed = going.reduce((a, j) => a + (j.speed || 0), 0);
-  const temp = i.temp && i.temp.length ? Math.round(i.temp[i.temp.length - 1][1]) + "°C" : "";
   const how = target.via === "account" ? "Direct, through your account" : target.direct !== false ? "Direct, at home" : "Through Tailscale";
-  const ev = (i.events || [])[0];
-  // (the drive your storage is on is the big card already, so only the other ones get their own)
-  const drives = (i.drives || []).filter((d) => !d.storage && d.total).slice(0, 2)
-    .map((d) => stFact(`${stEsc(d.label || "Local disk")} (${stEsc(d.drive)})`, `${stSize(d.total - d.used)} free`, "of " + stSize(d.total)));
-  const facts = [stFact(stEsc(i.name || target.name), `<i class="st-dot"></i>Online`, [i.uptime ? stUp(i.uptime) : "", temp].filter(Boolean).join(" · ")),
-    stFact("Transfers", speed ? stSize(speed) + "/s" : "Quiet", how), ...drives];
-  if (ev && facts.length < 4) facts.push(stFact("Latest", stEsc(stAgo(ev[0])), ev[2]));
+  const key = stKinds(i).filter(([, v]) => v > 0).map(([k, v]) => `${ST_KLAB[k]} ${stSize(v)}`).join(" · ");
   const screen = typeof rdConnect === "function" ? `<button type="button" class="st-btn sm" data-st-act="screen"${st.screenBusy ? " disabled" : ""}>${ST_ICONS.mon}${st.screenBusy ? "Opening…" : "See its screen"}</button>` : "";
+  return `<div class="st-fr st-strip">
+      <div class="st-strip-sp" title="${stEsc(key)}"><span><b>${sp ? stSize(sp.used) : "…"}</b><span class="st-mute">${sp ? ` of ${stSize(sp.total)}` : ""}</span></span>${stSplit(i, true)}<span class="st-mute">${sp ? stSize(sp.free) + " free" : ""}</span></div>
+      <span class="st-strip-i"><i class="st-dot"></i>Online</span>
+      <span class="st-strip-i st-mute" title="${stEsc(how)}">${speed ? ST_ICONS.up + stSize(speed) + "/s" : "Quiet"}</span>
+      ${screen}</div>`;
+}
+
+// Console's top card: how full it is, split by kind.
+function stSpaceCard() {
+  const i = st.info || {}, sp = i.space;
   return `<div class="st-fr st-sum"><div class="st-sum-top"><div><b class="st-used-n">${sp ? stSize(sp.used) : "…"}</b><span class="st-mute">${sp ? `of ${stSize(sp.total)} used` : ""}</span></div><span class="st-mute">${sp ? stSize(sp.free) + " free" : ""}</span></div>
-      ${stSplit(i)}${screen ? `<div class="st-sum-act">${screen}</div>` : ""}</div>
-    <div class="st-facts">${facts.join("")}</div>`;
+      ${stSplit(i)}</div>`;
 }
 
 function stMain(target) {
@@ -277,7 +282,7 @@ const ST_FILTERS = [["all", "All"], ["video", "Videos"], ["photo", "Photos"], ["
 
 function stFiles() {
   const l = st.list;
-  const crumbs = ["Storage", ...(st.path ? st.path.split("/") : [])];
+  const crumbs = ["All files", ...(st.path ? st.path.split("/") : [])];
   const crumbHtml = crumbs.map((c, n) => n === crumbs.length - 1 ? `<b>${stEsc(c)}</b>` : `<button type="button" class="st-crumb" data-st-go="${stEsc(crumbs.slice(1, n + 1).join("/"))}">${stEsc(c)}</button><span class="st-mute">/</span>`).join("");
   const items = (l ? l.items : []).filter((it) => it.dir || st.filter === "all" || (st.filter === "other" ? !["video", "photo", "music"].includes(it.kind) : it.kind === st.filter));
   const files = items.filter((it) => !it.dir);
@@ -297,17 +302,61 @@ function stFiles() {
     <div class="st-drop" id="stDrop" hidden><div>${ST_ICONS.up}<b>Drop to put it on your server</b><span class="st-mute">into ${stEsc(st.path || "Storage")}</span></div></div>`;
 }
 
+// Folder colors: every folder is the same warm yellow, until you right-click one (or press its paint button) and pick
+// another. Saved on this PC by the folder's path [pref stFolderColors].
+const ST_FCOLS = [["", "Yellow", "#f5b83d"], ["orange", "Orange", "#f08a3c"], ["red", "Red", "#e5534b"], ["pink", "Pink", "#e86aa6"],
+  ["purple", "Purple", "#9a74e8"], ["blue", "Blue", "#4d94f0"], ["teal", "Teal", "#2fb8a8"], ["green", "Green", "#5cbf62"], ["gray", "Gray", "#8e9399"]];
+const stFolderCols = () => { try { return JSON.parse(loadPref("stFolderColors") || "{}") || {}; } catch { return {}; } };
+function stFolderCol(rel) {
+  const id = stFolderCols()[rel] || "";
+  return (ST_FCOLS.find((c) => c[0] === id) || ST_FCOLS[0])[2];
+}
+function stSetFolderCol(rel, id, to) {
+  const all = stFolderCols();
+  if (to !== undefined) { if (all[rel]) all[to] = all[rel]; delete all[rel]; }  // (renamed: the color goes along)
+  else if (id) all[rel] = id; else delete all[rel];
+  savePref("stFolderColors", JSON.stringify(all));
+}
+function stColorPop(rel, x, y) {
+  stColorClose();
+  const now = stFolderCols()[rel] || "";
+  const box = document.createElement("div");
+  box.className = "st-cpop"; box.id = "stCpop"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Folder color");
+  box.innerHTML = `<b>Folder color</b><div class="st-cpop-row">${ST_FCOLS.map(([id, label, hex]) => `<button type="button" class="${id === now ? "on" : ""}" data-fc="${id}" title="${label}" aria-label="${label}" style="--fc:${hex}"></button>`).join("")}</div>`;
+  document.body.appendChild(box);
+  const w = box.offsetWidth, h = box.offsetHeight;
+  box.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + "px";
+  box.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + "px";
+  box.onclick = (e) => {
+    const b = e.target.closest("[data-fc]");
+    if (!b) return;
+    stSetFolderCol(rel, b.dataset.fc);
+    stColorClose();
+    document.querySelectorAll("#storageTab .st-fl.dir[data-st-go]").forEach((r) => { if (r.dataset.stGo === rel) r.style.setProperty("--fc", stFolderCol(rel)); });
+  };
+  setTimeout(() => document.addEventListener("pointerdown", stColorOut, true));
+  document.addEventListener("keydown", stColorKey, true);
+}
+function stColorOut(e) { if (!e.target.closest("#stCpop")) stColorClose(); }
+function stColorKey(e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); stColorClose(); } }
+function stColorClose() {
+  const box = $("stCpop");
+  if (box) box.remove();
+  document.removeEventListener("pointerdown", stColorOut, true);
+  document.removeEventListener("keydown", stColorKey, true);
+}
+
 function stTile(it, n) {
   const rel = (st.path ? st.path + "/" : "") + it.name;
   const renaming = st.renaming === rel;
   const name = renaming ? `<input class="st-name-in" id="stRenameIn" value="${stEsc(it.name)}" maxlength="120" aria-label="New name">` : `<b title="${stEsc(it.name)}">${stEsc(it.name)}</b>`;
   const sub = it.dir ? `${it.count || 0} item${it.count === 1 ? "" : "s"}` : stEsc((stExt(it.name) || "file").toUpperCase());
   const actions = renaming ? `<div class="st-row"><button type="button" class="st-mini y" data-st-act="rename-ok" data-p="${stEsc(rel)}">Save</button><button type="button" class="st-mini" data-st-act="rename-no">Cancel</button></div>`
-    : `<div class="st-acts">${it.dir ? `<button type="button" class="st-ico" data-st-act="download" data-p="${stEsc(rel)}" data-dir="1" title="Download the whole folder">${ST_ICONS.down}</button>` : `<button type="button" class="st-ico" data-st-act="download" data-p="${stEsc(rel)}" data-size="${it.size}" title="Download">${ST_ICONS.down}</button>`}<button type="button" class="st-ico" data-st-act="rename" data-p="${stEsc(rel)}" title="Rename">${ST_ICONS.pen}</button><button type="button" class="st-ico danger" data-st-act="delete" data-p="${stEsc(rel)}" title="Delete">${ST_ICONS.trash}</button></div>`;
+    : `<div class="st-acts">${it.dir ? `<button type="button" class="st-ico st-paint" data-st-act="folder-color" data-p="${stEsc(rel)}" title="Folder color"><i></i></button><button type="button" class="st-ico" data-st-act="download" data-p="${stEsc(rel)}" data-dir="1" title="Download the whole folder">${ST_ICONS.down}</button>` : `<button type="button" class="st-ico" data-st-act="download" data-p="${stEsc(rel)}" data-size="${it.size}" title="Download">${ST_ICONS.down}</button>`}<button type="button" class="st-ico" data-st-act="rename" data-p="${stEsc(rel)}" title="Rename">${ST_ICONS.pen}</button><button type="button" class="st-ico danger" data-st-act="delete" data-p="${stEsc(rel)}" title="Delete">${ST_ICONS.trash}</button></div>`;
   const pic = stHasThumb(it) ? `<img class="st-img" src="/st-thumb?p=${encodeURIComponent(rel)}&v=${it.mtime}-${it.size}" alt="" loading="lazy" decoding="async">` : "";
   const thumb = `<span class="st-fl-t ${it.dir ? "folder" : it.kind}">${it.dir ? ST_ICONS.folder : ST_ICONS[it.kind] || ST_ICONS.file}${pic}</span>`;
   const attrs = renaming ? "" : it.dir ? `data-st-go="${stEsc(rel)}"` : `data-st-file="${stEsc(rel)}" data-size="${it.size}"`;
-  return `<div class="st-fl${it.dir ? " dir" : ""}${!it.dir && st.sel === rel ? " sel" : ""}" ${attrs} style="--i:${Math.min(n || 0, 14)}">${thumb}<div class="st-fl-n">${name}${renaming ? "" : `<small>${sub}</small>`}</div>
+  return `<div class="st-fl${it.dir ? " dir" : ""}${!it.dir && st.sel === rel ? " sel" : ""}" ${attrs} style="--i:${Math.min(n || 0, 14)}${it.dir ? ";--fc:" + stFolderCol(rel) : ""}">${thumb}<div class="st-fl-n">${name}${renaming ? "" : `<small>${sub}</small>`}</div>
     <span class="st-fl-s">${it.dir ? "" : stSize(it.size)}</span><small class="st-fl-d">${stWhen(it.mtime)}</small>${actions}</div>`;
 }
 
@@ -368,7 +417,7 @@ function stConsoleView() {
     const share = d.minutes / 1440;
     return `<i class="${share >= 0.98 ? "full" : share > 0 ? "part" : ""}" title="${stEsc(d.day)}: ${share >= 0.98 ? "on all day" : share > 0 ? "on for " + Math.round(d.minutes / 60) + " h" : "off"}"></i>`;
   }).join("");
-  return `<div class="st-facts">${gauges}</div>
+  return `${stSpaceCard()}<div class="st-facts">${gauges}</div>
     <div class="st-c2"><div class="st-fr st-pad"><div class="st-h3">Live<small><i style="background:var(--accent)"></i>Processor <i style="background:var(--st-cy)"></i>Transfers · last hour</small></div>${stScope(i)}</div>
       <div class="st-fr st-pad"><div class="st-h3">Drives${healthLine}</div><div class="st-drs">${drives || `<div class="st-mute">No drives found.</div>`}</div></div></div>
     <div class="st-c2 b"><div class="st-fr st-pad"><div class="st-h3">What happened</div><div class="st-evs">${evs}</div></div>
@@ -888,6 +937,12 @@ function stDrawKeep() {
 
 // ---- clicks
 function stWire(page) {
+  page.oncontextmenu = (e) => {
+    const dir = e.target.closest(".st-fl.dir[data-st-go]");
+    if (!dir) return;
+    e.preventDefault();
+    stColorPop(dir.dataset.stGo, e.clientX, e.clientY);
+  };
   page.onclick = async (e) => {
     if (st.linkPop && !e.target.closest(".st-lk-pop, [data-st-act=link-pop]")) { st.linkPop = false; stDrawKeep(); }  // (3.23.0) a click outside closes it
     const htab = e.target.closest("[data-st-htab]");
@@ -1029,10 +1084,15 @@ async function stAct(what, el) {
   }
   if (what === "rename") { st.renaming = d.p; st.making = false; return stDraw(); }
   if (what === "rename-no") { st.renaming = ""; return stDraw(); }
+  if (what === "folder-color") {
+    const r = el.getBoundingClientRect();
+    return stColorPop(d.p, r.left, r.bottom + 6);
+  }
   if (what === "rename-ok") {
     const name = ($("stRenameIn") || {}).value || "";
     const res = await stPost("do", { what: "rename", p: d.p, name });
     if (!res.ok) return callToast(stErr(res.error));
+    stSetFolderCol(d.p, "", d.p.split("/").slice(0, -1).concat(name.trim()).filter(Boolean).join("/"));
     st.renaming = "";
     await stLoadList(st.path);
     return stDraw();
