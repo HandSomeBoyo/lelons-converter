@@ -49,6 +49,7 @@ let docOpenRun = 0;
 const DOC_ICONS = {
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+  prompter: '<rect x="3" y="4.5" width="18" height="12" rx="2.5"/><path d="M7.5 8.5h9M9.5 12.5h5M12 16.5V20M8.5 20h7"/>',
   pin: '<path d="M9 4h6l-.8 5.8 3.3 3.2v1.5h-11V13l3.3-3.2z"/><path d="M12 14.5V20"/>',
   print: '<path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="7.5" rx="2"/><path d="M7 14h10v6.5H7z"/>',
   bold: '<path d="M7 4.5h6a3.75 3.75 0 0 1 0 7.5H7zM7 12h7a4 4 0 0 1 0 8H7z"/>',
@@ -4509,6 +4510,7 @@ function docMenuItems(name) {
     script ? { label: "Scene numbers", icon: "numbersScene", on: docsText.classList.contains("numbers"), fn: () => docCommand("numbers-scene") } : null,
     docTypeOf(doc).guide ? { label: "Writing guide", icon: "quote", on: !$("docGuide").hidden, fn: () => docShowGuide($("docGuide").hidden) } : null,
     { label: "Focus mode", icon: "focus", fn: () => docFocus(true) },
+    { label: "Teleprompter", icon: "prompter", fn: () => tpOpen() },
     "-",
     { label: "Zoom", icon: "zoom", more: "zoom" },
     { label: "Paper color", icon: "paper", more: "paper" },
