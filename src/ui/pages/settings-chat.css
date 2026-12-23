@@ -67,23 +67,68 @@
 #accountTab .acct-pane:not([hidden]) { animation: scx-pane-in .4s var(--ease-out) both; }
 @keyframes scx-pane-in { from { opacity: 0; transform: translateY(8px); } }
 
-/* Profile: the card people see on top, then Look and what shows side by side, then the showcase */
-#accountTab form.pe { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px;
-  grid-template-areas: "hero hero" "look show" "case case" "save save"; align-items: start; }
+/* (3.25) Profile: your card as friends see it on the left (stays put while you scroll), what you change on the right */
+#accountTab .acct-pane { max-width: 900px; }
+#accountTab form.pe { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 22px; align-items: start; }
 #accountTab form.pe > * { margin: 0; }
-#accountTab form.pe > .ap-hero { grid-area: hero; }
-#accountTab form.pe > .ap-look { grid-area: look; align-self: stretch; }
-#accountTab form.pe > .acct-card:has(#peShow) { grid-area: show; align-self: stretch; }
-#accountTab form.pe > .acct-card:has(#peShowcase) { grid-area: case; }
-#accountTab form.pe > .ap-savebar { grid-area: save; }
-#accountTab form.pe > :not(.ap-hero):not(.ap-look):not(.ap-savebar):not(:has(#peShow)):not(:has(#peShowcase)) { grid-column: 1 / -1; }
-#accountTab .ap-look .ap-look-row { grid-template-columns: minmax(0, 1fr); gap: 18px; }
-#accountTab .ap-hero.pe-preview { border-radius: var(--r); }
-#accountTab .ap-hero .pf-banner.ap-banner { border-radius: var(--r) var(--r) 0 0; }
-#accountTab .acct-card { border-radius: var(--r); padding: 20px 22px; }
-#accountTab .acct-pane[data-pane="account"], #accountTab .acct-pane[data-pane="invites"] { max-width: 680px; }
-@media (max-width: 1000px) {
-  #accountTab form.pe { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "look" "show" "case" "save"; }
+#accountTab .ap-previewcol { position: sticky; top: 18px; display: flex; flex-direction: column; gap: 10px; }
+#accountTab .ap-cap { margin: 0; font-size: 12.5px; color: var(--muted); }
+#accountTab .ap-previewcol .outline-button { height: 36px; font-size: 13px; }
+#accountTab .ap-hero.pe-preview { margin: 0; border-radius: var(--r); overflow: hidden; }
+#accountTab .ap-hero .pf-banner.ap-banner { height: 96px; border-radius: 0; }
+#accountTab .ap-hero .ap-edit { top: 10px; right: 10px; height: 28px; padding: 0 10px; font-size: 12px; opacity: 0; }
+#accountTab .ap-hero .ap-banner:hover .ap-edit, #accountTab .ap-hero .ap-banner:focus-visible .ap-edit, #accountTab .ap-hero .ap-banner:disabled .ap-edit { opacity: 1; }
+#accountTab .ap-hero .pf-face.ap-face { left: 18px; top: 54px; }
+#accountTab .ap-hero .pf-face.ap-face .avatar.huge { width: 76px; height: 76px; font-size: 30px; box-shadow: 0 0 0 5px var(--panel); }
+#accountTab .ap-hero .ap-cam svg { width: 20px; height: 20px; }
+#accountTab .ap-hero .ap-body { display: flex; flex-direction: column; gap: 0; padding: 40px 18px 18px; }
+#accountTab .ap-hero .ap-name b { font-size: 20px; }
+#accountTab .ap-hero .pf-status { margin-top: 10px; padding: 7px 10px; font-size: 13px; }
+#accountTab .ap-hero .pf-bio { margin-top: 10px; font-size: 13px; max-height: none; color: var(--text); }
+#accountTab .ap-hero .pf-bio.empty { color: var(--muted); font-style: normal; }
+.ap-links-view { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.ap-links-view:empty { display: none; }
+.ap-link-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 10px 4px 7px; border-radius: 99px;
+  background: var(--panel2); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ap-link-chip svg { width: 15px; height: 15px; flex: none; }
+.ap-link-chip.off { opacity: .45; }
+#accountTab .ap-hero .ap-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 14px; }
+#accountTab .ap-hero .ap-stats > div { flex-direction: column; align-items: flex-start; gap: 0; padding: 8px 10px; background: var(--panel2); }
+#accountTab .ap-hero .ap-stats b { font-size: 15px; white-space: nowrap; }
+#accountTab .ap-hero .ap-stats span { font-size: 11.5px; }
+.ap-show-view { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
+.ap-show-view:empty { display: none; }
+.ap-show-view .pf-show-tile { pointer-events: none; }
+.ap-show-view .pf-show-tile b { font-size: 11.5px; padding: 0 7px; }
+.ap-show-view .pf-show-tile > span:not(.pf-show-pic) { display: none; }
+
+#accountTab .ap-editcol { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+#accountTab .ap-editcol .ap-sub { display: flex; align-items: baseline; justify-content: space-between; margin: 16px 0 8px; }
+#accountTab .ap-editcol .acct-help + .ap-sub { margin-top: 0; }
+#accountTab .ap-editcol .ap-sub small { font-size: 11px; color: var(--muted); font-weight: 400; }
+#accountTab .ap-about .ap-status, #accountTab .ap-about .ap-bio { display: flex; }
+#accountTab .ap-about .ap-status { padding: 0 12px; }
+#accountTab .ap-about .pe-hint { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+.ap-pic-row { display: flex; align-items: center; gap: 14px; }
+#accountTab .ap-banner-pick { --pf: var(--accent); padding: 0; border-radius: var(--r-sm); }
+#accountTab .ap-banner-pick.flash { animation: ap-flash 1.2s var(--ease); }
+@keyframes ap-flash { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 25% { box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .55); } }
+#accountTab .ap-banner-pick .ap-presets { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); }
+#accountTab .ap-banner-own { justify-content: flex-start; gap: 14px; }
+#accountTab .ap-editcol .ap-savebar { position: sticky; bottom: 14px; }
+
+/* your own tabs | the group's tabs (owner/admin only) */
+.acct-tab-sep { align-self: center; width: 1px; height: 16px; margin: 0 6px; background: var(--line2); }
+.acct-tab-sep[hidden] { display: none; }
+/* Save only stands out once there's something to save; "Log out everywhere else" is a calm button */
+#accountTab #acctNameSave:disabled { background: transparent; color: var(--muted); border: 1px solid var(--line2); box-shadow: none; cursor: default; }
+#accountTab .small-button.acct-out-all { margin-top: 10px; }
+/* People: the picked role is clearly yellow */
+#accountTab .person .chips button.active { background: var(--accent); border-color: var(--accent); color: #141414; box-shadow: none; }
+
+@container page (max-width: 820px) {
+  #accountTab form.pe { grid-template-columns: minmax(0, 1fr); }
+  #accountTab .ap-previewcol { position: static; }
 }
 
 /* Logged out: one calm card that says what an account gives you */
@@ -197,3 +242,4 @@ html.no-gpu #settingsModal .set-nav button, html.no-gpu #accountTab .acct-tabs b
   #chatPanel, #chatPanel.leaving, #chatList > .chat-msg.new, #quickModal .quick-box, #quickModal.leaving .quick-box { animation: none !important; }
   #settingsModal .set-pill, #accountTab .acct-pill, #quickModal .qk-hl, #chatPanel .chat-row { transition: none !important; }
 }
+:root[data-theme="light"] #accountTab .ap-preset.bn-plain { color: var(--text); text-shadow: none; }

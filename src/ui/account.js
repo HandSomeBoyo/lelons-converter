@@ -36,12 +36,14 @@ function drawAccountPage(fresh) {
   ].filter(Boolean).join(" · ");
   $("acctPictureRemove").hidden = !user.avatar;
   if (fresh || document.activeElement !== $("acctUsername")) $("acctUsername").value = user.username;
+  acctNameState();
   $("libPeople").hidden = !user.isOwner;
   $("acctInvites").hidden = !user.canUpload;
   $("acctInbox").hidden = !user.isOwner;
   $("acctTabInvites").hidden = !user.canUpload;
   $("acctTabPeople").hidden = !user.isOwner;
   $("acctTabInbox").hidden = !user.isOwner;
+  $("acctTabSep").hidden = !user.canUpload && !user.isOwner; // (3.25) your own tabs | the group's tabs
   $("acctInboxCount").textContent = user.open_feedback || "";
   $("acctInboxCount").hidden = !user.open_feedback;
   const open = $("acctTabs").querySelector("button.active");
@@ -114,8 +116,16 @@ $("acctPictureInput").addEventListener("change", () => {
   if (file) sendPicture(fetch("/api/sfx-picture", { method: "POST", body: file }).then((r) => r.json()));
 });
 $("acctPictureRemove").addEventListener("click", () => sendPicture(api("/api/sfx-picture-remove", {})));
+$("acctPictureChange").addEventListener("click", () => $("acctPicture").click()); // (3.25) the same as clicking the picture
 
 // ---- username
+
+// (3.25) Save only lights up once the name is different.
+function acctNameState() {
+  const user = sfxUser();
+  $("acctNameSave").disabled = !user || !$("acctUsername").value.trim() || $("acctUsername").value.trim() === user.username;
+}
+$("acctUsername").addEventListener("input", acctNameState);
 
 $("acctNameForm").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -123,11 +133,12 @@ $("acctNameForm").addEventListener("submit", async (e) => {
   if (name === sfxUser().username) return note("acctNameNote", "That's already your username.");
   $("acctNameSave").disabled = true;
   const res = await api("/api/sfx-rename", { username: name }).catch(() => ({ ok: false, error: "Something went wrong. Try again." }));
-  $("acctNameSave").disabled = false;
+  acctNameState();
   if (sfxLoggedOut(res)) return;
   if (!res.ok) return note("acctNameNote", res.error);
   setSfxAccount(res.account);
   $("acctUsername").value = sfxUser().username;
+  acctNameState();
   note("acctNameNote", "Saved! Everyone sees your new name now.", true);
   sfxLastLoad = 0; // the Library shows the new name next time
 });
@@ -205,6 +216,7 @@ function drawPeople() {
     const roleBox = el.querySelector(".person-role");
     if (person.role === "owner") {
       roleBox.innerHTML = '<span class="role role-owner">Owner</span>';
+      el.querySelector(".actions").append(Object.assign(document.createElement("span"), { className: "person-gap" })); // lines up with the bins
     } else {
       const chips = document.createElement("div");
       chips.className = "chips";

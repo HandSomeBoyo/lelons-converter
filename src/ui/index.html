@@ -1252,7 +1252,7 @@
   </section>
 
   <section class="tab-page" id="accountTab" hidden>
-    <h1 class="headline">Your account.<br><em>Make it yours.</em></h1>
+    <h1 class="headline">Your account.<br><em>How friends see you, and how you log in.</em></h1>
 
     <div class="acct-out" id="acctLoggedOut" hidden>
       <p>You're not logged in.</p>
@@ -1266,6 +1266,7 @@
       <div class="acct-tabs" id="acctTabs" role="tablist">
         <button type="button" data-pane="profile" class="active">Profile</button>
         <button type="button" data-pane="account">Account</button>
+        <span class="acct-tab-sep" id="acctTabSep" hidden aria-hidden="true"></span>
         <button type="button" data-pane="invites" id="acctTabInvites" hidden>Invites</button>
         <button type="button" data-pane="people" id="acctTabPeople" hidden>People</button>
         <button type="button" data-pane="inbox" id="acctTabInbox" hidden>Inbox<b class="acct-tab-count" id="acctInboxCount" hidden></b></button>
@@ -1273,66 +1274,84 @@
 
       <div class="acct-pane" data-pane="profile">
       <form class="pe" id="profileEditor" autocomplete="off">
-        <div class="ap-hero pe-preview" id="pePreview">
-          <button type="button" class="pf-banner ap-banner" id="peBannerView" title="Change your banner">
-            <span class="ap-edit" id="peBanner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/></svg><span>Change banner</span></span>
-          </button>
-          <div class="ap-banner-menu" id="peBannerMenu" hidden>
-            <div class="ap-presets" id="pePresets"></div>
-            <div class="ap-banner-own">
-              <button type="button" class="small-button" id="peBannerOwn">Use my own picture</button>
-              <button type="button" class="link" id="peBannerRemove" hidden>Remove picture</button>
-            </div>
-          </div>
-          <input type="file" id="peBannerInput" accept="image/*" hidden>
-          <button type="button" class="pf-face ap-face" id="acctPicture" title="Change your picture"><span id="peFace"></span><span class="ap-cam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/></svg></span><i class="pf-dot"></i></button>
-          <input type="file" id="acctPictureInput" accept="image/*" hidden>
-          <div class="ap-body">
-            <div class="ap-main">
-              <div class="ap-name"><b id="peName"></b><span class="role" id="acctRole"></span>
-                <button type="button" class="link" id="acctPictureRemove" hidden>Remove picture</button></div>
-              <label class="ap-status"><i class="ap-online"></i><input id="peStatus" maxlength="60" placeholder="Set a status, like: Editing my next video" spellcheck="false"></label>
-              <label class="ap-bio"><textarea id="peBio" maxlength="300" rows="2" placeholder="Write a few words about you"></textarea><small id="peBioCount"></small></label>
-              <div class="ap-links">
-                <label class="ap-link"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4" fill="#ff3d3d"/><path d="M10 9v6l5-3z" fill="#fff"/></svg><input id="peYoutube" maxlength="200" placeholder="youtube.com/@yourname" spellcheck="false"></label>
-                <label class="ap-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3 3.5 6.5V19h4v2.5h2.5l2.5-2.5h3.5l5-5V3z" fill="#a970ff"/><path d="M11 7.5v5M15.5 7.5v5" stroke="#fff" stroke-width="2"/></svg><input id="peTwitch" maxlength="60" placeholder="twitch.tv/yourname" spellcheck="false"></label>
-              </div>
-              <p class="pe-hint">Friends get a ping when you go live on one of these.</p>
-            </div>
-            <div class="ap-side">
+        <!-- (3.25) Left: your profile card as friends see it, live. Right: what you change. -->
+        <aside class="ap-previewcol">
+          <p class="ap-cap">What friends see</p>
+          <div class="ap-hero pe-preview" id="pePreview">
+            <button type="button" class="pf-banner ap-banner" id="peBannerView" title="Change your banner">
+              <span class="ap-edit" id="peBanner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/></svg><span>Change banner</span></span>
+            </button>
+            <input type="file" id="peBannerInput" accept="image/*" hidden>
+            <button type="button" class="pf-face ap-face" id="acctPicture" title="Change your picture"><span id="peFace"></span><span class="ap-cam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/></svg></span><i class="pf-dot"></i></button>
+            <input type="file" id="acctPictureInput" accept="image/*" hidden>
+            <div class="ap-body">
+              <div class="ap-name"><b id="peName"></b><span class="role" id="acctRole"></span></div>
+              <p class="pf-status" id="peStatusView" hidden></p>
+              <p class="pf-bio" id="peBioView" hidden></p>
+              <div class="ap-links-view" id="peLinksView"></div>
               <div class="ap-stats" id="peStats"></div>
-              <button type="button" class="outline-button" id="acctSeeProfile">See how friends see it</button>
+              <div class="ap-show-view" id="peShowView"></div>
             </div>
           </div>
-          <p class="pf-status" id="peStatusView" hidden></p><p class="pf-bio" id="peBioView" hidden></p>
-        </div>
+          <button type="button" class="outline-button" id="acctSeeProfile">Open my full profile</button>
+        </aside>
 
-        <div class="acct-card ap-card ap-look">
-          <h2>Look</h2>
-          <p class="acct-help">Your color and the ring around your picture.</p>
-          <div class="ap-look-row">
-            <div><h3 class="ap-sub">Color</h3><div class="pe-colors" id="peColors"></div></div>
-            <div><h3 class="ap-sub">Ring</h3><div class="ap-rings" id="peRings"></div></div>
+        <div class="ap-editcol">
+          <div class="acct-card ap-card ap-about">
+            <h2>About you</h2>
+            <p class="acct-help">Shows on your card as you type.</p>
+            <h3 class="ap-sub">Status</h3>
+            <label class="ap-status"><input id="peStatus" maxlength="60" placeholder="Like: Editing my next video" spellcheck="false" aria-label="Status"></label>
+            <h3 class="ap-sub">About me <small id="peBioCount"></small></h3>
+            <label class="ap-bio"><textarea id="peBio" maxlength="300" rows="3" placeholder="Write a few words about you" aria-label="About me"></textarea></label>
+            <h3 class="ap-sub">Channels</h3>
+            <div class="ap-links">
+              <label class="ap-link"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4" fill="#ff3d3d"/><path d="M10 9v6l5-3z" fill="#fff"/></svg><input id="peYoutube" maxlength="200" placeholder="youtube.com/@yourname" spellcheck="false" aria-label="YouTube channel"></label>
+              <label class="ap-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3 3.5 6.5V19h4v2.5h2.5l2.5-2.5h3.5l5-5V3z" fill="#a970ff"/><path d="M11 7.5v5M15.5 7.5v5" stroke="#fff" stroke-width="2"/></svg><input id="peTwitch" maxlength="60" placeholder="twitch.tv/yourname" spellcheck="false" aria-label="Twitch channel"></label>
+            </div>
+            <p class="pe-hint">Friends get a ping when you go live on one of these.</p>
           </div>
-        </div>
 
-        <div class="acct-card ap-card">
-          <h2>Showcase</h2>
-          <p class="acct-help">Pin up to 3 videos, sounds or games to the top.</p>
-          <div class="ap-show" id="peShowcase"></div>
-          <div class="ap-pick" id="pePick" hidden></div>
-        </div>
+          <div class="acct-card ap-card ap-look">
+            <h2>Look</h2>
+            <p class="acct-help">Your picture, banner, color and the ring around your picture.</p>
+            <h3 class="ap-sub">Picture</h3>
+            <div class="ap-pic-row">
+              <button type="button" class="small-button acct-quiet" id="acctPictureChange">Change picture</button>
+              <button type="button" class="link" id="acctPictureRemove" hidden>Remove picture</button>
+            </div>
+            <h3 class="ap-sub">Banner</h3>
+            <div class="ap-banner-pick" id="peBannerMenu">
+              <div class="ap-presets" id="pePresets"></div>
+              <div class="ap-banner-own">
+                <button type="button" class="small-button acct-quiet" id="peBannerOwn">Use my own picture</button>
+                <button type="button" class="link" id="peBannerRemove" hidden>Remove picture</button>
+              </div>
+            </div>
+            <h3 class="ap-sub">Color</h3>
+            <div class="pe-colors" id="peColors"></div>
+            <h3 class="ap-sub">Ring</h3>
+            <div class="ap-rings" id="peRings"></div>
+          </div>
 
-        <div class="acct-card ap-card">
-          <h2>Show on my profile</h2>
-          <p class="acct-help">Pick what friends see.</p>
-          <div class="pe-show" id="peShow"></div>
-        </div>
+          <div class="acct-card ap-card">
+            <h2>Showcase</h2>
+            <p class="acct-help">Pin up to 3 videos, sounds or games to the top.</p>
+            <div class="ap-show" id="peShowcase"></div>
+            <div class="ap-pick" id="pePick" hidden></div>
+          </div>
 
-        <div class="ap-savebar" id="peSaveBar">
-          <span class="acct-note" id="peNote"></span>
-          <span class="ap-save-buttons"><button type="button" class="link" id="peUndo" hidden>Undo</button>
-          <button type="submit" class="convert" id="peSave" disabled>Save</button></span>
+          <div class="acct-card ap-card">
+            <h2>Show on my profile</h2>
+            <p class="acct-help">Pick what friends see.</p>
+            <div class="pe-show" id="peShow"></div>
+          </div>
+
+          <div class="ap-savebar" id="peSaveBar">
+            <span class="acct-note" id="peNote"></span>
+            <span class="ap-save-buttons"><button type="button" class="link" id="peUndo" hidden>Undo</button>
+            <button type="submit" class="convert" id="peSave" disabled>Save</button></span>
+          </div>
         </div>
       </form>
       </div>
@@ -1343,7 +1362,7 @@
         <p class="acct-help">Everyone sees this name. 3 to 20 letters, numbers, dots, dashes or _.</p>
         <div class="acct-row">
           <label class="lib-field"><input id="acctUsername" maxlength="20" autocomplete="username" spellcheck="false" aria-label="Username"></label>
-          <button type="submit" class="small-button" id="acctNameSave">Save</button>
+          <button type="submit" class="small-button" id="acctNameSave" disabled>Save</button>
         </div>
         <p class="acct-note" id="acctNameNote"></p>
       </form>
@@ -1364,7 +1383,7 @@
         <p class="acct-help">Log out any computer you don't know, then change your password.</p>
         <div id="devList"></div>
         <p class="acct-note" id="devNote"></p>
-        <button type="button" class="small-button acct-danger" id="devOutOthers" hidden>Log out everywhere else</button>
+        <button type="button" class="small-button acct-quiet acct-out-all" id="devOutOthers" hidden>Log out everywhere else</button>
       </div>
       <div class="acct-card" id="acctLinks">
         <h2>Connected accounts</h2>
