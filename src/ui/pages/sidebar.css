@@ -45,13 +45,23 @@ body.chat-page .side-fade { opacity: 0; }
 .sidebar .tabs button.active svg, :root[data-theme="light"] .sidebar .tabs button.active svg { color: var(--bg); opacity: 1; }
 .sidebar .tabs button.active .tab-badge { background: var(--bg); color: var(--text); }
 
-.sidebar .tab-group { padding-left: 16px; font-size: 11px; color: color-mix(in srgb, var(--text) 55%, transparent); }
 
-/* click a group's name to fold it away */
-.tab-group-arrow { width: 12px; height: 12px; opacity: 0; transition: transform .26s var(--ease), opacity .2s; }
-.tab-group:hover .tab-group-arrow, .tab-group:focus-visible .tab-group-arrow, .tab-group.shut .tab-group-arrow { opacity: .8; }
+.sidebar .tabs { gap: 0; } /* (closed groups keep their folded pages in the list: no gaps piling up) */
+/* the groups are rows of their own: one is open at a time, with its pages set in under it */
+html:not(.side-small) .sidebar .tabs .tab-group[data-group] {
+  position: relative; z-index: 1; flex: none; height: auto; margin: 0; padding: 8px 14px; gap: 12px; border-radius: 999px; background: none;
+  font: 500 14px/1.2 var(--head); color: color-mix(in srgb, var(--text) 74%, transparent); transition: color .25s var(--ease), background-color .2s;
+}
+html:not(.side-small) .sidebar .tabs .tab-group[data-group]:hover { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
+html:not(.side-small) .sidebar .tabs .tab-group[data-group]:not(.shut) { color: var(--text); font-weight: 600; }
+html:not(.side-small) .sidebar .tabs .tab-group[data-group].here, html:not(.side-small) .sidebar .tabs .tab-group[data-group].here:hover { color: var(--bg); background: none; font-weight: 600; }
+.tab-group-icon { width: 18px; height: 18px; flex: none; opacity: .75; }
+.tab-group:is(:hover, :not(.shut), .here) .tab-group-icon { opacity: 1; }
+.tab-group-arrow { width: 14px; height: 14px; flex: none; margin-left: auto; opacity: .5; transition: transform .26s var(--ease); }
 .tab-group.shut .tab-group-arrow { transform: rotate(-90deg); }
-html.side-small .tab-group-arrow { display: none; }
+html.side-small .tab-group > * { display: none; }
+html:not(.side-small) .sidebar .tabs > button.in-group { margin-left: 30px; width: calc(100% - 30px); }
+html:not(.side-small) .sidebar .tabs > button.in-group > svg { display: none; }
 
 /* pages you hid (still there while open) */
 .sidebar .tabs > button.side-hidden:not(.active), .sidebar .tabs > .tab-group.side-hidden { display: none; }
@@ -106,12 +116,10 @@ html.side-small .side-fold { left: 13px; }
 html.side-small .sidebar .tabs button > :is(.tab-dot, .tab-badge, .lv-onair):not([hidden]) { display: block; position: absolute; top: 2px; right: 6px; margin: 0; }
 html.side-small .side-me .account-button { justify-content: center; padding: 7px 0; }
 
-/* short windows: keep the group names (small) instead of turning them into lines */
-@media (max-height: 940px) { .sidebar .tabs button, .side-link { padding-top: 6px; padding-bottom: 6px; } }
-@media (max-height: 770px) {
-  .sidebar .tab-group { height: 22px; padding: 8px 0 2px 16px; margin: 0; color: color-mix(in srgb, var(--text) 55%, transparent); background: none; }
-  .sidebar .tabs button, .side-link { padding-top: 4px; padding-bottom: 4px; }
-  .side-me { margin-top: 4px; }
+/* short windows: tighter rows */
+@media (max-height: 640px) {
+  .sidebar .tabs button, .side-link { padding-top: 5px; padding-bottom: 5px; }
+  html:not(.side-small) .sidebar .tabs .tab-group[data-group] { padding-top: 5px; padding-bottom: 5px; }
 }
 @media (max-height: 640px) { .side-me-text small { display: none; } }
 
