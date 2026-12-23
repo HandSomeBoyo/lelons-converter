@@ -27,4 +27,10 @@ for (const el of [...document.querySelectorAll("main > .tab-page"), $("settingsM
   if (el) new MutationObserver(dunesPagesCheck).observe(el, { attributes: true, attributeFilter: ["hidden"] });
 dunesPagesCheck();
 
-if (window.VHDunes) VHDunes.attach(dunesScene.firstElementChild);
+// (3.25) Kept, so a page can blow a little sand off something (an answered comment, a good title).
+const pageDunes = window.VHDunes ? VHDunes.attach(dunesScene.firstElementChild) : null;
+function dunesCheer(el) {
+  if (!window.VHDunes) return;
+  VHDunes.gust();
+  if (pageDunes && el) pageDunes.puff(el);
+}

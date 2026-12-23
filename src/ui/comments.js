@@ -147,9 +147,12 @@ function drawCmList(d) {
   if (!list.length) {
     const empty = document.createElement("div");
     empty.className = "home-card cm-empty";
+    const caught = !d.loading && !$("cmSearch").value.trim() && cmFilter === "unread";
+    if (caught) empty.classList.add("cm-caught");
     const words = d.loading ? ["Looking at your comments...", "The first time takes a few seconds."]
       : $("cmSearch").value.trim() ? ["Nothing found", "Try other words, or pick All videos."]
-      : cmFilter === "unread" ? ["You're all caught up", "Every comment has an answer. New ones show up here by themselves."]
+      : caught ? ["You're all caught up", cmCleared ? `You cleared ${cmCleared} comment${cmCleared > 1 ? "s" : ""} just now. New ones show up here by themselves.`
+        : "Every comment has an answer. New ones show up here by themselves."]
       : ["Nothing here yet", "Comments you answer or mark as read move here."];
     const ico = Object.assign(document.createElement("i"), { className: "cm-empty-ico" });
     ico.innerHTML = !d.loading && !$("cmSearch").value.trim() && cmFilter === "unread"
@@ -353,7 +356,11 @@ function cmNext(id) {
   cmOpen = cmFilter === "unread" && list.length ? list[0].id : "";
 }
 
+let cmCleared = 0; // answered or marked read since the app started (for the "all caught up" line)
 function cmSlideAway(t) {
+  // (3.25) The wind picks up and a little sand blows off the comment as it goes.
+  if (typeof dunesCheer === "function") dunesCheer($("cmList")); // off the bottom of the list, onto the dunes
+  cmCleared++;
   cmGone.add(t.id);
   cmNext(t.id);
   cmRedraw();

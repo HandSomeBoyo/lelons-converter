@@ -55,3 +55,28 @@ body.chat-page .sidebar { z-index: 91; }
 #audioTab .au-side .btn, .au-page .au-side .btn { background: var(--panel); }
 
 @media (prefers-reduced-motion: reduce) { .vh-dunes { animation: none !important; } }
+
+/* (3.25) YouTube: "all caught up" sits small and centered on a solid card, so the dunes fill the rest.
+   The check draws itself, then the card settles. A good title makes the score ring pop. */
+#commentsTab .cm-list:has(.cm-caught) { background: none; box-shadow: none; }
+#commentsTab .cm-empty.cm-caught { width: min(420px, 100%); margin: 40px auto 0; padding: 30px 28px 26px; border-radius: 22px;
+  background: var(--panel); box-shadow: 0 18px 50px rgba(0, 0, 0, .35); text-align: center; animation: cm-caught-in .7s var(--ease-out) backwards; }
+#commentsTab .cm-caught .cm-empty-ico { width: 64px; height: 64px; margin: 0 auto 12px; }
+#commentsTab .cm-caught .cm-empty-ico svg { width: 30px; height: 30px; }
+#commentsTab .cm-caught .cm-empty-ico circle { stroke-dasharray: 57; stroke-dashoffset: 57; animation: cm-draw .6s .15s var(--ease-out) forwards; }
+#commentsTab .cm-caught .cm-empty-ico path { stroke-dasharray: 14; stroke-dashoffset: 14; animation: cm-draw .35s .6s var(--ease-out) forwards; }
+#commentsTab .cm-caught b { font: 700 20px var(--head); }
+#commentsTab .cm-caught span { color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+@keyframes cm-caught-in { from { opacity: 0; transform: translateY(18px) scale(.97); } }
+@keyframes cm-draw { to { stroke-dashoffset: 0; } }
+
+#titlesTab .tt-ring { border-radius: 50%; }
+#titlesTab .tt-ring.tt-hit { animation: tt-hit .7s var(--ease-out); }
+#titlesTab .tt-ring.tt-hit::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--tone) 55%, transparent); animation: tt-halo .9s var(--ease-out) forwards; }
+@keyframes tt-hit { 40% { transform: scale(1.07); } }
+@keyframes tt-halo { to { box-shadow: 0 0 0 22px transparent; } }
+html.no-gpu :is(#commentsTab .cm-caught, #commentsTab .cm-caught .cm-empty-ico *, #titlesTab .tt-ring.tt-hit, #titlesTab .tt-ring.tt-hit::after) { animation: none !important; stroke-dashoffset: 0 !important; }
+@media (prefers-reduced-motion: reduce) {
+  #commentsTab .cm-caught, #commentsTab .cm-caught .cm-empty-ico *, #titlesTab .tt-ring.tt-hit, #titlesTab .tt-ring.tt-hit::after { animation: none !important; stroke-dashoffset: 0 !important; }
+}

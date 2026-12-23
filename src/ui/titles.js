@@ -228,7 +228,14 @@ function ttDraw() {
   $("ttCount").textContent = `${s.len} / 100`;
   $("ttCount").className = "tt-count" + (s.len > 70 ? " bad" : s.len > 60 ? " okay" : "");
   const tone = s.len ? ttTone(s.score) : "";
+  // (3.25) Going from not-good to good: the ring pops and the wind blows a little sand off it.
+  const wasGood = $("ttScore").classList.contains("good");
   $("ttScore").className = "tt-score " + tone;
+  if (tone === "good" && !wasGood && !$("titlesTab").hidden) {
+    const ring = $("ttScore").querySelector(".tt-ring");
+    ring.classList.remove("tt-hit"); void ring.offsetWidth; ring.classList.add("tt-hit");
+    if (typeof dunesCheer === "function") dunesCheer(document.querySelector("#titlesTab .tt-write")); // the sand blows off the bottom of the title box
+  }
   // (3.22) The score counts to its new value while the ring fills; the verdict cross-fades when it changes.
   const num = $("ttNum");
   if (s.len && window.VHM) VHM.countUp(num, s.score, { dur: 520 });
