@@ -116,7 +116,7 @@ function syncSettings(s) {
   const sig = [s.hardware, s.theme, s.accent, s.zoom, s.nativeZoom, s.saveMode, s.folder].join(" ");
   if (sig === settingsSeen) return;
   settingsSeen = sig;
-  appSettings = { hardware: s.hardware !== false, theme: s.theme, accent: s.accent, zoom: s.zoom || 1,
+  appSettings = { hardware: s.hardware !== false, theme: shownTheme(s.theme), accent: s.accent, zoom: s.zoom || 1,
     saveMode: s.saveMode || "ask", folder: s.folder, folderName: s.folderName };
   // At the top: where things go.
   const asks = appSettings.saveMode !== "folder";
@@ -522,7 +522,7 @@ $("setMore").addEventListener("click", () => { setMoreTouched = true; setMoreOpe
 
 // ---- (3.25) Find a setting: type a few letters, pick a row, and Settings jumps there and makes it glow.
 const SET_FIND_WORDS = {  // other words people use for a row (by its title)
-  "Theme": "dark light black dim warm mode look", "Color": "accent colour", "Text and buttons": "size zoom bigger smaller scale",
+  "Theme": "dark light mode look", "Color": "accent colour", "Text and buttons": "size zoom bigger smaller scale",
   "Moving sand": "dunes animation background still motion", "Microphone": "mic input", "Push to talk": "ptt key hold",
   "Noise suppression": "noise background fan keyboard", "Speakers or headphones": "output audio device",
   "Volume": "loud quiet sound", "Use my graphics card": "gpu hardware performance speed glitch",
