@@ -248,7 +248,7 @@ function stGsHero() {
 function stSetHero(target) {
   if (!st.pc) return "";
   return stHero(stBig(st.pc.name || target.name), "Changes go to it right away.",
-    `${stOn("Online")}<button type="button" class="st-btn" data-st-act="lock">${ST_X.lock}Lock it</button><button type="button" class="st-btn" data-st-act="restart">${ST_ICONS.restart}Restart</button>`);
+    `${stOn("Online")}<button type="button" class="st-btn" data-st-act="lock">${ST_X.lock}Lock it</button><button type="button" class="st-btn" data-st-act="restart">${ST_ICONS.restart}Restart</button><button type="button" class="st-btn red" data-st-act="shutdown">${ST_ICONS.power}Shut down</button>`);
 }
 
 // (3.23.0) Press "Linked": how this PC reaches the server PC, and which PCs may come in through your account.
@@ -578,31 +578,56 @@ function stSettings() {
   const row = (t, sub, ctl) => `<div class="st-srow"><div class="t"><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}</div>${ctl}</div>`;
   const a = st.alerts || {};
   const pages = {
-    power: row("Sleep", "When nobody's using it. Never is best for a server.", seg("sleep", [["never", "Never"], [60, "1 h"], [180, "3 h"]]))
+    power: row("Sleep", "Never is best for a server", seg("sleep", [["never", "Never"], [60, "1 h"], [180, "3 h"]]))
       + row("Turn the screen off", "Saves power, the PC keeps running", seg("screen", [[5, "5 min"], [15, "15 min"], [0, "Never"]]))
       + row("Power plan", "", seg("plan", [["saver", "Saver"], ["balanced", "Balanced"], ["fast", "Fast"]])),
     restarts: row("Restart once a week", "Keeps Windows fresh. It waits a minute first.", sw("restartWeekly", pc.restartWeekly))
       + (pc.restartWeekly ? row("When", "", `<span class="st-row"><select class="st-sel" data-pc-input="restartDay">${ST_DAYS.map((d, n) => `<option value="${n}"${pc.restartDay === n ? " selected" : ""}>${d}</option>`).join("")}</select><input class="st-sel" type="time" value="${stEsc(pc.restartAt)}" data-pc-input="restartAt"></span>`) : "")
-      + row("Restart now", "Takes a couple of minutes", `<button type="button" class="st-btn sm" data-st-act="restart">${ST_ICONS.restart}Restart</button>`),
+      + (!st.here ? "" : row("Restart now", "Takes a couple of minutes", `<button type="button" class="st-btn sm" data-st-act="restart">${ST_ICONS.restart}Restart</button>`)),
     startup: row("Start VaultHub with Windows", "So Storage is back by itself after a restart or a power cut", sw("startup", pc.startup))
       + row("Start game servers too", "Every server on the server PC starts when VaultHub does", sw("gsAutostart", pc.gsAutostart))
       + row("Turn back on after a power cut", "That's a setting in the PC's BIOS, often called “Restore on AC power loss”. Set it to On once.", ""),
     storage: row("Storage folder", stEsc((st.info && st.info.root) || ""), "")
       + row("Deleted files", `Kept for 30 days in case you need them back. ${stSize(pc.binBytes || 0)} now.`, `<button type="button" class="st-btn sm" data-st-act="empty-bin" ${pc.binBytes ? "" : "disabled"}>Empty</button>`),
-    alerts: `<small class="st-mute st-snote">Shown on this PC, as Windows notifications.</small>`
-      + row("It gets hot", "Over 80°C", sw("hot", a.hot, "data-alert"))
+    alerts: row("It gets hot", "Over 80°C", sw("hot", a.hot, "data-alert"))
       + row("A drive has trouble", "", sw("drive", a.drive, "data-alert"))
       + row("It goes offline", "For more than 10 minutes", sw("offline", a.offline, "data-alert"))
       + row("It's almost full", "Under 20 GB left", sw("full", a.full, "data-alert")),
     pc: row("Name", "What VaultHub calls it", `<span class="st-row"><input class="st-sel" id="stPcName" maxlength="40" value="${stEsc(pc.name)}"><button type="button" class="st-btn sm" data-st-act="pc-name">Save</button></span>`)
-      + row("Lock the screen", "Anyone sitting at the server PC needs your password", `<button type="button" class="st-btn sm" data-st-act="lock">${ST_X.lock}Lock now</button>`)
+      + (!st.here ? row("Wake it up", "When it's asleep or off. Works when both PCs are at home, and its BIOS allows Wake-on-LAN.", `<button type="button" class="st-btn sm" data-st-act="wake">${ST_ICONS.power}Wake it up</button>`) : "")
+      + (!st.here ? "" : row("Lock the screen", "Anyone sitting at the server PC needs your password", `<button type="button" class="st-btn sm" data-st-act="lock">${ST_X.lock}Lock now</button>`))
       + row("Its VaultHub", `Version ${stEsc(pc.version)}`, "")
-      + row("Shut down", "You'll need to press its power button, or use Wake it up", `<button type="button" class="st-btn sm red" data-st-act="shutdown">${ST_ICONS.power}Shut down</button>`),
+      + (!st.here ? "" : row("Shut down", "You'll need to press its power button, or use Wake it up", `<button type="button" class="st-btn sm red" data-st-act="shutdown">${ST_ICONS.power}Shut down</button>`)),
   };
-  const wake = !st.here ? `<div class="st-fr st-wake"><div class="t"><b>Asleep or off?</b><small class="st-mute">This PC can wake it over your home network. Works when both are at home, and its BIOS allows Wake-on-LAN.</small></div><button type="button" class="st-btn y" data-st-act="wake">${ST_ICONS.power}Wake it up</button></div>` : "";
-  // (3.20.0) every group as its own card, all on one page
+  if (!st.here) return stSetPanel(pages);
+  // (the server PC itself: every group as its own card, all on one page)
   const cards = pagesList.map(([id, ic, l], n) => `<div class="st-fr st-scard" style="--i:${n}"><div class="st-scard-h"><span class="st-node acc">${ST_X[ic]}</span><b>${l}</b></div><div class="st-slist">${pages[id]}</div></div>`).join("");
-  return `${st.here ? `<div class="st-shead"><span class="st-mute">Changes are saved right away.</span></div>` : ""}<div class="st-scards">${cards}</div>${wake}`;
+  return `${st.here ? `<div class="st-shead"><span class="st-mute">Changes are saved right away.</span></div>` : ""}<div class="st-scards">${cards}</div>`;
+}
+
+// From your main PC: the groups in a list on the left, each with how it's set right now, and the picked one on the right.
+const ST_SET_LOOK = {
+  power: ["#8c64dc", "What it does when nobody's using it"], restarts: ["#4384dd", "A fresh start now and then keeps Windows quick"],
+  startup: ["#e07b2e", "What starts by itself"], storage: ["#c98a12", "Where your files live"],
+  alerts: ["#d9508f", "Windows notifications on this PC"], pc: ["#2aa698", "Its name, and waking it up"],
+};
+function stSetNow(id) {
+  const pc = st.pc, a = st.alerts || {};
+  const on = ["hot", "drive", "offline", "full"].filter((k) => a[k]).length;
+  return {
+    power: pc.sleep === "never" ? "Never sleeps" : `Sleeps after ${Math.round(pc.sleep / 60)} h`,
+    restarts: pc.restartWeekly ? `${ST_DAYS[pc.restartDay] || ""}s at ${pc.restartAt}` : "Only when you say so",
+    startup: pc.startup ? (pc.gsAutostart ? "VaultHub and game servers" : "VaultHub") : "Nothing by itself",
+    storage: `${stSize(pc.binBytes || 0)} in the trash`,
+    alerts: on ? `${on} of 4 on` : "All off", pc: pc.name,
+  }[id];
+}
+function stSetPanel(pages) {
+  const id = ST_SET_LOOK[st.set] ? st.set : "power";
+  const groups = ST_SET_PAGES.map(([k, ic, l]) => [k, ic, k === "pc" ? "The server PC" : l]), label = groups.find((p) => p[0] === id)[2];
+  const list = groups.map(([k, ic, l]) => `<button type="button" role="tab" aria-selected="${k === id}" class="${k === id ? "on" : ""}" data-st-set="${k}"><span class="st-node" style="background:${ST_SET_LOOK[k][0]}">${ST_X[ic]}</span><span class="t"><b>${l}</b><small>${stEsc(stSetNow(k))}</small></span></button>`).join("");
+  return `<div class="st-pan st-set"><div class="st-set-l" role="tablist" aria-label="Settings">${list}</div>
+    <div class="st-set-r" role="tabpanel" aria-label="${label}"><h3>${label}</h3><p>${ST_SET_LOOK[id][1]}</p><div class="st-set-b">${pages[id]}</div></div></div>`;
 }
 
 async function stLoadPc() {
@@ -1007,6 +1032,8 @@ function stWire(page) {
       if (st.tab === "gs") { const had = !!st.gs.srv; await stGsLoad(); st.anim = !had; stDraw(); stRefresh(false); }
       return;
     }
+    const set = e.target.closest("[data-st-set]");
+    if (set) { if (st.set !== set.dataset.stSet) { st.set = set.dataset.stSet; stDraw(); page.querySelector(".st-set-b").classList.add("st-pop"); page.querySelector(".st-set-l .on").focus({ preventScroll: true }); } return; }
     const pcSet = e.target.closest("[data-pc-set]");
     if (pcSet) return stPcSet({ [pcSet.dataset.pcSet]: JSON.parse(pcSet.dataset.v) });
     const pcSw = e.target.closest("[data-pc-sw]");

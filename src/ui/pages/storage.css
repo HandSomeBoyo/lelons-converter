@@ -152,7 +152,7 @@ html.no-gpu .st-cpop { animation: none; }
 #storageTab .st-od .st-c2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 0; }
 #storageTab .st-od .st-h3 { font-size: 16px; }
 #storageTab .st-h3-b { margin-top: 22px; }
-#storageTab .st-od :is(.st-dr, .st-ev, .st-scard .st-srow) { border-top-color: var(--hair); padding-top: 12px; padding-bottom: 12px; }
+#storageTab .st-od :is(.st-dr, .st-ev) { border-top-color: var(--hair); padding-top: 12px; padding-bottom: 12px; }
 #storageTab .st-od .st-ev:first-child { padding-top: 0; }
 #storageTab .st-od .st-ev > i { background: var(--sand); }
 #storageTab .st-od .st-ev > i.k-files { background: var(--st-cy); }
@@ -170,11 +170,28 @@ html.no-gpu .st-cpop { animation: none; }
 #storageTab .st-od .sh-gsrow.on { border-color: var(--sand); }
 #storageTab .st-od .sh-con { border-radius: 26px; padding: 22px 24px; }
 #storageTab .st-od .sh-new { display: none; } /* (New server is in the top) */
-#storageTab .st-od .st-scards { display: block; columns: 2; column-gap: 14px; }
-#storageTab .st-od :is(.st-scard, .st-wake) { background: var(--pan); border-color: var(--pan-line); border-radius: 26px; }
-#storageTab .st-od .st-scard { break-inside: avoid; margin-bottom: 14px; padding: 20px 24px 10px; }
-#storageTab .st-od .st-scard-h .st-node { background: none; border: 0; width: 22px; height: 22px; color: var(--sand); }
-#storageTab .st-od .st-wake { margin: 0; padding: 20px 24px; }
+/* settings: the groups on the left, the picked one on the right */
+#storageTab .st-set { display: grid; grid-template-columns: 290px minmax(0, 1fr); padding: 12px; }
+#storageTab .st-set-l { display: grid; align-content: start; gap: 4px; }
+#storageTab .st-set-l button { display: flex; align-items: center; gap: 13px; padding: 11px 12px; border: 0; border-radius: 16px; background: none; color: var(--text); text-align: left; cursor: pointer; transition: background-color .2s; }
+#storageTab .st-set-l button:hover { background: var(--lift); }
+#storageTab .st-set-l button.on { background: var(--lift2); }
+#storageTab .st-set-l .st-node { color: #fff; }
+#storageTab .st-set-l .t { display: grid; gap: 2px; min-width: 0; }
+#storageTab .st-set-l b { font-size: 14.5px; font-weight: 600; }
+#storageTab .st-set-l small { font-size: 12.5px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#storageTab .st-set-r { margin-left: 12px; padding: 14px 22px 14px 34px; border-left: 1px solid var(--hair); min-height: 380px; }
+#storageTab .st-set-r h3 { margin: 0; font: 700 24px/1.2 var(--head); letter-spacing: -.02em; }
+#storageTab .st-set-r p { margin: 5px 0 16px; font-size: 14px; color: var(--soft); }
+#storageTab .st-set-r .st-srow { padding: 18px 0; border-top-color: var(--hair); gap: 24px; }
+#storageTab .st-set-r .st-srow:first-child { border-top: 1px solid var(--hair); }
+#storageTab .st-set-r .st-srow .t b { font-size: 15px; }
+#storageTab .st-set-r .st-srow .t small { font-size: 13px; line-height: 1.45; max-width: 46ch; }
+#storageTab .st-set-r .st-sseg { border-radius: 999px; padding: 4px; background: var(--lift); }
+#storageTab .st-set-r .st-sseg button { border-radius: 999px; padding: 8px 15px; font-size: 13.5px; }
+#storageTab .st-set-r .st-sel { padding: 9px 13px; border-radius: 12px; font-size: 14px; background: var(--lift); border-color: transparent; }
+#storageTab .st-set-r .st-sel option { background: var(--panel); }
+:root[data-theme="light"] #storageTab .st-set-r .st-sel { color-scheme: light; }
 #storageTab .st-od .st-sw.on { background: var(--sand); }
 #storageTab .st-od .st-sseg button.on { background: var(--text); color: var(--bg); }
 
@@ -184,6 +201,6 @@ html.no-gpu .st-cpop { animation: none; }
   #storageTab .st-dh-r { justify-items: start; flex: 1 1 100%; }
   #storageTab .st-dh-r .st-row { justify-content: flex-start; }
 }
-@container page (max-width: 700px) { #storageTab .st-od .st-scards { columns: 1; } #storageTab .st-od .st-c2 { grid-template-columns: minmax(0, 1fr); } #storageTab .st-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container page (max-width: 700px) { #storageTab .st-set { grid-template-columns: minmax(0, 1fr); padding: 14px; } #storageTab .st-set-l { grid-template-columns: repeat(2, minmax(0, 1fr)); } #storageTab .st-set-r { margin: 12px 0 0; padding: 20px 10px 4px; border-left: 0; border-top: 1px solid var(--hair); min-height: 0; } #storageTab .st-od .st-c2 { grid-template-columns: minmax(0, 1fr); } #storageTab .st-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 html.no-gpu #storageTab :is(.st-sand, .st-dir, .st-dir .f) { animation: none !important; transition: none; }
 @media (prefers-reduced-motion: reduce) { #storageTab .st-sand { animation: none !important; } }
