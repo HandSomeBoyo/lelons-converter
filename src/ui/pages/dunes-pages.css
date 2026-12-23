@@ -1,0 +1,54 @@
+/* ================================================================ The rest of the pages on the dunes (3.25, same look as Home, Convert,
+   Library, Boards, Docs and Recording). pagedunes.js shows one shared scene behind the whole window while one of these
+   pages (or Chat or Settings) is open; dunes.js moves the sand. What you read sits on solid panels. Effects stay small. */
+.vh-dunes { display: none; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+body.dunes-on .vh-dunes { display: block; }
+.vh-dunes-view { position: absolute; inset: 0; background: url("../scene/dunes-dark.jpg") 50% 34% / cover no-repeat; }
+:root[data-theme="light"] .vh-dunes-view { background-image: url("../scene/dunes-light.jpg"); }
+.vh-dunes-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.vh-dunes-view canvas[hidden] { display: none; }
+body.dunes-on .top { z-index: 2; }
+
+/* the place switch (like Live | Soundboard | ...) and big centered titles, like Recording */
+body.dunes-on main > .tab-page > .sub-tabs { margin-left: auto; margin-right: auto; background: var(--panel); }
+:is(#myvaultTab, #channelTab, #commentsTab, #titlesTab, #copyrightTab, #liveTab, #lvboardTab, #lvalertsTab, #lvinputTab, #lvstatsTab, #lvtwitchTab,
+  #audioTab, #auobsTab, #audevTab, #serversTab, #projectsTab, #resolveTab, #remoteTab, #storageTab, #accountTab) .headline {
+  margin: 30px auto 34px; text-align: center; font: 760 clamp(32px, 4.8vw, 52px)/1.06 var(--head); letter-spacing: -.04em; text-wrap: balance; }
+:is(#myvaultTab, #channelTab, #commentsTab, #titlesTab, #copyrightTab, #liveTab, #lvboardTab, #lvalertsTab, #lvinputTab, #lvstatsTab, #lvtwitchTab,
+  #audioTab, #auobsTab, #audevTab, #serversTab, #projectsTab, #resolveTab, #remoteTab, #storageTab, #accountTab) .headline br { display: none; }
+:is(#myvaultTab, #channelTab, #commentsTab, #titlesTab, #copyrightTab, #liveTab, #lvboardTab, #lvalertsTab, #lvinputTab, #lvstatsTab, #lvtwitchTab,
+  #audioTab, #auobsTab, #audevTab, #serversTab, #projectsTab, #resolveTab, #remoteTab, #storageTab, #accountTab) .headline em {
+  display: block; margin-top: 10px; font: 500 16px/1.4 var(--head); letter-spacing: -.01em; color: color-mix(in srgb, var(--text) 82%, transparent); }
+
+/* ---------------------------------------------------------------- Settings: the window floats on the dunes (instead of the blurred page) */
+body:has(#settingsModal:not([hidden])) .vh-dunes { z-index: 99; animation: vhd-in .3s ease both; }
+#settingsModal { background: rgba(0, 0, 0, .12); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-theme="light"] #settingsModal { background: transparent; }
+#settingsModal .settings-dialog { box-shadow: 0 40px 90px -30px rgba(0, 0, 0, .7); }
+@keyframes vhd-in { from { opacity: 0; } }
+
+/* ---------------------------------------------------------------- Chat: the list and the talk on solid panels, the dunes around and behind the messages */
+body.chat-page .vh-dunes { z-index: 89; animation: vhd-in .3s ease both; }
+body.chat-page::after { display: none; }
+body.chat-page .sidebar { z-index: 91; }
+#chatPanel, body.has-player #chatPanel { background: transparent; box-shadow: none; border-radius: 0; gap: 12px; overflow: visible; }
+#chatPanel .chat-side { border: 0; border-radius: 22px; background: var(--panel); overflow: hidden; }
+#chatPanel .chat-main { position: relative; }
+#chatPanel .chat-head { border: 0; border-radius: 22px; background: var(--panel); }
+#chatPanel .chat-form { margin-top: auto; padding: 12px; border-radius: 22px; background: var(--panel); }
+#chatPanel #chatOut:not([hidden]) { flex: none; align-self: center; margin: auto; padding: 28px 34px; border-radius: 22px; background: var(--panel); }
+#chatList > .chat-msg > .body > .text { background: var(--panel2); box-shadow: 0 6px 16px -10px rgba(0, 0, 0, .6); }
+#chatList > .chat-msg .who-line { color: var(--text); text-shadow: 0 1px 6px rgba(0, 0, 0, .8); }
+:root[data-theme="light"] #chatList > .chat-msg .who-line { text-shadow: 0 1px 6px rgba(255, 255, 255, .9); }
+#chatPanel :is(.chat-typing, .chat-note):not([hidden]) { align-self: flex-start; margin-left: 18px; padding: 4px 12px; border-radius: 999px; background: var(--panel); }
+
+/* ---------------------------------------------------------------- page by page: bits that sat on the bare page get a solid panel */
+#myvaultTab .mv-lock-box { width: min(440px, 100%); box-sizing: border-box; padding: 30px 34px 26px; border-radius: 24px; background: var(--panel); box-shadow: 0 30px 70px -34px rgba(0, 0, 0, .7); }
+#lvboardTab .lv-grid > div > .lv-row:first-child > .lv-muted { padding: 5px 12px; border-radius: 999px; background: var(--panel); }
+#lvboardTab .lv-pad.add, #lvboardTab .lv-pad.ghost { background: var(--panel); }
+#titlesTab .tt-preview { background: var(--panel); }
+#copyrightTab .copy-note { padding: 12px 16px; border-radius: var(--r-sm, 14px); background: var(--panel); }
+#resolveTab .rt-stepper { padding: 8px 14px; border-radius: 999px; background: var(--panel); }
+#audioTab .au-side .btn, .au-page .au-side .btn { background: var(--panel); }
+
+@media (prefers-reduced-motion: reduce) { .vh-dunes { animation: none !important; } }
