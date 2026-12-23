@@ -893,6 +893,21 @@ function bdCardLabels(card) {
       text: bd.labelsWide ? l.name : "", onclick: (e) => { e.stopPropagation(); if (!bdDragged) { bd.labelsWide = !bd.labelsWide; bdChanged(); } } })));
 }
 
+// (3.25) How far a card's checklists are: a thin line at its bottom, that slides on when you tick something.
+const bdBarWas = new Map();
+function bdCardBar(card) {
+  const items = card.checklists.flatMap((c) => c.items);
+  if (!items.length) { bdBarWas.delete(card.id); return null; }
+  const pct = Math.round(items.filter((i) => i.done).length / items.length * 100);
+  const was = bdBarWas.get(card.id);
+  bdBarWas.set(card.id, pct);
+  const fill = bdEl("i", { class: pct === 100 ? "full" : "", style: { width: pct + "%" } });
+  if (was !== undefined && was !== pct && !document.documentElement.classList.contains("no-gpu") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    fill.animate([{ width: was + "%" }, { width: pct + "%" }], { duration: 450, easing: "cubic-bezier(.2, .8, .2, 1)" });
+  }
+  return bdEl("div", { class: "bd-card-bar", title: `${pct}% done` }, fill);
+}
+
 function bdCardEl(card, list) {
   const el = bdEl("div", { class: "bd-card" + (card.cover ? " has-cover" : "") + (bdCardBusy.has(card.id) ? " busy" : ""), "data-id": card.id, tabindex: "0",
     onclick: () => { if (!bdDragged) bdCardOpen(card.id); }, onkeydown: (e) => { if (e.key === "Enter") bdCardOpen(card.id); } },
@@ -904,7 +919,8 @@ function bdCardEl(card, list) {
       const b = bdBadges(card);
       const faces = bdTeam && card.members.length ? bdEl("span", { class: "bd-card-faces" }, card.members.slice(0, 5).map((m) => bdFace(m))) : null;
       return b.length || faces ? bdEl("div", { class: "bd-badges" }, b, faces) : null;
-    })()),
+    })(),
+    bdCardBar(card)),
   bdEl("button", { type: "button", class: "bd-card-edit", title: "Quick edit", html: BD_ICONS.pencil, onclick: (e) => { e.stopPropagation(); bdQuickEdit(el, card, list); } }));
   el.addEventListener("pointerdown", (e) => bdCardDragStart(e, card, el));
   el.addEventListener("contextmenu", (e) => { e.preventDefault(); bdQuickEdit(el, card, list); });
@@ -1665,7 +1681,7 @@ function bdCoverPop(anchor, card) {
     const file = bdEl("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif,image/bmp", hidden: true });
     file.addEventListener("change", () => { if (file.files[0]) { bdPopClose(); bdCardPicture(card.id, file.files[0]); } });
     box.append(bdEl("button", { type: "button", class: "bd-plain-btn bd-wide", text: "Use a picture", onclick: () => file.click() }), file,
-      bdEl("p", { class: "bd-muted bd-small-note", text: "You can also drop a picture or a YouTube link right on a card." }),
+      bdEl("p", { class: "bd-muted bd-small-note", text: "You can also drop a picture or a YouTube link right on a card, or point at it and press Ctrl+V." }),
       bdEl("label", { class: "bd-label-text", text: "Colors" }),
       bdEl("div", { class: "bd-color-grid cover" }, Object.keys(BD_HUES).map((hue) => hue + "1").map((key) =>
         bdEl("button", { type: "button", class: "bd-swatch" + (card.cover === key ? " on" : ""), style: { background: bdColor(key) }, title: key.slice(0, -1),
@@ -2090,6 +2106,32 @@ document.addEventListener("drop", (e) => {
   const pics = [...e.dataTransfer.files].filter((f) => /^image\//.test(f.type));
   if (!link && !pics.length) return;  // (a video or a song still goes to Convert)
   e.preventDefault();
+  bdTake(to, link, pics);
+});
+
+// (3.25) Ctrl+V does the same with what you copied, like a screenshot: on the open card, or the card or list
+// under the mouse (or the card picked with Tab).
+document.addEventListener("paste", (e) => {
+  if ($("boardsTab").hidden || !bd || e.defaultPrevented || !e.clipboardData) return;
+  const pics = [...e.clipboardData.files].filter((f) => /^image\//.test(f.type));
+  const text = e.clipboardData.getData("text/plain").trim();
+  const link = /^https?:\/\/\S+$/i.test(text) ? text : "";
+  if (text ? e.target.closest && e.target.closest("input, textarea, [contenteditable]") : !pics.length) return;  // (writing: text goes in the box)
+  if (!link && !pics.length) return;
+  const over = [...document.querySelectorAll(":hover")].pop();
+  const spot = (el) => el && el.closest("#bdBoard .bd-card[data-id], #bdBoard .bd-list:not(.collapsed)");
+  const el = spot(over) || spot(document.activeElement);
+  const to = bdCardId ? { card: bdCardId } : el && (el.classList.contains("bd-card") ? { card: el.dataset.id } : { list: el.dataset.id });
+  if (!to) {
+    if (!over || over.closest("#boardsTab")) bdToast("Point at a card or a list first, then press Ctrl+V.");
+    return;
+  }
+  e.preventDefault();
+  bdTake(to, link, pics, "Screenshot");
+});
+
+// Put a link or pictures on a card, or on a list as new cards (called name, or like their file).
+function bdTake(to, link, pics, name) {
   const asLink = link && (bdYouTubePic(link) || !pics.length);  // (a video dragged from YouTube brings its picture along)
   if (to.card) {
     const found = bdFind(to.card);
@@ -2105,10 +2147,10 @@ document.addEventListener("drop", (e) => {
     return card;
   };
   if (asLink) return void bdDropLink(link, add(bdLinkHost(link)), true);
-  const made = pics.slice(0, 10).map((f) => [add(f.name.replace(/\.[^.]+$/, "").slice(0, 200) || "Picture").id, f]);
+  const made = pics.slice(0, 10).map((f) => [add(name || f.name.replace(/\.[^.]+$/, "").slice(0, 200) || "Picture").id, f]);
   bdChanged();
   (async () => { for (const [id, f] of made) if (bd) await bdCardPicture(id, f); })();
-});
+}
 
 function bdMenuPanel() {
   const back = bdMenu !== "main" ? bdEl("button", { type: "button", class: "bd-x", title: "Back", html: BD_ICONS.back, onclick: () => { bdMenu = "main"; bdDraw(); } }) : bdEl("span", { class: "bd-x-space" });

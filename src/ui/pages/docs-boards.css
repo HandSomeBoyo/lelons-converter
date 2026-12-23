@@ -285,3 +285,7 @@ html.no-gpu #boardsTab .dbx-cover-art i { transition: none; }
 .bd-any-color input::-webkit-color-swatch-wrapper { padding: 0; }
 .bd-any-color input::-webkit-color-swatch { border: 0; border-radius: 8px; }
 .bd-bg-gap { height: 8px; }
+/* how far a card's checklists are */
+.bd-card-bar { height: 4px; margin: 6px 0 4px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--text) 13%, transparent); }
+.bd-card-bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+.bd-card-bar i.full { background: #4bce97; }

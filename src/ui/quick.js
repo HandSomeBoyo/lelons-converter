@@ -488,6 +488,7 @@ const QK_SHEET = [
     ["F", "Filter cards"],
     ["X", "Clear the filter"],
     [";", "Show label names"],
+    ["Ctrl+V", "Paste a picture or link on the card under the mouse"],
   ]],
 ];
 
