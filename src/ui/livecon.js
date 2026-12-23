@@ -289,6 +289,7 @@ function lvDrawTopBar() {
   if (n) {
     const v = onAir ? (tw.viewers || 0) + (yt.viewers || 0) : tw.followers;
     if (v == null) { n.textContent = "–"; delete n.dataset.vhmN; }
+    else if (typeof LVMO !== "undefined") LVMO.count(n, v, (x) => lvNum(Math.round(x)));
     else if (typeof VHM !== "undefined") VHM.countUp(n, v, { fmt: (x) => lvNum(Math.round(x)) });
     else n.textContent = lvNum(v);
   }
@@ -331,6 +332,7 @@ function lvDrawNumbers() {
     rows.forEach(([, v, sub], i) => {
       const box = $("lvNums").children[i], b = box.querySelector("b"), it = box.querySelector("i");
       if (v == null) { b.textContent = "–"; delete b.dataset.vhmN; }
+      else if (typeof LVMO !== "undefined") LVMO.count(b, v, (x) => lvNum(Math.round(x)));
       else if (typeof VHM !== "undefined") VHM.countUp(b, v, { fmt: (x) => lvNum(Math.round(x)) });
       else b.textContent = lvNum(v);
       if (it.textContent !== sub) it.textContent = sub;
@@ -1064,14 +1066,14 @@ function lvDrawBoard() {
     </div>
     <div class="lv-row lvs-top"><span class="lv-muted">${pads.length ? "Click a pad or press its key. The keys work even in a game." : "Add a few sounds from your Library and give each one a key."}</span><span class="sp"></span>${pads.length ? `<button type="button" class="lv-ghost" id="lvStop"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Stop all</button>` : ""}</div>
     <div class="lv-pads lvs-pads" id="lvPads">
-      ${pads.map((p, i) => `<div class="lv-pad" data-i="${i}" role="button" tabindex="0" style="--pc:${lvEsc(lvPadColor(p, i))}">
+      ${pads.map((p, i) => `<div class="lv-pad" data-i="${i}" data-k="${lvEsc(p.key)}" role="button" tabindex="0" style="--pc:${lvEsc(lvPadColor(p, i))}">
         <kbd class="${taken.has(i + 1) ? "taken" : ""}" title="${taken.has(i + 1) ? "Another program already uses this key. Pick another one." : "Its key"}">${lvEsc(lvKeyLabel(p))}</kbd>
         <span class="emo">${lvEsc(p.emoji || "🔊")}</span>
         <b>${lvEsc(p.name)}</b>
         ${p.points > 0 && cp.on ? `<span class="lvs-pts" title="Viewers can play this with channel points">${lvNum(p.points)}</span>` : ""}
         <button type="button" class="lv-pad-edit" title="Change">⋯</button>
       </div>`).join("")}
-      <button type="button" class="lv-pad add" id="lvPadAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add from Library</button>
+      <button type="button" class="lv-pad add" id="lvPadAdd" data-k="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add from Library</button>
     </div>
     <div id="lvPadPanel"></div>
     <div class="lv-card lvs-cp ${cp.on ? "on" : ""}">
@@ -1269,8 +1271,21 @@ function lvMotionIn(root) {
     const b = box.querySelector("b"), txt = b ? b.textContent.trim() : "";
     if (!/^[\d,]+(\.\d+)?$/.test(txt)) return;
     const dec = (txt.split(".")[1] || "").length, to = parseFloat(txt.replace(/,/g, ""));
+    if (typeof LVMO !== "undefined") LVMO.hold(b, 900);
     VHM.countUp(b, to, { from: 0, dur: 900, fmt: (n) => n.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec }) });
   });
+  // (3.25) the big number and the four beside it count up; the heat map fills in column by column
+  root.querySelectorAll(".lst-big b, .lst-n b").forEach((b) => {
+    const txt = b.textContent.trim();
+    if (!/^[\d,]+(\.\d+)?$/.test(txt)) return;
+    const dec = (txt.split(".")[1] || "").length, to = parseFloat(txt.replace(/,/g, ""));
+    if (typeof LVMO !== "undefined") LVMO.hold(b, 1000);
+    VHM.countUp(b, to, { from: +(b.dataset.was || 0), dur: 1000, fmt: (n) => n.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec }) });
+  });
+  root.querySelectorAll(".lst-c.has").forEach((c, i) => c.animate([{ opacity: 0, transform: "scale(.6)" }, { opacity: 1, transform: "none" }],
+    { duration: 520, delay: 200 + (+c.dataset.h || 0) * 28, easing: VHM.SPRING, fill: "backwards" }));
+  root.querySelectorAll(".lst-c.best").forEach((c) => c.animate([{ boxShadow: "0 0 0 0 rgba(169,112,255,.6)" }, { boxShadow: "0 0 0 10px rgba(169,112,255,0)" }],
+    { duration: 1100, delay: 900, easing: "ease-out" }));
   root.querySelectorAll(".lv-chart, .lts-chart").forEach((c) => { c.classList.remove("lv-reveal"); void c.offsetWidth; c.classList.add("lv-reveal"); });
 }
 
@@ -1294,7 +1309,7 @@ function lvBestTimeHtml(list) {
       <span></span>${Array.from({ length: 12 }, (_, h) => `<span class="lst-hh">${h % 2 ? "" : String(h * 2).padStart(2, "0")}</span>`).join("")}
       ${days.map((d, di) => `<span class="lst-dd">${d}</span>` + Array.from({ length: 12 }, (_, h) => {
         const v = avg(di + ":" + h);
-        return `<span class="lst-c ${v == null ? "" : "has"} ${di + ":" + h === best ? "best" : ""}" style="${v == null ? "" : `--a:${(0.18 + 0.82 * v / top).toFixed(2)}`}" title="${v == null ? "" : `${d} ${slot(h)}: ${lvNum(Math.round(v))} on average, ${cell[di + ":" + h].length} ${cell[di + ":" + h].length === 1 ? "stream" : "streams"}`}"></span>`;
+        return `<span class="lst-c ${v == null ? "" : "has"} ${di + ":" + h === best ? "best" : ""}" data-h="${h}" style="${v == null ? "" : `--a:${(0.18 + 0.82 * v / top).toFixed(2)}`}" title="${v == null ? "" : `${d} ${slot(h)}: ${lvNum(Math.round(v))} on average, ${cell[di + ":" + h].length} ${cell[di + ":" + h].length === 1 ? "stream" : "streams"}`}"></span>`;
       }).join("")).join("")}
     </div>
     <p class="lv-muted">From your last ${list.length} streams, by when they started. More streams make it surer.</p>
@@ -1307,6 +1322,9 @@ function lvStatsSwitch() {
   document.querySelectorAll(".lst-switch").forEach((box) => {
     box.innerHTML = `<div class="find-sources">${[["lvstats", "Your streams"], ["lvtwitch", "Your channel"]].map(([t, n]) => `<button type="button" data-t="${t}" class="${t === on ? "active" : ""}">${n}</button>`).join("")}</div>`;
     box.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { if (b.dataset.t !== on) showTab(b.dataset.t); }));
+    // (the highlight slides over from the one you came from)
+    const fs = box.querySelector(".find-sources");
+    if (typeof LVMO !== "undefined" && fs) { fs._lvmPill = LV.statsPill; LVMO.pill(fs, fs.querySelector("button.active"), "lst-pill"); LV.statsPill = fs._lvmPill; }
   });
 }
 
@@ -1371,9 +1389,14 @@ async function lvDrawStats() {
       </div>
     </div>`; })()}`;
   if (typeof lvRecapWire === "function") lvRecapWire(box);
+  if (LV.statsWas) { box.querySelectorAll(".lst-big b, .lst-n b").forEach((b, i) => { b.dataset.was = LV.statsWas[i] || 0; }); LV.statsWas = null; }
   lvMotionIn(box);
   if ($("lvStatsRecap")) $("lvStatsRecap").onclick = () => lvRecapOpen(s.id, false);
-  $("lvStatsPick").addEventListener("change", (e) => { LV.statsId = e.target.value; lvDrawStats(); });
+  $("lvStatsPick").addEventListener("change", (e) => {
+    LV.statsWas = {};
+    box.querySelectorAll(".lst-big b, .lst-n b").forEach((b, i) => { LV.statsWas[i] = parseFloat(b.textContent.replace(/,/g, "")) || 0; });
+    LV.statsId = e.target.value; lvDrawStats();
+  });
   $("lvForget").addEventListener("click", async (e) => {
     if (e.target.dataset.sure !== "1") { e.target.dataset.sure = "1"; e.target.textContent = "Click again to delete it"; return; }
     await api("/api/live-forget", { id: s.id });

@@ -150,3 +150,25 @@ body.lv-onair #liveTab .lv-air.on .lv-air-stat { border-left-color: rgba(255, 90
 .lvr-who b { font: 600 13.5px var(--head); }
 .lvr-who small { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lvr-go.small-button { background: #9146ff; color: #fff; }
+
+/* ---------- motion (livemotion.js) ---------- */
+/* sliding highlights: Overlays list and the Stats switch */
+.lvo-nav { position: sticky; }
+.lvo-nav > .lvo-pill { position: absolute; left: 0; top: 0; border-radius: 12px; background: var(--panel2); pointer-events: none; z-index: 0; will-change: transform; }
+.lvo-nav > .lvo-row, .lvo-nav > .lvo-grp { position: relative; z-index: 1; }
+.lvo-nav:has(> .lvo-pill) .lvo-row.sel { background: transparent; }
+.lvo-row.off .lvo-name, .lvo-row.off .lvo-ico { transition: opacity .25s var(--ease); }
+.lst-switch .find-sources { position: relative; }
+.lst-switch .find-sources > .lst-pill { position: absolute; left: 0; top: 0; border-radius: inherit; background: var(--accent); pointer-events: none; z-index: 0; }
+.lst-switch .find-sources > button { position: relative; z-index: 1; transition: color .25s var(--ease); }
+.lst-switch .find-sources:has(> .lst-pill) button.active { background: transparent; }
+/* small presses */
+.lvr-go, .lv-toast-act, .lvo-acts .lva-try, .lvo-acts .lva-obs, .lvs-strip .check { transition: transform .35s var(--spring), background-color .2s var(--ease); }
+.lvr-go:active, .lv-toast-act:active, .lvo-acts .lva-try:active, .lvo-acts .lva-obs:active { transform: scale(.94); transition-duration: .08s; }
+.lvo-row { transition: background-color .18s var(--ease), color .18s var(--ease), transform .3s var(--spring); }
+.lvo-row:active { transform: scale(.985); }
+.lvs-cp, .lvo-ed { transition: box-shadow .35s var(--ease); }
+.lvo-ed .lva-stage { transition: opacity .3s var(--ease); }
+/* going live: the bar glows red in, the dunes dim slowly */
+body.lv-onair #liveTab .lv-air.on { transition: background-color .6s var(--ease), box-shadow .6s var(--ease); }
+@media (prefers-reduced-motion: reduce) { .lvo-nav > .lvo-pill, .lst-switch .find-sources > .lst-pill { transition: none; } }

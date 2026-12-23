@@ -76,16 +76,17 @@ function lvoDrawNav() {
       ${"on" in it ? `<label class="check lvo-sw" title="On or off"><input type="checkbox" ${it.on ? "checked" : ""}></label>` : it.state ? `<span class="lvo-state">${it.state}</span>` : ""}
     </div>`).join("")).join("");
   document.querySelectorAll(".lvo-nav").forEach((nav) => {
-    if (nav.dataset.html === html) return;
+    if (nav.dataset.html === html) { lvoNavPill(nav); return; }
     nav.innerHTML = html;
     nav.dataset.html = html;
+    lvoNavPill(nav);
     nav.querySelectorAll(".lvo-row").forEach((row) => {
       const id = row.dataset.id;
       const go = () => {
         if (id === "input") return showTab("lvinput");
         LVAS.sel = id;
         LVAS.autoPlay = id;
-        if ($("lvalertsTab").hidden) showTab("lvalerts"); else { lvDrawAlerts(); lvoSwap(); }
+        if ($("lvalertsTab").hidden) showTab("lvalerts"); else lvDrawAlerts();
       };
       row.addEventListener("click", (e) => { if (!e.target.closest(".lvo-sw")) go(); });
       row.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
@@ -98,6 +99,13 @@ function lvoDrawNav() {
       });
     });
   });
+}
+// (3.25) The highlight glides to the one you picked, also when you come over from the other Overlays page
+function lvoNavPill(nav) {
+  if (typeof LVMO === "undefined" || !nav.offsetParent) return;
+  nav._lvmPill = LVAS.pill;
+  LVMO.pill(nav, nav.querySelector(".lvo-row.sel"), "lvo-pill");
+  LVAS.pill = nav._lvmPill;
 }
 // The editor slides in a little when you pick another one
 function lvoSwap() {
