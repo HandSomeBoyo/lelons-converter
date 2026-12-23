@@ -157,7 +157,7 @@ function stDraw() {
 // ---- One calm look, like every other page: Files opens with one card (how full it is, and what fills it) and a few
 // small ones (the server PC, transfers, drives), then your files as icons or a list with a preview. Moving parts are
 // CSS on transform/opacity only, and are off for html.no-gpu.
-const ST_KCOL = { video: "var(--accent)", photo: "var(--st-vi)", other: "var(--st-cy)" };
+const ST_KCOL = { video: "var(--st-video, var(--accent))", photo: "var(--st-vi)", other: "var(--st-cy)" };
 const ST_KLAB = { video: "Videos", photo: "Photos", other: "Other" };
 function stTabs() {
   const tabs = [["files", "Files", ST_ICONS.folder], ["console", "Console", ST_ICONS.chart], ["gs", "Game servers", ST_X.cube], ["settings", "Settings", ST_X.sliders]];
