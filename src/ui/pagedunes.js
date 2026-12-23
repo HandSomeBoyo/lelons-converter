@@ -29,56 +29,93 @@ dunesPagesCheck();
 
 // (3.25) Kept, so a page can blow a little sand off something (an answered comment, a good title).
 const pageDunes = typeof VHDunes !== "undefined" ? VHDunes.attach(dunesScene.firstElementChild) : null;
+// el: the element, or just its spot on screen (a DOMRect) when the element is about to be redrawn.
 function dunesCheer(el) {
   if (typeof VHDunes === "undefined") return;
   VHDunes.gust();
-  if (pageDunes && el) pageDunes.puff(el);
+  if (pageDunes && el instanceof Element) pageDunes.puff(el);
   if (el) dunesSandBurst(el);
 }
 
-// A handful of sand grains blow off the thing you finished and drift away with the wind, gone in about
-// a second and a half. One small canvas over the page, only while it blows; nothing in the flat look or
-// with "reduce motion".
+// A soft breath of sand peels off the thing you finished and drifts away on the wind: a faint haze plus
+// fine grains that curl with it, gone in about two seconds. Kept subtle on purpose. One small canvas over
+// the page, only while it drifts; nothing in the flat look or with "reduce motion".
+let dunesHazeDot = null;
 function dunesSandBurst(el) {
   if (document.documentElement.classList.contains("no-gpu") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const b = el.getBoundingClientRect();
+  const b = el instanceof Element ? el.getBoundingClientRect() : el;
   if (!b.width || !b.height) return;
+  const light = document.documentElement.dataset.theme === "light";
+  const sand = light ? [120, 104, 76] : [232, 218, 190];
+  if (!dunesHazeDot) {  // one soft round puff, drawn once and stamped many times
+    dunesHazeDot = document.createElement("canvas");
+    dunesHazeDot.width = dunesHazeDot.height = 64;
+    const d = dunesHazeDot.getContext("2d"), r = d.createRadialGradient(32, 32, 0, 32, 32, 32);
+    r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(.45, "rgba(255,255,255,.45)"); r.addColorStop(1, "rgba(255,255,255,0)");
+    d.fillStyle = r; d.fillRect(0, 0, 64, 64);
+  }
+  const W = innerWidth, H = innerHeight, k = Math.min(devicePixelRatio || 1, 2);
   const cv = document.createElement("canvas");
   cv.className = "vh-sand-burst";
-  const k = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
   cv.width = W * k; cv.height = H * k;
   document.body.append(cv);
   const g = cv.getContext("2d");
   g.scale(k, k);
-  const light = document.documentElement.dataset.theme === "light";
-  const tones = light ? ["#8a7a5c", "#a08e6c", "#6f6248"] : ["#e9dcc0", "#d8c6a0", "#fff4dc"];
-  const grains = [];
-  for (let i = 0; i < 170; i++) {
-    // mostly off the bottom edge, some off the right side, where the wind takes them
-    const side = Math.random() < .7;
-    grains.push({
-      x: side ? b.left + Math.random() * b.width : b.right - Math.random() * 12,
-      y: side ? b.bottom - Math.random() * 10 : b.top + Math.random() * b.height,
-      vx: 60 + Math.random() * 240, vy: -30 - Math.random() * 110,
-      r: .7 + Math.random() * 1.7, life: .9 + Math.random() * .9, c: tones[i % tones.length], t: -Math.random() * .25,
-    });
-  }
-  let last = performance.now();
+  // tint the puff once
+  const puff = document.createElement("canvas");
+  puff.width = puff.height = 64;
+  const pg = puff.getContext("2d");
+  pg.drawImage(dunesHazeDot, 0, 0);
+  pg.globalCompositeOperation = "source-in";
+  pg.fillStyle = `rgb(${sand})`;
+  pg.fillRect(0, 0, 64, 64);
+
+  const rnd = (a, z) => a + Math.random() * (z - a);
+  // Where the sand comes from: around a round or small thing (the score ring, a Send button), or off the bottom and right edges of a card.
+  const round = b.width < 200 || (el instanceof Element && getComputedStyle(el).borderRadius === "50%"); // small things: all around them, like the ring
+  const spot = () => {
+    if (round) {
+      const a = rnd(-1.9, 1.9), rx = b.width / 2, ry = b.height / 2; // the right-hand side of the circle, where the wind blows
+      return [b.left + rx + Math.cos(a) * rx * .92, b.top + ry + Math.sin(a) * ry * .92];
+    }
+    return Math.random() < .7 ? [b.left + b.width * Math.pow(Math.random(), .6), b.bottom - rnd(0, 4)] : [b.right - rnd(0, 6), b.top + b.height * Math.random()];
+  };
+  const haze = [], grains = [];
+  for (let i = 0; i < 14; i++) { const [x, y] = spot(); haze.push({ x, y, vx: rnd(12, 40), vy: rnd(-12, -2), r: rnd(8, 16), grow: rnd(22, 40), life: rnd(1.5, 2.2), t: -rnd(0, .3), a: rnd(.08, .13) }); }
+  for (let i = 0; i < 120; i++) { const [x, y] = spot(); grains.push({ x, y, vx: rnd(6, 46), vy: rnd(-22, 4), r: rnd(.6, 1.35), life: rnd(1.2, 2.3), t: -rnd(0, .45), a: rnd(.45, .9), ph: rnd(0, 6.3) }); }
+  const ease = (u) => u <= 0 ? 0 : u >= 1 ? 0 : Math.min(1, u * 6) * (1 - u) * (1 - u); // quick in, long soft out
+
+  let last = performance.now(), clock = 0;
   const tick = (now) => {
-    const dt = Math.min(.05, (now - last) / 1000);
-    last = now;
+    const dt = Math.min(1 / 30, (now - last) / 1000);
+    last = now; clock += dt;
     g.clearRect(0, 0, W, H);
     let alive = 0;
+    for (const p of haze) {
+      p.t += dt;
+      if (p.t > p.life) continue;
+      alive++;
+      if (p.t < 0) continue;
+      p.vx += (34 - p.vx) * dt * .9;            // the wind takes it up to its own pace
+      p.vy *= 1 - dt * 1.2;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      const u = p.t / p.life, r = p.r + p.grow * (1 - Math.pow(1 - u, 2));
+      g.globalAlpha = p.a * ease(u);
+      g.drawImage(puff, p.x - r * 1.3, p.y - r, r * 2.6, r * 2);  // a little stretched along the wind
+    }
+    g.fillStyle = `rgb(${sand})`;
     for (const p of grains) {
       p.t += dt;
-      if (p.t < 0 || p.t > p.life) { if (p.t < 0) alive++; continue; }
+      if (p.t > p.life) continue;
       alive++;
-      p.vx += 70 * dt;                    // the wind pushes them along
-      p.vy += 60 * dt;                    // and they sink a little
-      p.x += p.vx * dt; p.y += p.vy * dt + Math.sin((p.t + p.r) * 9) * .3;
-      g.globalAlpha = Math.min(1, p.t * 8) * (1 - p.t / p.life) * .9;
-      g.fillStyle = p.c;
-      g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill();
+      if (p.t < 0) continue;
+      // a soft curl in the wind, so each grain drifts on its own line
+      const curl = Math.sin(p.x * .018 + clock * 1.7 + p.ph) * 18 + Math.cos(p.y * .03 - clock * 1.3) * 10;
+      p.vx += (70 - p.vx) * dt * .8;
+      p.vy += (curl - p.vy) * dt * 1.4 + 8 * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      g.globalAlpha = p.a * ease(p.t / p.life);
+      g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.2832); g.fill();
     }
     if (alive) requestAnimationFrame(tick); else cv.remove();
   };

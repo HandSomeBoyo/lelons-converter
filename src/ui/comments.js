@@ -357,9 +357,14 @@ function cmNext(id) {
 }
 
 let cmCleared = 0; // answered or marked read since the app started (for the "all caught up" line)
-function cmSlideAway(t) {
-  // (3.25) The wind picks up and a little sand blows off the comment as it goes.
-  if (typeof dunesCheer === "function") dunesCheer($("cmList").querySelector(`.cm-card[data-id="${CSS.escape(t.id)}"]`) || $("cmList"));
+// (3.25) Where the sand blows from when a comment goes: the button you pressed, found before the list redraws.
+const cmSandFrom = (t) => {
+  const card = $("cmList").querySelector(`.cm-card[data-id="${CSS.escape(t.id)}"]`);
+  const el = (card && (card.querySelector(".cm-box .small-button") || card.querySelector(".cm-actions .ghost-button"))) || card;
+  return el && el.getBoundingClientRect(); // kept as a spot, since the list redraws right after
+};
+function cmSlideAway(t, from) {
+  if (from && typeof dunesCheer === "function") dunesCheer(from);
   cmCleared++;
   cmGone.add(t.id);
   cmNext(t.id);
@@ -393,20 +398,22 @@ async function cmSend(t, text, send, note) {
   t.why = "";
   if (cmData.counts && wasNeeds) { cmData.counts.needs = Math.max(0, (cmData.counts.needs || 0) - 1); cmData.counts.answered = (cmData.counts.answered || 0) + 1; }
   cmSig = "";
+  const from = cmSandFrom(t);
   drawComments();
-  if (wasNeeds && cmFilter === "unread") cmSlideAway(t);
+  if (wasNeeds && cmFilter === "unread") cmSlideAway(t, from);
   else { cmOpen = ""; cmRedraw(); }
 }
 
 async function cmDone(t, done) {
   t = cmFind(t);
+  const sand = cmSandFrom(t);
   await api("/api/cm-done", { id: t.id, done });
   const from = t.status;
   t.status = done ? "done" : "needs";
   if (cmData.counts) { cmData.counts[from] = Math.max(0, (cmData.counts[from] || 0) - 1); cmData.counts[t.status] = (cmData.counts[t.status] || 0) + 1; }
   cmSig = "";
   drawComments();
-  cmSlideAway(t);
+  cmSlideAway(t, sand);
   setTimeout(loadComments, 600);
 }
 
