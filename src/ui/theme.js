@@ -41,6 +41,7 @@ document.documentElement.classList.toggle("side-small", sideSmallNow());
 
 // accent -> [color on dark themes, darker color for the light theme]
 const ACCENT_COLORS = {
+  white: ["#f1f1ee", "#1d1d1f"], // the app's own color since 3.25: clean white (near-black on the light theme)
   yellow: ["#ffcf3f", "#e9ab00"],
   orange: ["#ff9a4d", "#f07a1a"],
   red: ["#ff6b5e", "#e5483f"],
@@ -72,13 +73,16 @@ const isCustomAccent = (a) => typeof a === "string" && /^#[0-9a-f]{6}$/i.test(a)
 
 function applyTheme(theme, accent) {
   if (!["dark", "black", "dim", "warm", "light"].includes(theme)) theme = "dark";
-  if (!ACCENT_COLORS[accent] && !isCustomAccent(accent)) accent = "yellow";
+  if (!ACCENT_COLORS[accent] && !isCustomAccent(accent)) accent = "white";
   const root = document.documentElement;
   root.dataset.theme = theme;
   root.dataset.accent = isCustomAccent(accent) ? "custom" : accent;
   const color = (isCustomAccent(accent) ? customAccent(accent) : ACCENT_COLORS[accent])[theme === "light" ? 1 : 0];
   root.style.setProperty("--accent", color);
   root.style.setProperty("--accent-rgb", [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)).join(", "));
+  // Text and ticks on the accent: dark, except on the near-black white-accent of the light theme
+  if (accent === "white" && theme === "light") root.style.setProperty("--ink", "#fff");
+  else root.style.removeProperty("--ink");
 }
 
 applyTheme(pageSaved.theme, pageSaved.accent);

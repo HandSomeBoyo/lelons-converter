@@ -1,9 +1,9 @@
 // The Settings window: hardware acceleration, theme and color.
 // Uses $, api() from app.js and applyTheme(), ACCENT_COLORS from theme.js.
 
-const ACCENT_NAMES = { yellow: "Yellow", orange: "Orange", red: "Red", pink: "Pink", purple: "Purple", blue: "Blue",
+const ACCENT_NAMES = { white: "White", yellow: "Yellow", orange: "Orange", red: "Red", pink: "Pink", purple: "Purple", blue: "Blue",
   teal: "Teal", green: "Green" };
-let appSettings = { hardware: true, theme: "dark", accent: "yellow", zoom: 1, saveMode: "ask", folder: "", folderName: "" };
+let appSettings = { hardware: true, theme: "dark", accent: "white", zoom: 1, saveMode: "ask", folder: "", folderName: "" };
 const ZOOMS = [0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6, 1.8];
 
 function drawSettings() {

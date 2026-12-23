@@ -9,8 +9,8 @@
   --line2: #3a3a3a;
   --text: #f1efe9;
   --muted: #8d8a83;
-  --accent: #ffcf3f;
-  --accent-rgb: 255, 207, 63; /* the same color, for see-through versions */
+  --accent: #f1f1ee;
+  --accent-rgb: 241, 241, 238; /* the same color, for see-through versions */
   --ink: #141414;
   --wave: #d9d5cc;
   --shade: rgba(20, 20, 20, .72);
@@ -571,7 +571,8 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px;
 .sfx-error { color: var(--red); font-size: 13.5px; margin: 12px 0 0; }
 .sfx-error:empty { display: none; }
 /* category colours (a dot on the chips, the text in each sound) */
-.cat-sfx { --cat: #ffcf3f; }
+.cat-sfx { --cat: #c9c9c4; }
+:root[data-theme="light"] .cat-sfx { --cat: #6e6e6a; }
 .cat-music { --cat: #6aa8ff; }
 .cat-memes { --cat: #ff7ab8; }
 .cat-ambience { --cat: #5fd39a; }
@@ -4764,6 +4765,8 @@ html.side-small .tab-group { height: 1px; }
 
 /* ---- one accent everywhere: switches that are on use the app's color, like the round picks next to them */
 :root, :root[data-theme="light"] { --switch-on: var(--accent); }
+/* (3.25) with the white accent, the knob of a switch that is on turns dark (light on the light theme) so it still shows */
+:root[data-accent="white"] .check input[type=checkbox]:checked::after { background: var(--ink); }
 
 /* ---- Boards: "Create new board" looks like the other "start something" places (a dashed outline with a plus) */
 .bd-tile-new { background: transparent; box-shadow: none; border: 1px dashed var(--line2);

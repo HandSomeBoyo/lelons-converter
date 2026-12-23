@@ -1,7 +1,7 @@
 /* (3.2.0) MyVault's login pop-up (myvault-bubble.js): a small card in the corner of the screen. */
 @font-face { font-family: Grotesk; src: url(fonts/spacegrotesk.woff2) format("woff2"); font-weight: 300 700; }
 @font-face { font-family: Inter; src: url(fonts/inter.woff2) format("woff2"); font-weight: 400 600; }
-:root { --bg: #1d1d1d; --panel2: #262626; --line: #2e2e2e; --line2: #3a3a3a; --text: #f1efe9; --muted: #8d8a83; --accent: #ffcf3f; --red: #ff7a6b; --green: #9fd67a; --ease: cubic-bezier(.32, .72, 0, 1); }
+:root { --bg: #1d1d1d; --panel2: #262626; --line: #2e2e2e; --line2: #3a3a3a; --text: #f1efe9; --muted: #8d8a83; --accent: #f1f1ee; --red: #ff7a6b; --green: #9fd67a; --ease: cubic-bezier(.32, .72, 0, 1); }
 :root[data-theme="black"] { --bg: #0e0e0e; --panel2: #181818; --line: #1f1f1f; --line2: #2c2c2c; }
 :root[data-theme="light"] { --bg: #ffffff; --panel2: #ebe8e2; --line: #e2ded6; --line2: #d3cec4; --text: #1c1b19; --muted: #6f6b63; --red: #d6453a; --green: #3f9a2f; }
 * { box-sizing: border-box; }
