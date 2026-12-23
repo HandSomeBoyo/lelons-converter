@@ -49,6 +49,9 @@ body.chat-page .sidebar { z-index: 91; }
 #titlesTab .tt-preview { background: var(--panel); }
 #copyrightTab .copy-note { padding: 12px 16px; border-radius: var(--r-sm, 14px); background: var(--panel); }
 #resolveTab .rt-stepper { padding: 8px 14px; border-radius: 999px; background: var(--panel); }
+#resolveTab .rt-intro > div { background: var(--panel); }
+#serversTab .gsx-sec small, #serversTab .gsx-sec h3 { text-shadow: 0 1px 8px rgba(0, 0, 0, .85); }
+:root[data-theme="light"] #serversTab .gsx-sec :is(small, h3) { text-shadow: 0 1px 8px rgba(255, 255, 255, .9); }
 #audioTab .au-side .btn, .au-page .au-side .btn { background: var(--panel); }
 
 @media (prefers-reduced-motion: reduce) { .vh-dunes { animation: none !important; } }
