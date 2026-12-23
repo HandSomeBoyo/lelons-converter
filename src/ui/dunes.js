@@ -118,7 +118,7 @@ void main() {
   }
   const all = [];
   const reduce = matchMedia("(prefers-reduced-motion: reduce)"), root = document.documentElement;
-  const calm = () => reduce.matches || root.classList.contains("no-gpu");
+  const calm = () => reduce.matches || root.classList.contains("no-gpu") || root.classList.contains("dunes-still"); // (3.25 Settings > Moving sand)
   const picture = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = "scene/" + src; });
 
   // scene: the element with the still picture as its background (background-position 50% 34%, cover).
@@ -126,7 +126,9 @@ void main() {
   function attach(scene, { blowing = () => false } = {}) {
     let gl, canvas, u, day = 0, turning = null, has = {}, raf = 0, last = 0, clock = 0, speed = 0, wind = 0, looked = 0, busy = false, state = "off", tick = 0, from = null, sandy = 0, spot = [0, 0, 0];
     const lightTheme = () => root.dataset.theme === "light";
-    const wanted = () => !calm() && !document.hidden && document.hasFocus() && scene.offsetWidth > 0;
+    // Settings has a scene of its own over the page: the page's one waits, and leaves the sunrise to it.
+    const over = document.getElementById("settingsModal"), covered = () => over && !over.hidden && !scene.closest(".vh-dunes");
+    const wanted = () => !calm() && !document.hidden && document.hasFocus() && scene.offsetWidth > 0 && !covered();
 
     async function start() {
       state = "loading";
@@ -274,6 +276,7 @@ void main() {
     for (const e of ["focus", "blur"]) addEventListener(e, wake);
     document.addEventListener("visibilitychange", wake);
     reduce.addEventListener("change", wake);
+    if (over) new MutationObserver(wake).observe(over, { attributes: true, attributeFilter: ["hidden"] });
     new ResizeObserver(wake).observe(scene); // also when its page opens or closes
     new MutationObserver(() => { if (state === "on") setTheme().then(wake).catch(() => {}); else wake(); })
       .observe(root, { attributes: true, attributeFilter: ["data-theme", "class"] });
