@@ -16,7 +16,7 @@ function drawSettings() {
   $("setChatSound").checked = loadPref("chatSound") !== false;
   $("setCallSounds").checked = loadPref("callSounds") !== false;
   document.querySelectorAll("#themePicks button").forEach((b) => b.classList.toggle("active", b.dataset.theme === appSettings.theme));
-  const light = appSettings.theme === "light";
+  const light = document.documentElement.dataset.theme === "light";  // (what shows now: a sunrise changes it partway)
   setChildren($("accentPicks"), Object.keys(ACCENT_COLORS).map((name) => {
     const b = document.createElement("button");
     b.type = "button";
@@ -723,6 +723,8 @@ function lookFade(changes) {
   clearTimeout(lookFadeTimer);
   lookFadeTimer = setTimeout(() => $("settingsDialog").classList.remove("theming"), 460);
   return () => {
+    // (dunes.js) The sun is coming up or going down behind the window: it changes the colors itself, partway.
+    if (newTheme && document.documentElement.dataset.theme !== appSettings.theme) { $("settingsDialog").classList.remove("theming"); return; }
     olds.forEach((f) => f());
     // the moving sand needs a moment to load the new picture: the still one shows until then
     if (sand) sand.animate([{ opacity: 0 }, { opacity: 0, offset: .7 }, { opacity: 1 }], { duration: 1500 });
@@ -742,3 +744,6 @@ function lookFade(changes) {
 
 // The page behind keeps its dunes while the shared scene is up here with Settings, so nothing pops when it closes.
 document.body.prepend(Object.assign(document.createElement("div"), { className: "vh-dunes-back", ariaHidden: "true" }));
+
+// The sunrise changes the theme a moment after you pick it: the color dots follow then.
+new MutationObserver(() => { if (!$("settingsModal").hidden) drawSettings(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });

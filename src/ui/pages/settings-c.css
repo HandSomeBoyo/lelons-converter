@@ -262,3 +262,7 @@ body[data-dune-page]:not([data-dune-page=""]):has(#settingsModal:not([hidden])) 
 .set3 #pageBgClear:not([hidden]) { animation: set3-side .3s var(--ease-out) both; }
 html.no-gpu body:has(#settingsModal.leaving) .vh-dunes, html.no-gpu .set3 #setMicMeter, html.no-gpu .set3 #pageBgClear { animation: none; }
 @media (prefers-reduced-motion: reduce) { .set3 #setMicMeter, .set3 #pageBgClear { animation: none !important; } }
+
+/* the preview and the small picture show the real dunes: black at night, blue sky by day */
+.set3 .page-bg-sample.empty, .set-mini-sky { background: url("../scene/dunes-dark.jpg") 50% 34% / cover no-repeat; }
+:root[data-theme="light"] .set3 .page-bg-sample.empty, :root[data-theme="light"] .set-mini-sky { background: url("../scene/dunes-light.jpg") 50% 34% / cover no-repeat; }
