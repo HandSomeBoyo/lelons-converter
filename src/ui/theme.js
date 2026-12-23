@@ -71,8 +71,10 @@ function customAccent(hex) {
 }
 const isCustomAccent = (a) => typeof a === "string" && /^#[0-9a-f]{6}$/i.test(a);
 
+// (3.25) Only Dark and Light for now. Someone who had Black, Dim or Warm gets Dark (their colors are still in style.css).
+const shownTheme = (theme) => theme === "light" ? "light" : "dark";
 function applyTheme(theme, accent) {
-  if (!["dark", "black", "dim", "warm", "light"].includes(theme)) theme = "dark";
+  theme = shownTheme(theme);
   if (!ACCENT_COLORS[accent] && !isCustomAccent(accent)) accent = "white";
   const root = document.documentElement;
   root.dataset.theme = theme;

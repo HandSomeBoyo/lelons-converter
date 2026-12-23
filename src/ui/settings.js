@@ -16,7 +16,7 @@ function drawSettings() {
   $("setChatSound").checked = loadPref("chatSound") !== false;
   $("setCallSounds").checked = loadPref("callSounds") !== false;
   document.querySelectorAll("#themePicks button").forEach((b) => b.classList.toggle("active", b.dataset.theme === appSettings.theme));
-  const light = appSettings.theme === "light";
+  const light = document.documentElement.dataset.theme === "light";  // (what shows now: a sunrise changes it partway)
   setChildren($("accentPicks"), Object.keys(ACCENT_COLORS).map((name) => {
     const b = document.createElement("button");
     b.type = "button";
@@ -27,7 +27,39 @@ function drawSettings() {
     return b;
   }).concat(customAccentPick(light)));
   drawPageBg();
+  $("setDunesMove").checked = loadPref("dunesStill") !== true;
+  drawLookUndo();
 }
+
+// (3.25) Moving sand: off keeps the dunes as a still picture (dunes.js looks for html.dunes-still).
+function applyDunesStill() { document.documentElement.classList.toggle("dunes-still", loadPref("dunesStill") === true); }
+applyDunesStill();
+$("setDunesMove").addEventListener("change", () => {
+  savePref("dunesStill", !$("setDunesMove").checked);
+  applyDunesStill();
+  drawLookUndo();
+});
+
+// (3.25) Appearance shows its changes right away; Undo puts back how it looked when Settings opened.
+let lookWas = null;
+function lookNow() {
+  return { theme: appSettings.theme, accent: appSettings.accent, zoom: appSettings.zoom,
+    pageBg: loadPref("pageBg") || "", still: loadPref("dunesStill") === true };
+}
+function lookChanged() {
+  if (!lookWas) return false;
+  const now = lookNow();
+  return Object.keys(lookWas).some((k) => lookWas[k] !== now[k]);
+}
+function drawLookUndo() { $("setUndo").disabled = !lookChanged(); }
+$("setUndo").addEventListener("click", () => {
+  if (!lookWas) return;
+  const was = lookWas;
+  if ((loadPref("pageBg") || "") !== was.pageBg) setPageBg(was.pageBg);
+  savePref("dunesStill", was.still);
+  applyDunesStill();
+  changeSettings({ theme: was.theme, accent: was.accent, zoom: was.zoom });
+});
 
 // The last round pick: your own color. Shows a rainbow until you pick one, then your color.
 function customAccentPick(light) {
@@ -50,11 +82,15 @@ function customAccentPick(light) {
 function drawPageBg() {
   const url = loadPref("pageBg");
   const on = typeof url === "string" && url !== "";
+  const fade = $("setMini") && !$("settingsModal").hidden && setMotionOk() ? [fadeOld($("setMini").firstElementChild), fadeOld($("pageBgSample"))] : [];
   $("pageBgTitle").textContent = on ? "Your picture" : "The normal background";
   $("pageBgPick").textContent = on ? "Change" : "Choose picture";
   $("pageBgClear").hidden = !on;
   $("pageBgSample").style.backgroundImage = on ? `url("${url}")` : "";
   $("pageBgSample").classList.toggle("empty", !on);
+  if ($("setMini")) $("setMini").firstElementChild.style.backgroundImage = on ? `url("${url}")` : "";  // the preview shows your picture
+  fade.forEach((f) => f());
+  if ($("setUndo")) drawLookUndo();
 }
 function setPageBg(url) {
   savePref("pageBg", url);
@@ -82,7 +118,7 @@ function syncSettings(s) {
   const sig = [s.hardware, s.theme, s.accent, s.zoom, s.nativeZoom, s.saveMode, s.folder].join(" ");
   if (sig === settingsSeen) return;
   settingsSeen = sig;
-  appSettings = { hardware: s.hardware !== false, theme: s.theme, accent: s.accent, zoom: s.zoom || 1,
+  appSettings = { hardware: s.hardware !== false, theme: shownTheme(s.theme), accent: s.accent, zoom: s.zoom || 1,
     saveMode: s.saveMode || "ask", folder: s.folder, folderName: s.folderName };
   // At the top: where things go.
   const asks = appSettings.saveMode !== "folder";
@@ -96,7 +132,9 @@ function syncSettings(s) {
 
 async function changeSettings(changes) {
   appSettings = { ...appSettings, ...changes };
+  const fade = lookFade(changes);
   applyTheme(appSettings.theme, appSettings.accent);  // straight away; the app saves it
+  fade();
   if (!nativeZoom) applyZoom(appSettings.zoom, false);
   drawSettings();
   const s = await api("/api/settings", changes).catch(() => null);
@@ -128,12 +166,16 @@ function showSettingsPage(page) {
   const main = document.querySelector("#settingsModal .set-main");
   if (was !== now) { main.dataset.dir = now < was ? "up" : "down"; main.scrollTop = 0; }
   navs.forEach((b) => b.classList.toggle("active", b.dataset.set === page));
+  const before = $("settingsModal").hidden ? null : $("settingsDialog").getBoundingClientRect();
+  $("settingsDialog").dataset.page = page;
+  setMorph(before);  // (3.25) the preview on the right only shows for Appearance
   document.querySelectorAll(".set-page").forEach((p) => { p.hidden = p.dataset.set !== page; });
   setxMovePill(true);
   if (page === "general") drawNoteSettings();
   if (page === "trash" && typeof loadTrash === "function") loadTrash();
   if (page === "sound" || page === "voice") listSoundDevices();
-  if (page !== "voice" && typeof stopMicTest === "function") stopMicTest();
+  if (page === "voice") { if (!micMon) micMonStart(); }
+  else { stopMicTest(); micMonStop(); }
 }
 document.querySelectorAll("#setNav button").forEach((b) => b.addEventListener("click", () => {
   showSettingsPage(b.dataset.set);
@@ -147,6 +189,7 @@ function drawNoteSettings() {
 $("setNoteWindows").addEventListener("change", () => noteSetOn("windows", $("setNoteWindows").checked));
 
 function openSettings(part) {
+  lookWas = lookNow();
   drawSettings();
   showSettingsPage(part === "save" || part === "notes" ? "general" : part === "trash" ? "trash" : loadPref("settingsPage") || "general");
   $("settingsModal").hidden = false;
@@ -160,7 +203,12 @@ function openSettings(part) {
     setTimeout(() => group.classList.remove("glow"), 1600);
   }
 }
-function closeSettings() { $("settingsModal").hidden = true; stopMicTest(); }
+// Closing: the mic lets go at once. (motion.js plays the closing animation when .hidden is set.)
+function closeSettings() {
+  if ($("settingsModal").hidden) return;
+  stopMicTest(); micMonStop(); setFindClear();
+  $("settingsModal").hidden = true;
+}
 
 $("settingsOpen").addEventListener("click", () => openSettings());
 document.querySelectorAll('input[name="saveMode"]').forEach((r) => r.addEventListener("change", () => {
@@ -173,7 +221,7 @@ $("setFolderChange").addEventListener("click", async () => {
 });
 $("settingsClose").addEventListener("click", closeSettings);
 $("settingsModal").addEventListener("click", (e) => { if (e.target === $("settingsModal")) closeSettings(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSettings(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("settingsModal").hidden) closeSettings(); });
 $("setChatSound").addEventListener("change", () => {
   savePref("chatSound", $("setChatSound").checked);
   if ($("setChatSound").checked && typeof chatDing === "function") chatDing();  // what it sounds like
@@ -190,7 +238,11 @@ document.querySelectorAll("#themePicks button").forEach((b) => b.addEventListene
 
 function drawSize() {
   const zoom = appSettings.zoom;
-  $("sizeValue").textContent = Math.round(zoom * 100) + "%";
+  const size = Math.round(zoom * 100) + "%";
+  if ($("sizeValue").textContent !== size && $("sizeValue").textContent && setMotionOk()) {
+    $("sizeValue").animate([{ opacity: 0, transform: "translateY(5px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }
+  $("sizeValue").textContent = size;
   setChildren($("sizeTrack"), ZOOMS.map((z) => {
     const b = document.createElement("button");
     b.type = "button";
@@ -309,7 +361,7 @@ function drawSoundSettings() {
   $("setMicHear").checked = callHearSelfOn();
   const kbps = callBitrate(), music = callMusicOn();
   setChildren($("setAudio"), AUDIO_RATES.map((v) => {
-    const b = Object.assign(document.createElement("button"), { type: "button", textContent: v + " kbps" });
+    const b = Object.assign(document.createElement("button"), { type: "button", textContent: String(v), title: v + " kbps" });
     b.classList.toggle("active", v === kbps);
     b.addEventListener("click", () => callSetBitrate(v));
     return b;
@@ -318,27 +370,42 @@ function drawSoundSettings() {
   setChildren($("setMusic"), ["off", "on"].map((v) => {
     const b = Object.assign(document.createElement("button"), { type: "button", textContent: v === "on" ? "On" : "Off" });
     b.classList.toggle("active", (v === "on") === music);
-    b.addEventListener("click", async () => { await callSetMusic(v === "on"); if (micTest) startMicTest(); });
+    b.addEventListener("click", async () => { await callSetMusic(v === "on"); micRestart(); });
     return b;
   }));
   $("setMusicNote").textContent = AUDIO_MUSIC_NOTES[music ? "on" : "off"];
   const noise = callNoiseUsed();
-  setChildren($("setNoise"), NOISE_LEVELS.map((level) => {
+  // (3.25) Three choices here; Max and DeepFilter sit under More call options (one of them joins these while it's picked).
+  const noiseButton = (level) => {
     const b = Object.assign(document.createElement("button"), { type: "button", textContent: NOISE_NAMES[level] });
     b.classList.toggle("active", level === noise);
     b.disabled = music;
-    b.addEventListener("click", () => { callSetNoise(level); if (micTest) startMicTest(); });
+    b.addEventListener("click", () => { callSetNoise(level); micRestart(); });
     return b;
-  }));
+  };
+  const extra = NOISE_LEVELS.slice(3);
+  const noiseCount = $("setNoise").children.length;
+  setChildren($("setNoise"), NOISE_LEVELS.filter((l) => !extra.includes(l) || l === noise).map(noiseButton));
+  if (noiseCount === 3 && $("setNoise").children.length === 4 && setMotionOk())
+    $("setNoise").lastElementChild.animate([{ opacity: 0, transform: "translateX(-10px)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: SET_EASE });
+  setChildren($("setNoiseMore"), extra.map(noiseButton));
   // (3.0) Sound quality and Music mode sit behind "More call options"; open when one isn't the normal choice.
   if (!setMoreTouched) setMoreOpen(music || kbps !== 128);
-  $("setPtt").replaceChildren(callPttRows("set-chips"));
-  $("setPttNote").textContent = PTT_NOTE;
-  $("setNoiseNote").textContent = music ? AUDIO_MUSIC_NOISE : NOISE_NOTES[noise];
+  // (3.25) Push to talk: a switch like everything else, and the key next to it.
+  const ptt = callPtt();
+  $("setPttOn").checked = !!ptt.on;
+  const key = Object.assign(document.createElement("button"), { type: "button", className: "ghost-button set-button ptt-key",
+    textContent: callPttPicking ? "Press a key..." : ptt.name, title: "Click, then press the key you want" });
+  key.classList.toggle("picking", !!callPttPicking);
+  key.addEventListener("click", (e) => { e.stopPropagation(); callPttPick((k) => callPttSet({ ...k, on: true })); });
+  $("setPtt").replaceChildren(key);
+  $("setPttNote").textContent = "Works in games and with mouse side buttons.";
+  $("setNoiseNote").textContent = music ? AUDIO_MUSIC_NOISE : noise === "strong" ? "Best for most people. Takes away keyboard clicks, fans and background noise." : NOISE_NOTES[noise];
 }
 
+$("setPttOn").addEventListener("change", () => callPttSet({ on: $("setPttOn").checked }));
 $("setSpeaker").addEventListener("change", () => callUseSpeaker($("setSpeaker").value));
-$("setMic").addEventListener("change", () => { callUseMic($("setMic").value); if (micTest) startMicTest(); });
+$("setMic").addEventListener("change", () => { callUseMic($("setMic").value); micRestart(); });
 navigator.mediaDevices && navigator.mediaDevices.addEventListener("devicechange", () => {
   if (!$("settingsModal").hidden) listSoundDevices();
 });
@@ -362,43 +429,321 @@ $("setSpeakerTest").addEventListener("click", () => {
   } catch { /* no sound card */ }
 });
 
-// The microphone test: you hear yourself (after noise suppression, like friends hear you in a call), and a
-// bar moves with your voice. (micmonitor.js; it used to show only the bar, so it seemed like nothing happened.)
-let micTest = null; // {test}
-async function startMicTest() {
-  stopMicTest();
-  const mine = micTest = {};
+// (3.25) Voice & calls listens to your microphone the whole time the page is open: the panel on the right shows
+// it moving (no sound). "Test it" turns on hearing yourself (after noise suppression, like friends hear you
+// in a call) on the same microphone. Leaving the page or closing Settings lets go of the microphone.
+const MIC_BARS = 32;
+let micMon = null;     // {test, hear}: the microphone while Voice & calls is open
+let micTest = false;   // hearing yourself
+let micPeaks = [], micPeakAt = 0, micLoud = [];
+function micLevel(v) {
+  $("setMicLevel").style.transform = `scaleX(${v})`;
+  const now = performance.now();
+  if (now - micPeakAt < 50) { micPeaks[micPeaks.length - 1] = Math.max(micPeaks[micPeaks.length - 1] || 0, v); }
+  else { micPeakAt = now; micPeaks.push(v); if (micPeaks.length > MIC_BARS) micPeaks.shift(); drawMicBars(); }
+  micLoud.push([now, v]);
+  while (micLoud.length && now - micLoud[0][0] > 1500) micLoud.shift();
+}
+function drawMicBars() {
+  const bars = $("setMeter").children;
+  for (let i = 0; i < MIC_BARS; i++) {
+    const v = micPeaks[i - (MIC_BARS - micPeaks.length)] || 0;
+    bars[i].style.transform = `scaleY(${Math.max(0.06, Math.round(v * 100) / 100)})`;
+    bars[i].classList.toggle("on", v > 0.06);
+    bars[i].classList.toggle("hot", v > 0.92);
+  }
+  const top = micLoud.reduce((m, x) => Math.max(m, x[1]), 0);
+  $("setMeterNote").textContent = !micMon || !micMon.test ? $("setMeterNote").textContent
+    : top > 0.95 ? "A bit loud. Move back from the mic or turn it down."
+    : top > 0.12 ? "Sounds good. This is how loud friends hear you."
+    : "Say something. The bars move when your mic hears you.";
+}
+async function micMonStart(keep) {
+  micMonStop(keep);
+  const mine = micMon = { hear: micTest };
+  if (!keep) { micPeaks = []; micLoud = []; $("setMeterNote").textContent = "Starting your microphone..."; }
+  try {
+    const test = await micMonitorStart({ hear: false, onLevel: micLevel });
+    if (micMon !== mine) return test.stop();
+    mine.test = test;
+    if (micTest) test.setHear(true);
+    drawMicBars();
+  } catch {
+    if (micMon !== mine) return;
+    micMon = null;
+    $("setMeterNote").textContent = "Couldn't use that microphone. Is it plugged in?";
+    if (micTest) { $("setMicNote").hidden = false; $("setMicNote").textContent = "Couldn't use that microphone. Is it plugged in?"; }
+  }
+}
+function micMonStop(keep) {
+  if (micMon && micMon.test) micMon.test.stop();
+  micMon = null;
+  if (keep) return;  // (a quick restart: the bars stay put instead of dropping to nothing)
+  micPeaks = []; micLoud = [];
+  if ($("setMeter").children.length) drawMicBars();
+  $("setMicLevel").style.transform = "scaleX(0)";
+}
+// A new microphone or noise setting: listen again, the same way.
+function micRestart() { if (micMon) micMonStart(true); }
+function startMicTest() {
+  micTest = true;
   $("setMicTest").textContent = "Stop";
+  $("setHearBtn").textContent = "Stop hearing myself";
   $("setMicMeter").hidden = false;
   $("setMicNote").hidden = false;
   $("setMicNote").textContent = "Say something. You'll hear yourself the way friends hear you. Use headphones, or it may echo.";
-  try {
-    const test = await micMonitorStart({ hear: true, onLevel: (v) => { $("setMicLevel").style.width = v * 100 + "%"; } });
-    if (micTest !== mine) return test.stop();
-    mine.test = test;
-  } catch {
-    if (micTest !== mine) return;
-    stopMicTest();
-    $("setMicNote").hidden = false;
-    $("setMicNote").textContent = "Couldn't use that microphone. Is it plugged in?";
-  }
+  if (micMon && micMon.test) micMon.test.setHear(true);
+  else micMonStart();
 }
 function stopMicTest() {
-  if (!micTest) return;
-  if (micTest.test) micTest.test.stop();
-  micTest = null;
+  micTest = false;
   $("setMicTest").textContent = "Test it";
+  $("setHearBtn").textContent = "Hear myself";
   $("setMicMeter").hidden = true;
   $("setMicNote").hidden = true;
-  $("setMicLevel").style.width = "0";
+  if (micMon && micMon.test) micMon.test.setHear(false);
 }
+$("setMeter").replaceChildren(...Array.from({ length: MIC_BARS }, () => document.createElement("i")));
 $("setMicTest").addEventListener("click", () => (micTest ? stopMicTest() : startMicTest()));
+$("setHearBtn").addEventListener("click", () => (micTest ? stopMicTest() : startMicTest()));
 
 // "More call options": the call sound quality and Music mode, folded away unless you open them.
 let setMoreTouched = false;
 function setMoreOpen(open) {
-  $("setMoreBox").hidden = !open;
+  const box = $("setMoreBox");
+  if (!open && !box.hidden && setMotionOk()) {  // (3.25) folds away instead of vanishing
+    box.classList.add("closing");
+    setTimeout(() => { if (box.classList.contains("closing")) { box.hidden = true; box.classList.remove("closing"); } }, 180);
+  } else { box.classList.remove("closing"); box.hidden = !open; }
   $("setMore").setAttribute("aria-expanded", String(open));
   $("setMore").firstElementChild.textContent = open ? "Fewer call options" : "More call options";
 }
 $("setMore").addEventListener("click", () => { setMoreTouched = true; setMoreOpen($("setMoreBox").hidden); });
+
+
+// ---- (3.25) Find a setting: type a few letters, pick a row, and Settings jumps there and makes it glow.
+const SET_FIND_WORDS = {  // other words people use for a row (by its title)
+  "Theme": "dark light mode look", "Color": "accent colour", "Text and buttons": "size zoom bigger smaller scale",
+  "Moving sand": "dunes animation background still motion", "Microphone": "mic input", "Push to talk": "ptt key hold",
+  "Noise suppression": "noise background fan keyboard", "Speakers or headphones": "output audio device",
+  "Volume": "loud quiet sound", "Use my graphics card": "gpu hardware performance speed glitch",
+  "Desktop notifications": "notify pop-up popup alerts", "Update automatically": "update version",
+  "Check for updates": "version new about", "What's new": "changes news version notes",
+  "Get the phone app": "iphone mobile qr", "Take the tour again": "help guide tutorial",
+  "Screenshot key": "snip hotkey shortcut", "Hear myself during calls": "hear my own microphone monitor echo",
+  "Extra noise suppression": "max deepfilter ai", "Ask me every time": "folder download save", "New messages": "ding chat sound",
+};
+let setFindHits = [], setFindAt = 0;
+function setFindRows() {
+  const rows = [];
+  document.querySelectorAll("#settingsModal .set-page").forEach((page) => {
+    const pageName = page.querySelector(".set-title").textContent;
+    const navBtn = document.querySelector(`#setNav button[data-set="${page.dataset.set}"]`);
+    let label = "";
+    for (const el of page.querySelectorAll(".set-label, .set-row")) {
+      if (el.classList.contains("set-label")) { label = el.textContent; continue; }
+      const b = el.querySelector(".set-text b");
+      if (!b || el.hidden) continue;
+      const title = b.textContent.trim();
+      const small = (el.querySelector(".set-text small") || {}).textContent || "";
+      rows.push({ el, page: page.dataset.set, pageName, title, where: label && label !== title ? pageName + " · " + label : pageName,
+        icon: navBtn ? navBtn.querySelector("svg").outerHTML : "", words: [title, small, label, pageName, SET_FIND_WORDS[title] || ""].join(" ").toLowerCase() });
+    }
+  });
+  return rows;
+}
+function setFindDraw() {
+  const q = $("setFind").value.trim().toLowerCase();
+  if (!q && $("setNav").classList.contains("finding") && setMotionOk()) {  // (3.25) the menu comes back in
+    $("setNav").querySelectorAll(":scope > button").forEach((b, i) => b.animate(
+      [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }],
+      { duration: 320, delay: i * 22, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" }));
+  }
+  $("setNav").classList.toggle("finding", !!q);
+  $("setFindList").hidden = !q;
+  if (!q) { setFindHits = []; setxMovePill(false); return; }
+  const parts = q.split(/\s+/);
+  setFindHits = setFindRows().map((r) => {
+    const t = r.title.toLowerCase();
+    if (!parts.every((p) => r.words.includes(p))) return null;
+    return { ...r, score: (t.startsWith(q) ? 3 : t.includes(q) ? 2 : 1) };
+  }).filter(Boolean).sort((a, b) => b.score - a.score).slice(0, 8);
+  setFindAt = Math.min(setFindAt, Math.max(0, setFindHits.length - 1));
+  if (!setFindHits.length) {
+    $("setFindList").innerHTML = `<p class="set-find-none">Nothing called that. Try another word.</p>`;
+    return;
+  }
+  $("setFindList").replaceChildren(...setFindHits.map((h, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("role", "option");
+    b.classList.toggle("active", i === setFindAt);
+    b.innerHTML = h.icon + `<span><b></b><small></small></span>`;
+    b.querySelector("b").textContent = h.title;
+    b.querySelector("small").textContent = h.where;
+    b.addEventListener("mousemove", () => { if (setFindAt !== i) { setFindAt = i; setFindDraw(); } });
+    b.addEventListener("click", () => setFindGo(h));
+    return b;
+  }));
+}
+function setFindGo(h) {
+  if (!h) return;
+  setFindClear();
+  if (h.el.closest(".set-more-box") && $("setMoreBox").hidden) { setMoreTouched = true; setMoreOpen(true); }
+  showSettingsPage(h.page);
+  savePref("settingsPage", h.page);
+  requestAnimationFrame(() => {
+    h.el.scrollIntoView({ block: "center", behavior: "smooth" });
+    h.el.classList.remove("found");
+    void h.el.offsetWidth;
+    h.el.classList.add("found");
+    setTimeout(() => h.el.classList.remove("found"), 1800);
+  });
+}
+function setFindClear() {
+  if (!$("setFind").value) return;
+  $("setFind").value = "";
+  setFindAt = 0;
+  setFindDraw();
+}
+$("setFind").addEventListener("input", () => { setFindAt = 0; setFindDraw(); });
+$("setFind").addEventListener("keydown", (e) => {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    if (!setFindHits.length) return;
+    setFindAt = (setFindAt + (e.key === "ArrowDown" ? 1 : -1) + setFindHits.length) % setFindHits.length;
+    setFindDraw();
+  } else if (e.key === "Enter") { e.preventDefault(); setFindGo(setFindHits[setFindAt]); }
+  else if (e.key === "Escape" && $("setFind").value) { e.stopPropagation(); setFindClear(); }
+});
+// Ctrl+F while Settings is open: straight to the box.
+document.addEventListener("keydown", (e) => {
+  if (!$("settingsModal").hidden && e.ctrlKey && !e.altKey && (e.key === "f" || e.key === "F")) {
+    e.preventDefault();
+    $("setFind").focus();
+    $("setFind").select();
+  }
+}, true);
+
+
+// ---- (3.25) Smooth motion in Settings. Everything moves with transform and opacity only, so the
+// window never has to be laid out again while something moves. Off in flat mode and with reduced motion.
+function setMotionOk() {
+  return !document.documentElement.classList.contains("no-gpu") && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+const SET_EASE = "cubic-bezier(.32,.72,0,1)";
+
+// The window is wider on the pages with a panel on the right. It takes its new size at once, then glides
+// there from the old one: the card behind stretches, the menu and the page slide along with its edge.
+function setMorph(before) {
+  const d = $("settingsDialog");
+  if (!before || !setMotionOk()) return;
+  const after = d.getBoundingClientRect();
+  if (!after.width || Math.abs(after.width - before.width) < 2) return;
+  const dx = before.left - after.left;
+  const opts = { duration: 480, easing: SET_EASE };
+  d.classList.add("morph");
+  const card = d.animate([{ transform: `scaleX(${before.width / after.width})` }, { transform: "none" }], { ...opts, pseudoElement: "::before" });
+  d.querySelectorAll(":scope > .set-nav, :scope > .set-main").forEach((el) =>
+    el.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], opts));
+  if (before.width > after.width) {  // getting smaller: the close button rides the right edge back in
+    const x = $("settingsClose"); if (x) x.animate([{ transform: `translateX(${before.right - after.right}px)` }, { transform: "none" }], opts);
+  }
+  card.finished.then(() => d.classList.remove("morph"), () => d.classList.remove("morph"));
+}
+
+// Segmented pickers: one pill slides to the picked part instead of the color jumping.
+function segPlace(seg, glide) {
+  const on = seg.querySelector(":scope > .active");
+  if (!on) { seg.style.setProperty("--po", "0"); return; }
+  if (!on.offsetWidth) return;  // (its page is closed: placed when it opens)
+  seg.classList.toggle("glide", !!glide && seg.dataset.placed === "1" && setMotionOk());
+  seg.style.setProperty("--px", on.offsetLeft + "px");
+  seg.style.setProperty("--py", on.offsetTop + "px");
+  seg.style.setProperty("--pw", on.offsetWidth + "px");
+  seg.style.setProperty("--ph", on.offsetHeight + "px");
+  seg.style.setProperty("--po", "1");
+  seg.dataset.placed = "1";
+}
+{
+  const segRo = new ResizeObserver((all) => all.forEach((e) => segPlace(e.target, false)));
+  document.querySelectorAll("#settingsModal .set-seg:not(.size-seg)").forEach((seg) => {
+    seg.classList.add("pilled");
+    new MutationObserver((ms) => { if (ms.some((m) => m.type === "childList" || m.target !== seg)) requestAnimationFrame(() => segPlace(seg, true)); })
+      .observe(seg, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+    segRo.observe(seg);
+    segPlace(seg, false);
+  });
+}
+
+// ---- (3.25) Settings > About: the version, updates and what's new
+let aboutDrawn = "";
+function drawAbout(s) {
+  $("setAboutVersion").textContent = "Version " + s.version;
+  $("setAboutState").hidden = !s.appUpdate;
+  $("setAboutState").textContent = s.appUpdate ? `Version ${s.appUpdate.version} is ready to install.` : "";
+  if (aboutDrawn === s.version || typeof CHANGES === "undefined") return;
+  aboutDrawn = s.version;
+  const entry = CHANGES.find((c) => c.version === s.version);
+  $("setNewsLabel").textContent = entry ? "New in this version" : "What's new";
+  $("setNews").hidden = !entry;
+  $("setNews").replaceChildren(...(entry ? entry.items.slice(0, 3) : []).map((text) => Object.assign(document.createElement("li"), { textContent: text })));
+}
+$("setNewsAll").addEventListener("click", () => showWhatsNew(CHANGES.slice(0, 3), ""));
+$("setPhoneApp").addEventListener("click", () => openPhoneApp());
+$("setTourAgain").addEventListener("click", () => { closeSettings(); openTour(); });
+// What's new and the phone app open on top of Settings: Escape closes only them.
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || $("settingsModal").hidden) return;
+  const top = ["whatsNewModal", "phoneAppModal"].map($).find((m) => !m.hidden);
+  if (top) { e.stopPropagation(); top.hidden = true; }
+}, true);
+
+// ---- (3.25) A new theme or color fades in. The old picture lies on top and fades away (opacity only), and the
+// window's own colors ease over while it does.
+function fadeOld(el) {
+  const now = getComputedStyle(el), old = document.createElement("div");
+  const was = now.backgroundImage;
+  old.className = "set-old";
+  Object.assign(old.style, { backgroundImage: was, backgroundColor: now.backgroundColor, backgroundSize: now.backgroundSize, backgroundPosition: now.backgroundPosition, backgroundRepeat: now.backgroundRepeat });
+  return () => {
+    if (getComputedStyle(el).backgroundImage === was) return;
+    el.append(old);
+    old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: "ease", fill: "forwards" }).finished.finally(() => old.remove());
+  };
+}
+let lookFadeTimer = 0;
+function lookFade(changes) {
+  if (!("theme" in changes || "accent" in changes) || $("settingsModal").hidden || !setMotionOk()) return () => {};
+  const view = document.querySelector(".vh-dunes-view");
+  const olds = [view, $("setMini").firstElementChild, $("pageBgSample")].filter(Boolean).map(fadeOld);
+  const newTheme = document.documentElement.dataset.theme !== appSettings.theme, sand = newTheme && view && view.querySelector("canvas");
+  $("settingsDialog").classList.add("theming");
+  void $("settingsDialog").offsetWidth;  // (the easing has to be on before the colors change)
+  clearTimeout(lookFadeTimer);
+  lookFadeTimer = setTimeout(() => $("settingsDialog").classList.remove("theming"), 460);
+  return () => {
+    // (dunes.js) The sun is coming up or going down behind the window: it changes the colors itself, partway.
+    if (newTheme && document.documentElement.dataset.theme !== appSettings.theme) { $("settingsDialog").classList.remove("theming"); return; }
+    olds.forEach((f) => f());
+    // the moving sand needs a moment to load the new picture: the still one shows until then
+    if (sand) sand.animate([{ opacity: 0 }, { opacity: 0, offset: .7 }, { opacity: 1 }], { duration: 1500 });
+  };
+}
+
+// Words that change by themselves (what a choice does, the mic's hint, the update check) fade over.
+["setMeterNote", "setMicNote", "setNoiseNote", "setAudioNote", "setMusicNote", "setVersionLine", "setAboutState", "setHearBtn", "pageBgTitle", "snipKeyNote", "snipFolder"].forEach((id) => {
+  const el = $(id);
+  let was = el.textContent;
+  new MutationObserver(() => {
+    if (el.textContent === was) return;
+    was = el.textContent;
+    if (was && el.offsetWidth && setMotionOk()) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: "ease-out" });
+  }).observe(el, { childList: true, characterData: true, subtree: true });
+});
+
+// The page behind keeps its dunes while the shared scene is up here with Settings, so nothing pops when it closes.
+document.body.prepend(Object.assign(document.createElement("div"), { className: "vh-dunes-back", ariaHidden: "true" }));
+
+// The sunrise changes the theme a moment after you pick it: the color dots follow then.
+new MutationObserver(() => { if (!$("settingsModal").hidden) drawSettings(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
