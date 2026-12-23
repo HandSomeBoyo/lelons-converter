@@ -200,6 +200,7 @@
   </aside>
 
   <section class="tab-page" id="homeTab">
+    <div class="hm-scene" id="hmScene" aria-hidden="true" hidden></div>
     <div class="hw-top">
       <h1 class="headline"><span id="homeHello">Hey there.</span><br><em id="hmDate">Here's what's up.</em></h1>
       <button type="button" class="outline-button hw-customize" id="homeCustomize" title="Pick which widgets are on Home and move them around">
@@ -241,6 +242,13 @@
           <label class="input">
             <input id="homeUrl" placeholder="Paste a link to convert, or search for anything" autocomplete="off" spellcheck="false">
           </label>
+          <div class="hm-offer" id="homeOffer" hidden>
+            <div class="thumb" id="homeOfferThumb"></div>
+            <div class="hm-offer-text"><b id="homeOfferTitle"></b><span>You just copied this link</span></div>
+            <button type="button" class="icon-button" id="homeOfferNo" title="No thanks" aria-label="No thanks">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+          </div>
           <button class="convert" type="submit">
             <span id="homeGoText">Convert</span>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
@@ -261,7 +269,10 @@
           <span class="home-total-note" id="homeTotalNote">Looking at the channels...</span>
         </div>
         <div class="channel-grid" id="homeChannels"></div>
-        <h3 class="home-sub" id="homeUploadsHead" hidden>Newest uploads</h3>
+      </div>
+
+      <div class="hw home-card" data-w="uploads">
+        <div class="home-card-head"><h3>Newest uploads</h3></div>
         <div class="upload-grid" id="homeUploads"></div>
       </div>
 
@@ -313,11 +324,6 @@
       <div class="hw home-card" data-w="docs">
         <div class="home-card-head"><h3>Recent docs</h3><button type="button" class="link" id="hwDocsOpen">Docs</button></div>
         <div class="hw-list" id="hwDocs"></div>
-      </div>
-
-      <div class="hw home-card" data-w="due">
-        <div class="home-card-head"><h3>Due on your boards</h3><button type="button" class="link" id="hwDueOpen">Boards</button></div>
-        <div class="hw-list" id="hwDue"></div>
       </div>
 
       <div class="hw home-card" data-w="notes">
