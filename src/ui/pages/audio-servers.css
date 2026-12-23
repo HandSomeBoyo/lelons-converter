@@ -251,3 +251,23 @@ html.no-gpu .au-pop-menu { animation: none !important; }
 #audioTab .au-top { flex-wrap: wrap; }
 #audioTab .au-presets { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
 #audioTab .au-chip { white-space: nowrap; flex: none; }
+
+/* (3.25.0) Servers/Mods as one page: "Your servers" then "Modded games", each with a small header; no Servers|Mods switch */
+#serversTab .mp-top { margin-bottom: 8px; }
+#serversTab .gsx-sec { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; max-width: 1120px; margin: 22px 0 12px; }
+#serversTab .gsx-sec h3 { font: 600 17px var(--head); margin: 0; letter-spacing: -.01em; }
+#serversTab .gsx-sec small { display: block; color: var(--muted); font-size: 13px; margin-top: 3px; }
+#serversTab .gsx-sec .gs-btn { flex: none; }
+#serversTab .gsx-sec .mp-join { margin: 0; gap: 8px; flex-wrap: nowrap; }
+#serversTab .gsx-sec .mp-join .gs-input { width: 150px; }
+#serversTab .gs-srv { min-height: 132px; }
+#serversTab .mp-games { max-width: 1120px; }
+/* a game with no picture: its own color, not a grey box */
+#serversTab .mp-cover, #serversTab .mp-banner { background: linear-gradient(135deg, color-mix(in srgb, var(--gc, #2b2f3a) 55%, #15171c), #121318 85%); }
+#serversTab .mp-cover b { font-size: 22px; }
+/* inside a server */
+#serversTab .gsx-con { min-height: 420px; height: calc(100vh - 290px); display: flex; flex-direction: column; }
+#serversTab .gsx-h { font: 600 15px var(--head); margin: 22px 2px 10px; }
+#serversTab .gsx-back { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 10px; }
+#serversTab .gsx-back svg { width: 15px; height: 15px; }
+#serversTab .mp-join .gs-input::placeholder { text-transform: none; letter-spacing: 0; font-family: var(--body, inherit); }

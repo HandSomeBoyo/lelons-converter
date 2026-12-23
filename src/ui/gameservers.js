@@ -193,7 +193,7 @@ function gsPickIcon() {
 // First time on the page: how it works, in 3 steps
 function gsFirstSteps() {
   const steps = [
-    ["Make a server", "Press New server and pick a game: Minecraft or ARK. Add mods if you like. VaultHub downloads everything it needs."],
+    ["Make a server", "Press New server above and pick a game: Minecraft or ARK. Add mods if you like. VaultHub downloads everything it needs."],
     ["Get a free address", "Start the server and press Get a free address. Sign in to playit.gg (guest is fine, no card). You only do this once."],
     ["Send it to your friends", "They paste it in the game (Minecraft: Multiplayer > Add Server). Your PC and VaultHub need to be on while they play."],
   ];
@@ -203,10 +203,12 @@ function gsFirstSteps() {
 
 function gsDrawList() {
   const page = $("serversTab");
+  // (3.25.0) what a stopped server's card says: how many can play, and its last backup
+  const idle = (s) => s.state === "stopped" ? `<span>Up to ${s.maxPlayers || 10} players${s.lastBackup ? ` · Backed up ${gsWhen(s.lastBackup).replace(/,?\s*\d{1,2}[:.]\d{2}.*$/, "").replace(/^(Today|Yesterday)/, (m) => m.toLowerCase())}` : ""}</span>` : "";
   const row = (s) => `
     <div class="gs-card gs-srv vh-lift st-${gsEsc(s.state)}" data-open="${s.id}">
       ${gsSrvIcon(s)}
-      <div class="t"><b>${gsEsc(s.name)}</b><small>${gsPill(s)}${s.state === "running" ? `<span>${s.players.length} of ${s.maxPlayers} playing</span>` : ""}<span>${gsWhat(s)}</span></small></div>
+      <div class="t"><b>${gsEsc(s.name)}</b><small>${gsPill(s)}<span>${gsWhat(s)}</span>${s.state === "running" ? `<span>${s.players.length} of ${s.maxPlayers} playing</span>` : idle(s)}</small></div>
       ${s.state === "running" ? gsAddr(s.address) : ""}
       ${s.state === "stopped" ? `<button type="button" class="gs-btn go" data-start="${s.id}">${GS_I.play}Start</button>` : `<button type="button" class="gs-btn" data-open="${s.id}">Open</button>`}
     </div>`;
@@ -219,12 +221,21 @@ function gsDrawList() {
       ${s.state === "running" ? gsAddr(s.address) : ""}
       <button type="button" class="gs-btn" data-open="${s.id}">Open</button>
     </div>`).join("");
-  page.innerHTML = `${typeof mpHead === "function" ? mpHead("Game servers.", "Your own server for you and your friends.") : ""}
-    <div class="gs-list">${old ? `<p class="gs-sub">On your server PC <span class="gs-muted">${gsEsc(GS.oldPc || "Storage server")}</span></p>${old}${rows ? `<p class="gs-sub">On this PC</p>` : ""}` : ""}${rows || (shared || old || !GS.listed ? "" : gsFirstSteps())}
-    <button type="button" class="gs-new vh-press" id="gsNew">${GS_I.plus}New server</button>
-    ${shared ? `<p class="gs-sub">Shared with you <span class="gs-muted">You're a manager</span></p>${shared}` : ""}</div>`;
+  const none = !rows && !shared && !old && GS.listed;
+  const keep = document.activeElement && document.activeElement.id, caret = keep && $(keep) && $(keep).selectionStart;
+  const html = `<div class="mp-top"><h1 class="headline">Servers/Mods. <i class="beta-tag" title="Still being worked on">Beta</i><br><em>Your own game servers, and mods for your games.</em></h1></div>
+    <div class="gsx-sec"><div><h3>Your servers</h3><small>Run a Minecraft or ARK server on your PC for you and your friends.</small></div>
+      <button type="button" class="gs-btn ${none ? "go" : ""} vh-press" id="gsNew">${GS_I.plus}New server</button></div>
+    <div class="gs-list">${old ? `<p class="gs-sub">On your server PC <span class="gs-muted">${gsEsc(GS.oldPc || "Storage server")}</span></p>${old}${rows ? `<p class="gs-sub">On this PC</p>` : ""}` : ""}${rows || (none ? gsFirstSteps() : "")}
+    ${shared ? `<p class="gs-sub">Shared with you <span class="gs-muted">You're a manager</span></p>${shared}` : ""}</div>
+    ${typeof mpGamesHtml === "function" ? mpGamesHtml() : ""}`;
+  // (3.25.0) the list asks every 1.5 s: only redraw when something changed (keeps pictures, hover and typing)
+  if (GSM.key === "list" && GSM.listHtml === html && page.querySelector(".gs-list")) return;
+  GSM.listHtml = html;
+  page.innerHTML = html;
+  if (keep && $(keep)) { const el = $(keep); el.focus(); try { el.setSelectionRange(caret, caret); } catch (e) { /* (not a text box) */ } }
   // (3.22.0) the cards rise in when the list first fills (the page itself is already open)
-  const cards = page.querySelectorAll(".gs-srv, .gs-first");
+  const cards = page.querySelectorAll(".gs-srv, .gs-first, .mp-game");
   const how = gsmAfter("list", "");
   if (!how && !GSM.cards && cards.length && window.VHM) VHM.stagger(cards, { y: 10, step: 40, dur: 480 });
   GSM.cards = cards.length;
@@ -333,7 +344,7 @@ async function gsMake(btn) {
 
 function gsOpenServer(id, tab) {
   if (GS.id !== id) { GS.players = null; GS.world = null; GS.log = []; GS.since = 0; GS.srv = null; GS.mods = []; GS.updates = null; GS.modQuery = ""; GS.packs = null; GS.packQuery = ""; GS.arkFound = null; GS.arkQuery = ""; }
-  GS.view = "server"; GS.id = id; GS.tab = tab || GS.tab || "console"; GS.stick = true; GS.remote = gsIsShared(id);
+  GS.view = "server"; GS.id = id; GS.tab = tab || GS.tab || "overview"; GS.stick = true; GS.remote = gsIsShared(id);
   gsLoadServer(true);
 }
 
@@ -361,9 +372,13 @@ function gsDrawServer() {
   const page = $("serversTab");
   const keepSearch = document.activeElement && document.activeElement.id;
   if (GSM.key === "server:" + s.id) GSM.from = gsmRect(".gs-tabs button.on");
-  const tabs = gsIsArk(s) ? gsArkTabs() : [["console", "Console"], ["lag", "Lag finder"], ...(s.kind !== "vanilla" ? [["mods", s.kind === "paper" ? "Plugins" : "Mods"]] : []), ["players", "Players"],
-    ...(s.kind !== "vanilla" ? [["map", "Map"]] : []), ["world", "World"], ["settings", "Settings"], ["backups", "Backups"]];
-  if (!tabs.some((t) => t[0] === GS.tab)) GS.tab = "console";
+  // (3.25.0) 5 tabs: Players and the lag finder are in Overview, the map and backups in World
+  const tabs = gsIsArk(s) ? gsArkTabs() : [["overview", "Overview"], ["console", "Console"], ...(s.kind !== "vanilla" ? [["mods", s.kind === "paper" ? "Plugins" : "Mods"]] : []),
+    ["world", "World"], ["settings", "Settings"]];
+  GS.tab = { players: "overview", map: "world", backups: "world" }[GS.tab] || GS.tab;
+  if (GS.tab === "lag" && gsIsArk(s)) GS.tab = "overview";
+  if (!tabs.some((t) => t[0] === GS.tab) && GS.tab !== "lag") GS.tab = "overview";
+  const tabOn = GS.tab === "lag" ? "overview" : GS.tab;
   const running = s.state === "running", busy = ["starting", "stopping", "setup"].includes(s.state);
   const rm = s.remote;
   const sub = `${gsPill(s)}${rm ? `<span>${gsEsc(rm.owner)}'s server</span>` : ""}<span>${gsWhat(s)}</span>`;
@@ -379,51 +394,71 @@ function gsDrawServer() {
     body = `<div class="gs-card gs-setup"><b>Getting the server from ${gsEsc(rm.owner)}'s PC...</b><div class="gs-bar"><i class="wait" style="width:30%"></i></div><small>This takes a few seconds.</small></div>`;
   } else if (s.state === "setup") {
     body = `<div class="gs-card gs-setup"><b>${gsEsc(s.setup.step || "Setting up")}...</b><div class="gs-bar"><i style="width:${s.setup.progress || 2}%"></i></div><small>This only happens once. You can leave this page; it keeps going.</small></div>`;
-  } else if (gsIsArk(s)) body = { console: gsArkConsole, mods: gsArkMods, settings: gsArkSettings }[GS.tab] ? { console: gsArkConsole, mods: gsArkMods, settings: gsArkSettings }[GS.tab](s) : gsBackupsView(s);
+  } else if (gsIsArk(s)) body = ({ overview: gsArkOverview, console: gsArkConsole, mods: gsArkMods, settings: gsArkSettings }[GS.tab] || gsBackupsView)(s);
+  else if (GS.tab === "overview") body = gsOverview(s);
   else if (GS.tab === "console") body = gsConsole(s);
   else if (GS.tab === "mods") body = gsModsView(s);
-  else if (GS.tab === "lag") body = gsLagView(s);
+  else if (GS.tab === "lag") body = `<button type="button" class="gs-link gsx-back" data-tab-go="overview">${GS_I.back}Overview</button>${gsLagView(s)}`;
   else if (GS.tab === "settings") body = gsSettingsView(s);
-  else if (GS.tab === "players") body = gsPlayersView(s);
-  else if (GS.tab === "map") body = gsMapView(s);
-  else if (GS.tab === "world") body = gsWorldView(s);
-  else body = gsBackupsView(s);
+  else body = `${gsWorldView(s)}${s.kind !== "vanilla" ? `<p class="gsx-h">Live map</p>${gsMapView(s)}` : ""}<p class="gsx-h">Backups</p>${gsBackupsView(s)}`;
   page.innerHTML = `
     <div class="gs-head st-${gsEsc(s.state)}"><button type="button" class="gs-btn icon vh-press" data-back title="Back">${GS_I.back}</button>${gsSrvIcon(s)}
       <div class="t"><h2>${gsEsc(s.name)}</h2><small>${sub}</small></div>${running ? gsAddr(s.address) : ""}${btn}</div>
     ${s.state === "error" ? gsCrashCard(s) : ""}
-    ${s.state !== "setup" && s.state !== "offline" && !s.waiting ? `<div class="gs-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" class="${GS.tab === k ? "on" : ""}">${l}</button>`).join("")}</div>` : ""}
+    ${s.state !== "setup" && s.state !== "offline" && !s.waiting ? `<div class="gs-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" class="${tabOn === k ? "on" : ""}">${l}</button>`).join("")}</div>` : ""}
     ${body}`;
   const sameSrv = GSM.key === "server:" + s.id, was = GSM.state;
   if (!sameSrv) GSM.logT = 0;
   if (GS.tab === "console") gsDrawLog();
-  const how = gsmAfter("server:" + s.id, GS.tab, tabs.map((t) => t[0]));
+  // (3.25.0) the first time a tab that needs more shows (also when another page opened the server on it)
+  if (!gsIsArk(s) && s.state !== "offline" && !s.waiting && GSM.need !== s.id + GS.tab) {
+    GSM.need = s.id + GS.tab;
+    if (GS.tab === "overview" && !GS.players) gsLoadPlayers();
+    if (GS.tab === "world" && !GS.world) gsLoadWorld();
+  }
+  const how = gsmAfter("server:" + s.id, tabOn, tabs.map((t) => t[0]));
   GSM.state = s.state;
   if (window.VHM && !VHM.calm()) {
-    if ((how === "open" || how === "view" || how === "tab") && GS.tab === "console") gsmCount(page);
+    if ((how === "open" || how === "view" || how === "tab") && GS.tab === "overview") gsmCount(page);
     if (sameSrv && was && was !== s.state) page.querySelectorAll(".gs-head .gs-pill, .gs-head > .gs-btn:last-child, .gs-head .gs-addr").forEach((el) => VHM.pop(el, { from: .9, dur: 420 }));
   }
   if (["gsModSearch", "gsPackSearch", "gsSeed", "gsArkSearch"].includes(keepSearch) && $(keepSearch)) { const i = $(keepSearch); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
   if (keepSearch === "gsCmd" && $("gsCmd")) $("gsCmd").focus();
 }
 
-function gsConsole(s) {
+// (3.25.0) Overview: how to join, who's on, how it's doing, and everyone who has played. Even a stopped server
+// shows something useful here (the old Console tab was a big empty box until it ran).
+function gsJoinCard(s) {
   const running = s.state === "running";
-  const join = running ? `<div class="gs-card"><p class="gs-cardh">Friends join with</p>
-      ${s.address ? `<div class="gs-join"><small>Anywhere</small>${gsAddr(s.address)}</div>` : gsAnywhere(s)}
+  return `<div class="gs-card"><p class="gs-cardh">Friends join with</p>
+      ${running ? (s.address ? `<div class="gs-join"><small>Anywhere</small>${gsAddr(s.address)}</div>` : gsAnywhere(s))
+        : `<div class="gs-join"><small>Anywhere</small><span class="gs-muted">${s.settings.share ? "The address shows here when the server runs." : "Turned off in Settings"}</span></div>`}
       ${s.lan ? `<div class="gs-join"><small>Same Wi-Fi only</small>${gsAddr(s.lan)}</div>` : ""}
-      <small class="gs-muted">In Minecraft: Multiplayer > Add Server, and paste the address.</small></div>` : "";
+      <small class="gs-muted">In Minecraft: Multiplayer > Add Server, and paste the address.</small></div>`;
+}
+
+function gsOnlineCard(s) {
+  const running = s.state === "running";
   const knock = (s.knocked || []).length ? `<div class="gs-card gs-knock"><p class="gs-cardh">Tried to join</p>
       ${s.knocked.map((n) => `<div class="gs-pl">${gsFace(n)}<span>${gsEsc(n)}</span><button type="button" class="gs-btn go" data-allow-name="${gsEsc(n)}">Let in</button></div>`).join("")}
       <small class="gs-muted">They're not on your Allowed players list yet.</small></div>` : "";
-  const players = `<div class="gs-card"><p class="gs-cardh">Online now <span class="gs-muted">${s.players.length} of ${s.maxPlayers}</span></p>
-      ${s.players.length ? s.players.map((p) => `<div class="gs-pl">${gsFace(p)}<span>${gsEsc(p)}</span>${s.ops.some((o) => o.toLowerCase() === p.toLowerCase()) ? "<em>Op</em>" : ""}<button type="button" class="gs-link" data-kick="${gsEsc(p)}">Kick</button></div>`).join("")
-        : `<small class="gs-muted">${running ? "Nobody yet." : "Start the server to play."}</small>`}</div>`;
-  const stats = running ? gsStatsCard(s) : "";
-  // (3.22.0) the live numbers sit in one row above the console, where you see them at a glance
-  return `${stats ? `<div class="gs-statrow">${stats}</div>` : ""}<div class="gs-row"><div class="gs-con"><div class="lines" id="gsLines"></div>
-      <input id="gsCmd" placeholder="${running ? "Type a command, like time set day" : "Start the server to type commands"}" ${running ? "" : "disabled"} autocomplete="off" spellcheck="false"></div>
-    <div class="gs-side">${knock}${join}${players}</div></div>`;
+  return `${knock}<div class="gs-card"><p class="gs-cardh">Online now <span class="gs-muted">${s.players.length} of ${s.maxPlayers}</span></p>
+      ${s.players.length ? s.players.map((p) => `<div class="gs-pl">${gsFace(p)}<span>${gsEsc(p)}</span>${(s.ops || []).some((o) => o.toLowerCase() === p.toLowerCase()) ? "<em>Op</em>" : ""}<button type="button" class="gs-link" data-kick="${gsEsc(p)}">Kick</button></div>`).join("")
+        : `<small class="gs-muted">${running ? "Nobody yet." : s.state === "starting" ? "Starting up..." : "Start the server to play."}</small>`}</div>`;
+}
+
+function gsOverview(s) {
+  const running = s.state === "running";
+  const lag = s.remote ? "" : `<div class="gs-card"><p class="gs-cardh">Laggy?</p><small class="gs-muted">The lag finder looks inside the running server and tells you what slows it down.</small>
+      <button type="button" class="gs-btn gs-retry" data-tab-go="lag">Find the lag</button></div>`;
+  return `${running ? `<div class="gs-statrow">${gsStatsCard(s)}</div>` : ""}<div class="gs-row"><div class="gs-grow gs-col">${gsPlayersMain(s)}</div>
+    <div class="gs-side">${gsJoinCard(s)}${gsOnlineCard(s)}${gsPlayersSide(s)}${lag}</div></div>`;
+}
+
+function gsConsole(s) {
+  const running = s.state === "running";
+  return `<div class="gs-con gsx-con"><div class="lines" id="gsLines"></div>
+      <input id="gsCmd" placeholder="${running ? "Type a command, like time set day" : "Start the server to type commands"}" ${running ? "" : "disabled"} autocomplete="off" spellcheck="false"></div>`;
 }
 
 // The "Anywhere" address while there isn't one yet: set up playit.gg once, or say what's going on.
@@ -911,12 +946,21 @@ function gsPlayTime(min) {
   return h ? `${h} h ${String(m).padStart(2, "0")} m` : `${m} m`;
 }
 
-function gsPlayersView(s) {
+function gsPlayersMain(s) {
   const d = GS.players;
-  if (!d) return `<div class="gs-card"><small class="gs-muted">Loading players...</small></div>`;
+  if (!d) return `<div class="gs-card"><p class="gs-cardh">Players</p><small class="gs-muted">Loading players...</small></div>`;
   const rows = d.players.map((p) => `<tr><td><div class="gs-pl">${gsFace(p.name)}<b>${gsEsc(p.name)}</b></div></td>
       <td>${p.online ? `<span class="gs-on"><span class="gs-dot"></span>Online now</span>` : p.seen ? gsWhen(p.seen) : "<span class='gs-muted'>Before VaultHub</span>"}</td>
       <td>${gsPlayTime(p.playMin)}</td><td>${p.deaths}</td><td>${p.mobs}</td><td>${p.walkedKm} km</td></tr>`).join("");
+  return `<div class="gs-card"><p class="gs-cardh">Players <span class="gs-muted">everyone who has joined</span></p>
+      ${rows ? `<table class="gs-table"><thead><tr><th>Player</th><th>Last seen</th><th>Play time</th><th>Deaths</th><th>Mobs</th><th>Walked</th></tr></thead><tbody>${rows}</tbody></table>
+        <small class="gs-muted gs-pad">Minecraft saves the numbers every few minutes, and when someone leaves.</small>`
+        : `<small class="gs-muted">Nobody has played yet. Players show up here after they join.</small>`}</div>`;
+}
+
+function gsPlayersSide(s) {
+  const d = GS.players;
+  if (!d || !d.players.length) return "";
   // this week: minutes played per day, Monday first
   const now = new Date(), monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
   const week = [...Array(7)].map((_, i) => {
@@ -929,13 +973,9 @@ function gsPlayersView(s) {
   const best = (key) => d.players.filter((p) => p[key] > 0).sort((a, b) => b[key] - a[key])[0];
   const facts = [["playMin", "Most time played", (p) => gsPlayTime(p.playMin)], ["deaths", "Died the most", (p) => `${p.deaths} time${p.deaths === 1 ? "" : "s"}`],
     ["walkedKm", "Explorer", (p) => `${p.walkedKm} km walked`]].map(([k, t, f]) => { const p = best(k); return p ? `<div class="gs-fact">${gsFace(p.name)}<div><b>${t}</b><small>${gsEsc(p.name)} · ${f(p)}</small></div></div>` : ""; }).join("");
-  return `<div class="gs-row"><div class="gs-card gs-grow"><p class="gs-cardh">Players <span class="gs-muted">everyone who has joined</span></p>
-      ${rows ? `<table class="gs-table"><thead><tr><th>Player</th><th>Last seen</th><th>Play time</th><th>Deaths</th><th>Mobs</th><th>Walked</th></tr></thead><tbody>${rows}</tbody></table>
-        <small class="gs-muted gs-pad">Minecraft saves the numbers every few minutes, and when someone leaves.</small>`
-        : `<small class="gs-muted">Nobody has played yet. Players show up here after they join.</small>`}</div>
-    <div class="gs-side"><div class="gs-card"><p class="gs-cardh">This week <span class="gs-muted">${total ? gsPlayTime(Math.round(total / 60)) + " together" : ""}</span></p>
+  return `<div class="gs-card"><p class="gs-cardh">This week <span class="gs-muted">${total ? gsPlayTime(Math.round(total / 60)) + " together" : ""}</span></p>
       <div class="gs-week">${bars}</div></div>
-      ${facts ? `<div class="gs-card"><p class="gs-cardh">Fun facts</p>${facts}</div>` : ""}</div></div>`;
+      ${facts ? `<div class="gs-card"><p class="gs-cardh">Fun facts</p>${facts}</div>` : ""}`;
 }
 
 async function gsLoadPlayers() {
@@ -943,7 +983,7 @@ async function gsLoadPlayers() {
   if (GS.id !== id || !res.ok) return;
   const changed = JSON.stringify(res) !== JSON.stringify(GS.players);
   GS.players = { players: res.players, days: res.days };
-  if (changed && GS.tab === "players") gsDrawServer();
+  if (changed && GS.tab === "overview") gsDrawServer();
 }
 
 // ---- the map (BlueMap)
@@ -1093,7 +1133,7 @@ document.addEventListener("click", async (e) => {
   if (t("#gsNew")) { GS.gameQuery = ""; return gsOpenNew(); }
   if ((b = t("[data-game]"))) { gsKeepForm(); GS.form.game = b.dataset.game; return gsOpenNew(); }
   if (t("[data-game-change]")) { gsKeepForm(); GS.form.game = ""; return gsDrawNew(); }
-  if ((b = t("[data-open]"))) return gsOpenServer(b.dataset.open, "console");
+  if ((b = t("[data-open]"))) return gsOpenServer(b.dataset.open, "overview");
   if (t("[data-back]")) { GS.cfg = null; gsDrawConfig(); GS.view = "list"; GS.id = ""; GS.remote = false; gsDrawList(); return gsLoadList(); }
   if ((b = t("[data-seg] button"))) {
     const key = b.parentElement.dataset.seg;
@@ -1207,7 +1247,7 @@ document.addEventListener("click", async (e) => {
     input.onchange = () => gsAddModFiles([...input.files]);
     return input.click();
   }
-  if ((b = t("[data-tab-go]"))) { GS.tab = b.dataset.tabGo; return gsDrawServer(); }
+  if ((b = t("[data-tab-go]"))) { GS.tab = b.dataset.tabGo; if (GS.tab === "overview" && !gsIsArk(GS.srv)) gsLoadPlayers(); return gsDrawServer(); }
   if (t("[data-lag-run]")) {
     const res = await gsCall("lag-check", { id: GS.id });
     if (!res.ok) return gsToast(res.error);
@@ -1236,7 +1276,7 @@ document.addEventListener("click", async (e) => {
     if (gsIsArk(GS.srv)) { if (GS.tab === "mods" && !GS.arkFound) gsArkSuggest(); return; }
     if (GS.tab === "mods" && !GS.mods.length) gsSearchMods();
     if (GS.tab === "settings" && GS.packs === null && !GS.srv.pack) gsSearchPacks();
-    if (GS.tab === "players") gsLoadPlayers();
+    if (GS.tab === "overview") gsLoadPlayers();
     if (GS.tab === "world") gsLoadWorld();
     return;
   }
@@ -1380,25 +1420,21 @@ function serversTabChanged(tab) {
   clearInterval(GS.timer);
   if (tab !== "servers") { GS.cfg = null; gsDrawConfig(); GSM.key = ""; GSM.cards = 0; return; }
   if (!GS.side) { try { GS.side = localStorage.getItem("vh.serversSide") || "servers"; } catch (e) { GS.side = "servers"; } }
+  // (3.25.0) one page: "mods" only while a game's own page is open (after a restart, the page starts at the top)
+  if (GS.side === "mods" && !(typeof MP !== "undefined" && MP.view === "pack" && MP.packId)) GS.side = "servers";
   if (GS.side === "mods" && typeof mpOpen === "function") {
     GS.cfg = null; gsDrawConfig();
     mpOpen();
-    GS.timer = setInterval(() => {
-      if ($("serversTab").hidden || document.hidden) return;
-      GS.tick++;
-      mpTick(GS.tick);
-    }, 1500);
-    return;
-  }
-  if (GS.view === "server" && GS.id) gsLoadServer(true);
+  } else if (GS.view === "server" && GS.id) gsLoadServer(true);
   else if (GS.view === "new") gsDrawNew();
-  else { GS.view = "list"; gsDrawList(); gsLoadList(); }
+  else { GS.view = "list"; gsDrawList(); gsLoadList(); if (typeof mpLoadGames === "function") mpLoadGames(); }
   GS.timer = setInterval(() => {
     if ($("serversTab").hidden || document.hidden) return;
     GS.tick++;
+    if (GS.side === "mods") return typeof mpTick === "function" && mpTick(GS.tick);
     if (GS.view === "server" && (!GS.remote || GS.tick % 2 === 0)) gsLoadServer();
-    if (GS.view === "server" && GS.tab === "players" && GS.tick % 7 === 0) gsLoadPlayers();
-    else if (GS.view === "list") gsLoadList();
+    if (GS.view === "server" && GS.tab === "overview" && GS.srv && !gsIsArk(GS.srv) && GS.tick % 7 === 0) gsLoadPlayers();
+    else if (GS.view === "list") { gsLoadList(); if (GS.tick % 20 === 0 && typeof mpLoadGames === "function") mpLoadGames(); }
   }, 1500);
 }
 

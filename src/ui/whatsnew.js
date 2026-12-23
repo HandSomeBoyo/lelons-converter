@@ -2,6 +2,11 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.25.0", items: [
+    "Servers/Mods is one page now: your servers at the top, your modded games under them. No more switch.",
+    "Inside a server: 5 tabs instead of 8. Overview shows how friends join, who's on and everyone who has played, even when the server is off. The map and backups are in World, and the lag finder is in Overview.",
+    "Games without a picture get their own color instead of a grey box, and server cards show how many can play and the last backup.",
+  ] },
   { version: "3.24.2", items: [
     "Storage without Tailscale: big files download and upload several times faster. Update both this PC and your server PC to get it.",
     "Storage: folders with many small files are much quicker too, because a few files come at the same time.",
