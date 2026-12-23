@@ -73,22 +73,30 @@ async function rdLoop(now) {
     if ((rd.open || rd.conn) && (now || Date.now() - rd.lastHello > 2500)) await rdHello();
     // (3.16) With the page closed, still look in now and then while this PC can be controlled: one of
     // your PCs may ask it to restart its Remote part (see rdWake).
-    else if (rd.info && rd.info.host && Date.now() - rd.lastHello > 10000) await rdHello();
+    // (3.25.0) Without the list of PCs ("lite"): only the notes are needed then.
+    else if (rd.info && rd.info.host && Date.now() - rd.lastHello > 10000) await rdHello(true);
     if (rd.open && !rd.conn) rdDraw();
   } catch (e) { wait = 6000; }
   rd.timer = setTimeout(rdLoop, wait);
 }
 
-async function rdHello() {
+async function rdHello(lite) {
   if (!rd.keys) rd.keys = await rdKeys("ctrl");
   rd.lastHello = Date.now();
-  const res = await rdPost("/api/remote-hello", { ctrlKey: rd.keys.pub, after: rd.after });
+  // (3.25.0) The list of PCs only comes back when it changed (or not at all with lite), to keep the online part
+  // on Supabase's free plan.
+  const res = await rdPost("/api/remote-hello", lite ? { ctrlKey: rd.keys.pub, after: rd.after, lite: true }
+    : { ctrlKey: rd.keys.pub, after: rd.after, devs: rd.devs || "" });
   if (!res.ok) {
     rd.error = res.error === "owner_only" ? "Only the owner and admins can use Remote." : res.error === "login" ? "Log in first." : "Can't reach the server right now.";
     return;
   }
   rd.error = "";
-  rd.devices = res.devices || [];
+  if (!lite) {
+    if (!res.same) { rd.devices = res.devices || []; rd.devs = res.devs || ""; }
+    const now = Date.now() / 1000;
+    for (const d of rd.devices) if (d.online) d.seen = now; // (online ones were here just now)
+  }
   for (const s of res.signals || []) {
     rd.after = Math.max(rd.after, s.id);
     if (s.kind === "bye" && rd.primed && /"wake"/.test(s.body || "")) rdPost("/api/remote-wake"); // (3.16)

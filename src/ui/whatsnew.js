@@ -2,6 +2,9 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "3.24.3", items: [
+    "VaultHub talks to its online part much less when nothing is happening, so it keeps working for free. Calls, chat, Remote and Storage work the same as before.",
+  ] },
   { version: "3.24.2", items: [
     "Storage without Tailscale: big files download and upload several times faster. Update both this PC and your server PC to get it.",
     "Storage: folders with many small files are much quicker too, because a few files come at the same time.",
