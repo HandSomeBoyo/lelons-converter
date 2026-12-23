@@ -61,7 +61,7 @@ function smoothHidden(el) {
       timer = setTimeout(() => {
         el.classList.remove("leaving");
         if (hidden) el.setAttribute("hidden", "");
-      }, LEAVE_MS);
+      }, el._leaveMs || LEAVE_MS);
     },
   });
 }

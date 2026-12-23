@@ -42,11 +42,10 @@ const gmCents = (g) => (g.info.free ? 0 : g.info.price ? g.info.price.cents : In
 const gmReviewKind = (r) => (!r ? "" : r.percent >= 70 ? "good" : r.percent >= 40 ? "mixed" : "bad");
 const gmLoggedIn = () => typeof sfxUser === "function" && !!sfxUser();
 
-let gmViewWas = null;
-
 // (3.22.0) A detail window grows out of the card that opened it (like macOS), instead of rising from the bottom.
 // Used by Games and Clips. Only transform and opacity; nothing when the app is in the calm look.
 function recOpenFrom(dialog, from) {
+  if (dialog) RecMo.stopClose(dialog);
   if (!dialog || !from || !from.isConnected || !window.VHM || VHM.calm()) return;
   const a = from.getBoundingClientRect(), b = dialog.getBoundingClientRect();
   if (!a.width || !b.width) return;
@@ -57,7 +56,8 @@ function recOpenFrom(dialog, from) {
     { opacity: 1, offset: .3 },
     { transform: "none", opacity: 1 },
   ], { duration: 540, easing: VHM.SHEET });
-  const end = () => dialog.classList.remove("rec-from-card");
+  dialog._recOpen = anim;
+  const end = () => { dialog.classList.remove("rec-from-card"); if (dialog._recOpen === anim) dialog._recOpen = null; };
   anim.onfinish = end;
   anim.oncancel = end;
 }
@@ -140,24 +140,35 @@ function renderGamesPage() {
 // ---- the list
 
 function renderGamePills() {
+  // (3.25) The buttons stay the same ones, so the pill slides and the ticks pop instead of everything being drawn again.
+  const count = (s) => String(s.key ? gmGames.filter((g) => g.status === s.key).length : gmGames.length);
   const pill = (s) => {
-    const n = s.key ? gmGames.filter((g) => g.status === s.key).length : gmGames.length;
     const b = gmButton("gm-pill" + (gmStatus === s.key ? " active" : "") + (s.key ? " " + s.key : ""), "", "", () => { gmStatus = s.key; renderGames(); });
     if (s.key) b.append(gmEl("i", "gm-dot"));
-    b.append(gmEl("span", "", s.name), gmEl("small", "", String(n)));
+    b.append(gmEl("span", "", s.name), gmEl("small", "", count(s)));
     return b;
   };
-  $("gmPills").replaceChildren(...GM_STATUS.map(pill));
+  const pills = $("gmPills");
+  if (!pills.querySelector("button")) pills.append(...GM_STATUS.map(pill));
+  pills.querySelectorAll("button").forEach((b, i) => {
+    b.classList.toggle("active", gmStatus === GM_STATUS[i].key);
+    RecMo.text(b.querySelector("small"), count(GM_STATUS[i]));
+  });
+  RecMo.pill(pills);
   // The filters sit in one small Filter menu (they were four pills always on screen).
-  $("gmChips").replaceChildren(...GM_CHIPS.map((c) => {
+  if (!$("gmChips").children.length) $("gmChips").append(...GM_CHIPS.map((c) => {
     const b = gmButton("gm-filter-row" + (gmChips.has(c.key) ? " on" : ""), '<i class="gm-check"></i>', c.name, () => {
       if (gmChips.has(c.key)) gmChips.delete(c.key); else gmChips.add(c.key);
       renderGames();
     });
     b.setAttribute("role", "menuitemcheckbox");
-    b.setAttribute("aria-checked", String(gmChips.has(c.key)));
     return b;
   }));
+  [...$("gmChips").children].forEach((b, i) => {
+    const on = gmChips.has(GM_CHIPS[i].key);
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-checked", String(on));
+  });
   $("gmFilterBtn").classList.toggle("on", gmChips.size > 0);
   $("gmFilterCount").hidden = !gmChips.size;
   $("gmFilterCount").textContent = gmChips.size;
@@ -197,6 +208,7 @@ function gameCard(game) {
   const { info } = game;
   const card = gmEl("article", "gm-card " + game.status);
   card.tabIndex = 0;
+  card.dataset.id = game.id;
   const pic = gmEl("div", "gm-pic");
   const img = gmEl("img");
   img.alt = "";
@@ -273,11 +285,8 @@ function renderGames() {
     new: (a, b) => b.created - a.created,
   };
   list = list.slice().sort(by[sort] || by.new);
-  $("gmGrid").replaceChildren(...list.map(gameCard));
-  // (3.22.0) Another status, filter or order: the wall deals its cards out again. (Not on votes, polls or typing.)
-  const view = [gmStatus, [...gmChips].sort().join(","), sort].join("|");
-  if (gmViewWas !== null && gmViewWas !== view && !$("gamesTab").hidden && window.VHM) VHM.stagger($("gmGrid").children, { y: 14, step: 26, max: 12, dur: 460 });
-  gmViewWas = view;
+  // (3.25) Searching, filtering, sorting, voting: cards glide to their new spot, the rest fade in or out.
+  RecMo.list($("gmGrid"), list.map((g) => ({ key: g.id, sig: JSON.stringify([g, gmAgo(g.created), gmNewSale(g)]), make: () => gameCard(g) })));
   $("gmEmpty").hidden = list.length > 0;
   if (!gmGames.length) $("gmEmpty").textContent = "No games yet. Paste a Steam link above to post the first one.";
   else $("gmEmpty").replaceChildren("No games match that. ", gmButton("link", "", "Show all games", () => {
@@ -323,11 +332,16 @@ $("gmAdd").addEventListener("submit", async (e) => {
 });
 $("gmLink").addEventListener("input", () => { $("gmAddMsg").textContent = ""; gmShowNote(); });
 // "Why this one?" only shows up once there's a link to post.
-function gmShowNote() { $("gmAdd").classList.toggle("has-link", !!$("gmLink").value.trim() || !!$("gmNote").value.trim()); }
+function gmShowNote() {
+  const box = $("gmAdd"), on = !!$("gmLink").value.trim() || !!$("gmNote").value.trim();
+  if (box.classList.contains("has-link") !== on) RecMo.shift(box, () => box.classList.toggle("has-link", on));
+}
 gmShowNote();
 
+smoothHidden($("gmChips"));
+$("gmModal")._leaveMs = 320; // (back into its card, see closeGame)
 function gmFilterOpen(open) {
-  $("gmChips").hidden = !open;
+  $("gmChips").hidden = !open; // (smoothHidden: it fades out first)
   $("gmFilterBtn").setAttribute("aria-expanded", String(open));
 }
 $("gmFilterBtn").addEventListener("click", (e) => { e.stopPropagation(); gmFilterOpen($("gmChips").hidden); });
@@ -340,6 +354,8 @@ async function gmVote(game) {
   const res = await api("/api/games-vote", { game: game.id, on }).catch(() => ({ ok: false, error: "Couldn't save that." }));
   if (!res.ok) return recToast(res.error);
   gmReplace(res.game);
+  // (3.25) the thumb and the number give a little pop, only on the one you clicked
+  if (window.VHM) document.querySelectorAll(`.gm-card[data-id="${CSS.escape(game.id)}"] .gm-vote > *, #gmSide .gm-vote > *`).forEach((x) => VHM.pop(x, { from: .6, dur: 380 }));
 }
 
 function gmReplace(game) {
@@ -358,7 +374,9 @@ async function openGame(id, from) {
   drawGame();
   $("gmModal").hidden = false;
   $("gmDialog").scrollTop = 0;
+  RecMo.stopClose($("gmDialog"));
   recOpenFrom($("gmDialog"), from);
+  RecMo.pill($("gmDialog").querySelector(".gm-seg"), $("gmDialog"), false);
   loadGameComments();
   // Games posted before 2.17.0 don't have their trailers yet: read them from Steam now.
   if (!game.info.movies) {
@@ -368,6 +386,8 @@ async function openGame(id, from) {
 }
 
 function closeGame() {
+  // (3.25) back into its card, if that's still in view
+  if (gmOpen && !$("gmModal").hidden) RecMo.closeInto($("gmDialog"), document.querySelector(`.gm-card[data-id="${CSS.escape(gmOpen.id)}"]`));
   gmOpen = null;
   gmStopTrailer();
   $("gmModal").hidden = true;
@@ -393,8 +413,18 @@ function drawGame() {
     const img = gmEl("img", "gm-hero-img");
     img.alt = "";
     img.src = p.movie ? p.movie.thumb : p.full;
-    const keep = hero.querySelector(".gm-close");
-    hero.replaceChildren(img, keep);
+    // (3.25) the new picture fades in over the old one once it's loaded, so it never goes black in between
+    const keep = hero.querySelector(".gm-close"), old = hero.querySelector("img.gm-hero-img:last-of-type");
+    hero.replaceChildren(...(old ? [old] : []), img, keep);
+    if (old && window.VHM && !VHM.calm()) {
+      img.classList.add("over");
+      img.style.animation = "none";
+      img.decode().catch(() => {}).then(() => {
+        if (!img.isConnected) return;
+        img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: VHM.EASE }).onfinish = () => { old.remove(); img.classList.remove("over"); };
+        img.style.opacity = 1;
+      });
+    } else if (old) old.remove();
     if (p.movie) {
       const go = gmButton("gm-trailer-go", GM_ICONS.play, "Watch the trailer", () => gmPlayTrailer(p.movie));
       hero.append(go);
@@ -508,7 +538,7 @@ function drawGameYoutube() {
   const head = gmEl("div", "gm-note-head");
   head.append(gmEl("small", "gm-label", "On YouTube"));
   if (gmYtBusy.has(game.id)) {
-    box.replaceChildren(head, gmEl("p", "gm-yt-wait", "Looking at YouTube videos about it..."));
+    VHM.swap(box, () => box.replaceChildren(head, gmEl("p", "gm-yt-wait", "Looking at YouTube videos about it...")));
     return;
   }
   // Looked up again when it's 3 days old (by whoever opens it).
@@ -547,7 +577,7 @@ function drawGameYoutube() {
     list.append(row);
   }
   const when = gmEl("p", "gm-yt-when", `Top ${yt.count} videos for "${game.info.name} gameplay", checked ${gmAgo(game.youtube_at)}.`);
-  box.replaceChildren(head, sum, list, when);
+  VHM.swap(box, () => box.replaceChildren(head, sum, list, when));
 }
 
 // ---- sale alerts: a badge on the Games tab when a game on the list goes on sale or becomes free
@@ -577,7 +607,7 @@ function gmSeeSales() {
   fresh.forEach((g) => gmShownSales.add(g.id));
   const banner = $("gmSales");
   const all = gmGames.filter((g) => gmShownSales.has(g.id) && gmOnSale(g));
-  banner.hidden = !all.length;
+  if (banner.hidden === !!all.length) RecMo.shift($("gmMain"), () => { banner.hidden = !all.length; }, all.length ? null : banner);
   if (all.length) {
     const names = all.slice(0, 3).map((g) => g.info.name + (g.info.free ? " (free!)" : ` (-${g.info.price.discount}%)`)).join(", ");
     $("gmSalesText").textContent = (all.length === 1 ? "A game on your list went on sale: " : `${all.length} games on your list went on sale: `) + names + (all.length > 3 ? " and more" : "");
@@ -666,6 +696,7 @@ function drawGameSide() {
     })));
   }
   side.replaceChildren(buy, vote, st, facts, tools);
+  RecMo.pill(seg, $("gmDialog"));
   drawGameNote();
 }
 
@@ -702,7 +733,7 @@ function gmEditNote(box, game) {
     gmReplace(res.game);
   });
   input.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); drawGameNote(); } });
-  box.replaceChildren(box.firstChild, form);
+  VHM.swap(box, () => box.replaceChildren(box.firstChild, form));
   input.focus();
   input.select();
 }
@@ -727,9 +758,8 @@ async function loadGameComments() {
 function drawGameTalk(comments) {
   const box = $("gmDialog").querySelector(".gm-talk");
   if (!box) return;
-  const head = gmEl("small", "gm-label", comments.length ? `Talk about it (${comments.length})` : "Talk about it");
-  const list = gmEl("div", "gm-comments");
-  for (const c of comments) {
+  const title = comments.length ? `Talk about it (${comments.length})` : "Talk about it";
+  const row1 = (c) => {
     const row = gmEl("div", "gm-comment");
     const text = gmEl("div");
     const who = gmEl("p", "gm-who");
@@ -740,8 +770,18 @@ function drawGameTalk(comments) {
       const res = await api("/api/games-delete-comment", { game: gmOpen.id, comment: c.id }).catch(() => null);
       if (res && res.ok) { drawGameTalk(res.comments); gmCountComments(res.comments.length); }
     }));
-    list.append(row);
+    return row;
+  };
+  // (3.25) A new comment slides in and a deleted one fades out; the rest (and what you're typing) stays.
+  const items = comments.map((c) => ({ key: c.id, sig: JSON.stringify([c, gmAgo(c.created)]), make: () => row1(c) }));
+  const there = box.querySelector(".gm-comments");
+  if (there) {
+    box.firstChild.textContent = title;
+    return RecMo.shift(box, () => RecMo.list(there, items));
   }
+  const head = gmEl("small", "gm-label", title);
+  const list = gmEl("div", "gm-comments");
+  RecMo.list(list, items);
   const form = gmEl("form", "gm-say");
   const input = gmEl("input");
   Object.assign(input, { placeholder: "Write something...", maxLength: 500 });
@@ -752,10 +792,10 @@ function drawGameTalk(comments) {
     if (!input.value.trim()) return;
     const res = await api("/api/games-comment", { game: gmOpen.id, text: input.value }).catch(() => ({ ok: false, error: "Couldn't send it." }));
     if (!res.ok) return recToast(res.error);
+    input.value = "";
     drawGameTalk(res.comments);
     gmCountComments(res.comments.length);
-    const again = $("gmDialog").querySelector(".gm-say input");
-    if (again) again.focus();
+    input.focus();
   });
   box.replaceChildren(head, list, form);
 }
