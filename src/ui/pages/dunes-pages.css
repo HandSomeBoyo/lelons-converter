@@ -45,7 +45,6 @@ body:has(#settingsModal:not([hidden])) .vh-dunes { z-index: 99; animation: vhd-i
 
 /* Storage on the light dunes: the white accent vanishes on white cards, so the Videos part of the space bar uses dark ink */
 :root[data-theme="light"] body.dunes-on #storageTab { --st-video: var(--text); }
-:root[data-theme="light"] body.dunes-on #storageTab .st-head > .st-lk-anchor > .st-mute { color: var(--text); text-shadow: 0 1px 8px rgba(255, 255, 255, .9); }
 /* (3.25) YouTube: "all caught up" sits small and centered on a solid card, so the dunes fill the rest.
    The check draws itself, then the card settles. A good title makes the score ring pop. */
 #commentsTab .cm-list:has(.cm-caught) { background: none; box-shadow: none; }
