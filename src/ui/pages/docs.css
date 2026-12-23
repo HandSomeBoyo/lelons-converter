@@ -1,7 +1,7 @@
 /* ================================================================ 3.25: Docs on the dunes
    Docs home: a clean list (no big white page pictures), folders as a row of chips, over the same moving dunes as
    Home, Convert and Library. The editor: a focus editor. The page stays in the middle, the outline and the writing
-   guide wait behind two buttons, the formatting bar shows when you need it, the dunes stay dimmed behind the page.
+   guide wait behind two buttons, the formatting bar always stays, the dunes stay dimmed behind the page.
    Loaded after docs-boards.css, so it wins over the 3.22 Docs rules there. Boards are not touched here. */
 
 /* ---------------------------------------------------------------- the dunes behind the page (same as Library) */
@@ -97,6 +97,14 @@ body:has(#docsTab:not([hidden])) .top { z-index: 2; }
 #docsHome .doc-row .doc-faces { flex: none; }
 #docsHome .doc-row .doc-card-more { flex: none; width: 30px; height: 30px; padding: 0; opacity: 0; transition: opacity .2s var(--ease); }
 #docsHome .doc-row:hover .doc-card-more, #docsHome .doc-row:focus-within .doc-card-more { opacity: 1; }
+/* the pin: on the row you point at, and always on pinned ones */
+#docsHome .doc-row .doc-pin { flex: none; width: 30px; height: 30px; padding: 0; margin-right: -10px; opacity: 0; transition: opacity .2s var(--ease); }
+#docsHome .doc-row .doc-pin svg { width: 16px; height: 16px; }
+#docsHome .doc-row:hover .doc-pin, #docsHome .doc-row:focus-within .doc-pin, #docsHome .doc-row.pinned .doc-pin { opacity: 1; }
+#docsHome .doc-row.pinned .doc-pin { color: var(--text); }
+#docsHome .doc-row.pinned .doc-pin svg path:first-child { fill: currentColor; }
+/* the words you searched for */
+#docsHome .doc-row-line mark { background: rgba(var(--accent-rgb), .2); color: var(--text); border-radius: 4px; padding: 0 2px; }
 #docsHome .nothing { background: var(--panel); }
 #docsHome .docs-empty { padding: 18px; border-radius: var(--r); background: var(--panel); text-align: center; }
 #docsHome #docsTrash { display: flex; margin: 18px auto 30px; padding: 7px 14px 7px 10px; border-radius: 999px; color: color-mix(in srgb, var(--text) 70%, transparent); }
@@ -134,10 +142,6 @@ body:has(#docsTab:not([hidden])) .top { z-index: 2; }
 
 /* the Save button already says "Saved": the words next to the title only show when something is wrong, or without that button */
 #docEditor .doc-top:has(#docSave:not([hidden])) .doc-saved:not(.bad) { display: none; }
-
-/* the formatting bar: there when you select text, point at it, or use it */
-#docEditor .doc-toolbar { transition: opacity .22s var(--ease), transform .3s var(--spring); }
-#docEditor:not(.tools-on) .doc-toolbar { opacity: 0; transform: translateY(-6px) scale(.985); }
 
 /* the page in the middle; a side panel you open takes its own room next to it (in a small window it lies over the page) */
 #docEditor .doc-body { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: start; }

@@ -2621,6 +2621,8 @@ class Handler(BaseHTTPRequestHandler):
                         result.update(collab=None)
                     except (docs.Error, sfx.Error) as e:
                         result.update(collab=None, collabError=str(e))
+            elif action == "find":  # words inside the local documents
+                result = {"hits": docs.local_find(data.get("q"))}
             elif action == "folders":  # your folders (and what's in them) changed
                 result = {"folders": docs.folders_set(data.get("folders"))}
             elif action == "create":
