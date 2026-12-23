@@ -251,15 +251,6 @@ body:has(#boardsTab:not([hidden])) .top { z-index: 2; }
 #boardsTab .bd-add-list:not(.open):hover { background: var(--panel); }
 #boardsTab .bd-add-list.open { border-radius: var(--r); }
 
-/* opening a board: its lists come up one after another */
-@keyframes bdx-up { from { opacity: 0; transform: translateY(18px); } }
-@media (prefers-reduced-motion: no-preference) {
-  html:not(.no-gpu) #bdBoard.bd-in .bd-canvas > * { animation: bdx-up .5s var(--ease-out) backwards; }
-  html:not(.no-gpu) #bdBoard.bd-in .bd-canvas > :nth-child(2) { animation-delay: .05s; }
-  html:not(.no-gpu) #bdBoard.bd-in .bd-canvas > :nth-child(3) { animation-delay: .1s; }
-  html:not(.no-gpu) #bdBoard.bd-in .bd-canvas > :nth-child(4) { animation-delay: .15s; }
-  html:not(.no-gpu) #bdBoard.bd-in .bd-canvas > :nth-child(n + 5) { animation-delay: .2s; }
-}
 html.no-gpu #boardsTab .dbx-cover-art i { transition: none; }
 
 /* the pop-ups and the card window: the app's round corners */
@@ -289,3 +280,27 @@ html.no-gpu #boardsTab .dbx-cover-art i { transition: none; }
 .bd-card-bar { height: 4px; margin: 6px 0 4px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--text) 13%, transparent); }
 .bd-card-bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
 .bd-card-bar i.full { background: #4bce97; }
+/* ---- motion (boardsmotion.js moves things; these are the small hovers and presses) */
+.bd-backs, .bd-backs > div { position: absolute; inset: 0; border-radius: var(--r); pointer-events: none; }
+.bd-backs { z-index: -1; }
+#boardsTab .bd-list, #boardsTab .bd-add-list { position: relative; isolation: isolate; }
+.bd-back-move { position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none; }
+.bd-gone { box-shadow: none !important; pointer-events: none; }
+.bd-gone.bd-tile { overflow: visible; }
+.bd-menu { animation: none; }
+.bd-pop { animation: bdx-pop .26s var(--ease-out) backwards; transform-origin: 40px 0; }
+@keyframes bdx-pop { from { opacity: 0; transform: translateY(-6px) scale(.95); } }
+.bd-seg { position: relative; isolation: isolate; gap: 0; }
+.bd-seg i { position: absolute; z-index: -1; left: 3px; top: 3px; bottom: 3px; width: calc(50% - 3px); border-radius: 6px; background: var(--bd-card); box-shadow: 0 1px 2px rgba(0, 0, 0, .2); }
+.bd-seg button.on { background: none; box-shadow: none; }
+html :is(.bd-bar-btn, .bd-title, .bd-list-title, .bd-icon-btn, .bd-x, .bd-add-card, .bd-menu-item, .bd-plain-btn, .bd-square, .bd-date-btn, .bd-due, .bd-card-edit, .bd-item, .bd-desc-empty, .bd-any-color, .bd-seg button, .bd-link-row) {
+  transition: background-color .22s var(--ease-out), color .22s var(--ease-out), opacity .22s var(--ease-out), box-shadow .22s var(--ease-out), transform .3s var(--spring); }
+html :is(.bd-swatch, .bd-bg-pick) { transition: transform .3s var(--spring), box-shadow .22s var(--ease-out); }
+html :is(.bd-icon-btn, .bd-x, .bd-square, .bd-card-edit, .bd-swatch, .bd-bg-pick):active { transform: scale(.9); transition-duration: .1s; }
+html :is(.bd-bar-btn, .bd-plain-btn, .bd-add-card, .bd-menu-item, .bd-date-btn, .bd-seg button):active { transform: scale(.97); transition-duration: .1s; }
+#boardsTab .bd-card, #bdCardDialog { outline: 2px solid transparent; outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) { .bd-pop { animation: none; } }
+html.no-gpu .bd-pop { animation: none; }
+/* the card window: dimmed instead of blurred. Blurring the whole window again on every frame made it stutter. */
+#bdCardModal { background: rgba(0, 0, 0, .64); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-theme="light"] #bdCardModal { background: rgba(30, 28, 24, .42); }
