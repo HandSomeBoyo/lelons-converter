@@ -198,14 +198,14 @@
 #projectsTab .pj-tile .pj-row .pj-small { margin-left: 0; }
 
 /* the stage, as steps */
-#projectsTab .pj-steps { display: grid; grid-template-columns: 1fr auto; row-gap: 8px; align-items: baseline; }
+#projectsTab .pj-tile .pj-steps { display: grid; grid-template-columns: 1fr auto; row-gap: 8px; align-items: baseline; }
 #projectsTab .pj-step-name { font: 600 13px var(--head); color: var(--text); }
 #projectsTab .pj-step-of { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 #projectsTab .pj-step-dots { grid-column: 1 / -1; display: flex; gap: 4px; }
 #projectsTab .pj-step-dots i { flex: 1; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--text) 10%, transparent); }
 #projectsTab .pj-step-dots i.on { background: var(--accent); }
-#projectsTab .pj-steps.done .pj-step-name { color: var(--green); }
-#projectsTab .pj-steps.done .pj-step-dots i { background: var(--green); }
+#projectsTab .pj-tile .pj-steps.done .pj-step-name { color: var(--green); }
+#projectsTab .pj-tile .pj-steps.done .pj-step-dots i { background: var(--green); }
 
 /* the "new project" row */
 #projectsTab .pj-add-tile { min-height: 0; display: grid; text-align: left; place-items: initial; color: var(--muted); border: 0; }
@@ -220,6 +220,23 @@
 @media (max-width: 1020px) {
   #projectsTab .pj-tile { grid-template-columns: 112px minmax(0, 1fr) minmax(130px, .8fr); }
   #projectsTab .pj-tile > .pj-row { display: none; }
+}
+
+/* ---------------------------------------------------------------- (3.25) one project: one scroll, the cut on top */
+#projectsTab .pj-sec-block { margin-top: 26px; }
+#projectsTab .pj-view > .pj-two:first-child { grid-template-columns: minmax(0, 1fr) 340px !important; }
+#projectsTab .pj-player { border-radius: 16px; box-shadow: 0 10px 30px rgba(0, 0, 0, .18); }
+#projectsTab .pj-player video { max-height: 62vh; }
+#projectsTab .pj-notes-side { position: sticky; top: 12px; max-height: min(72vh, 640px); display: flex; flex-direction: column; }
+#projectsTab .pj-notes-side .pj-notes { flex: 1; min-height: 0; overflow-y: auto; }
+#projectsTab .pj-firstcut { display: flex; align-items: center; gap: 16px; padding: 26px 24px; border-radius: 16px; }
+#projectsTab .pj-firstcut > div { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+#projectsTab .pj-firstcut b { font: 700 17px var(--head); }
+#projectsTab .pj-firstcut .pj-ic { width: 46px; height: 46px; border-radius: 13px; }
+#projectsTab .pj-x.sure, #projectsTab .link.sure { color: var(--red) !important; background: color-mix(in srgb, var(--red) 14%, transparent); }
+@container page (max-width: 820px) {
+  #projectsTab .pj-view > .pj-two:first-child { grid-template-columns: 1fr !important; }
+  #projectsTab .pj-notes-side { position: static; max-height: none; }
 }
 
 /* ---------------------------------------------------------------- calm: no motion */
