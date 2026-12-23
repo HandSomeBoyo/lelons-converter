@@ -2647,6 +2647,9 @@
   <div class="dialog settings-dialog set2 set3" role="dialog" aria-labelledby="settingsHeading" id="settingsDialog" data-page="general">
     <nav class="set-nav" id="setNav">
       <h2 id="settingsHeading">Settings</h2>
+      <label class="set-find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+        <input type="text" id="setFind" placeholder="Find a setting" autocomplete="off" spellcheck="false" aria-label="Find a setting" aria-controls="setFindList"></label>
+      <div class="set-find-list" id="setFindList" role="listbox" hidden></div>
       <button type="button" data-set="general" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>General</span></button>
       <button type="button" data-set="look"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor"/></svg><span>Appearance</span></button>
       <button type="button" data-set="sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg><span>Sound</span></button>
@@ -2826,6 +2829,14 @@
     </div>
 
     <aside class="set-side" id="setSide" aria-label="Preview">
+      <div class="set-side-mic">
+        <div class="set-side-cap">Your microphone</div>
+        <div class="set-meter" id="setMeter" aria-hidden="true"></div>
+        <p class="set-side-note" id="setMeterNote">Say something. The bars move when your mic hears you.</p>
+        <button type="button" class="ghost-button set-undo" id="setHearBtn">Hear myself</button>
+        <p class="set-side-note set-side-small">Only VaultHub sees this. The mic turns off when you leave this page.</p>
+      </div>
+      <div class="set-side-look">
       <div class="set-side-cap">Preview</div>
       <div class="set-mini" id="setMini" aria-hidden="true">
         <div class="set-mini-sky"></div>
@@ -2836,6 +2847,7 @@
       </div>
       <p class="set-side-note" id="setSideNote">Changes show right away. Undo puts back how it looked when you opened Settings.</p>
       <button type="button" class="ghost-button set-undo" id="setUndo" disabled>Undo</button>
+      </div>
     </aside>
   </div>
 </div>

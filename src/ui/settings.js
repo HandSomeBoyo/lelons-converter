@@ -168,7 +168,8 @@ function showSettingsPage(page) {
   if (page === "general") drawNoteSettings();
   if (page === "trash" && typeof loadTrash === "function") loadTrash();
   if (page === "sound" || page === "voice") listSoundDevices();
-  if (page !== "voice" && typeof stopMicTest === "function") stopMicTest();
+  if (page === "voice") { if (!micMon) micMonStart(); }
+  else { stopMicTest(); micMonStop(); }
 }
 document.querySelectorAll("#setNav button").forEach((b) => b.addEventListener("click", () => {
   showSettingsPage(b.dataset.set);
@@ -196,7 +197,7 @@ function openSettings(part) {
     setTimeout(() => group.classList.remove("glow"), 1600);
   }
 }
-function closeSettings() { $("settingsModal").hidden = true; stopMicTest(); }
+function closeSettings() { $("settingsModal").hidden = true; stopMicTest(); micMonStop(); setFindClear(); }
 
 $("settingsOpen").addEventListener("click", () => openSettings());
 document.querySelectorAll('input[name="saveMode"]').forEach((r) => r.addEventListener("change", () => {
@@ -354,7 +355,7 @@ function drawSoundSettings() {
   setChildren($("setMusic"), ["off", "on"].map((v) => {
     const b = Object.assign(document.createElement("button"), { type: "button", textContent: v === "on" ? "On" : "Off" });
     b.classList.toggle("active", (v === "on") === music);
-    b.addEventListener("click", async () => { await callSetMusic(v === "on"); if (micTest) startMicTest(); });
+    b.addEventListener("click", async () => { await callSetMusic(v === "on"); micRestart(); });
     return b;
   }));
   $("setMusicNote").textContent = AUDIO_MUSIC_NOTES[music ? "on" : "off"];
@@ -363,7 +364,7 @@ function drawSoundSettings() {
     const b = Object.assign(document.createElement("button"), { type: "button", textContent: NOISE_NAMES[level] });
     b.classList.toggle("active", level === noise);
     b.disabled = music;
-    b.addEventListener("click", () => { callSetNoise(level); if (micTest) startMicTest(); });
+    b.addEventListener("click", () => { callSetNoise(level); micRestart(); });
     return b;
   }));
   // (3.0) Sound quality and Music mode sit behind "More call options"; open when one isn't the normal choice.
@@ -382,7 +383,7 @@ function drawSoundSettings() {
 
 $("setPttOn").addEventListener("change", () => callPttSet({ on: $("setPttOn").checked }));
 $("setSpeaker").addEventListener("change", () => callUseSpeaker($("setSpeaker").value));
-$("setMic").addEventListener("change", () => { callUseMic($("setMic").value); if (micTest) startMicTest(); });
+$("setMic").addEventListener("change", () => { callUseMic($("setMic").value); micRestart(); });
 navigator.mediaDevices && navigator.mediaDevices.addEventListener("devicechange", () => {
   if (!$("settingsModal").hidden) listSoundDevices();
 });
@@ -406,38 +407,83 @@ $("setSpeakerTest").addEventListener("click", () => {
   } catch { /* no sound card */ }
 });
 
-// The microphone test: you hear yourself (after noise suppression, like friends hear you in a call), and a
-// bar moves with your voice. (micmonitor.js; it used to show only the bar, so it seemed like nothing happened.)
-let micTest = null; // {test}
-async function startMicTest() {
-  stopMicTest();
-  const mine = micTest = {};
+// (3.25) Voice & calls listens to your microphone the whole time the page is open: the panel on the right shows
+// it moving (no sound). "Test it" turns on hearing yourself (after noise suppression, like friends hear you
+// in a call) on the same microphone. Leaving the page or closing Settings lets go of the microphone.
+const MIC_BARS = 32;
+let micMon = null;     // {test, hear}: the microphone while Voice & calls is open
+let micTest = false;   // hearing yourself
+let micPeaks = [], micPeakAt = 0, micLoud = [];
+function micLevel(v) {
+  $("setMicLevel").style.width = v * 100 + "%";
+  const now = performance.now();
+  if (now - micPeakAt < 50) { micPeaks[micPeaks.length - 1] = Math.max(micPeaks[micPeaks.length - 1] || 0, v); }
+  else { micPeakAt = now; micPeaks.push(v); if (micPeaks.length > MIC_BARS) micPeaks.shift(); drawMicBars(); }
+  micLoud.push([now, v]);
+  while (micLoud.length && now - micLoud[0][0] > 1500) micLoud.shift();
+}
+function drawMicBars() {
+  const bars = $("setMeter").children;
+  for (let i = 0; i < MIC_BARS; i++) {
+    const v = micPeaks[i - (MIC_BARS - micPeaks.length)] || 0;
+    bars[i].style.height = Math.max(6, Math.round(v * 100)) + "%";
+    bars[i].classList.toggle("on", v > 0.06);
+    bars[i].classList.toggle("hot", v > 0.92);
+  }
+  const top = micLoud.reduce((m, x) => Math.max(m, x[1]), 0);
+  $("setMeterNote").textContent = !micMon || !micMon.test ? $("setMeterNote").textContent
+    : top > 0.95 ? "A bit loud. Move back from the mic or turn it down."
+    : top > 0.12 ? "Sounds good. This is how loud friends hear you."
+    : "Say something. The bars move when your mic hears you.";
+}
+async function micMonStart() {
+  micMonStop();
+  const mine = micMon = { hear: micTest };
+  micPeaks = []; micLoud = [];
+  $("setMeterNote").textContent = "Starting your microphone...";
+  try {
+    const test = await micMonitorStart({ hear: false, onLevel: micLevel });
+    if (micMon !== mine) return test.stop();
+    mine.test = test;
+    if (micTest) test.setHear(true);
+    drawMicBars();
+  } catch {
+    if (micMon !== mine) return;
+    micMon = null;
+    $("setMeterNote").textContent = "Couldn't use that microphone. Is it plugged in?";
+    if (micTest) { $("setMicNote").hidden = false; $("setMicNote").textContent = "Couldn't use that microphone. Is it plugged in?"; }
+  }
+}
+function micMonStop() {
+  if (micMon && micMon.test) micMon.test.stop();
+  micMon = null;
+  micPeaks = []; micLoud = [];
+  if ($("setMeter").children.length) drawMicBars();
+  $("setMicLevel").style.width = "0";
+}
+// A new microphone or noise setting: listen again, the same way.
+function micRestart() { if (micMon) micMonStart(); }
+function startMicTest() {
+  micTest = true;
   $("setMicTest").textContent = "Stop";
+  $("setHearBtn").textContent = "Stop hearing myself";
   $("setMicMeter").hidden = false;
   $("setMicNote").hidden = false;
   $("setMicNote").textContent = "Say something. You'll hear yourself the way friends hear you. Use headphones, or it may echo.";
-  try {
-    const test = await micMonitorStart({ hear: true, onLevel: (v) => { $("setMicLevel").style.width = v * 100 + "%"; } });
-    if (micTest !== mine) return test.stop();
-    mine.test = test;
-  } catch {
-    if (micTest !== mine) return;
-    stopMicTest();
-    $("setMicMeter").hidden = false;
-    $("setMicNote").hidden = false;
-    $("setMicNote").textContent = "Couldn't use that microphone. Is it plugged in?";
-  }
+  if (micMon && micMon.test) micMon.test.setHear(true);
+  else micMonStart();
 }
 function stopMicTest() {
-  if (!micTest) return;
-  if (micTest.test) micTest.test.stop();
-  micTest = null;
+  micTest = false;
   $("setMicTest").textContent = "Test it";
+  $("setHearBtn").textContent = "Hear myself";
   $("setMicMeter").hidden = true;
   $("setMicNote").hidden = true;
-  $("setMicLevel").style.width = "0";
+  if (micMon && micMon.test) micMon.test.setHear(false);
 }
+$("setMeter").replaceChildren(...Array.from({ length: MIC_BARS }, () => document.createElement("i")));
 $("setMicTest").addEventListener("click", () => (micTest ? stopMicTest() : startMicTest()));
+$("setHearBtn").addEventListener("click", () => (micTest ? stopMicTest() : startMicTest()));
 
 // "More call options": the call sound quality and Music mode, folded away unless you open them.
 let setMoreTouched = false;
@@ -447,3 +493,100 @@ function setMoreOpen(open) {
   $("setMore").firstElementChild.textContent = open ? "Fewer call options" : "More call options";
 }
 $("setMore").addEventListener("click", () => { setMoreTouched = true; setMoreOpen($("setMoreBox").hidden); });
+
+
+// ---- (3.25) Find a setting: type a few letters, pick a row, and Settings jumps there and makes it glow.
+const SET_FIND_WORDS = {  // other words people use for a row (by its title)
+  "Theme": "dark light black dim warm mode look", "Color": "accent colour", "Text and buttons": "size zoom bigger smaller scale",
+  "Moving sand": "dunes animation background still motion", "Microphone": "mic input", "Push to talk": "ptt key hold",
+  "Noise suppression": "noise background deepfilter fan keyboard", "Speakers or headphones": "output audio device",
+  "Volume": "loud quiet sound", "Use my graphics card": "gpu hardware performance speed glitch",
+  "Desktop notifications": "notify pop-up popup alerts", "Update automatically": "update version",
+  "Screenshot key": "snip hotkey shortcut", "Hear my own microphone": "monitor echo",
+};
+let setFindHits = [], setFindAt = 0;
+function setFindRows() {
+  const rows = [];
+  document.querySelectorAll("#settingsModal .set-page").forEach((page) => {
+    const pageName = page.querySelector(".set-title").textContent;
+    const navBtn = document.querySelector(`#setNav button[data-set="${page.dataset.set}"]`);
+    let label = "";
+    for (const el of page.querySelectorAll(".set-label, .set-row")) {
+      if (el.classList.contains("set-label")) { label = el.textContent; continue; }
+      const b = el.querySelector(".set-text b");
+      if (!b || el.hidden) continue;
+      const title = b.textContent.trim();
+      const small = (el.querySelector(".set-text small") || {}).textContent || "";
+      rows.push({ el, page: page.dataset.set, pageName, title, where: label && label !== title ? pageName + " · " + label : pageName,
+        icon: navBtn ? navBtn.querySelector("svg").outerHTML : "", words: [title, small, label, pageName, SET_FIND_WORDS[title] || ""].join(" ").toLowerCase() });
+    }
+  });
+  return rows;
+}
+function setFindDraw() {
+  const q = $("setFind").value.trim().toLowerCase();
+  $("setNav").classList.toggle("finding", !!q);
+  $("setFindList").hidden = !q;
+  if (!q) { setFindHits = []; setxMovePill(false); return; }
+  const parts = q.split(/\s+/);
+  setFindHits = setFindRows().map((r) => {
+    const t = r.title.toLowerCase();
+    if (!parts.every((p) => r.words.includes(p))) return null;
+    return { ...r, score: (t.startsWith(q) ? 3 : t.includes(q) ? 2 : 1) };
+  }).filter(Boolean).sort((a, b) => b.score - a.score).slice(0, 8);
+  setFindAt = Math.min(setFindAt, Math.max(0, setFindHits.length - 1));
+  if (!setFindHits.length) {
+    $("setFindList").innerHTML = `<p class="set-find-none">Nothing called that. Try another word.</p>`;
+    return;
+  }
+  $("setFindList").replaceChildren(...setFindHits.map((h, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("role", "option");
+    b.classList.toggle("active", i === setFindAt);
+    b.innerHTML = h.icon + `<span><b></b><small></small></span>`;
+    b.querySelector("b").textContent = h.title;
+    b.querySelector("small").textContent = h.where;
+    b.addEventListener("mousemove", () => { if (setFindAt !== i) { setFindAt = i; setFindDraw(); } });
+    b.addEventListener("click", () => setFindGo(h));
+    return b;
+  }));
+}
+function setFindGo(h) {
+  if (!h) return;
+  setFindClear();
+  if (h.el.closest(".set-more-box") && $("setMoreBox").hidden) { setMoreTouched = true; setMoreOpen(true); }
+  showSettingsPage(h.page);
+  savePref("settingsPage", h.page);
+  requestAnimationFrame(() => {
+    h.el.scrollIntoView({ block: "center", behavior: "smooth" });
+    h.el.classList.remove("found");
+    void h.el.offsetWidth;
+    h.el.classList.add("found");
+    setTimeout(() => h.el.classList.remove("found"), 1800);
+  });
+}
+function setFindClear() {
+  if (!$("setFind").value) return;
+  $("setFind").value = "";
+  setFindAt = 0;
+  setFindDraw();
+}
+$("setFind").addEventListener("input", () => { setFindAt = 0; setFindDraw(); });
+$("setFind").addEventListener("keydown", (e) => {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    if (!setFindHits.length) return;
+    setFindAt = (setFindAt + (e.key === "ArrowDown" ? 1 : -1) + setFindHits.length) % setFindHits.length;
+    setFindDraw();
+  } else if (e.key === "Enter") { e.preventDefault(); setFindGo(setFindHits[setFindAt]); }
+  else if (e.key === "Escape" && $("setFind").value) { e.stopPropagation(); setFindClear(); }
+});
+// Ctrl+F while Settings is open: straight to the box.
+document.addEventListener("keydown", (e) => {
+  if (!$("settingsModal").hidden && e.ctrlKey && !e.altKey && (e.key === "f" || e.key === "F")) {
+    e.preventDefault();
+    $("setFind").focus();
+    $("setFind").select();
+  }
+}, true);
