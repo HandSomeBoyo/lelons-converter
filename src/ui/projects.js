@@ -36,6 +36,9 @@ const PJ_ICONS = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   play: '<path d="M8 5.5v13l10-6.5z" fill="currentColor"/>',
+  pen: '<path d="M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L8 18.5z"/><path d="M13.5 7l3 3"/>',
+  box: '<rect x="4.5" y="5.5" width="15" height="13" rx="2"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   more: '<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>',
 };
 function pjIcon(name, cls = "pj-icon") {
@@ -241,7 +244,8 @@ function renderPjHome() {
     tiles.push(add);
   }
   if (!tiles.length) tiles.push(pjEl("p", "pj-empty", pjData.projects.length ? "Nothing here." : ""));
-  $("pjGrid").replaceChildren(...tiles);
+  if (pjDrawnFilter === pjFilter && $("pjGrid").childElementCount) pjGlide($("pjGrid"), () => $("pjGrid").replaceChildren(...tiles));
+  else $("pjGrid").replaceChildren(...tiles);
   pjSegPill();
   // (3.22) a new filter (or the first list): the rows rise in one after another (not on the quiet reload every 12 s)
   if (pjDrawnFilter !== null && pjDrawnFilter !== pjFilter && window.VHM) VHM.stagger(tiles, { y: 8, step: 34, max: 12 });
@@ -263,6 +267,7 @@ window.addEventListener("resize", () => { if (!$("projectsTab").hidden) pjSegPil
 
 function pjTile(p) {
   const tile = pjEl("button", "pj-tile");
+  tile.dataset.k = "p:" + p.id;
   const still = pjStill(pjData.store, p.cover);
   const title = pjEl("div");
   const bits = [pjKindName(p.kind)];
@@ -372,14 +377,15 @@ function renderPj() {
   if (!pjOpen) return;
   const keepScroll = $("pjPage").querySelector(".pj-notes") ? $("pjPage").querySelector(".pj-notes").scrollTop : 0;
   const video = $("pjPage").querySelector("video");
-  if (video && pjView === "watch" && video.dataset.cut === pjCutId) {
-    // (the cut playing keeps playing: only the parts around it are drawn again)
-    pjDrawNotesSide();
-    return;
-  }
-  pjStopVideo();
+  // (3.25) the cut on screen stays the same element (it keeps playing, the drawing stays): everything
+  // around it is drawn again and glides to its new place.
+  const keepPlayer = video && pjView === "watch" && video.dataset.cut === pjCutId ? video.closest(".pj-player") : null;
+  const oldSide = keepPlayer ? $("pjPage").querySelector(".pj-notes-side") : null;
+  const typing = oldSide && document.activeElement && oldSide.contains(document.activeElement) && document.activeElement.tagName === "INPUT";
+  if (!keepPlayer) { pjStopVideo(); pjInkReset(); }
   const p = pjOpen.project;
   const page = $("pjPage");
+  const fromView = page.dataset.view || "", same = fromView === pjView && page.dataset.project === p.id;
   const crumbs = pjEl("div", "pj-crumbs");
   crumbs.append(pjButton("Projects", "", closePj), pjEl("span", "", "›"), pjEl("b", "", p.name));
 
@@ -428,17 +434,92 @@ function renderPj() {
     ["sounds", "Music & sounds", pjSoundsIn().length]]) {
     const b = pjEl("button", key === pjView ? "on" : "", label);
     if (count) b.append(pjEl("em", "", count));
-    b.addEventListener("click", () => { pjView = key; renderPj(); });
+    b.dataset.v = key;
+    b.addEventListener("click", () => { if (pjView !== key) { pjView = key; renderPj(); } });
     tabs.append(b);
   }
+  tabs.append(pjEl("span", "pj-tab-line"));
   parts.push(tabs);
   const view = pjEl("div", "pj-view");
   ({ watch: pjWatchView, footage: pjFootageAndShots, sounds: pjSoundsView })[pjView](view);
   parts.push(view);
-  page.replaceChildren(...parts);
-  if (pjView === "watch") pjDrawNotesSide();
+  if (keepPlayer) {
+    const fresh = view.querySelector(".pj-player");
+    if (fresh) fresh.replaceWith(keepPlayer);
+    const freshSide = view.querySelector(".pj-notes-side");
+    if (freshSide && oldSide) freshSide.replaceWith(oldSide);
+  }
+  const draw = () => {
+    page.replaceChildren(...parts);
+    page.dataset.view = pjView;
+    page.dataset.project = p.id;
+    if (pjView === "watch") pjDrawNotesSide(typing);
+  };
+  if (same) pjGlide(page, draw);
+  else draw();
+  pjTabLine(tabs, same ? null : fromView);
+  if (!same && window.VHM) {
+    if (!fromView || page.dataset.opened !== p.id) VHM.stagger(parts, { y: 12, step: 45 });  // (a project just opened)
+    else {
+      const order = ["watch", "footage", "sounds"];
+      VHM.swap(view, () => {}, { dir: order.indexOf(pjView) > order.indexOf(fromView) ? 1 : -1, dist: 22, dur: 380 });
+      VHM.stagger(view.querySelectorAll("[data-k]"), { y: 8, step: 22, max: 14, delay: 60 });
+    }
+  }
+  page.dataset.opened = p.id;
   const notes = page.querySelector(".pj-notes");
   if (notes) notes.scrollTop = keepScroll;
+}
+
+// (3.25) the line under the tabs slides to the picked tab.
+let pjTabWas = null;
+function pjTabLine(tabs, fromView) {
+  const line = tabs.querySelector(".pj-tab-line"), on = tabs.querySelector("button.on");
+  if (!line || !on) return;
+  const to = { l: on.offsetLeft, w: on.offsetWidth };
+  line.style.transform = `translateX(${to.l}px)`;
+  line.style.width = to.w + "px";
+  if (fromView && pjTabWas && window.VHM && !VHM.calm()) {
+    line.animate([{ transform: `translateX(${pjTabWas.l}px)`, width: pjTabWas.w + "px" }, { transform: `translateX(${to.l}px)`, width: to.w + "px" }],
+      { duration: 420, easing: VHM.SHEET });
+  }
+  pjTabWas = to;
+}
+
+// (3.25) Smooth changes: before the page is drawn again, look where every row (data-k) is; after, the rows
+// that stayed glide from their old spot, new ones rise in, and ones that went fade out where they were.
+function pjGlide(root, change) {
+  if (!window.VHM || VHM.calm()) return change();
+  const old = new Map();
+  root.querySelectorAll("[data-k]").forEach((el) => {
+    const r = el.getBoundingClientRect();
+    if (r.width && r.bottom > -200 && r.top < innerHeight + 200) old.set(el.dataset.k, { el, r });
+  });
+  change();
+  const seen = new Set();
+  root.querySelectorAll("[data-k]").forEach((el) => {
+    const k = el.dataset.k, o = old.get(k);
+    seen.add(k);
+    const n = el.getBoundingClientRect();
+    if (!o) {
+      if (n.bottom > 0 && n.top < innerHeight) el.animate([{ opacity: 0, transform: "translateY(8px) scale(.985)" }, { opacity: 1, transform: "none" }],
+        { duration: 420, easing: VHM.EASE, fill: "backwards" });
+      return;
+    }
+    const dx = o.r.left - n.left, dy = o.r.top - n.top;
+    if (Math.abs(dx) > .5 || Math.abs(dy) > .5) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 460, easing: VHM.SHEET });
+  });
+  const host = $("projectsTab");
+  for (const [k, { el, r }] of old) {
+    if (seen.has(k) || el.isConnected || el._ghost) continue;
+    el._ghost = true;
+    const ghost = el.cloneNode(true);
+    Object.assign(ghost.style, { position: "fixed", left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px",
+      margin: 0, pointerEvents: "none", zIndex: 5 });
+    host.append(ghost);
+    ghost.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.96)" }], { duration: 260, easing: VHM.EASE, fill: "forwards" })
+      .finished.then(() => ghost.remove(), () => ghost.remove());
+  }
 }
 
 function pjLockBar() {
@@ -543,6 +624,7 @@ function pjCrewBox() {
   box.append(head);
   for (const person of p.people) {
     const row = pjEl("div", "pj-person");
+    row.dataset.k = "u:" + person.username;
     const text = pjEl("div");
     const state = !person.joined ? "Invited" : p.editor === person.username ? "Editing now" : person.here ? "Here now" : person.owner ? "Owner" : "";
     text.append(pjEl("b", "", person.username), pjEl("span", "pj-muted pj-small", state));
@@ -576,6 +658,7 @@ function pjNewsBox() {
   box.append(pjEl("h3", "", "What's new"));
   for (const e of pjOpen.events.slice(0, 8)) {
     const row = pjEl("div", "pj-act");
+    row.dataset.k = `e:${e.at}:${e.by}:${e.kind}`;
     const text = pjEl("div", "", pjEventText(e));
     text.append(pjEl("small", "", pjAgo(e.at)));
     row.append(pjFace({ username: e.by || "?" }, "tiny"), text);
@@ -734,6 +817,7 @@ function pjFootageView(view) {
   const grid = pjEl("div", "pj-clips");
   grid.append(...shown.map((f) => {
     const clip = pjEl("div", "pj-clip");
+    clip.dataset.k = "f:" + f.id;
     const still = pjStill(pjOpen.store, f.thumb);
     if (f.seconds) still.append(pjEl("span", "dur", pjClock(f.seconds)));
     const who = pjEl("span", "who");
@@ -953,6 +1037,7 @@ function pjShotsView(view) {
   const list = pjEl("div", "pj-shots");
   for (const t of [...shots.filter((x) => !x.done), ...shots.filter((x) => x.done)]) {
     const row = pjEl("div", "pj-shot" + (t.done ? " done" : "") + (t.who === pjMe() && !t.done ? " mine" : ""));
+    row.dataset.k = "t:" + t.id;
     const tick = pjEl("button", "pj-tick", t.done ? "✓" : "");
     tick.title = t.done ? "Not got yet" : "Got it (without adding a clip)";
     tick.addEventListener("click", async () => {
@@ -1038,6 +1123,7 @@ function pjCutsView(view) {
   }
   for (const c of pjOpen.cuts) {
     const row = pjEl("div", "pj-cut");
+    row.dataset.k = "c:" + c.id;
     const notes = pjOpen.notes.filter((n) => n.cut === c.id);
     const text = pjEl("div");
     text.append(pjEl("b", "", `Cut ${c.n}`), document.createTextNode(c.note ? " · " + c.note : ""));
@@ -1080,7 +1166,10 @@ function pjNotesView(view) {
     video.preload = "metadata";
     video.dataset.cut = cut.id;
     video.src = render ? `/pj-file/${encodeURIComponent(render.id)}` : pjFileUrl(pjOpen.store, cut.video);
-    left.append(video);
+    // (3.25) the drawing layer over the picture: draw on a note, or see someone's drawing
+    const box = pjEl("div", "pj-vbox");
+    box.append(video, pjInkLayer());
+    left.append(box);
   } else if (render) {  // (2.41.0) the cut's video is still on its way from a friend's PC
     const wait = pjEl("div", "pj-novideo");
     wait.dataset.file = render.id;
@@ -1112,6 +1201,7 @@ function pjNotesView(view) {
   if (video) {
     video.addEventListener("timeupdate", () => pjDrawScrub());
     video.addEventListener("loadedmetadata", () => pjDrawScrub());
+    video.addEventListener("play", () => { if (!pjInk.on) pjInkShow(null); });
   }
   scrub.addEventListener("click", (e) => {
     const length = pjLength();
@@ -1140,22 +1230,26 @@ function pjDrawScrub() {
   const length = pjLength(), v = pjVideo();
   const fill = pjEl("i");
   fill.style.width = length && v ? (v.currentTime / length) * 100 + "%" : "0";
+  // (3.25) each note on the bar shows who left it
   const marks = pjOpen.notes.filter((n) => n.cut === pjCutId && length).map((n) => {
     const m = pjEl("em", n.done ? "done" : "");
     m.style.left = Math.min(100, (n.at / length) * 100) + "%";
     m.title = `${pjClock(n.at)} ${n.by}: ${n.body}`;
-    m.addEventListener("click", (e) => { e.stopPropagation(); if (v) v.currentTime = n.at; });
+    const person = pjOpen.project.people.find((x) => x.username === n.by) || { username: n.by };
+    m.append(pjFace(person, "tiny pj-mark-face"));
+    m.lastChild.title = m.title;
+    m.addEventListener("click", (e) => { e.stopPropagation(); if (v) { v.currentTime = n.at; v.pause(); } if (!pjInk.on) pjInkShow(n.drawing || null, n.by); });
     return m;
   });
   scrub.replaceChildren(fill, ...marks);
 }
 
-function pjDrawNotesSide() {
+function pjDrawNotesSide(wasTyping = false) {
   const side = $("pjPage").querySelector(".pj-notes-side");
   if (!side) return;
   const typing = side.querySelector("input");
   const draft = typing ? typing.value : "";
-  const hadFocus = typing && document.activeElement === typing;
+  const hadFocus = typing && (wasTyping || document.activeElement === typing);
   const notes = pjOpen.notes.filter((n) => n.cut === pjCutId);
   const open = notes.filter((n) => !n.done);
   const head = pjEl("div", "pj-hrow");
@@ -1163,6 +1257,7 @@ function pjDrawNotesSide() {
   const list = pjEl("div", "pj-notes");
   for (const n of notes) {
     const row = pjEl("div", "pj-note" + (n.done ? " done" : ""));
+    row.dataset.k = "n:" + n.id;
     row.tabIndex = 0;
     const text = pjEl("div");
     text.append(pjEl("b", "", n.by + " "), document.createTextNode(n.body));
@@ -1185,17 +1280,31 @@ function pjDrawNotesSide() {
       small.append(del);
     }
     text.append(small);
+    if (n.drawing) {
+      const mark = pjEl("span", "pj-drew");
+      mark.innerHTML = pjIcon("pen");
+      mark.title = "Has a drawing on the picture";
+      text.querySelector("b").after(mark);
+    }
     row.append(pjEl("span", "tc", pjClock(n.at)), text);
-    row.addEventListener("click", () => { const v = pjVideo(); if (v) { v.currentTime = n.at; v.pause(); } });
+    row.addEventListener("click", () => {
+      const v = pjVideo();
+      if (v) { v.currentTime = n.at; v.pause(); }
+      if (!pjInk.on) pjInkShow(n.drawing || null, n.by);
+    });
     list.append(row);
   }
   if (!notes.length) list.append(pjEl("p", "pj-help", "No notes on this cut yet."));
   const form = pjEl("form", "pj-note-form");
   const box = pjEl("label", "input");
   const input = pjEl("input");
-  Object.assign(input, { maxLength: 1000, placeholder: "Leave a note at this second...", autocomplete: "off", value: draft });
+  Object.assign(input, { maxLength: 1000, placeholder: "Note at this second...", autocomplete: "off", value: draft });
   box.append(input);
-  form.append(box, pjButton("Add", "small-button"));
+  const pen = pjButton("", "ghost-button pj-pen" + (pjInk.on ? " on" : ""), (e) => { e.preventDefault(); pjInkToggle(); }, "pen");
+  pen.title = pjInk.on ? "Stop drawing" : "Draw on the picture";
+  if (!pjVideo()) pen.hidden = true;
+  if (pjInk.strokes.length) pen.append(pjEl("em", "", pjInk.strokes.length));
+  form.append(box, pen, pjButton("Add", "small-button"));
   form.lastChild.type = "submit";
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -1205,13 +1314,16 @@ function pjDrawNotesSide() {
     let at = v ? v.currentTime : 0;
     const typed = body.match(/^(?:(\d+):)?(\d{1,2}):(\d{2})\s+(.+)$/);  // "1:42 Cut this shorter"
     if (typed) { at = (+typed[1] || 0) * 3600 + +typed[2] * 60 + +typed[3]; body = typed[4]; }
-    const res = await api("/api/pj-note", { project: pjOpen.project.id, cut: pjCutId, at, body }).catch(() => ({ ok: false, error: "Couldn't save the note." }));
+    const drawing = pjInk.strokes.length ? JSON.stringify(pjInk.strokes) : "";
+    const res = await api("/api/pj-note", { project: pjOpen.project.id, cut: pjCutId, at, body, drawing }).catch(() => ({ ok: false, error: "Couldn't save the note." }));
     if (!res.ok) return pjOops(res.error);
     input.value = "";
+    pjInkReset();
     openPj(pjOpen.project.id, true);
   });
   input.addEventListener("focus", () => { const v = pjVideo(); if (v) v.pause(); });
-  side.replaceChildren(head, list, form);
+  if (side.childElementCount) pjGlide(side, () => side.replaceChildren(head, list, form));
+  else side.replaceChildren(head, list, form);
   if (hadFocus) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
   pjDrawScrub();
 }
@@ -1229,6 +1341,7 @@ function pjSoundsView(view) {
   const list = pjEl("ul", "pj-list");
   for (const s of sounds) {
     const li = pjEl("li");
+    li.dataset.k = "s:" + s.id;
     const play = pjButton("", "pj-x", () => pjPlay(s.url, play), "play");
     play.title = "Listen";
     li.append(play, pjEl("span", "tx", pjStem(s.name)), pjEl("span", "pj-muted pj-small", `${s.by || "?"}${s.seconds ? " · " + pjClock(s.seconds) : ""}`),
@@ -1499,4 +1612,144 @@ async function pjTabChanged(tab) {
     else loadPj();
   }, 12000);
 }
+
+// ---- (3.25) drawing on the picture with a note
+
+// Strokes are kept as 0..1 of the picture: {t: "pen", p: [[x, y], ...]} or {t: "box", a: [x, y], b: [x, y]}.
+const pjInk = { on: false, tool: "pen", strokes: [], shown: null };
+const PJ_INK = "#ff5148";
+function pjInkLayer() {
+  const wrap = pjEl("div", "pj-ink");
+  const canvas = pjEl("canvas");
+  const bar = pjEl("div", "pj-inkbar");
+  const tool = (name, label) => {
+    const b = pjButton(label, "pj-inktool" + (pjInk.tool === name ? " on" : ""), () => {
+      pjInk.tool = name;
+      bar.querySelectorAll(".pj-inktool").forEach((x) => x.classList.toggle("on", x === b));
+    }, name);
+    return b;
+  };
+  const undo = pjButton("Undo", "pj-inktool", () => { pjInk.strokes.pop(); pjInkDraw(); pjInkCount(); }, "undo");
+  const clear = pjButton("Clear", "pj-inktool", () => { pjInk.strokes = []; pjInkDraw(); pjInkCount(); });
+  const done = pjButton("Done", "pj-inkdone", () => pjInkToggle(false));
+  bar.append(tool("pen", "Pen"), tool("box", "Box"), pjEl("span", "pj-inksep"), undo, clear, done);
+  const who = pjEl("div", "pj-inkwho");
+  wrap.append(canvas, bar, who);
+  let live = null;
+  const at = (e) => {
+    const r = canvas.getBoundingClientRect();
+    return [Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * 1000) / 1000,
+      Math.round(Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) * 1000) / 1000];
+  };
+  canvas.addEventListener("pointerdown", (e) => {
+    if (!pjInk.on) return;
+    canvas.setPointerCapture(e.pointerId);
+    const p = at(e);
+    live = pjInk.tool === "box" ? { t: "box", a: p, b: p } : { t: "pen", p: [p] };
+    pjInk.strokes.push(live);
+    pjInkDraw();
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!live) return;
+    const p = at(e);
+    if (live.t === "box") live.b = p;
+    else {
+      const last = live.p[live.p.length - 1];
+      if (Math.hypot(p[0] - last[0], p[1] - last[1]) < 0.004) return;
+      live.p.push(p);
+    }
+    pjInkDraw();
+  });
+  const end = () => {
+    if (!live) return;
+    if (live.t === "box" && Math.abs(live.a[0] - live.b[0]) < 0.01 && Math.abs(live.a[1] - live.b[1]) < 0.01) pjInk.strokes.pop();
+    live = null;
+    pjInkDraw();
+    pjInkCount();
+  };
+  canvas.addEventListener("pointerup", end);
+  canvas.addEventListener("pointercancel", end);
+  new ResizeObserver(() => pjInkDraw()).observe(wrap);
+  return wrap;
+}
+const pjInkWrap = () => $("pjPage").querySelector(".pj-ink");
+function pjInkDraw() {
+  const wrap = pjInkWrap();
+  if (!wrap) return;
+  const canvas = wrap.querySelector("canvas"), r = wrap.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  if (!r.width) return;
+  if (canvas.width !== Math.round(r.width * dpr) || canvas.height !== Math.round(r.height * dpr)) {
+    canvas.width = Math.round(r.width * dpr);
+    canvas.height = Math.round(r.height * dpr);
+  }
+  const g = canvas.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, r.width, r.height);
+  const strokes = pjInk.on ? pjInk.strokes : pjInk.shown || [];
+  g.strokeStyle = PJ_INK;
+  g.lineWidth = Math.max(3, r.width * 0.0055);
+  g.lineCap = g.lineJoin = "round";
+  g.shadowColor = "rgba(0, 0, 0, .45)";
+  g.shadowBlur = 3;
+  for (const s of strokes) {
+    g.beginPath();
+    if (s.t === "box") {
+      const x = Math.min(s.a[0], s.b[0]) * r.width, y = Math.min(s.a[1], s.b[1]) * r.height;
+      const w = Math.abs(s.a[0] - s.b[0]) * r.width, h = Math.abs(s.a[1] - s.b[1]) * r.height;
+      g.roundRect ? g.roundRect(x, y, w, h, 6) : g.rect(x, y, w, h);
+    } else if (s.p && s.p.length) {
+      g.moveTo(s.p[0][0] * r.width, s.p[0][1] * r.height);
+      if (s.p.length === 1) g.lineTo(s.p[0][0] * r.width + 0.1, s.p[0][1] * r.height);
+      for (let i = 1; i < s.p.length - 1; i++) {  // smooth: a curve through the middle of each pair
+        const mx = (s.p[i][0] + s.p[i + 1][0]) / 2, my = (s.p[i][1] + s.p[i + 1][1]) / 2;
+        g.quadraticCurveTo(s.p[i][0] * r.width, s.p[i][1] * r.height, mx * r.width, my * r.height);
+      }
+      if (s.p.length > 1) { const z = s.p[s.p.length - 1]; g.lineTo(z[0] * r.width, z[1] * r.height); }
+    }
+    g.stroke();
+  }
+}
+function pjInkCount() {
+  const pen = $("pjPage").querySelector(".pj-pen");
+  if (!pen) return;
+  pen.querySelector("em")?.remove();
+  if (pjInk.strokes.length) pen.append(pjEl("em", "", pjInk.strokes.length));
+}
+function pjInkToggle(on = !pjInk.on) {
+  const wrap = pjInkWrap(), v = pjVideo();
+  if (!wrap || !v) return;
+  pjInk.on = on;
+  if (on) { v.pause(); pjInk.shown = null; }
+  v.controls = !on;
+  wrap.classList.toggle("drawing", on);
+  wrap.classList.remove("showing");
+  const pen = $("pjPage").querySelector(".pj-pen");
+  if (pen) { pen.classList.toggle("on", on); pen.title = on ? "Stop drawing" : "Draw on the picture"; }
+  if (window.VHM && on) VHM.pop(wrap.querySelector(".pj-inkbar"), { from: .92 });
+  if (!on && pjInk.strokes.length) { pjInk.shown = pjInk.strokes; wrap.classList.add("showing"); }
+  pjInkDraw();
+  if (!on) $("pjPage").querySelector(".pj-note-form input")?.focus();
+}
+// Show a saved drawing (JSON text) over the picture, with who drew it; null hides it.
+function pjInkShow(json, by = "") {
+  const wrap = pjInkWrap();
+  if (!wrap) return;
+  let strokes = null;
+  try { strokes = json ? JSON.parse(json) : null; } catch { strokes = null; }
+  pjInk.shown = Array.isArray(strokes) && strokes.length ? strokes : null;
+  wrap.classList.toggle("showing", !!pjInk.shown);
+  wrap.querySelector(".pj-inkwho").textContent = pjInk.shown && by ? `${by === pjMe() ? "Your" : by + "'s"} drawing` : "";
+  pjInkDraw();
+  if (pjInk.shown && window.VHM && !VHM.calm()) wrap.querySelector("canvas").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: VHM.EASE });
+}
+function pjInkReset() {
+  pjInk.strokes = [];
+  pjInk.shown = null;
+  if (pjInk.on) pjInkToggle(false);
+  pjInk.on = false;
+  const wrap = pjInkWrap();
+  if (wrap) { wrap.classList.remove("showing", "drawing"); pjInkDraw(); }
+  pjInkCount();
+}
+
 if (!$("projectsTab").hidden) pjTabChanged("projects");

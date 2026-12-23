@@ -4763,6 +4763,8 @@ create table if not exists lelons.project_notes (
   created_at timestamptz not null default now()
 );
 create index if not exists project_notes_cut on lelons.project_notes (cut_id, at);
+-- (3.25) a note can carry a drawing on the frame: lines and boxes, 0..1 of the picture, as JSON text
+alter table lelons.project_notes add column if not exists drawing text check (drawing is null or length(drawing) <= 12000);
 create table if not exists lelons.project_events (
   id bigint generated always as identity primary key,
   project_id uuid not null references lelons.projects (id) on delete cascade,
@@ -5003,7 +5005,7 @@ begin
                                           'created', extract(epoch from c.created_at)) order by c.n desc)
                         from lelons.project_cuts c left join lelons.accounts a on a.id = c.by_id where c.project_id = p.id), '[]'::json),
       'notes', coalesce((select json_agg(json_build_object('id', o.id, 'cut', o.cut_id, 'at', o.at, 'body', o.body, 'by', a.username,
-                                           'done', o.done, 'doneBy', d.username, 'created', extract(epoch from o.created_at))
+                                           'drawing', o.drawing, 'done', o.done, 'doneBy', d.username, 'created', extract(epoch from o.created_at))
                                          order by o.at, o.created_at)
                          from lelons.project_notes o left join lelons.accounts a on a.id = o.by_id
                          left join lelons.accounts d on d.id = o.done_by where o.project_id = p.id), '[]'::json),
@@ -5078,8 +5080,9 @@ begin
     if not exists (select 1 from lelons.project_cuts c where c.id = (data->>'cut')::uuid and c.project_id = p.id) then
       raise exception 'no cut' using hint = 'pj_nocut';
     end if;
-    insert into lelons.project_notes (project_id, cut_id, at, body, by_id)
-    values (p.id, (data->>'cut')::uuid, greatest(0, coalesce((data->>'at')::real, 0)), left(btrim(data->>'body'), 1000), me.id);
+    insert into lelons.project_notes (project_id, cut_id, at, body, by_id, drawing)
+    values (p.id, (data->>'cut')::uuid, greatest(0, coalesce((data->>'at')::real, 0)), left(btrim(data->>'body'), 1000), me.id,
+            case when length(data->>'drawing') between 2 and 12000 then data->>'drawing' end);
     insert into lelons.project_events (project_id, by_id, kind, detail)
     values (p.id, me.id, 'note', left(btrim(data->>'body'), 120));
     update lelons.projects x set updated_at = now() where x.id = p.id;

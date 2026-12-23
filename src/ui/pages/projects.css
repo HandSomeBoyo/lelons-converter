@@ -1,0 +1,68 @@
+/* (3.25) Projects: drawing on a note, faces on the timeline, the sliding tab line and smoother moves.
+   Loaded after dunes-pages.css. All motion is off under html.no-gpu and "reduce motion". */
+
+/* ---- the tab line slides to the picked tab */
+#projectsTab .pj-subtabs { position: relative; }
+#projectsTab .pj-subtabs button { transition: color .25s var(--ease); }
+#projectsTab .pj-subtabs button.on { border-bottom-color: transparent; }
+#projectsTab .pj-tab-line { position: absolute; left: 0; bottom: 0; height: 2px; width: 0; border-radius: 2px; background: var(--accent); pointer-events: none; }
+#projectsTab .pj-subtabs em { transition: background .25s var(--ease), color .25s var(--ease); }
+
+/* ---- the picture and its drawing layer */
+#projectsTab .pj-vbox { position: relative; }
+#projectsTab .pj-ink { position: absolute; inset: 0; pointer-events: none; }
+#projectsTab .pj-ink canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .25s var(--ease); }
+#projectsTab .pj-ink.showing canvas, #projectsTab .pj-ink.drawing canvas { opacity: 1; }
+#projectsTab .pj-ink.drawing { pointer-events: auto; }
+#projectsTab .pj-ink.drawing canvas { cursor: crosshair; touch-action: none; }
+#projectsTab .pj-ink.drawing::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px #ff5148; pointer-events: none; }
+#projectsTab .pj-inkbar { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: none; align-items: center; gap: 2px; padding: 4px;
+  border-radius: 12px; background: rgba(18, 18, 20, .86); box-shadow: 0 8px 24px rgba(0, 0, 0, .35), inset 0 0 0 1px rgba(255, 255, 255, .08); }
+#projectsTab .pj-ink.drawing .pj-inkbar { display: flex; }
+#projectsTab .pj-inktool, #projectsTab .pj-inkdone { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px;
+  border-radius: 9px; font: 600 12.5px var(--head); color: rgba(255, 255, 255, .72); transition: background .2s var(--ease), color .2s var(--ease), transform .15s var(--ease); }
+#projectsTab .pj-inktool svg { width: 15px; height: 15px; }
+#projectsTab .pj-inktool:hover { color: #fff; background: rgba(255, 255, 255, .08); }
+#projectsTab .pj-inktool.on { color: #fff; background: rgba(255, 81, 72, .9); }
+#projectsTab .pj-inktool:active, #projectsTab .pj-inkdone:active { transform: scale(.95); }
+#projectsTab .pj-inksep { width: 1px; height: 18px; margin: 0 4px; background: rgba(255, 255, 255, .14); }
+#projectsTab .pj-inkdone { color: #111; background: #fff; margin-left: 4px; }
+#projectsTab .pj-inkwho { position: absolute; left: 12px; top: 12px; padding: 4px 10px; border-radius: 8px; font: 600 12px var(--head); color: #fff;
+  background: rgba(18, 18, 20, .78); opacity: 0; transform: translateY(-4px); transition: opacity .25s var(--ease), transform .25s var(--ease); }
+#projectsTab .pj-ink.showing .pj-inkwho:not(:empty) { opacity: 1; transform: none; }
+
+/* the pen button by the note box, and the little pen on notes that have a drawing */
+#projectsTab .pj-pen { position: relative; width: 38px; padding: 0; display: grid; place-items: center; flex: none; transition: background .2s var(--ease), color .2s var(--ease); }
+#projectsTab .pj-pen svg { width: 16px; height: 16px; }
+#projectsTab .pj-pen.on { color: #fff; background: #ff5148; border-color: #ff5148; }
+#projectsTab .pj-pen em { position: absolute; top: -6px; right: -6px; min-width: 16px; height: 16px; border-radius: 8px; padding: 0 4px; box-sizing: border-box;
+  font: 700 10px/16px var(--head); font-style: normal; text-align: center; color: #fff; background: #ff5148; }
+#projectsTab .pj-note-form { display: flex; gap: 8px; align-items: center; }
+#projectsTab .pj-note-form > .input { flex: 1; min-width: 0; }
+#projectsTab .pj-drew { display: inline-grid; place-items: center; vertical-align: -2px; margin-right: 5px; color: #ff5148; }
+#projectsTab .pj-drew svg { width: 13px; height: 13px; }
+#projectsTab .pj-note { transition: background .2s var(--ease); }
+
+/* ---- who left each note, on the bar under the picture */
+#projectsTab .pj-scrub { margin-top: 34px; }
+#projectsTab .pj-scrub > i { transition: width .25s linear; }
+#projectsTab .pj-scrub > em { top: -5px; width: 2px; height: 16px; margin-left: -1px; border-radius: 1px; background: var(--accent); }
+#projectsTab .pj-scrub > em.done { background: var(--muted); }
+#projectsTab .pj-mark-face { position: absolute; left: 50%; bottom: calc(100% + 3px); width: 22px !important; height: 22px !important; font-size: 10px;
+  transform: translateX(-50%); box-shadow: 0 0 0 2px var(--panel), 0 2px 6px rgba(0, 0, 0, .3); transition: transform .3s var(--spring); }
+#projectsTab .pj-scrub > em:hover .pj-mark-face { transform: translateX(-50%) translateY(-2px) scale(1.18); }
+#projectsTab .pj-scrub > em.done .pj-mark-face { filter: grayscale(1); opacity: .55; }
+#projectsTab .pj-scrub > em:hover { z-index: 2; }
+
+/* ---- small things feel alive */
+#projectsTab .pj-cut, #projectsTab .pj-clip, #projectsTab .pj-shot, #projectsTab .pj-fold, #projectsTab .pj-person {
+  transition: transform .25s var(--ease), background .2s var(--ease), box-shadow .25s var(--ease); }
+#projectsTab .pj-cut:hover, #projectsTab .pj-fold:hover { transform: translateY(-1px); }
+#projectsTab .pj-steps button { transition: background .25s var(--ease), border-color .25s var(--ease), color .25s var(--ease), transform .15s var(--ease); }
+#projectsTab .pj-steps button:not(:disabled):active, #projectsTab .pj-subtabs button:active { transform: scale(.97); }
+
+html.no-gpu #projectsTab .pj-tab-line, html.no-gpu #projectsTab .pj-mark-face, html.no-gpu #projectsTab .pj-ink canvas { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  #projectsTab .pj-cut, #projectsTab .pj-clip, #projectsTab .pj-shot, #projectsTab .pj-fold, #projectsTab .pj-person,
+  #projectsTab .pj-mark-face, #projectsTab .pj-ink canvas, #projectsTab .pj-scrub > i { transition: none; }
+}

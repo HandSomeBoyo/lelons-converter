@@ -1690,7 +1690,7 @@ class Handler(BaseHTTPRequestHandler):
                 p.delete(pid)
                 result = {}
             elif action in ("note", "note_done", "note_delete", "ask_turn", "shot_add", "shot_edit", "shot_done", "shot_delete"):
-                keep = {"note": ("cut", "at", "body"), "note_done": ("id", "done"), "note_delete": ("id",),
+                keep = {"note": ("cut", "at", "body", "drawing"), "note_done": ("id", "done"), "note_delete": ("id",),
                         "ask_turn": (), "shot_add": ("title", "about", "who"),
                         "shot_edit": ("id", "title", "about", "who"), "shot_done": ("id", "done"), "shot_delete": ("id",)}[action]
                 if action == "shot_edit":
