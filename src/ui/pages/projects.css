@@ -66,3 +66,28 @@ html.no-gpu #projectsTab .pj-tab-line, html.no-gpu #projectsTab .pj-mark-face, h
   #projectsTab .pj-cut, #projectsTab .pj-clip, #projectsTab .pj-shot, #projectsTab .pj-fold, #projectsTab .pj-person,
   #projectsTab .pj-mark-face, #projectsTab .pj-ink canvas, #projectsTab .pj-scrub > i { transition: none; }
 }
+
+/* ---- (3.25) fix-it mode: one note at a time, big */
+#projectsTab .pj-fix-go { height: 30px; padding: 0 12px; font-size: 12.5px; }
+#projectsTab .pj-fix-go svg { width: 14px; height: 14px; }
+#projectsTab .pj-fixcard { display: flex; flex-direction: column; gap: 10px; margin: 10px 0 12px; padding: 12px 14px 14px; border-radius: 14px;
+  background: color-mix(in srgb, var(--text) 6%, transparent); box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .35); }
+#projectsTab .pj-fixtop { display: flex; align-items: center; gap: 8px; }
+#projectsTab .pj-fixbody { display: flex; gap: 10px; align-items: flex-start; }
+#projectsTab .pj-fixbody > div { flex: 1; min-width: 0; }
+#projectsTab .pj-fixbody p { margin: 3px 0 0; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+#projectsTab .pj-fixbody .tc { font: 700 12px var(--head); color: var(--ink); background: var(--accent); border-radius: 5px; padding: 2px 6px; flex: none; }
+#projectsTab .pj-fixbtns { display: flex; gap: 6px; align-items: center; }
+#projectsTab .pj-fixbtns .spacer { flex: 1; }
+#projectsTab .pj-fixbtns { gap: 5px; }
+#projectsTab .pj-fixbtns button { height: 32px; padding: 0 10px; font-size: 12.5px; min-width: 0; }
+#projectsTab .pj-fixbtns svg { width: 14px; height: 14px; }
+#projectsTab .pj-fixbtns .ghost-button:first-child { width: 32px; flex: none; padding: 0; display: grid; place-items: center; }
+#projectsTab .pj-fixcard.all { align-items: flex-start; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 45%, transparent); }
+#projectsTab .pj-fixcard.all b { font: 700 15px var(--head); color: var(--green); }
+#projectsTab .pj-notes-side.fixing .pj-note:not(.on):not(.done) { opacity: .6; }
+#projectsTab .pj-note.on { box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .4); }
+
+/* the keys under the bar */
+#projectsTab .pj-keys { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+#projectsTab .pj-keys kbd { font: 600 10.5px var(--head); padding: 1px 6px; border-radius: 5px; background: var(--panel2); box-shadow: inset 0 -1px 0 var(--line); color: var(--text); }

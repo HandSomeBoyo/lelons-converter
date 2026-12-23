@@ -39,6 +39,7 @@ const PJ_ICONS = {
   pen: '<path d="M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L8 18.5z"/><path d="M13.5 7l3 3"/>',
   box: '<rect x="4.5" y="5.5" width="15" height="13" rx="2"/>',
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   more: '<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>',
 };
 function pjIcon(name, cls = "pj-icon") {
@@ -331,6 +332,7 @@ function pjNewProject() {
 
 // ---- one project
 
+let pjRedraw = false;  // (3.25) something was changed on screen first: draw again even if the reload looks the same
 async function openPj(id, quiet = false) {
   const res = await api("/api/pj-open", { project: id }).catch(() => ({ ok: false, error: "Couldn't open the project." }));
   if (!res.ok) {
@@ -340,7 +342,8 @@ async function openPj(id, quiet = false) {
   }
   const changed = !pjOpen || pjOpen.project.id !== id;
   // (3.25) the 12 s look-again: nothing changed, so the page stays as it is (a playing cut keeps playing)
-  if (!changed && quiet && JSON.stringify(pjOpen) === JSON.stringify(res)) return;
+  if (!changed && quiet && !pjRedraw && JSON.stringify(pjOpen) === JSON.stringify(res)) return;
+  pjRedraw = false;
   pjOpen = res;
   if (changed) {
     pjView = "watch";
@@ -1192,7 +1195,16 @@ function pjNotesView(view) {
   }
   const scrub = pjEl("div", "pj-scrub");
   scrub.title = "Click to jump there";
-  bar.append(top, scrub, pjEl("span", "pj-muted pj-small", cut.video || cut.file ? "Pause where something should change and write a note. It's saved at that exact second." : "Type the time in the note box, like 1:42 Cut this shorter."));
+  const hint = pjEl("div", "pj-muted pj-small pj-keys");
+  if (left.querySelector("video")) {
+    // (3.25) the keys that work while watching
+    for (const [k, what] of [["Space", "play"], ["N", "note"], ["D", "draw"], ["← →", "one frame"], ["Shift ← →", "5 s"]]) {
+      const span = pjEl("span");
+      span.append(pjEl("kbd", "", k), document.createTextNode(" " + what));
+      hint.append(span);
+    }
+  } else hint.textContent = cut.video || cut.file ? "Pause where something should change and write a note. It's saved at that exact second." : "Type the time in the note box, like 1:42 Cut this shorter.";
+  bar.append(top, scrub, hint);
   left.append(bar);
   const right = pjEl("div", "pj-card pj-side pj-notes-side");
   two.append(left, right);
@@ -1254,9 +1266,15 @@ function pjDrawNotesSide(wasTyping = false) {
   const open = notes.filter((n) => !n.done);
   const head = pjEl("div", "pj-hrow");
   head.append(pjEl("h3", "", "Notes"), pjEl("span", "pj-tag " + (open.length ? "y" : "g"), open.length ? `${open.length} to fix` : "All done"));
+  if (pjFix.on && pjFix.cut !== pjCutId) pjFix.on = false;
+  if (!pjFix.on && open.length && pjCanEdit()) {
+    head.append(pjEl("span", "spacer"), pjButton("Fix notes", "small-button pj-fix-go", () => pjFixStart(), "check"));
+    head.lastChild.title = "Go through the open notes one by one (F)";
+  }
+  const fixCard = pjFix.on ? pjFixCard(notes) : null;
   const list = pjEl("div", "pj-notes");
   for (const n of notes) {
-    const row = pjEl("div", "pj-note" + (n.done ? " done" : ""));
+    const row = pjEl("div", "pj-note" + (n.done ? " done" : "") + (pjFix.on && pjFix.id === n.id ? " on" : ""));
     row.dataset.k = "n:" + n.id;
     row.tabIndex = 0;
     const text = pjEl("div");
@@ -1291,6 +1309,7 @@ function pjDrawNotesSide(wasTyping = false) {
       const v = pjVideo();
       if (v) { v.currentTime = n.at; v.pause(); }
       if (!pjInk.on) pjInkShow(n.drawing || null, n.by);
+      if (pjFix.on && !n.done && pjFix.id !== n.id) { pjFix.id = n.id; pjDrawNotesSide(); }
     });
     list.append(row);
   }
@@ -1322,8 +1341,10 @@ function pjDrawNotesSide(wasTyping = false) {
     openPj(pjOpen.project.id, true);
   });
   input.addEventListener("focus", () => { const v = pjVideo(); if (v) v.pause(); });
-  if (side.childElementCount) pjGlide(side, () => side.replaceChildren(head, list, form));
-  else side.replaceChildren(head, list, form);
+  const kids = fixCard ? [head, fixCard, list, form] : [head, list, form];
+  if (side.childElementCount) pjGlide(side, () => side.replaceChildren(...kids));
+  else side.replaceChildren(...kids);
+  side.classList.toggle("fixing", !!fixCard);
   if (hadFocus) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
   pjDrawScrub();
 }
@@ -1751,5 +1772,111 @@ function pjInkReset() {
   if (wrap) { wrap.classList.remove("showing", "drawing"); pjInkDraw(); }
   pjInkCount();
 }
+
+// ---- (3.25) fix-it mode: the editor goes through the open notes one by one
+
+const pjFix = { on: false, id: "", cut: "" };
+const pjOpenNotes = () => pjOpen.notes.filter((n) => n.cut === pjCutId && !n.done);
+function pjFixStart() {
+  const first = pjOpenNotes()[0];
+  if (!first) return;
+  Object.assign(pjFix, { on: true, id: first.id, cut: pjCutId });
+  pjFixGo(first);
+  pjDrawNotesSide();
+}
+function pjFixStop() {
+  pjFix.on = false;
+  pjInkShow(null);
+  pjDrawNotesSide();
+}
+// Jump the cut to the note and show its drawing.
+function pjFixGo(n) {
+  const v = pjVideo();
+  if (v) { v.pause(); v.currentTime = n.at; }
+  pjInkShow(n.drawing || null, n.by);
+  pjFix.id = n.id;
+}
+function pjFixMove(step) {
+  const open = pjOpenNotes();
+  if (!open.length) return;
+  let i = open.findIndex((n) => n.id === pjFix.id);
+  i = i < 0 ? 0 : (i + step + open.length) % open.length;
+  pjFixGo(open[i]);
+  pjDrawNotesSide();
+}
+async function pjFixDone() {
+  const open = pjOpenNotes();
+  const i = open.findIndex((n) => n.id === pjFix.id);
+  const n = open[i];
+  if (!n) return;
+  n.done = true;  // (shown at once; the reload below confirms it)
+  n.doneBy = pjMe();
+  const next = open[i + 1] || open.find((x) => x.id !== n.id && !x.done);
+  if (next) pjFixGo(next);
+  else { pjFix.id = ""; pjInkShow(null); }
+  pjDrawNotesSide();
+  const res = await api("/api/pj-note_done", { project: pjOpen.project.id, id: n.id, done: true }).catch(() => ({ ok: false }));
+  if (res && res.ok === false) pjOops("Couldn't mark it fixed.");
+  pjRedraw = true;
+  openPj(pjOpen.project.id, true);
+}
+function pjFixCard(notes) {
+  const open = notes.filter((n) => !n.done);
+  const card = pjEl("div", "pj-fixcard");
+  card.dataset.k = "fix";
+  const n = open.find((x) => x.id === pjFix.id) || open[0];
+  if (!n) {
+    card.classList.add("all");
+    card.append(pjEl("b", "", "All notes fixed"), pjEl("span", "pj-muted pj-small", "Upload the new cut when you're happy with it."),
+      pjButton("Done", "small-button", pjFixStop));
+    return card;
+  }
+  pjFix.id = n.id;
+  const top = pjEl("div", "pj-fixtop");
+  top.append(pjEl("span", "pj-muted pj-small", `Note ${open.indexOf(n) + 1} of ${open.length}`), pjEl("span", "spacer"));
+  const x = pjButton("", "pj-x", pjFixStop, "x");
+  x.title = "Stop (Esc)";
+  top.append(x);
+  const body = pjEl("div", "pj-fixbody");
+  const who = pjOpen.project.people.find((p) => p.username === n.by) || { username: n.by };
+  const text = pjEl("div");
+  text.append(pjEl("b", "", n.by), pjEl("p", "", n.body));
+  body.append(pjEl("span", "tc", pjClock(n.at)), text, pjFace(who, "big"));
+  const buttons = pjEl("div", "pj-fixbtns");
+  const back = pjButton("", "ghost-button", () => pjFixMove(-1), "undo");
+  back.title = "Previous note";
+  const watch = pjButton("Watch", "ghost-button", () => { const v = pjVideo(); if (v) { pjInkShow(null); v.currentTime = Math.max(0, n.at - 3); v.play(); } }, "play");
+  watch.title = "Play from 3 seconds before";
+  const skip = pjButton("Skip", "ghost-button", () => pjFixMove(1));
+  const done = pjButton("Fixed", "small-button", pjFixDone, "check");
+  done.title = "Mark it fixed and go to the next one (F)";
+  buttons.append(back, watch, pjEl("span", "spacer"), skip, done);
+  card.append(top, body, buttons);
+  return card;
+}
+
+// ---- (3.25) keys while watching a cut: Space play, N note, D draw, arrows step, F fixed, Esc stop
+
+document.addEventListener("keydown", (e) => {
+  if ($("projectsTab").hidden || !pjOpen || pjView !== "watch" || !$("pjModal").hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target;
+  if (t && (t.closest("input, textarea, select, [contenteditable=true]") || document.querySelector(".modal:not([hidden])"))) {
+    if (e.key === "Escape" && t.closest && t.closest(".pj-note-form")) t.blur();
+    return;
+  }
+  const v = pjVideo();
+  if (!v) return;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  const step = (sec) => { v.pause(); v.currentTime = Math.max(0, Math.min(v.duration || 1e9, v.currentTime + sec)); pjDrawScrub(); };
+  if (k === " ") { if (pjInk.on) return; v.paused ? v.play() : v.pause(); }
+  else if (k === "n") { e.preventDefault(); v.pause(); setTimeout(() => $("pjPage").querySelector(".pj-note-form input")?.focus(), 0); }
+  else if (k === "d") pjInkToggle();
+  else if (k === "ArrowLeft") step(e.shiftKey ? -5 : -1 / 30);
+  else if (k === "ArrowRight") step(e.shiftKey ? 5 : 1 / 30);
+  else if (k === "f" && pjCanEdit()) { if (pjFix.on) pjFixDone(); else pjFixStart(); }
+  else if (k === "Escape") { if (pjInk.on) pjInkToggle(false); else if (pjFix.on) pjFixStop(); else return; }
+  else return;
+  e.preventDefault();
+});
 
 if (!$("projectsTab").hidden) pjTabChanged("projects");
