@@ -70,11 +70,18 @@ async function rhOffer(s, body, release) {
   const now = Date.now() / 1000;
   if (typeof body.sdp !== "string" || typeof body.key !== "string" || typeof body.sig !== "string") return;
   if (typeof body.nonce !== "string" || body.nonce.length < 16 || rh.nonces.has(body.nonce)) return;
-  if (!(Math.abs(now - Number(body.ts)) < 120)) return;
+  if (!Number.isFinite(Number(body.ts))) return;
   const fpOffer = rdFingerprint(body.sdp);
   if (!fpOffer) return;
   const ok = await rdVerify(body.key, `offer|${rh.me.device}|${s.from}|${fpOffer}|${body.nonce}|${body.ts}`, body.sig);
   if (!ok) return;
+  // (3.25) The two clocks are too far apart: it's still turned away (an old hello could be sent again
+  // otherwise), but now the other PC hears why instead of waiting for an answer that never comes.
+  const skew = Math.round(now - Number(body.ts));
+  if (!(Math.abs(skew) < 120)) {
+    await rdPost("/api/remote-signal", { to: s.from, kind: "bye", body: JSON.stringify({ nonce: body.nonce, why: "clock", skew }) });
+    return;
+  }
   rh.nonces.add(body.nonce);
   // (2.37.1) The app remembers used hellos too: after a screen switch this page starts fresh, and it
   // mustn't answer the hello from before the switch again (that blocked the new one as "busy").
@@ -282,10 +289,22 @@ async function rhFlush(sess) {
   sess.sending = false;
   if (r && r.stop) return rhEnd("stopped");
   rhCursor(sess, r && r.cur);
+  rhAdmin(sess, r && r.admin);
   // The app under the mouse picks its arrow a moment after the move: look again shortly after.
   clearTimeout(sess.curTimer);
-  sess.curTimer = setTimeout(async () => { if (rh.sess === sess) rhCursor(sess, (await rdPost("/api/remote-host-state")).cur); }, 60);
+  sess.curTimer = setTimeout(async () => {
+    if (rh.sess !== sess) return;
+    const st = await rdPost("/api/remote-host-state");
+    rhCursor(sess, st.cur); rhAdmin(sess, st.admin);
+  }, 60);
   if (sess.queue.length) rhFlush(sess);
+}
+
+// (3.25) Tell the other PC when the window in front runs as admin (Windows blocks clicks and keys there).
+function rhAdmin(sess, admin) {
+  if (typeof admin !== "boolean" || admin === !!sess.admin) return;
+  sess.admin = admin;
+  rhSend(sess, { admin });
 }
 
 // (3.4.1) Tell the other PC which arrow to show (the instant mouse), only when it changed.
