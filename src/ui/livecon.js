@@ -76,11 +76,18 @@ function lvTake(res) {
   LV.seq = res.seq;
   LV.chat = lvRemoved(LV.chat.concat(fresh), res.removed).slice(-400);
   LV.removed = res.removed || [];
-  if (!LV.first) lvAlertFor(fresh.filter((i) => !i.old && !i.own && !i.guest));
+  if (!LV.first) {
+    // (3.25) A viewer spent channel points on a sound: play it
+    fresh.filter((i) => i.type === "event" && i.kind === "points" && !i.old && i.pad).forEach(lvPointsPlay);
+    lvAlertFor(fresh.filter((i) => !i.old && !i.own && !i.guest && !(i.type === "event" && i.kind === "points" && i.pad)));
+  }
   LV.first = false;
   if (typeof lvRecapCheck === "function") lvRecapCheck(res);
   const live = !!res.session;
   $("lvOnAir").hidden = !live;
+  // (3.25) While you're live the Console gets a red LIVE bar and the dunes dim, so it's clear at a glance
+  const tw = res.twitch || {}, yt = res.youtube || {}, obs = res.obs || {};
+  document.body.classList.toggle("lv-onair", !!(live || tw.live || yt.live || obs.streaming));
   if (!$("lvSetupModal").hidden && $("lvObsStat")) {
     const h = lvObsSetupHtml();
     if ($("lvObsStat").dataset.html !== h && document.activeElement !== $("lvSetSlToken")) { $("lvObsStat").innerHTML = h; $("lvObsStat").dataset.html = h; lvWireSlToken(); }
@@ -111,6 +118,7 @@ function lvDrawConsole(fresh) {
   if (typeof lvDrawMulti === "function") lvDrawMulti();
   if (typeof lvDrawAds === "function") lvDrawAds();
   if (typeof lvDrawCo === "function") lvDrawCo();
+  if (typeof lvDrawRaid === "function") lvDrawRaid();
   if (typeof lvDrawExtras === "function") lvDrawExtras();
   if (typeof lvDrawSoundsCard === "function") lvDrawSoundsCard();
   if (typeof lvRefit === "function") lvRefit();
@@ -186,6 +194,7 @@ function lvBuildConsole() {
       <div class="lv-card" data-c="newbies" id="lvNewbies"></div>
       <div class="lv-card lvs-sounds" data-c="sounds" id="lvSounds"></div>
       <div class="lv-card lvco" data-c="costream" id="lvCo" hidden></div>
+      <div class="lv-card lvr" data-c="raid" id="lvRaid" hidden></div>
       <div class="lv-card lvx" data-c="gamedetect" id="lvGd" hidden></div>
       <div class="lv-card lvx" data-c="earn" id="lvEarn" hidden></div>
       <div class="lv-card lvx" data-c="mic" id="lvMic" hidden></div>
@@ -280,6 +289,7 @@ function lvDrawTopBar() {
   if (n) {
     const v = onAir ? (tw.viewers || 0) + (yt.viewers || 0) : tw.followers;
     if (v == null) { n.textContent = "–"; delete n.dataset.vhmN; }
+    else if (typeof LVMO !== "undefined") LVMO.count(n, v, (x) => lvNum(Math.round(x)));
     else if (typeof VHM !== "undefined") VHM.countUp(n, v, { fmt: (x) => lvNum(Math.round(x)) });
     else n.textContent = lvNum(v);
   }
@@ -322,6 +332,7 @@ function lvDrawNumbers() {
     rows.forEach(([, v, sub], i) => {
       const box = $("lvNums").children[i], b = box.querySelector("b"), it = box.querySelector("i");
       if (v == null) { b.textContent = "–"; delete b.dataset.vhmN; }
+      else if (typeof LVMO !== "undefined") LVMO.count(b, v, (x) => lvNum(Math.round(x)));
       else if (typeof VHM !== "undefined") VHM.countUp(b, v, { fmt: (x) => lvNum(Math.round(x)) });
       else b.textContent = lvNum(v);
       if (it.textContent !== sub) it.textContent = sub;
@@ -932,7 +943,9 @@ function lvAlertFor(items) {
     n++;
     // (3.0) An alert on your stream plays its own sound there (through OBS): VaultHub only shows its card then.
     if (!(i.type === "event" && typeof lvaOnStream === "function" && lvaOnStream(i.kind))) lvSound(rule.sound, a.volume);
-    lvToast({ title, text, p: i.p, emoji: i.type === "event" ? LV_EVENT_EMOJI[i.kind] : i.first ? "👋" : "🔔" });
+    const act = i.type === "event" && i.kind === "raid" && i.p === "tw" && i.login && typeof lvShoutout === "function"
+      ? { label: "Shout out", run: (b) => lvShoutout(i.login, b) } : null;
+    lvToast({ title, text, p: i.p, emoji: i.type === "event" ? LV_EVENT_EMOJI[i.kind] : i.first ? "👋" : "🔔", act });
   }
 }
 
@@ -959,10 +972,20 @@ function lvToast(t) {
   }
   if (t.quiet) el.classList.add("quiet");
   el.append(t.quiet ? "" : ico, words);
+  // (3.25) A toast can have one button, like "Shout out" after a raid
+  if (t.act) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "small-button lv-toast-act";
+    b.textContent = t.act.label;
+    b.addEventListener("click", (e) => { e.stopPropagation(); t.act.run(b); });
+    el.append(b);
+    el.classList.add("has-act");
+  }
   el.addEventListener("click", () => el.remove());
   box.prepend(el);
   while (box.children.length > 4) box.lastElementChild.remove();
-  setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 400); }, t.quiet ? 3500 : 7000);
+  setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 400); }, t.quiet ? 3500 : t.act ? 20000 : 7000);
 }
 
 // (3.0) lvDrawAlerts() lives in lvalerts.js: alerts on your stream.
@@ -1016,36 +1039,51 @@ function lvDrawPadsPlaying() {
   document.querySelectorAll(".lv-pad[data-i]").forEach((el) => el.classList.toggle("playing", !!(lvAudio && lvAudio.playing.has("pad" + el.dataset.i))));
 }
 
+// (3.25) Bright pads: the saved colors stay the same, they just show up brighter
+const LV_BRIGHT = { "#5c3b1e": "#f08a3c", "#1e3d5c": "#3d8bf0", "#4d4416": "#e6c440", "#23401f": "#4cc96a", "#5c1e1e": "#ef4d4d", "#3d1e5c": "#a970ff", "#1e4d4a": "#2fc7bd", "#5c4a1e": "#e8a13a" };
+function lvPadColor(p, i) { const c = String(p.color || LV_COLORS[i % 8]).toLowerCase(); return LV_BRIGHT[c] || c; }
+// Each pad gets a key that stays the same when pads move around (channel points rewards are tied to it)
+function lvPadKeys(pads) {
+  let changed = false;
+  pads.forEach((p) => { if (!p.key) { p.key = Math.random().toString(36).slice(2, 10); changed = true; } });
+  if (changed) savePref("lvPads", pads);
+  return pads;
+}
+
 function lvDrawBoard() {
-  const pads = lvPads(), prefs = lvBoardPrefs();
+  const pads = lvPadKeys(lvPads()), prefs = lvBoardPrefs();
   const taken = LV.taken || new Set();
+  const cp = LV.points || { on: false, rewards: {} };
+  if (!LV.points && !LV.pointsAsked) { LV.pointsAsked = true; api("/api/live-tw-points", {}).then((r) => { if (r && r.ok) { LV.points = r.points; if (!$("lvboardTab").hidden) lvDrawBoard(); } }).catch(() => {}); }
+  const priced = pads.filter((p) => p.points > 0).length;
+  const signed = !!(LV.cfg && LV.cfg.twitch);
   $("lvBoard").innerHTML = `
-    <div class="lv-grid">
-      <div>
-        <div class="lv-row" style="margin-bottom:14px"><span class="lv-muted">${pads.length ? "Click a sound or press its key. The keys work even while you're in a game." : "No sounds yet. Add a few from your Library and give each one a key."}</span><span class="sp"></span>${pads.length ? `<button type="button" class="lv-ghost" id="lvStop"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Stop all</button>` : ""}</div>
-        <div class="lv-pads" id="lvPads">
-          ${pads.map((p, i) => `<div class="lv-pad" data-i="${i}" role="button" tabindex="0">
-            <span class="emo" style="background:${lvEsc(p.color || LV_COLORS[i % 8])}">${lvEsc(p.emoji || "🔊")}</span>
-            <kbd class="${taken.has(i + 1) ? "taken" : ""}" title="${taken.has(i + 1) ? "Another program already uses this key. Pick another one." : "Its key"}">${lvEsc(lvKeyLabel(p))}</kbd>
-            <b>${lvEsc(p.name)}</b>
-            <button type="button" class="lv-pad-edit" title="Change">⋯</button>
-          </div>`).join("")}
-          <button type="button" class="lv-pad add" id="lvPadAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add from Library</button>
-          ${pads.length ? "" : `<span class="lv-pad ghost" aria-hidden="true"></span><span class="lv-pad ghost" aria-hidden="true"></span>`}
-        </div>
-        <div id="lvPadPanel"></div>
-      </div>
-      <div class="lv-col">
-        <div class="lv-card">
-          <h3>Where the sound goes</h3>
-          <div class="lv-plat"><div><b>Your stream</b><small>OBS hears VaultHub through Desktop Audio (on by default)</small></div></div>
-          <div class="lv-plat"><div><b>Voice calls</b><small>Friends in a VaultHub call hear it too</small></div><span class="sp"></span><label class="check"><input type="checkbox" id="lvBCall" ${prefs.call ? "checked" : ""}></label></div>
-          <div class="lv-plat"><div><b>One sound at a time</b><small>A new sound stops the one playing</small></div><span class="sp"></span><label class="check"><input type="checkbox" id="lvBOne" ${prefs.one ? "checked" : ""}></label></div>
-        </div>
-        <div class="lv-card"><h3>Volume</h3><input type="range" class="volume-slider" id="lvBVol" min="0" max="100" value="${Math.round(prefs.volume * 100)}"></div>
-        <div class="lv-card"><h3>Not on stream?</h3><p class="lv-muted">${document.documentElement.classList.contains("mac") ? `In OBS, press + under Sources and add <b style="color:var(--text)">macOS Audio Capture</b>, so OBS can hear your Mac.` : `In OBS, check that <b style="color:var(--text)">Desktop Audio</b> is in the Audio Mixer. If you use separate audio tracks, add <b style="color:var(--text)">Application Audio Capture</b> and pick <b style="color:var(--text)">msedgewebview2.exe</b> (that's VaultHub's sound).`}</p></div>
-      </div>
-    </div>`;
+    <div class="lvs-strip lv-card">
+      <div class="lvs-set"><span class="words"><b>On your stream</b><small>Through Desktop Audio in OBS</small></span><span class="lvs-ok">Always on</span></div>
+      <div class="lvs-set"><span class="words"><b>Voice calls</b><small>Friends hear it too</small></span><label class="check"><input type="checkbox" id="lvBCall" ${prefs.call ? "checked" : ""}></label></div>
+      <div class="lvs-set"><span class="words"><b>One at a time</b><small>A new one stops the last</small></span><label class="check"><input type="checkbox" id="lvBOne" ${prefs.one ? "checked" : ""}></label></div>
+      <div class="lvs-set lvs-vol"><span class="words"><b>Volume</b><small id="lvBVolN">${Math.round(prefs.volume * 100)}%</small></span><input type="range" class="volume-slider" id="lvBVol" min="0" max="100" value="${Math.round(prefs.volume * 100)}"></div>
+    </div>
+    <div class="lv-row lvs-top"><span class="lv-muted">${pads.length ? "Click a pad or press its key. The keys work even in a game." : "Add a few sounds from your Library and give each one a key."}</span><span class="sp"></span>${pads.length ? `<button type="button" class="lv-ghost" id="lvStop"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Stop all</button>` : ""}</div>
+    <div class="lv-pads lvs-pads" id="lvPads">
+      ${pads.map((p, i) => `<div class="lv-pad" data-i="${i}" data-k="${lvEsc(p.key)}" role="button" tabindex="0" style="--pc:${lvEsc(lvPadColor(p, i))}">
+        <kbd class="${taken.has(i + 1) ? "taken" : ""}" title="${taken.has(i + 1) ? "Another program already uses this key. Pick another one." : "Its key"}">${lvEsc(lvKeyLabel(p))}</kbd>
+        <span class="emo">${lvEsc(p.emoji || "🔊")}</span>
+        <b>${lvEsc(p.name)}</b>
+        ${p.points > 0 && cp.on ? `<span class="lvs-pts" title="Viewers can play this with channel points">${lvNum(p.points)}</span>` : ""}
+        <button type="button" class="lv-pad-edit" title="Change">⋯</button>
+      </div>`).join("")}
+      <button type="button" class="lv-pad add" id="lvPadAdd" data-k="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add from Library</button>
+    </div>
+    <div id="lvPadPanel"></div>
+    <div class="lv-card lvs-cp ${cp.on ? "on" : ""}">
+      <div class="lvs-cp-head"><span class="lvs-cp-ico"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-2.2A6.8 6.8 0 1 1 12 5.2z"/><circle cx="12" cy="12" r="3"/></svg></span>
+        <div class="words"><h3>Channel points sounds</h3><small>${cp.on ? `${priced ? `${priced} ${priced === 1 ? "sound is" : "sounds are"} a reward on Twitch. Viewers pick one, it plays on stream.` : "On. Give a pad a price (press ⋯ on it) to make it a reward."}` : "Viewers spend channel points to play your sounds. Twitch Affiliate or Partner only."}</small></div>
+        <span class="sp"></span>
+        <label class="check" title="${signed ? "On or off" : "Sign in to Twitch on the Console first"}"><input type="checkbox" id="lvCp" ${cp.on ? "checked" : ""} ${signed || cp.on ? "" : "disabled"}></label></div>
+      ${LV.pointsMsg ? `<p class="lva-msg">${lvEsc(LV.pointsMsg)}</p>` : ""}
+    </div>
+    <details class="lv-more-box lvs-help"><summary>Not on stream?</summary><p class="lv-muted">${document.documentElement.classList.contains("mac") ? `In OBS, press + under Sources and add <b style="color:var(--text)">macOS Audio Capture</b>, so OBS can hear your Mac.` : `In OBS, check that <b style="color:var(--text)">Desktop Audio</b> is in the Audio Mixer. If you use separate audio tracks, add <b style="color:var(--text)">Application Audio Capture</b> and pick <b style="color:var(--text)">msedgewebview2.exe</b> (that's VaultHub's sound).`}</p></details>`;
   lvDrawPadsPlaying();
   $("lvStop")?.addEventListener("click", () => lvStopAll());
   $("lvPads").addEventListener("click", (e) => {
@@ -1054,12 +1092,35 @@ function lvDrawBoard() {
     if (e.target.closest(".lv-pad-edit")) return lvEditPad(+pad.dataset.i);
     lvPlayPad(+pad.dataset.i);
   });
+  $("lvPads").addEventListener("keydown", (e) => { const pad = e.target.closest(".lv-pad[data-i]"); if (pad && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); lvPlayPad(+pad.dataset.i); } });
   $("lvPads").addEventListener("contextmenu", (e) => { const pad = e.target.closest(".lv-pad[data-i]"); if (pad) { e.preventDefault(); lvEditPad(+pad.dataset.i); } });
   $("lvPadAdd").addEventListener("click", lvPickSound);
   const save = (k, v) => { const p = lvBoardPrefs(); p[k] = v; savePref("lvBoardPrefs", p); };
   $("lvBCall").addEventListener("change", (e) => save("call", e.target.checked));
   $("lvBOne").addEventListener("change", (e) => save("one", e.target.checked));
+  $("lvBVol").addEventListener("input", (e) => { $("lvBVolN").textContent = e.target.value + "%"; });
   $("lvBVol").addEventListener("change", (e) => save("volume", e.target.value / 100));
+  $("lvCp").addEventListener("change", (e) => lvPointsSync(e.target.checked));
+}
+
+// (3.25) Make the rewards on Twitch match the pads that have a price
+async function lvPointsSync(on) {
+  const pads = lvPadKeys(lvPads()).map((p) => ({ key: p.key, name: p.name, cost: p.points || 0 }));
+  if (on === undefined) { if (!(LV.points && LV.points.on)) return; on = true; }
+  LV.pointsMsg = on ? "Setting it up on Twitch..." : "";
+  if (!$("lvboardTab").hidden) lvDrawBoard();
+  const res = await api("/api/live-tw-points-set", { on, pads }).catch(() => null);
+  LV.pointsMsg = res && res.ok ? "" : (res && res.error) || "Couldn't reach Twitch.";
+  const now = await api("/api/live-tw-points", {}).catch(() => null);
+  if (now && now.ok) LV.points = now.points;
+  if (!$("lvboardTab").hidden) lvDrawBoard();
+}
+// A viewer spent points on a sound: play that pad (from lvTake)
+function lvPointsPlay(e) {
+  const pads = lvPads(), i = pads.findIndex((p) => p.key === e.pad);
+  if (i < 0) return;
+  lvPlayPad(i);
+  lvToast({ emoji: "🔊", title: `${e.user || "Someone"} played ${pads[i].name}`, text: `${lvNum(e.amount || pads[i].points || 0)} channel points`, p: "tw" });
 }
 
 async function lvPickSound() {
@@ -1112,9 +1173,11 @@ function lvEditPad(i) {
     <span class="lv-label">Picture</span>
     <div class="lv-emojis">${emojis.map((e) => `<button type="button" class="${e === p.emoji ? "on" : ""}">${e}</button>`).join("")}</div>
     <span class="lv-label">Color</span>
-    <div class="lv-emojis">${LV_COLORS.map((c) => `<button type="button" data-c="${c}" class="sw ${c === p.color ? "on" : ""}" style="background:${c}"></button>`).join("")}</div>
+    <div class="lv-emojis">${LV_COLORS.map((c) => `<button type="button" data-c="${c}" class="sw ${c === p.color ? "on" : ""}" style="background:${LV_BRIGHT[c] || c}"></button>`).join("")}</div>
     <span class="lv-label">Its own volume</span>
     <input type="range" class="volume-slider" id="lvEdVol" min="10" max="150" value="${Math.round((p.volume ?? 1) * 100)}">
+    <span class="lv-label">Channel points price</span>
+    <div class="lv-row"><label class="input" style="width:140px"><input id="lvEdPts" type="number" min="0" max="1000000" step="50" value="${p.points || ""}" placeholder="Not a reward"></label><span class="lv-muted">${LV.points && LV.points.on ? "Viewers pay this to play it. Empty = not a reward." : "Turn on Channel points sounds below the pads to use this."}</span></div>
     <div class="lv-row" style="margin-top:14px"><button type="button" class="ghost-button" id="lvEdDel">Remove from soundboard</button><span class="sp"></span><button type="button" class="small-button" id="lvEdDone">Done</button></div>
   </div>`;
   const update = (change) => { const all = lvPads(); Object.assign(all[i], change); lvSavePads(all); };
@@ -1124,9 +1187,10 @@ function lvEditPad(i) {
     lvDrawBoard(); lvEditPad(i);
   }));
   $("lvEdVol").addEventListener("change", (e) => update({ volume: e.target.value / 100 }));
+  $("lvEdPts").addEventListener("change", (e) => { update({ points: Math.max(0, Math.min(1000000, Math.round(+e.target.value || 0))) }); lvDrawBoard(); lvEditPad(i); lvPointsSync(); });
   $("lvEdX").addEventListener("click", () => { panel.innerHTML = ""; });
   $("lvEdDone").addEventListener("click", () => { panel.innerHTML = ""; lvDrawBoard(); });
-  $("lvEdDel").addEventListener("click", () => { const all = lvPads(); all.splice(i, 1); lvSavePads(all); panel.innerHTML = ""; lvDrawBoard(); });
+  $("lvEdDel").addEventListener("click", () => { const all = lvPads(); const gone = all.splice(i, 1)[0]; lvSavePads(all); panel.innerHTML = ""; lvDrawBoard(); if (gone && gone.points > 0) lvPointsSync(); });
   $("lvEdKey").addEventListener("click", () => {
     const btn = $("lvEdKey");
     btn.textContent = "Press keys...";
@@ -1207,19 +1271,70 @@ function lvMotionIn(root) {
     const b = box.querySelector("b"), txt = b ? b.textContent.trim() : "";
     if (!/^[\d,]+(\.\d+)?$/.test(txt)) return;
     const dec = (txt.split(".")[1] || "").length, to = parseFloat(txt.replace(/,/g, ""));
+    if (typeof LVMO !== "undefined") LVMO.hold(b, 900);
     VHM.countUp(b, to, { from: 0, dur: 900, fmt: (n) => n.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec }) });
   });
+  // (3.25) the big number and the four beside it count up; the heat map fills in column by column
+  root.querySelectorAll(".lst-big b, .lst-n b").forEach((b) => {
+    const txt = b.textContent.trim();
+    if (!/^[\d,]+(\.\d+)?$/.test(txt)) return;
+    const dec = (txt.split(".")[1] || "").length, to = parseFloat(txt.replace(/,/g, ""));
+    if (typeof LVMO !== "undefined") LVMO.hold(b, 1000);
+    VHM.countUp(b, to, { from: +(b.dataset.was || 0), dur: 1000, fmt: (n) => n.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec }) });
+  });
+  root.querySelectorAll(".lst-c.has").forEach((c, i) => c.animate([{ opacity: 0, transform: "scale(.6)" }, { opacity: 1, transform: "none" }],
+    { duration: 520, delay: 200 + (+c.dataset.h || 0) * 28, easing: VHM.SPRING, fill: "backwards" }));
+  root.querySelectorAll(".lst-c.best").forEach((c) => c.animate([{ boxShadow: "0 0 0 0 rgba(169,112,255,.6)" }, { boxShadow: "0 0 0 10px rgba(169,112,255,0)" }],
+    { duration: 1100, delay: 900, easing: "ease-out" }));
   root.querySelectorAll(".lv-chart, .lts-chart").forEach((c) => { c.classList.remove("lv-reveal"); void c.offsetWidth; c.classList.add("lv-reveal"); });
+}
+
+// (3.25) Best time to stream: when your streams started, by weekday and 2 hours, colored by how many watched
+function lvBestTimeHtml(list) {
+  const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  if (list.length < 3) return `<div class="lv-card lst-best"><h3>Best time to stream</h3><p class="lv-muted">Stream ${3 - list.length} more ${3 - list.length === 1 ? "time" : "times"} and this shows which days and hours get you the most viewers.</p></div>`;
+  const cell = {};
+  for (const x of list) {
+    const d = new Date(x.start * 1000), k = ((d.getDay() + 6) % 7) + ":" + Math.floor(d.getHours() / 2);
+    (cell[k] = cell[k] || []).push(x.average || 0);
+  }
+  const avg = (k) => cell[k] ? cell[k].reduce((a, b) => a + b, 0) / cell[k].length : null;
+  const keys = Object.keys(cell), top = Math.max(1, ...keys.map(avg));
+  const best = keys.sort((a, b) => avg(b) - avg(a))[0];
+  const [bd, bs] = best.split(":").map(Number);
+  const slot = (h) => `${String(h * 2).padStart(2, "0")}–${String((h * 2 + 2) % 24).padStart(2, "0")}`;
+  return `<div class="lv-card lst-best">
+    <h3>Best time to stream<span class="sp"></span><span class="lst-best-pill">${days[bd]} ${slot(bs)} · ${lvNum(Math.round(avg(best)))} on average</span></h3>
+    <div class="lst-heat" role="img" aria-label="Viewers by weekday and time of day">
+      <span></span>${Array.from({ length: 12 }, (_, h) => `<span class="lst-hh">${h % 2 ? "" : String(h * 2).padStart(2, "0")}</span>`).join("")}
+      ${days.map((d, di) => `<span class="lst-dd">${d}</span>` + Array.from({ length: 12 }, (_, h) => {
+        const v = avg(di + ":" + h);
+        return `<span class="lst-c ${v == null ? "" : "has"} ${di + ":" + h === best ? "best" : ""}" data-h="${h}" style="${v == null ? "" : `--a:${(0.18 + 0.82 * v / top).toFixed(2)}`}" title="${v == null ? "" : `${d} ${slot(h)}: ${lvNum(Math.round(v))} on average, ${cell[di + ":" + h].length} ${cell[di + ":" + h].length === 1 ? "stream" : "streams"}`}"></span>`;
+      }).join("")).join("")}
+    </div>
+    <p class="lv-muted">From your last ${list.length} streams, by when they started. More streams make it surer.</p>
+  </div>`;
+}
+
+// (3.25) Both stats pages share one switch at the top: your streams | your channel
+function lvStatsSwitch() {
+  const on = !$("lvtwitchTab").hidden ? "lvtwitch" : "lvstats";
+  document.querySelectorAll(".lst-switch").forEach((box) => {
+    box.innerHTML = `<div class="find-sources">${[["lvstats", "Your streams"], ["lvtwitch", "Your channel"]].map(([t, n]) => `<button type="button" data-t="${t}" class="${t === on ? "active" : ""}">${n}</button>`).join("")}</div>`;
+    box.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { if (b.dataset.t !== on) showTab(b.dataset.t); }));
+    // (the highlight slides over from the one you came from)
+    const fs = box.querySelector(".find-sources");
+    if (typeof LVMO !== "undefined" && fs) { fs._lvmPill = LV.statsPill; LVMO.pill(fs, fs.querySelector("button.active"), "lst-pill"); LV.statsPill = fs._lvmPill; }
+  });
 }
 
 async function lvDrawStats() {
   const box = $("lvStats");
-  if (!LV.statsList) box.innerHTML = `<h1 class="headline">Your streams.<br><em>How they went.</em></h1><p class="lv-muted">Loading...</p>`;
+  if (!LV.statsList) box.innerHTML = `<p class="lv-muted">Loading...</p>`;
   const res = await api("/api/live-streams", {}).catch(() => null);
   LV.statsList = (res && res.streams) || [];
   if (!LV.statsList.length) {
-    box.innerHTML = `<h1 class="headline">Your streams.<br><em>How they went.</em></h1>
-      <div class="nothing"><span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5h16"/><path d="M6.5 16v-4M11 16V7M15.5 16v-6M20 16V5"/></svg></span><h2>No streams yet</h2>
+    box.innerHTML = `<div class="nothing"><span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5h16"/><path d="M6.5 16v-4M11 16V7M15.5 16v-6M20 16V5"/></svg></span><h2>No streams yet</h2>
         <p>Stream with VaultHub open and your viewers, chat and best moments show up here afterwards.</p>
         <button type="button" class="small-button" id="lvStatsGo">Open the Console</button></div>`;
     $("lvStatsGo").onclick = () => showTab("live");
@@ -1237,17 +1352,15 @@ async function lvDrawStats() {
   };
   const when = new Date(s.start * 1000), end = new Date(s.end * 1000);
   const hm = (d) => d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0");
+  const big = (k, label) => `<div class="lst-n"><small>${label}</small><b>${lvNum(s[k])}</b>${diff(k)}</div>`;
   box.innerHTML = `
-    <div class="lv-row lv-stats-head"><h1 class="headline" style="margin:0">${i === 0 ? "Last stream." : "That stream."}<br><em>How it went.</em></h1><span class="sp"></span>
+    <div class="lv-row lst-pickrow"><span class="lv-muted">${lvEsc(s.title)} · ${lvEsc(when.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }))}, ${hm(when)} to ${hm(end)} · ${Math.floor(s.minutes / 60) ? Math.floor(s.minutes / 60) + " h " : ""}${s.minutes % 60} min</span><span class="sp"></span>
       <select id="lvStatsPick" title="Pick a stream">${list.map((x) => `<option value="${x.id}" ${x.id === s.id ? "selected" : ""}>${lvEsc(new Date(x.start * 1000).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }))} · ${lvEsc(x.title)}</option>`).join("")}</select></div>
-    <p class="lv-muted" style="margin:8px 0 16px">${lvEsc(s.title)} · ${lvEsc(when.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }))}, ${hm(when)} to ${hm(end)} · ${Math.floor(s.minutes / 60) ? Math.floor(s.minutes / 60) + " h " : ""}${s.minutes % 60} min</p>
-    <div class="lv-nums">
-      <div class="lv-num"><small>Most watching</small><b>${lvNum(s.peak)}</b>${diff("peak")}</div>
-      <div class="lv-num"><small>On average</small><b>${lvNum(s.average)}</b>${diff("average")}</div>
-      <div class="lv-num"><small>Chat messages</small><b>${lvNum(s.chat)}</b>${diff("chat")}</div>
-      <div class="lv-num"><small>New followers</small><b>${lvNum(s.followers)}</b>${diff("followers")}</div>
-      <div class="lv-num"><small>Hours watched</small><b>${lvNum(s.hoursWatched)}</b>${diff("hoursWatched")}</div>
+    <div class="lst-hero">
+      <div class="lv-card lst-big"><small>${i === 0 ? "Your last stream" : "That stream"}, on average</small><b>${lvNum(s.average)}</b><span class="lst-big-sub">watching${diff("average")}</span></div>
+      <div class="lst-trio">${big("peak", "Most watching")}${big("followers", "New followers")}${big("chat", "Chat messages")}${big("hoursWatched", "Hours watched")}</div>
     </div>
+    ${lvBestTimeHtml(list)}
     ${(() => {
       // (3.0) One left and one right column, so a tall right side no longer leaves a big hole under the graph.
       const p = typeof lvRecapParts === "function" ? lvRecapParts(data) : null;
@@ -1276,9 +1389,14 @@ async function lvDrawStats() {
       </div>
     </div>`; })()}`;
   if (typeof lvRecapWire === "function") lvRecapWire(box);
+  if (LV.statsWas) { box.querySelectorAll(".lst-big b, .lst-n b").forEach((b, i) => { b.dataset.was = LV.statsWas[i] || 0; }); LV.statsWas = null; }
   lvMotionIn(box);
   if ($("lvStatsRecap")) $("lvStatsRecap").onclick = () => lvRecapOpen(s.id, false);
-  $("lvStatsPick").addEventListener("change", (e) => { LV.statsId = e.target.value; lvDrawStats(); });
+  $("lvStatsPick").addEventListener("change", (e) => {
+    LV.statsWas = {};
+    box.querySelectorAll(".lst-big b, .lst-n b").forEach((b, i) => { LV.statsWas[i] = parseFloat(b.textContent.replace(/,/g, "")) || 0; });
+    LV.statsId = e.target.value; lvDrawStats();
+  });
   $("lvForget").addEventListener("click", async (e) => {
     if (e.target.dataset.sure !== "1") { e.target.dataset.sure = "1"; e.target.textContent = "Click again to delete it"; return; }
     await api("/api/live-forget", { id: s.id });
@@ -1314,6 +1432,11 @@ function liveTabChanged(tab) {
   }
   if (tab === "lvinput") lvDrawInput();
   if (tab === "lvstats") lvDrawStats();
+  if (tab === "lvstats" || tab === "lvtwitch") lvStatsSwitch();
+  // (3.25) Input overlay is part of Overlays now, and Your channel part of Stats: their own buttons are hidden
+  const lit = tab === "lvinput" ? "lvalerts" : tab === "lvtwitch" ? "lvstats" : tab;
+  document.querySelectorAll(".sub-tabs button[data-tab]").forEach((b) => { if (["live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch"].includes(b.dataset.tab)) b.classList.toggle("active", b.dataset.tab === lit); });
+  document.body.classList.toggle("lv-console", tab === "live");
   if (tab === "lvtwitch" && typeof ltsDraw === "function") ltsDraw();
 }
 

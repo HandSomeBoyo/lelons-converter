@@ -28,6 +28,8 @@ function lvDrawInput() {
     lvisLoad().then(() => { if (LVIS.st) lvDrawInput(); });
     return;
   }
+  // (3.25) The same list as the Overlays page sits on the left
+  if (typeof lvoDrawNav === "function") { if (!LVAS.ov) lvaLoad().then(lvoDrawNav); lvoDrawNav(); }
   const st = LVIS.st, p = st.prefs;
   const frame = $("lviFrame");
   const keepFrame = frame && frame.dataset.url === st.url;  // (moving it reloads it, which is quick)

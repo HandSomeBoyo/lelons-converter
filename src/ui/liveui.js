@@ -15,12 +15,13 @@ const LV_EVENT_WORDS = {
   sub: (e) => [e.user, e.months > 1 ? ` subscribed for ${e.months} months` : " subscribed"],
   gift: (e) => [e.user, e.to ? ` gifted a sub to ${e.to}` : ` gifted ${e.amount || 1} ${e.p === "yt" ? "memberships" : "subs"}`],
   raid: (e) => [e.user, ` raided with ${e.amount || 0} people`],
+  points: (e) => [e.user, ` spent ${e.amount || 0} points on ${e.reward || "a reward"}`],
   bits: (e) => [e.user, ` cheered ${e.amount} bits`],
   superchat: (e) => [e.user, ` sent ${e.money || "a Super Chat"}`],
   sticker: (e) => [e.user, ` sent a Super Sticker (${e.money || ""})`],
   member: (e) => [e.user, e.months > 1 ? ` has been a member for ${e.months} months` : " became a member"],
 };
-const LV_EVENT_EMOJI = { follow: "💜", sub: "⭐", gift: "🎁", raid: "🚀", bits: "💎", superchat: "💸", sticker: "💸", member: "🎖️" };
+const LV_EVENT_EMOJI = { follow: "💜", sub: "⭐", gift: "🎁", raid: "🚀", bits: "💎", superchat: "💸", sticker: "💸", member: "🎖️", points: "🔊" };
 
 function lvPlat(p) {
   const s = document.createElement("span");

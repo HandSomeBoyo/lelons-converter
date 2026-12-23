@@ -1018,6 +1018,15 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json({"ok": False, "error": str(e)})
             elif action == "tw-clip":
                 return self.send_json({"ok": True, "clip": streamlive.clip()})
+            elif action == "tw-raid":  # (3.25) raid a friend who's live
+                return self.send_json({"ok": True, "raid": streamtwitch.raid(streamlive.twitch(), str(data.get("login") or ""))})
+            elif action == "tw-shoutout":  # (3.25) thank whoever raided you
+                return self.send_json({"ok": True, "shoutout": streamtwitch.shoutout(streamlive.twitch(), str(data.get("login") or ""))})
+            elif action == "tw-points":  # (3.25) channel points sounds: what's set up
+                return self.send_json({"ok": True, "points": streamtwitch.points_settings()})
+            elif action == "tw-points-set":
+                pads = data.get("pads") if isinstance(data.get("pads"), list) else []
+                return self.send_json({"ok": True, "points": streamtwitch.points_sync(streamlive.twitch(), bool(data.get("on")), pads[:24])})
             elif action == "tw-modes":
                 return self.send_json({"ok": True, "modes": streamlive.twitch().chat_modes()})
             elif action == "tw-modes-set":

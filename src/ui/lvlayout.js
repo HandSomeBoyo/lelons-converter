@@ -8,6 +8,7 @@ const LV_CARDS = [
   { id: "nums", name: "Numbers", desc: "Watching now, most this stream, chat speed, followers and subs.", w: 12 },
   { id: "preview", name: "Preview", desc: "Your stream with sound, the way viewers see it.", w: 8 },
   { id: "chat", name: "Chat", desc: "Twitch and YouTube chat, with writing and mod tools.", w: 4 },
+  { id: "raid", name: "Raid a friend", desc: "While you're live, your friends who stream right now, with a Raid button. Hidden when none are live.", w: 4 },
   { id: "ads", name: "Ad timer", desc: "When your next Twitch ad comes, and run or snooze it at a good moment.", w: 4 },
   { id: "graph", name: "Watching graph", desc: "Viewers over time, with raids marked.", w: 8 },
   { id: "health", name: "Stream health", desc: "Upload speed, dropped frames, CPU, graphics card and recording.", w: 8 },
@@ -41,7 +42,7 @@ const LVL_ICONS = {
 
 // (3.0) A new console starts calm with these cards; the rest wait in Customize > Add a card.
 // Layouts saved before 3.0 start over once with this (v: 3).
-const LV_START = ["info", "nums", "health", "chat", "obs"];
+const LV_START = ["info", "nums", "health", "chat", "raid", "obs"];
 
 function lvLayout() {
   let saved = loadPref("lvLayout") || {};
@@ -92,6 +93,36 @@ function lvFit(el) {
   if (r.width) { el.classList.toggle("lvc-narrow", r.width < 380); el.classList.toggle("lvc-small", r.width < 270); }
   if (el.parentElement && el.parentElement.classList.contains("lv-stage")) return;  // (3.10.0) Stream mode places boxes itself
   el.style.gridRowEnd = h ? `span ${Math.max(1, Math.ceil((h + LV_GAP) / LV_ROW))}` : "";
+  lvFillSoon();
+}
+
+// (3.25) No empty holes: a card with free space to its right (say a narrow card beside the chat) grows into it.
+// Only on screen: the saved sizes stay as they are, and Customize shows the real ones.
+function lvFillSoon() {
+  if (LVL.fillSoon) return;
+  LVL.fillSoon = requestAnimationFrame(() => { LVL.fillSoon = 0; lvFill(); });
+}
+function lvFill() {
+  const grid = $("lvGrid");
+  if (!grid || !grid.classList.contains("lv-board") || (typeof LVS !== "undefined" && LVS.on)) return;
+  const cards = [...grid.children].filter((el) => el.dataset.c);
+  cards.forEach((el) => { el.style.gridColumn = ""; });
+  const g = grid.getBoundingClientRect();
+  const colW = (g.width - 11 * LV_GAP) / 12;
+  if (LVL.editing || colW <= 0) return;  // (Customize shows the real sizes)
+  const boxes = cards.map((el) => {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    const c0 = Math.round((r.left - g.left) / (colW + LV_GAP)), n = Math.round((r.width + LV_GAP) / (colW + LV_GAP));
+    // (the rows it holds in the grid, not its height right now: they differ for a moment while it grows)
+    const span = +(/span (\d+)/.exec(el.style.gridRowEnd) || [])[1] || Math.ceil((r.height + LV_GAP) / LV_ROW);
+    return { el, c0, c1: c0 + n, top: r.top, bottom: r.top + span * LV_ROW - 1 };
+  }).filter(Boolean);
+  for (const b of boxes) {
+    let end = b.c1;
+    while (end < 12 && !boxes.some((o) => o !== b && o.c0 <= end && end < o.c1 && o.top < b.bottom && b.top < o.bottom)) end++;
+    if (end > b.c1) { b.el.style.gridColumn = `${b.c0 + 1} / ${end + 1}`; b.c1 = end; }
+  }
 }
 
 function lvLayoutApply(animate) {
@@ -120,6 +151,7 @@ function lvLayoutApply(animate) {
 // (3.9.0) Customize is a calm panel on the right: switch cards on or off, pick a size, drag to reorder.
 // The console stays visible next to it and changes as you go. (The old bars on every card are gone.)
 function lvLayoutEdit(on) {
+  setTimeout(lvFillSoon, 0);
   LVL.editing = on;
   const grid = $("lvGrid");
   if (!grid) return;
