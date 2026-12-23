@@ -245,3 +245,26 @@ html.no-gpu #channelTab .ch-chart-card .stats-lines path { stroke-dashoffset: 0;
 #titlesTab .tt-dot { overflow: hidden; display: grid; place-items: center; }
 #titlesTab .tt-dot .avatar { width: 100%; height: 100%; border-radius: 50%; font-size: 13px; display: grid; place-items: center; }
 #titlesTab .tt-dot .avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+
+/* (3.25) Smoother everywhere: rows and chips that stay change color softly, new ones pop in, the tag meter
+   slides (no relayout), removed checks fade out instead of blinking away, and the "?" small print pops. */
+#titlesTab .tt-checks li { transition: color .3s var(--ease); }
+#titlesTab .tt-tag { transition: border-color .25s var(--ease), background-color .25s var(--ease), color .25s var(--ease), transform .3s var(--spring);
+  animation: yt-pop .4s var(--spring) backwards; }
+#titlesTab .tt-tag:active { transform: scale(.96); transition-duration: .1s; }
+#titlesTab .tt-tag small { transition: color .25s var(--ease); }
+#titlesTab .tt-idea { animation: yt-rise .4s var(--ease-out) backwards; }
+#titlesTab .tt-pill { transition: background-color .3s var(--ease), color .3s var(--ease); }
+#titlesTab .tt-meter i b { width: 100% !important; transform-origin: left center; transform: scaleX(0); transition: transform .4s var(--ease-out), background-color .3s var(--ease); }
+#copyrightTab .copy-card.leaving { animation: yt-leave .32s var(--ease) both; }
+@keyframes yt-leave { to { opacity: 0; transform: translateX(18px) scale(.985); } }
+#copyrightTab .copy-help .copy-note:not([hidden]) { animation: yt-pop-down .28s var(--ease-out); transform-origin: top right; }
+@keyframes yt-pop-down { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
+#copyrightTab .copy-help-btn { transition: color .2s var(--ease), transform .3s var(--spring); }
+#copyrightTab .copy-help-btn:active { transform: scale(.92); transition-duration: .1s; }
+html.no-gpu :is(#titlesTab .tt-tag, #titlesTab .tt-idea, #copyrightTab .copy-card.leaving, #copyrightTab .copy-help .copy-note) { animation: none !important; }
+html.no-gpu #titlesTab .tt-meter i b { transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  #titlesTab .tt-tag, #titlesTab .tt-idea, #copyrightTab .copy-card.leaving, #copyrightTab .copy-help .copy-note { animation: none !important; }
+  #titlesTab .tt-meter i b { transition: none !important; }
+}
