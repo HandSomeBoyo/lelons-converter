@@ -80,3 +80,4 @@ html.no-gpu :is(#commentsTab .cm-caught, #commentsTab .cm-caught .cm-empty-ico *
 @media (prefers-reduced-motion: reduce) {
   #commentsTab .cm-caught, #commentsTab .cm-caught .cm-empty-ico *, #titlesTab .tt-ring.tt-hit, #titlesTab .tt-ring.tt-hit::after { animation: none !important; stroke-dashoffset: 0 !important; }
 }
+.vh-sand-burst { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 120; }

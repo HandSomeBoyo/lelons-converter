@@ -28,9 +28,59 @@ for (const el of [...document.querySelectorAll("main > .tab-page"), $("settingsM
 dunesPagesCheck();
 
 // (3.25) Kept, so a page can blow a little sand off something (an answered comment, a good title).
-const pageDunes = window.VHDunes ? VHDunes.attach(dunesScene.firstElementChild) : null;
+const pageDunes = typeof VHDunes !== "undefined" ? VHDunes.attach(dunesScene.firstElementChild) : null;
 function dunesCheer(el) {
-  if (!window.VHDunes) return;
+  if (typeof VHDunes === "undefined") return;
   VHDunes.gust();
   if (pageDunes && el) pageDunes.puff(el);
+  if (el) dunesSandBurst(el);
+}
+
+// A handful of sand grains blow off the thing you finished and drift away with the wind, gone in about
+// a second and a half. One small canvas over the page, only while it blows; nothing in the flat look or
+// with "reduce motion".
+function dunesSandBurst(el) {
+  if (document.documentElement.classList.contains("no-gpu") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const b = el.getBoundingClientRect();
+  if (!b.width || !b.height) return;
+  const cv = document.createElement("canvas");
+  cv.className = "vh-sand-burst";
+  const k = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
+  cv.width = W * k; cv.height = H * k;
+  document.body.append(cv);
+  const g = cv.getContext("2d");
+  g.scale(k, k);
+  const light = document.documentElement.dataset.theme === "light";
+  const tones = light ? ["#8a7a5c", "#a08e6c", "#6f6248"] : ["#e9dcc0", "#d8c6a0", "#fff4dc"];
+  const grains = [];
+  for (let i = 0; i < 170; i++) {
+    // mostly off the bottom edge, some off the right side, where the wind takes them
+    const side = Math.random() < .7;
+    grains.push({
+      x: side ? b.left + Math.random() * b.width : b.right - Math.random() * 12,
+      y: side ? b.bottom - Math.random() * 10 : b.top + Math.random() * b.height,
+      vx: 60 + Math.random() * 240, vy: -30 - Math.random() * 110,
+      r: .7 + Math.random() * 1.7, life: .9 + Math.random() * .9, c: tones[i % tones.length], t: -Math.random() * .25,
+    });
+  }
+  let last = performance.now();
+  const tick = (now) => {
+    const dt = Math.min(.05, (now - last) / 1000);
+    last = now;
+    g.clearRect(0, 0, W, H);
+    let alive = 0;
+    for (const p of grains) {
+      p.t += dt;
+      if (p.t < 0 || p.t > p.life) { if (p.t < 0) alive++; continue; }
+      alive++;
+      p.vx += 70 * dt;                    // the wind pushes them along
+      p.vy += 60 * dt;                    // and they sink a little
+      p.x += p.vx * dt; p.y += p.vy * dt + Math.sin((p.t + p.r) * 9) * .3;
+      g.globalAlpha = Math.min(1, p.t * 8) * (1 - p.t / p.life) * .9;
+      g.fillStyle = p.c;
+      g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill();
+    }
+    if (alive) requestAnimationFrame(tick); else cv.remove();
+  };
+  requestAnimationFrame(tick);
 }

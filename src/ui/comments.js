@@ -359,7 +359,7 @@ function cmNext(id) {
 let cmCleared = 0; // answered or marked read since the app started (for the "all caught up" line)
 function cmSlideAway(t) {
   // (3.25) The wind picks up and a little sand blows off the comment as it goes.
-  if (typeof dunesCheer === "function") dunesCheer($("cmList")); // off the bottom of the list, onto the dunes
+  if (typeof dunesCheer === "function") dunesCheer($("cmList").querySelector(`.cm-card[data-id="${CSS.escape(t.id)}"]`) || $("cmList"));
   cmCleared++;
   cmGone.add(t.id);
   cmNext(t.id);

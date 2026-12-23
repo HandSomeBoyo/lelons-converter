@@ -234,7 +234,7 @@ function ttDraw() {
   if (tone === "good" && !wasGood && !$("titlesTab").hidden) {
     const ring = $("ttScore").querySelector(".tt-ring");
     ring.classList.remove("tt-hit"); void ring.offsetWidth; ring.classList.add("tt-hit");
-    if (typeof dunesCheer === "function") dunesCheer(document.querySelector("#titlesTab .tt-write")); // the sand blows off the bottom of the title box
+    if (typeof dunesCheer === "function") dunesCheer(ring);
   }
   // (3.22) The score counts to its new value while the ring fills; the verdict cross-fades when it changes.
   const num = $("ttNum");
