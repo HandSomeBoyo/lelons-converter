@@ -1046,21 +1046,57 @@
   <section class="tab-page mv-page" id="myvaultTab" hidden></section>
 
   <section class="tab-page" id="resolveTab" hidden>
-    
-    <h1 class="headline">Edit faster. <i class="beta-tag" title="Still being worked on">Beta</i><br><em>In DaVinci Resolve. Tell us what to fix.</em></h1>
-    <ol class="rt-stepper" id="rtStepper" aria-label="Steps">
-      <li data-step="1"><i>1</i><span>Add a video</span></li>
-      <li data-step="2"><i>2</i><span>Pick a tool</span></li>
-      <li data-step="3"><i>3</i><span>Set up and run</span></li>
-      <li data-step="4"><i>4</i><span>Check and finish</span></li>
-    </ol>
+    <div class="rt-head">
+      <h1 class="headline">Resolve<br><em>Subtitles, silence cuts and smooth videos for DaVinci Resolve.</em></h1>
+      <div class="rt-proj-wrap">
+        <button type="button" class="rt-proj-pill" id="rtProjectPill" aria-expanded="false" aria-controls="rtProject">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>
+          <span id="rtProjectPillText">Project folder</span><i class="rt-proj-dot" aria-hidden="true"></i>
+          <svg class="rt-proj-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+      <div class="rt-project" id="rtProject" hidden>
+        <div class="rt-project-row">
+          <span class="rt-project-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></span>
+          <div class="rt-project-text" id="rtProjectNone">
+            <b>Project folder</b>
+            <span>One tidy folder for each video. While it's on, what you make in VaultHub is saved into it.</span>
+          </div>
+          <div class="rt-project-text" id="rtProjectSome" hidden>
+            <b><span id="rtProjectTitle"></span> <span class="rt-on" id="rtProjectOn" hidden>On</span></b>
+            <span class="rt-project-path" id="rtProjectPath"></span>
+          </div>
+          <div class="rt-project-buttons" id="rtProjectNoneButtons">
+            <button type="button" class="ghost-button small-button" id="rtProjectNew">New project folder</button>
+          </div>
+          <div class="rt-project-buttons" id="rtProjectSomeButtons" hidden>
+            <button type="button" class="ghost-button small-button" id="rtProjectOpen">Open</button>
+            <button type="button" class="ghost-button small-button" id="rtProjectOff">Turn off</button>
+            <button type="button" class="ghost-button small-button" id="rtProjectAnother">New</button>
+          </div>
+        </div>
+        <div class="rt-project-new" id="rtProjectForm" hidden>
+          <label class="input"><input id="rtProjectName" placeholder="Name of the video, like Minecraft hardcore ep 3" autocomplete="off" spellcheck="false"></label>
+          <button type="button" class="convert small-button" id="rtProjectMake"><span>Make it</span></button>
+          <button type="button" class="link rt-project-cancel" id="rtProjectCancel">Cancel</button>
+        </div>
+        <div class="rt-folders" id="rtFolders"></div>
+        <div class="rt-recent" id="rtRecent"></div>
+        <p class="error-text" id="rtProjectError" hidden></p>
+      </div>
+      </div>
+    </div>
 
     <label class="dropzone rt-start" id="rtDrop">
       <input type="file" id="rtFiles" accept="video/*,audio/*,.mkv,.avi,.mov,.wmv,.flv,.webm,.m4a,.flac,.wav" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.5v5l4.2-2.5z"/></svg>
       <span class="convert rt-add-button">Add a video</span>
-      <span class="drop-hint">or drop it here. MP4, MKV, MOV, recordings from OBS, phones and more</span>
+      <span class="drop-hint">or drop it here. Recordings from OBS, phones and more.</span>
     </label>
+    <div class="rt-intro" aria-hidden="true">
+      <div><b>Subtitles</b><span>Word by word, a color for each person, loud words pop. Goes into Resolve as Text+.</span></div>
+      <div><b>Cut the silence</b><span>Takes out the quiet bits and gives you a Resolve timeline you can still change.</span></div>
+      <div><b>Fix for Resolve</b><span>Laggy or out-of-sync videos from OBS, games and phones play smoothly.</span></div>
+    </div>
 
     <div class="rt-work" id="rtWork" hidden>
       <div class="rt-stage">
@@ -1069,15 +1105,13 @@
           <div class="subs-caption" id="rtCaption"></div>
           <div class="rt-loading" id="rtLoading" hidden><span class="spinner"></span><span id="rtLoadingText">Opening the video...</span></div>
         </div>
-        <div class="subs-wave" id="rtWave"><canvas id="rtCanvas"></canvas><div class="subs-marks" id="rtMarks"></div><div class="playhead" id="rtHead"></div></div>
-        <div class="subs-transport">
-          <button type="button" class="subs-play" id="rtPlay" title="Play or pause (Space)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></button>
-          <span class="subs-time" id="rtTime">0:00.0</span>
-          <span class="rt-file" id="rtFileName"></span>
-          <span class="spacer"></span>
+        <div class="rt-file-row">
+          <p class="rt-file-info"><span class="rt-file" id="rtFileName"></span><span id="rtFileInfo"></span></p>
           <button type="button" class="ghost-button small-button" id="rtChange">Change video</button>
+          <button type="button" class="ghost-button small-button rt-close" id="rtClose" title="Close the video and go back">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>Close
+          </button>
         </div>
-        <p class="rt-file-info" id="rtFileInfo"></p>
       </div>
 
       <div class="rt-side">
@@ -1104,53 +1138,51 @@
         <div class="rt-panel" id="rtSetup" hidden>
           <button type="button" class="link rt-back" id="rtBack">‹ Back</button>
           <h3 class="rt-panel-title" id="rtSetupTitle"></h3>
-          <div class="image-options" id="rtOptions">
+          <div class="rt-options" id="rtOptions">
             <div class="opt-row" id="rtLangRow">
               <span class="opt-label">Language</span>
-              <div class="chips" data-key="language">
-                <button data-value="">Find it by itself</button>
-                <button data-value="en">English</button>
-                <button data-value="no">Norwegian</button>
-                <button data-value="sv">Swedish</button>
-                <button data-value="da">Danish</button>
-                <button data-value="de">German</button>
-                <button data-value="es">Spanish</button>
-                <button data-value="fr">French</button>
-              </div>
-            </div>
-            <div class="opt-row" id="rtTrackRow" hidden>
-              <span class="opt-label">Listen to</span>
-              <div class="chips" id="rtTrackChips"></div>
+              <label class="quality rt-select"><select id="rtLang">
+                <option value="">Find it by itself</option>
+                <option value="en">English</option>
+                <option value="no">Norwegian</option>
+                <option value="sv">Swedish</option>
+                <option value="da">Danish</option>
+                <option value="de">German</option>
+                <option value="es">Spanish</option>
+                <option value="fr">French</option>
+              </select></label>
             </div>
             <div class="opt-row" id="rtModelRow">
               <span class="opt-label">Listening</span>
               <div class="chips" data-key="model">
-                <button data-value="best">Best (most accurate)</button>
+                <button data-value="best">Best</button>
                 <button data-value="quick">Quick</button>
               </div>
             </div>
             <div class="opt-row" id="rtStyleRow">
               <span class="opt-label">Lines</span>
               <div class="chips" data-key="style">
-                <button data-value="normal">Normal lines</button>
-                <button data-value="short">Short (Shorts and TikTok)</button>
+                <button data-value="normal">Two lines</button>
+                <button data-value="short">One short line (Shorts, TikTok)</button>
               </div>
             </div>
-            <div class="opt-row" id="rtWordsRow">
-              <span class="opt-label">Names</span>
-              <label class="input rt-words"><input id="rtWords" placeholder="Names or words it should know, like Minecraft, VaultHub" autocomplete="off" spellcheck="false"></label>
-            </div>
-            <div class="opt-row" id="rtDeviceRow" hidden>
-              <span class="opt-label">Uses</span>
-              <div class="chips" data-key="device">
-                <button data-value="gpu">Graphics card (fastest)</button>
-                <button data-value="cpu">Processor</button>
+            <div class="opt-row" id="rtPerRow">
+              <span class="opt-label">Words on screen</span>
+              <div class="chips" data-key="perScreen">
+                <button data-value="1">One</button>
+                <button data-value="3">Up to 3</button>
+                <button data-value="6">Up to 6</button>
+                <button data-value="0">As many as fit</button>
               </div>
+            </div>
+            <div class="opt-row" id="rtTrackRow" hidden>
+              <span class="opt-label">Make subtitles from</span>
+              <div class="chips" id="rtTrackChips"></div>
             </div>
             <div class="opt-row" id="rtFixRow">
               <span class="opt-label">Size</span>
               <div class="chips" data-key="fix">
-                <button data-value="">Normal size</button>
+                <button data-value="">Normal</button>
                 <button data-value="smooth">Smoothest editing (big files)</button>
               </div>
             </div>
@@ -1159,22 +1191,48 @@
               <div class="chips" data-key="level">
                 <button data-value="quiet">Quiet room</button>
                 <button data-value="normal">Normal</button>
-                <button data-value="noisy">Noisy (game, music)</button>
+                <button data-value="noisy">Noisy</button>
               </div>
             </div>
             <div class="opt-row" id="rtPauseRow">
-              <span class="opt-label">Cut pauses</span>
+              <span class="opt-label">Cut pauses longer than</span>
               <div class="chips" data-key="pause">
-                <button data-value="0.3">Over 0.3 s (punchy)</button>
-                <button data-value="0.5">Over 0.5 s</button>
-                <button data-value="1">Over 1 s (relaxed)</button>
+                <button data-value="0.3">0.3 s</button>
+                <button data-value="0.5">0.5 s</button>
+                <button data-value="1">1 s</button>
               </div>
             </div>
             <div class="opt-row" id="rtCutAsRow">
               <span class="opt-label">Make</span>
               <div class="chips" data-key="cutAs">
-                <button data-value="timeline">A Resolve timeline (change any cut)</button>
+                <button data-value="timeline">A Resolve timeline</button>
                 <button data-value="video">A new video</button>
+              </div>
+            </div>
+            <button type="button" class="set-more rt-more" id="rtMore" aria-expanded="false"><span>More options</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+            <div class="rt-more-box" id="rtMoreBox" hidden>
+              <div class="opt-row" id="rtWordsRow">
+                <span class="opt-label">Names it should know</span>
+                <label class="input rt-words"><input id="rtWords" placeholder="Like Minecraft, VaultHub" autocomplete="off" spellcheck="false"></label>
+              </div>
+              <div class="rt-learned" id="rtLearnedRow" hidden>
+                <span id="rtLearnedText"></span>
+                <button type="button" class="link" id="rtForget">Forget them</button>
+              </div>
+              <div class="opt-row" id="rtExactRow">
+                <span class="opt-label">Exact word timing (English)</span>
+                <div class="chips" data-key="exact">
+                  <button data-value="on" title="Lines every word up with your voice. A one-time download of about 95 MB.">On</button>
+                  <button data-value="off" title="Whisper's own times (a bit rougher)">Off</button>
+                </div>
+              </div>
+              <div class="opt-row" id="rtDeviceRow" hidden>
+                <span class="opt-label">Listen with</span>
+                <div class="chips" data-key="device">
+                  <button data-value="gpu">Graphics card (fastest)</button>
+                  <button data-value="cpu">Processor</button>
+                </div>
               </div>
             </div>
           </div>
@@ -1183,6 +1241,7 @@
           <div class="rt-progress" id="rtProgress" hidden>
             <div class="bar"><div></div></div>
             <div class="rt-progress-line"><span id="rtProgressText"></span><button type="button" class="link" id="rtStop">Stop</button></div>
+            <p class="rt-live-note" id="rtLiveNote" hidden></p>
           </div>
           <button class="convert rt-go" id="rtGo" type="button">
             <span id="rtGoText">Start</span>
@@ -1191,17 +1250,132 @@
         </div>
 
         <!-- 3a: check and fix the subtitles -->
-        <div class="rt-panel rt-subs" id="rtSubs" hidden>
+        <div class="rt-panel rt-subs" id="rtSubs" data-pane="lines" hidden>
           <div class="rt-subs-head">
             <button type="button" class="link rt-back" id="rtSubsBack">‹ Back</button>
             <h3 class="rt-panel-title">Check the subtitles <span class="rt-count" id="rtSubsCount"></span></h3>
-            <p class="subs-tip">Play the video and read along. Click a line to jump to it, and type to fix words. Too early or late? <b>◀ ▶</b> nudges it, or <b>Start here</b> starts it where the video is.</p>
-            <span class="subs-shift">Move all
-              <button type="button" class="nudge" data-all="-0.1" title="All subtitles 0.1 second earlier">&minus;0.1s</button>
-              <button type="button" class="nudge" data-all="0.1" title="All subtitles 0.1 second later">+0.1s</button>
-            </span>
+            <div class="rt-pane-row">
+              <div class="rt-pane-switch" id="rtPaneSwitch" role="tablist">
+                <button type="button" data-pane="lines" role="tab" aria-selected="true">Lines</button>
+                <button type="button" data-pane="look" role="tab" aria-selected="false">Look</button>
+              </div>
+              <span class="subs-shift">Move all
+                <button type="button" class="nudge" data-all="-0.1" title="All subtitles 0.1 second earlier">&minus;0.1s</button>
+                <button type="button" class="nudge" data-all="0.1" title="All subtitles 0.1 second later">+0.1s</button>
+              </span>
+            </div>
+            <p class="subs-tip">Type to fix a word. Click a line on the track below to jump to it. A line in <b>*stars*</b> is a loud word.</p>
           </div>
+          <div class="rt-fix-all" id="subsFixAll" hidden></div>
           <div class="subs-list" id="subsList"></div>
+          <div class="rt-look" id="rtLook">
+            <div class="rt-subs-per rt-look-row"><span class="rt-look-label">Words on screen</span>
+              <div class="chips" id="rtSubsPer">
+                <button data-value="1">One</button>
+                <button data-value="3">Up to 3</button>
+                <button data-value="6">Up to 6</button>
+                <button data-value="0">As many as fit</button>
+              </div>
+            </div>
+            <div class="rt-look-row">
+              <span class="rt-look-label">Text style</span>
+              <div class="chips" id="rtStyles"></div>
+              <input type="file" id="rtStyleFile" accept=".drt" hidden>
+            </div>
+            <p class="rt-look-help" id="rtStyleHelp" hidden>Make a Text+ the way you like it in Resolve, with its animation. Put it on a timeline, then <b>File › Export › Timeline</b> and save it as <b>.drt</b>. Pick that file here.</p>
+            <div class="rt-look-row">
+              <span class="rt-look-label">Words show up</span>
+              <div class="chips" data-look="reveal">
+                <button data-value="word" title="A line builds up word by word, each word when you say it">As you say them</button>
+                <button data-value="line" title="The whole line at once">The whole line at once</button>
+              </div>
+            </div>
+            <div class="rt-look-row">
+              <span class="rt-look-label">Where on screen</span>
+              <div class="chips" data-look="position">
+                <button data-value="bottom">Bottom</button>
+                <button data-value="middle">Middle</button>
+                <button data-value="top">Top</button>
+                <button data-value="style" hidden>Where my Text+ is</button>
+              </div>
+            </div>
+            <div class="rt-look-row">
+              <span class="rt-look-label">Letters</span>
+              <div class="rt-look-pair">
+                <div class="chips" data-look="case">
+                  <button data-value="as">As said</button>
+                  <button data-value="upper">CAPITALS</button>
+                  <button data-value="lower">small</button>
+                </div>
+                <div class="chips" data-look="punct">
+                  <button data-value="keep" title="Keep . , ! ? and such">With . , ! ?</button>
+                  <button data-value="remove" title="Only the words, no . , - ! ? and such">Only the words</button>
+                </div>
+              </div>
+            </div>
+            <div class="rt-look-row">
+              <span class="rt-look-label">Loud words</span>
+              <div class="rt-look-pair">
+                <div class="chips" data-look="loud">
+                  <button data-value="pop" title="Words you yell get a line of their own, bigger and in a color">Pop bigger</button>
+                  <button data-value="off">Like the rest</button>
+                </div>
+                <div class="chips rt-swatches" data-look="loudColor" id="rtLoudColors">
+                <button data-value="yellow" title="Yellow"><i class="rt-swatch" style="--c:#ffd61a"></i></button>
+                <button data-value="blue" title="Blue"><i class="rt-swatch" style="--c:#73ccff"></i></button>
+                <button data-value="green" title="Green"><i class="rt-swatch" style="--c:#73f273"></i></button>
+                <button data-value="pink" title="Pink"><i class="rt-swatch" style="--c:#ff80d1"></i></button>
+                <button data-value="orange" title="Orange"><i class="rt-swatch" style="--c:#ff8f26"></i></button>
+                <button data-value="red" title="Red"><i class="rt-swatch" style="--c:#ff524d"></i></button>
+                <button data-value="white" title="White"><i class="rt-swatch" style="--c:#ffffff"></i></button>
+                </div>
+              </div>
+            </div>
+            <div class="rt-look-row" id="rtFriendRow" hidden>
+              <span class="rt-look-label">The others talking</span>
+              <div class="chips rt-swatches" data-look="friendColor">
+                <button data-value="yellow" title="Yellow"><i class="rt-swatch" style="--c:#ffd61a"></i></button>
+                <button data-value="blue" title="Blue"><i class="rt-swatch" style="--c:#73ccff"></i></button>
+                <button data-value="green" title="Green"><i class="rt-swatch" style="--c:#73f273"></i></button>
+                <button data-value="pink" title="Pink"><i class="rt-swatch" style="--c:#ff80d1"></i></button>
+                <button data-value="orange" title="Orange"><i class="rt-swatch" style="--c:#ff8f26"></i></button>
+                <button data-value="red" title="Red"><i class="rt-swatch" style="--c:#ff524d"></i></button>
+                <button data-value="white" title="White"><i class="rt-swatch" style="--c:#ffffff"></i></button>
+              </div>
+            </div>
+            <div class="rt-look-row">
+              <span class="rt-look-label">Swear words</span>
+              <div class="chips" data-look="swears">
+                <button data-value="keep">As said</button>
+                <button data-value="bleep" title="Written as F***">F***</button>
+              </div>
+            </div>
+            <div class="rt-look-row">
+              <span class="rt-look-label">Fade out</span>
+              <div class="chips" data-look="fadeOut">
+                <button data-value="off">Off</button>
+                <button data-value="pause">Before a pause</button>
+                <button data-value="all">Every line</button>
+              </div>
+            </div>
+            <div class="rt-look-row" id="rtFadeLenRow">
+              <span class="rt-look-label">Fade length</span>
+              <div class="chips" data-look="fadeLen">
+                <button data-value="0.15">0.15 s</button>
+                <button data-value="0.3">0.3 s</button>
+                <button data-value="0.5">0.5 s</button>
+                <button data-value="1">1 s</button>
+              </div>
+            </div>
+            <div class="rt-look-row" id="rtFadeGapRow">
+              <span class="rt-look-label">A pause is</span>
+              <div class="chips" data-look="fadeGap">
+                <button data-value="0.3">Over 0.3 s</button>
+                <button data-value="0.5">Over 0.5 s</button>
+                <button data-value="1">Over 1 s</button>
+              </div>
+            </div>
+          </div>
           <div class="rt-subs-foot">
             <span class="subs-saved" id="subsSaved"></span>
             <button type="button" class="convert rt-go" id="subsSend"><span>Put in Resolve</span></button>
@@ -1211,8 +1385,8 @@
 
         <!-- 3b: done -->
         <div class="rt-panel" id="rtDone" hidden>
-          <button type="button" class="link rt-back" id="rtDoneBack">‹ Do something else</button>
-          <div class="rt-done-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+          <button type="button" class="link rt-back" id="rtDoneBack">‹ Back</button>
+          <div class="rt-done-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
           <h3 class="rt-panel-title" id="rtDoneTitle">Done!</h3>
           <p class="rt-text" id="rtDoneText"></p>
           <div class="rt-done-file" id="rtDoneFile"></div>
@@ -1221,46 +1395,26 @@
           </div>
         </div>
       </div>
-    </div>
-
-    <div class="rt-cards">
-      <div class="home-card rt-card" id="rtProject">
-        <div class="home-card-head"><h3>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>
-          Project folder</h3>
-          <span class="rt-on" id="rtProjectOn" hidden>On</span>
-        </div>
-        <div id="rtProjectNone">
-          <p class="rt-text">One tidy folder for each video. VaultHub makes the folders, and while it's on, everything you make in VaultHub is saved into the right one.</p>
-          <div class="rt-project-new">
-            <label class="input"><input id="rtProjectName" placeholder="Name of the video, like Minecraft hardcore ep 3" autocomplete="off" spellcheck="false"></label>
-            <button type="button" class="convert" id="rtProjectMake"><span>Make project folder</span></button>
+      <div class="rt-desk">
+        <div class="subs-transport">
+          <button type="button" class="subs-play" id="rtPlay" title="Play or pause (Space)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></button>
+          <span class="subs-time" id="rtTime">0:00.0</span>
+          <div class="rt-zoom" id="rtZoom">
+            <button type="button" class="rt-icon-button" id="rtZoomOut" title="Zoom out (or scroll down on the timeline)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2M8 11h6"/></svg></button>
+            <button type="button" class="rt-icon-button" id="rtZoomIn" title="Zoom in (or scroll up on the timeline)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2M8 11h6M11 8v6"/></svg></button>
+            <button type="button" class="rt-zoom-fit" id="rtZoomFit" title="Show the whole video" hidden>Show all</button>
           </div>
-        </div>
-        <div id="rtProjectSome" hidden>
-          <div class="rt-project-name" id="rtProjectTitle"></div>
-          <div class="rt-project-path" id="rtProjectPath"></div>
-          <div class="rt-folders" id="rtFolders"></div>
-          <div class="rt-project-buttons">
-            <button type="button" class="outline-button" id="rtProjectOpen">Open folder</button>
-            <button type="button" class="ghost-button" id="rtProjectOff">Turn off</button>
-            <button type="button" class="link" id="rtProjectAnother">New project</button>
+          <div class="rt-vol">
+            <button type="button" class="rt-icon-button" id="rtVolButton" title="Sound on or off (only here, not in the file)">
+              <svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+              <svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/></svg>
+            </button>
+            <input type="range" id="rtVol" min="0" max="1" step="0.01" value="1" aria-label="Volume">
           </div>
+          <div class="rt-hear" id="rtHear"></div>
         </div>
-        <div class="rt-recent" id="rtRecent"></div>
-        <p class="error-text" id="rtProjectError" hidden></p>
-      </div>
-
-      <div class="home-card rt-card" id="rtInResolve">
-        <div class="home-card-head"><h3>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 6.8 6.5v6L12 15.5l5.2-3v-6z"/><path d="M6.8 12.5 3.5 14.4v3.8L6.8 20l3.3-1.9"/><path d="M17.2 12.5l3.3 1.9v3.8L17.2 20l-3.3-1.9"/></svg>
-          Into Resolve</h3>
-        </div>
-        <ul class="rt-steps">
-          <li><b>Subtitles</b> and <b>Cut the silence</b>: in Resolve, use <b>File › Import › Timeline</b> and pick the file VaultHub made. Subtitles come in as Text+ you can style and animate.</li>
-          <li><b>Fix for Resolve</b> videos: drag them straight into the Media Pool.</li>
-          <li><b>Project folder</b>: drag the whole folder into the Media Pool, and Resolve makes a bin for each folder.</li>
-        </ul>
+        <div class="subs-wave rt-timeline" id="rtWave"><div class="rt-strip" id="rtStrip"></div><canvas id="rtCanvas"></canvas><div class="subs-marks" id="rtMarks"></div><div class="playhead" id="rtHead"></div></div>
+        <div class="rt-scroll" id="rtScroll" hidden><div></div></div>
       </div>
     </div>
   </section>

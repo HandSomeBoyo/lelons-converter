@@ -79,6 +79,8 @@ remote.cursor_restore_on_start()  # (3.4.1) arrows back if the app closed during
 atexit.register(lambda: remote.cursor_hide(False))
 import project  # noqa: E402
 import resolvetools  # noqa: E402
+import textstyles  # noqa: E402
+import fixes  # noqa: E402
 import subtitles  # noqa: E402
 import resolve  # noqa: E402
 import history  # noqa: E402
@@ -840,9 +842,15 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.startswith("/media/"):
             path = waveform.file_path(self.path[len("/media/"):])
             return self.send_media(path) if path and os.path.isfile(path) else self.send_error(404)
+        if self.path.startswith("/rt-thumb/"):  # (3.0) /rt-thumb/<id>/<n>/<count>: the picture strip over the sound wave
+            bits = self.path[len("/rt-thumb/"):].split("/")
+            if len(bits) != 3 or not bits[1].isdigit() or not bits[2].isdigit():
+                return self.send_error(404)
+            path = resolvetools.get().thumb(bits[0], int(bits[1]), int(bits[2]))
+            return self.send_file(path) if path else self.send_error(404)
         if self.path.startswith("/rt-video/"):  # a video on the Resolve tab, played right from where it is
             file_id, _, copy = self.path[len("/rt-video/"):].partition("/")
-            path = resolvetools.get().video_path(file_id, copy if copy in ("copy", "mix") else "")
+            path = resolvetools.get().video_path(file_id, copy if copy == "copy" or re.fullmatch(r"t\d{1,2}", copy) else "")
             if not path:
                 return self.send_error(404)
             ext = os.path.splitext(path)[1].lower()
@@ -1307,7 +1315,8 @@ class Handler(BaseHTTPRequestHandler):
                 tools.convert(data.get("items") or [], data.get("options") or {}, save_folder(data, kind))
                 return self.send_json({"ok": True})
             if path == "/api/rt-options":
-                return self.send_json({"ok": True, "options": resolvetools.load_options(), "nvidia": subtitles.has_nvidia()})
+                return self.send_json({"ok": True, "options": resolvetools.load_options(), "nvidia": subtitles.has_nvidia(),
+                                       "learned": len(fixes.all_fixes())})
             if path == "/api/rt-remove":
                 tools.remove(data.get("id"))
             elif path == "/api/rt-cancel":
@@ -1322,18 +1331,56 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/rt-cues":
                 item = tools.cues(data.get("id"))
                 trim = (item.get("job") or {}).get("trim")
-                return self.send_json({"ok": True, "cues": [{"start": a, "end": b, "text": t} for a, b, t in item["cues"]],
-                                       "offset": trim[0] if trim else 0, "name": item["name"], "sent": item.get("sent")})
+                return self.send_json({"ok": True, "cues": [{"start": c[0], "end": c[1], "text": c[2], "who": c[3] if len(c) > 3 else 0,
+                                                             "words": subtitles.word_offsets(c[0], c[1], c[2], item.get("heard"), c[3] if len(c) > 3 else 0)}
+                                                            for c in item["cues"]],
+                                       "offset": trim[0] if trim else 0, "name": item["name"], "sent": item.get("sent"),
+                                       "perScreen": (item.get("job") or {}).get("perScreen", "0")})
             elif path == "/api/rt-preview":
                 return self.send_json({"ok": True, **tools.preview(data.get("id"))})
-            elif path == "/api/rt-mix":
-                return self.send_json({"ok": True, **tools.mix(data.get("id"))})
+            elif path == "/api/rt-tracks":
+                return self.send_json({"ok": True, **tools.sound_tracks(data.get("id"))})
+            elif path == "/api/rt-regroup":
+                cues = tools.regroup(data.get("id"), data.get("perScreen"), data.get("style"))
+                heard = tools.cues(data.get("id")).get("heard")
+                return self.send_json({"ok": True, "cues": [{"start": c[0], "end": c[1], "text": c[2], "who": c[3] if len(c) > 3 else 0,
+                                                             "words": subtitles.word_offsets(c[0], c[1], c[2], heard, c[3] if len(c) > 3 else 0)}
+                                                            for c in cues]})
             elif path == "/api/rt-wave":
                 return self.send_json({"ok": True, "peaks": tools.peaks(data.get("id"))})
+            elif path == "/api/rt-sofar":
+                item = tools.find(data.get("id"))
+                trim = ((item or {}).get("job") or {}).get("trim")
+                return self.send_json({"ok": True, "cues": [{"start": c[0], "end": c[1], "text": c[2], "who": c[3] if len(c) > 3 else 0}
+                                                            for c in tools.heard_so_far(data.get("id"))],
+                                       "offset": trim[0] if trim else 0})
+            elif path == "/api/rt-learn":
+                pairs = [(str(p.get("heard", "")), str(p.get("text", ""))) for p in (data.get("pairs") or [])[:5000] if isinstance(p, dict)]
+                return self.send_json({"ok": True, "learned": fixes.learn(pairs, bool(data.get("direct")))})
+            elif path == "/api/rt-forget":
+                fixes.forget()
+                return self.send_json({"ok": True, "learned": 0})
             elif path == "/api/rt-cues-save":
                 tools.save_cues(data.get("id"), data.get("cues") or [])
             elif path == "/api/rt-send":
-                return self.send_json({"ok": True, **tools.send(data.get("id"), "fcpxml" if data.get("old") else "drt")})
+                words = {}
+                for pair in (data.get("words") or [])[:20000]:  # (3.0) [line start, when each word is said]
+                    if isinstance(pair, list) and len(pair) == 2 and isinstance(pair[1], list):
+                        try:
+                            words[round(float(pair[0]), 3)] = [float(x) for x in pair[1][:200]]
+                        except (TypeError, ValueError):
+                            pass
+                return self.send_json({"ok": True, **tools.send(data.get("id"), "fcpxml" if data.get("old") else "drt",
+                                                                {k: str(data[k]) for k in ("textStyle", "fadeOut", "fadeLen", "fadeGap", "punct", "case", "position", "reveal",
+                                                                                                "swears", "loud", "friendColor", "loudColor")
+                                                                 if k in data}, words)})
+            elif path == "/api/rt-styles":
+                return self.send_json({"ok": True, "styles": textstyles.all_styles()})
+            elif path == "/api/rt-style-preview":
+                return self.send_json({"ok": True, "look": textstyles.preview(data.get("id"))})
+            elif path == "/api/rt-style-remove":
+                textstyles.remove(data.get("id"))
+                return self.send_json({"ok": True, "styles": textstyles.all_styles()})
             # ---- project folders
             elif path == "/api/project-make":
                 parent = pick_folder(state.folder, "Where should the project folder go?")
@@ -2799,6 +2846,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": False, "error": str(e)})
             except OSError:
                 return self.send_json({"ok": False, "error": "Couldn't save that file."})
+        if self.path == "/api/rt-style-add":  # (3.0) a .drt with your own Text+ in it; the body is the file
+            if length > 50_000_000:
+                return self.send_json({"ok": False, "error": "That file is too big for a timeline."})
+            try:
+                added = textstyles.add(self.rfile.read(length), urllib.parse.unquote(self.headers.get("X-File-Name") or ""))
+                return self.send_json({"ok": True, "added": added, "styles": textstyles.all_styles()})
+            except ValueError as e:
+                return self.send_json({"ok": False, "error": str(e)})
         if self.path == "/api/rt-add":  # a file dropped on the Resolve tab; the body is the file itself
             name = urllib.parse.unquote(self.headers.get("X-File-Name") or "file")
             try:
