@@ -681,7 +681,9 @@ function sfxRow(sound) {
     const when = document.createElement("span");
     when.className = "when";
     when.textContent = sfxAgo(sound.created_at);
-    meta.append(sfxSep(), when);
+    const whenSep = sfxSep();
+    whenSep.classList.add("when-sep");
+    meta.append(whenSep, when);
   }
   const wave = el.querySelector(".sound-wave");
   drawSoundWave(wave, sound);

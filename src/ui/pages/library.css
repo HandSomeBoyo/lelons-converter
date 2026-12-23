@@ -269,8 +269,6 @@ html.no-gpu #sfxTab .lib-cats-pill, html.no-gpu #projectsTab .pj-seg-pill { tran
 #sfxTab .lib-main > .lib-showing { order: -1; flex: 1 1 0; margin: 0; }
 #sfxTab .lib-main > .lib-tools { order: 0; flex: none; margin: 0; }
 #sfxTab .lib-main > .lib-showing, #sfxTab .lib-main > .lib-tools { margin-bottom: 14px; }
-#sfxTab .lib-tools .find-open .find-text { display: none; }
-#sfxTab .lib-tools .find-open { width: 40px; padding: 0; justify-content: center; }
 
 /* 4. one Filter button: sort + who uploaded it, in one small menu */
 #sfxTab .lib-people-button .lib-filter-ico { width: 16px; height: 16px; }
@@ -342,3 +340,13 @@ html.no-gpu #sfxTab > .lib-scene, html.no-gpu #sfxTab .lib-drop-hint, html.no-gp
 #sfxTab .sound .play:hover, #sfxTab .sound.playing .play { color: var(--text); }
 #sfxTab .sound.playing .play { background: radial-gradient(120% 90% at 30% 20%, color-mix(in srgb, var(--text) 22%, var(--panel2)), color-mix(in srgb, var(--text) 8%, var(--panel2))); }
 html.no-gpu #sfxTab .sound .play svg.play-art, html.no-gpu #sfxTab .sound .play .play-ico { transition: none; }
+
+/* ---------------------------------------------------------------- (3.25) calmer: one color, words on Find, date on hover */
+/* 1. one color: the category names are gray like the rest of the line; the category icons keep only a hint of their color */
+#sfxTab .sound .cat, :root[data-theme="light"] #sfxTab .sound .cat { color: var(--muted); font-weight: 500; }
+#sfxTab .lib-cat svg, :root[data-theme="light"] #sfxTab .lib-cat svg { color: color-mix(in srgb, var(--cat, var(--muted)) 35%, var(--muted)); }
+#sfxTab .lib-cat.active svg, :root[data-theme="light"] #sfxTab .lib-cat.active svg { color: color-mix(in srgb, var(--cat, var(--text)) 35%, var(--text)); }
+/* 2. Find online: says what it does */
+/* 4. the date only shows on the row you point at (or the one playing) */
+#sfxTab .sound .when, #sfxTab .sound .when-sep { opacity: 0; transition: opacity .25s var(--ease); }
+#sfxTab .sound:is(:hover, :focus-within, .playing) :is(.when, .when-sep) { opacity: 1; }
