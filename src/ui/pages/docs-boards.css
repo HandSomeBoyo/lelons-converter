@@ -114,21 +114,14 @@
 #boardsTab .dbx-cover::after, #boardsTab .bd-tile-new.dbx-cover::before { display: none; }
 #boardsTab .dbx-cover-art {
   position: relative; display: flex; align-items: flex-start; gap: 6px; aspect-ratio: 16 / 9.5; padding: 12px; box-sizing: border-box; border-radius: var(--r-sm);
-  overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06), 0 1px 2px rgba(0, 0, 0, .25); transition: box-shadow .35s var(--ease);
+  overflow: hidden; transition: box-shadow .35s var(--ease);
 }
-/* three little lists on the cover */
-#boardsTab .dbx-cover-art i { display: block; width: 22%; border-radius: 5px; background: rgba(255, 255, 255, .26); }
-#boardsTab .dbx-cover-art i:nth-child(1) { height: 52%; }
-#boardsTab .dbx-cover-art i:nth-child(2) { height: 36%; }
-#boardsTab .dbx-cover-art i:nth-child(3) { height: 24%; }
 #boardsTab .dbx-cover-info { display: flex; flex-direction: column; gap: 2px; height: 50px; padding: 10px 2px 0; box-sizing: border-box; min-width: 0; }
 #boardsTab .dbx-cover .bd-tile-title { font: 600 14.5px var(--head); letter-spacing: -.01em; text-shadow: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #boardsTab .dbx-cover .bd-tile-foot { padding-right: 0; }
 #boardsTab .dbx-cover .bd-tile-count { opacity: 1; color: var(--muted); font-size: 12.5px; }
 #boardsTab .dbx-cover .bd-tile-faces .bd-face { box-shadow: 0 0 0 2px var(--bg); }
 #boardsTab .bd-tile.dbx-cover:hover { transform: translateY(-4px); box-shadow: none; }
-#boardsTab .dbx-cover:hover .dbx-cover-art { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), 0 18px 36px -14px rgba(0, 0, 0, .6); }
-:root[data-theme="light"] #boardsTab .dbx-cover:hover .dbx-cover-art { box-shadow: 0 16px 30px -14px rgba(0, 0, 0, .3); }
 #boardsTab .bd-tile.dbx-cover:active { transform: scale(.97); transition-duration: .12s; }
 #boardsTab .bd-tile.dbx-cover:focus-visible { outline: none; }
 #boardsTab .dbx-cover:focus-visible .dbx-cover-art { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
@@ -183,3 +176,131 @@ html.no-gpu #docsHome .doc-card:hover .doc-thumb, html.no-gpu #boardsTab .bd-til
 @media (prefers-reduced-motion: no-preference) {
   html:not(.no-gpu) #docEditor:not([hidden]) .doc-page { animation: dbx-paper .55s var(--ease-out) .05s backwards; }
 }
+
+/* ================================================================ Boards on the dunes (3.25, same as Home, Convert and the Library)
+   The picture fills the window and stays put; dunes.js moves the sand on top. Everything you read sits on solid panels. */
+#boardsTab { position: relative; }
+#boardsTab > .bd-scene { position: absolute; z-index: -1; pointer-events: none; box-sizing: content-box; }
+#boardsTab .bd-view { position: sticky; top: 0; height: 100vh; background: url("../scene/dunes-dark.jpg") 50% 34% / cover no-repeat; }
+:root[data-theme="light"] #boardsTab .bd-view { background-image: url("../scene/dunes-light.jpg"); }
+#boardsTab .bd-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#boardsTab .bd-view canvas[hidden] { display: none; }
+body:has(#boardsTab:not([hidden])) .top { z-index: 2; }
+
+/* the home: a big centered title, then the boards as cards */
+#boardsTab .bd-home { width: 100%; max-width: 980px; margin: 0 auto; }
+#boardsTab .bd-home .headline { margin: 34px 0 40px; text-align: center; font: 760 clamp(32px, 4.8vw, 52px)/1.06 var(--head); letter-spacing: -.04em; text-wrap: balance; }
+#boardsTab .bd-home .headline em { display: block; margin-top: 10px; font: 500 16px var(--head); letter-spacing: -.01em; color: color-mix(in srgb, var(--text) 82%, transparent); }
+#boardsTab .bd-home :is(.bd-home-head small, .bd-home-head svg, .bd-home-login, .bd-home-empty, .trash-link) { color: color-mix(in srgb, var(--text) 78%, transparent); }
+#boardsTab .bd-grid { gap: 16px; }
+#boardsTab .bd-tile.dbx-cover { padding: 8px; border-radius: var(--r); background: var(--panel); }
+#boardsTab .bd-tile.dbx-cover:hover { box-shadow: 0 18px 36px -16px rgba(0, 0, 0, .6); }
+:root[data-theme="light"] #boardsTab .bd-tile.dbx-cover:hover { box-shadow: 0 16px 30px -16px rgba(60, 45, 20, .35); }
+#boardsTab .dbx-cover-info { padding: 10px 8px 0; }
+#boardsTab .dbx-cover .bd-tile-star { bottom: 24px; right: 14px; color: var(--text); }
+#boardsTab .dbx-cover .bd-tile-star.on { color: #f5cd47; }
+:root[data-theme="light"] #boardsTab .dbx-cover .bd-tile-star.on { color: #c99a00; }
+#boardsTab .dbx-cover .bd-tile-foot { padding-right: 30px; }
+#boardsTab .dbx-cover .bd-tile-delete { top: 20px; right: 16px; }
+/* what's really on it: its lists, with a line per card, and the board's color as a strip on top */
+#boardsTab .dbx-cover-art { gap: 7px; padding: 18px 12px 12px; background: var(--panel2); }
+#boardsTab .dbx-cover-art:not(.dbx-cover-plus)::before { content: ""; position: absolute; inset: 0 0 auto; height: 6px; background: var(--bdc); }
+#boardsTab .dbx-cover-art.pic { background: var(--bdc); }
+#boardsTab .dbx-cover-art.pic::before { display: none; }
+#boardsTab .dbx-cover-art i { flex: 1 1 0; max-width: 32%; min-height: 12px; max-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 5px; padding: 6px; border-radius: 7px; overflow: hidden;
+  background: color-mix(in srgb, var(--text) 9%, transparent); transition: transform .45s var(--spring); }
+#boardsTab .dbx-cover-art.pic i { background: rgba(20, 20, 20, .62); }
+#boardsTab .dbx-cover-art b { flex: none; height: 13px; border-radius: 4px; background: linear-gradient(90deg, var(--lbl, transparent) 0 5px, transparent 5px) color-mix(in srgb, var(--text) 20%, transparent); }
+#boardsTab .dbx-cover-art.pic b { background-color: rgba(255, 255, 255, .28); }
+#boardsTab .dbx-cover:hover .dbx-cover-art i { transform: translateY(-2px); }
+#boardsTab .dbx-cover:hover .dbx-cover-art i:nth-child(2) { transition-delay: .04s; }
+#boardsTab .dbx-cover:hover .dbx-cover-art i:nth-child(n + 3) { transition-delay: .08s; }
+#boardsTab .dbx-cover-plus, #boardsTab .bd-tile-new.dbx-cover:hover .dbx-cover-plus { background: none; }
+#boardsTab .bd-tile-new.dbx-cover { background: var(--panel); }
+#boardsTab .bd-invite { background: var(--panel); }
+
+/* a board: its lists stand right on the sand */
+#boardsTab .bd-board { border-radius: 0; overflow: visible; }
+#boardsTab .bd-board.bd-has-pic { border-radius: var(--r); overflow: hidden; }
+#boardsTab .bd-board:not(.bd-has-pic) :is(.bd-bar, .bd-title, .bd-bar-btn) { color: var(--text); }
+#boardsTab .bd-board:not(.bd-has-pic) .bd-bar { background: none; padding: 6px 4px 12px; }
+#boardsTab .bd-bar { backdrop-filter: none; }
+#boardsTab .bd-board:not(.bd-has-pic) :is(.bd-title, .bd-bar-btn):hover, #boardsTab .bd-board:not(.bd-has-pic) .bd-bar-btn.on { background: color-mix(in srgb, var(--text) 14%, transparent); }
+#boardsTab .bd-board:not(.bd-has-pic) .bd-filter-btn.on { background: var(--accent); color: var(--ink); }
+#boardsTab .bd-bar-btn { border-radius: 10px; }
+#boardsTab .bd-title { font-size: 22px; letter-spacing: -.02em; }
+#boardsTab .bd-dot { flex: none; width: 12px; height: 12px; margin: 0 0 0 10px; border-radius: 50%; background: var(--bdc); box-shadow: 0 0 0 1px rgba(255, 255, 255, .22); }
+#boardsTab .bd-board:not(.bd-has-pic) .bd-star.on { color: #f5cd47; }
+:root[data-theme="light"] #boardsTab .bd-board:not(.bd-has-pic) .bd-star.on { color: #a87f00; }
+#boardsTab .bd-board:not(.bd-has-pic) .bd-inline.bd-title-edit { color: var(--text); background: var(--panel); border-color: var(--line2); font-size: 22px; }
+/* a wide board runs on to the window's edge and fades out under the side bar */
+#boardsTab .bd-board:not(.bd-has-pic) .bd-canvas { margin-left: -14px; padding: 2px 16px 12px 18px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 16px); mask-image: linear-gradient(90deg, transparent, #000 16px); }
+#boardsTab .bd-board:not(.bd-has-pic) .bd-canvas:last-child { margin-right: -14px; }
+#boardsTab .bd-board:not(.bd-has-pic) .bd-menu { border-radius: var(--r); margin: 2px 0 12px 12px; box-shadow: none; }
+#boardsTab .bd-list, #boardsTab .bd-list-ph { border-radius: var(--r); }
+#boardsTab .bd-list { box-shadow: 0 10px 28px -16px rgba(0, 0, 0, .55); }
+:root[data-theme="light"] #boardsTab .bd-list { box-shadow: 0 10px 26px -16px rgba(60, 45, 20, .3); }
+#boardsTab .bd-list-ph { background: color-mix(in srgb, var(--panel) 55%, transparent); }
+#boardsTab .bd-card, .bd-ghost.bd-card { border-radius: 12px; }
+#boardsTab .bd-canvas::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, var(--text) 35%, transparent); }
+#boardsTab .bd-canvas::-webkit-scrollbar-track { background: none; }
+/* "Add list": as wide as there's room for; without room for the words it's just the plus */
+#boardsTab .bd-add-list:not(.open) { flex: 1 1 46px; min-width: 46px; max-width: 272px; width: auto; height: 46px; padding: 0 12px; flex-wrap: wrap; column-gap: 8px; row-gap: 20px; overflow: hidden; border-radius: var(--r);
+  color: var(--text); background: color-mix(in srgb, var(--panel) 78%, transparent); transition: background-color .25s var(--ease); }
+#boardsTab .bd-add-list:not(.open) > span { height: 46px; display: grid; align-items: center; white-space: nowrap; }
+#boardsTab .bd-add-list:not(.open):hover { background: var(--panel); }
+#boardsTab .bd-add-list.open { border-radius: var(--r); }
+
+html.no-gpu #boardsTab .dbx-cover-art i { transition: none; }
+
+/* the pop-ups and the card window: the app's round corners */
+.bd-pop { border-radius: 16px; }
+.bd-create-preview { position: relative; overflow: hidden; border-radius: 12px; background: var(--panel2); padding-top: 22px; }
+.bd-create-preview::before { content: ""; position: absolute; inset: 0 0 auto; height: 8px; background: var(--bdc); }
+.bd-create-preview i { background: color-mix(in srgb, var(--text) 16%, transparent); border-radius: 7px; }
+.bd-swatch, .bd-bg-pick { border-radius: 10px; }
+
+/* a picture on a card: whole-width on the board, bigger (and not cut off) in the card window */
+.bd-cover.pic { height: auto; aspect-ratio: 16 / 9; background: var(--panel2) center / cover no-repeat; }
+.bd-card.has-cover:has(> .bd-cover.pic) .bd-card-edit { top: 6px; right: 6px; }
+.bd-cd-cover.pic { height: min(300px, 38vh); background: var(--panel2) center / contain no-repeat; }
+.bd-card.busy .bd-card-body { animation: bd-busy 1s ease-in-out infinite; }
+/* where something from outside will land */
+#boardsTab .bd-card.bd-drop-here, #bdCardDialog.bd-drop-here { outline: 2px solid var(--accent); outline-offset: -2px; }
+#boardsTab .bd-list.bd-drop-here { box-shadow: 0 0 0 2px var(--accent); }
+/* any color you like */
+.bd-any-color { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 8px 10px; border-radius: 10px; background: var(--bd-btn); cursor: pointer; }
+.bd-any-color:hover { background: var(--bd-btn-hover); }
+.bd-any-color.on { box-shadow: 0 0 0 2px var(--accent); }
+.bd-any-color input { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: none; cursor: pointer; }
+.bd-any-color input::-webkit-color-swatch-wrapper { padding: 0; }
+.bd-any-color input::-webkit-color-swatch { border: 0; border-radius: 8px; }
+.bd-bg-gap { height: 8px; }
+/* how far a card's checklists are */
+.bd-card-bar { height: 4px; margin: 6px 0 4px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--text) 13%, transparent); }
+.bd-card-bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+.bd-card-bar i.full { background: #4bce97; }
+/* ---- motion (boardsmotion.js moves things; these are the small hovers and presses) */
+.bd-backs, .bd-backs > div { position: absolute; inset: 0; border-radius: var(--r); pointer-events: none; }
+.bd-backs { z-index: -1; }
+#boardsTab .bd-list, #boardsTab .bd-add-list { position: relative; isolation: isolate; }
+.bd-back-move { position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none; }
+.bd-gone { box-shadow: none !important; pointer-events: none; }
+.bd-gone.bd-tile { overflow: visible; }
+.bd-menu { animation: none; }
+.bd-pop { animation: bdx-pop .26s var(--ease-out) backwards; transform-origin: 40px 0; }
+@keyframes bdx-pop { from { opacity: 0; transform: translateY(-6px) scale(.95); } }
+.bd-seg { position: relative; isolation: isolate; gap: 0; }
+.bd-seg i { position: absolute; z-index: -1; left: 3px; top: 3px; bottom: 3px; width: calc(50% - 3px); border-radius: 6px; background: var(--bd-card); box-shadow: 0 1px 2px rgba(0, 0, 0, .2); }
+.bd-seg button.on { background: none; box-shadow: none; }
+html :is(.bd-bar-btn, .bd-title, .bd-list-title, .bd-icon-btn, .bd-x, .bd-add-card, .bd-menu-item, .bd-plain-btn, .bd-square, .bd-date-btn, .bd-due, .bd-card-edit, .bd-item, .bd-desc-empty, .bd-any-color, .bd-seg button, .bd-link-row) {
+  transition: background-color .22s var(--ease-out), color .22s var(--ease-out), opacity .22s var(--ease-out), box-shadow .22s var(--ease-out), transform .3s var(--spring); }
+html :is(.bd-swatch, .bd-bg-pick) { transition: transform .3s var(--spring), box-shadow .22s var(--ease-out); }
+html :is(.bd-icon-btn, .bd-x, .bd-square, .bd-card-edit, .bd-swatch, .bd-bg-pick):active { transform: scale(.9); transition-duration: .1s; }
+html :is(.bd-bar-btn, .bd-plain-btn, .bd-add-card, .bd-menu-item, .bd-date-btn, .bd-seg button):active { transform: scale(.97); transition-duration: .1s; }
+#boardsTab .bd-card, #bdCardDialog { outline: 2px solid transparent; outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) { .bd-pop { animation: none; } }
+html.no-gpu .bd-pop { animation: none; }
+/* the card window: dimmed instead of blurred. Blurring the whole window again on every frame made it stutter. */
+#bdCardModal { background: rgba(0, 0, 0, .64); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-theme="light"] #bdCardModal { background: rgba(30, 28, 24, .42); }
