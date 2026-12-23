@@ -30,7 +30,6 @@ function saveFileOptions() {
 
 // list: File objects, or {file, folder} for files from a dropped folder ("Holiday/day 2"), which
 // keep that folder inside the save folder.
-const cvFilesSwapped = new Set();
 async function addMediaFiles(list) {
   showTab("files");
   for (const entry of list) {
@@ -58,7 +57,6 @@ async function addMediaFiles(list) {
     if (res.ok) {
       uploads.splice(index, 1);
       serverFiles.push(res.file);
-      cvFilesSwapped.add(res.file.id); // (3.22) its row is already on screen: don't slide it in again
     } else {
       Object.assign(upload, { status: "error", message: res.error });
     }
@@ -344,7 +342,9 @@ function fileRow(el, file) {
   bar.hidden = file.status !== "active";
   bar.classList.toggle("indeterminate", !file.progress);
   bar.firstElementChild.style.width = file.progress ? file.progress + "%" : "";
-  el.querySelector(".pct").textContent = file.status === "active" && file.progress ? Math.floor(file.progress) + "%" : "";
+  const pct = el.querySelector(".pct");
+  if (file.status === "active" && file.progress) cvPercent(pct, Math.floor(file.progress), (n) => Math.floor(n) + "%");
+  else { cancelAnimationFrame(pct._vhmRaf); pct.textContent = ""; delete pct.dataset.vhmN; }
 
   const actions = el.querySelector(".actions");
   const wanted = file.status === "active" ? (file.cancel ? [] : ["stop"]) : file.status === "queued" && file.id ? ["stop"] : file.canShow && file.status === "done" ? ["folder", "remove"] : ["remove"];
@@ -390,18 +390,12 @@ function drawFiles() {
   const all = [...serverFiles, ...uploads];
   const list = $("fileList");
   const rows = new Map([...list.children].map((el) => [el.dataset.key, el]));
-  const animate = !!list.offsetParent && !VHM.calm();
-  let fresh = 0;
   all.forEach((file, i) => {
     const key = file.id ? "f" + file.id : file.key;
-    const isNew = !rows.has(key) && !cvFilesSwapped.delete(file.id);
     const el = fileRow(rows.get(key), file);
     el.dataset.key = key;
     rows.delete(key);
     if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null);
-    // (3.22) Files that were just added slide in one after another.
-    if (isNew && animate) el.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }],
-      { duration: 420, delay: Math.min(fresh++, 8) * 40, easing: VHM.EASE, fill: "backwards" });
   });
   for (const el of rows.values()) el.remove();
 

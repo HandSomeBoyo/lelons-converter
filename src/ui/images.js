@@ -354,17 +354,11 @@ function renderImages() {
   const o = imageOptions;
   const list = $("imageList");
   const rows = new Map([...list.children].map((el) => [el._item, el]));
-  const animate = !!list.offsetParent && !VHM.calm();
-  let fresh = 0;
   imageItems.forEach((item, i) => {
-    const isNew = !rows.has(item);
     const el = renderImageRow(rows.get(item), item);
     el._item = item;
     rows.delete(item);
     if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null);
-    // (3.22) New pictures scale into the grid one after another.
-    if (isNew && animate) el.animate([{ opacity: 0, transform: "scale(.94)" }, { opacity: 1, transform: "none" }],
-      { duration: 460, delay: Math.min(fresh++, 8) * 45, easing: VHM.SPRING, fill: "backwards" });
   });
   for (const el of rows.values()) el.remove();
 

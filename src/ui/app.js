@@ -275,14 +275,14 @@ function cvQualityChips() {
   // (3.25) The small button shows what's picked: "320 kbps", "1080p", "320 kbps · Even volume".
   const q = select.selectedOptions[0];
   const even = !$("normalizeBox").hidden && $("normalize").checked;
-  $("cvQBtnText").textContent = [q ? q.textContent.replace(/\s*\(.*\)\s*/, "").replace(/^Under /, "≤ ").trim() : "", even ? "Even volume" : ""].filter(Boolean).join(" · ");
+  cvSay($("cvQBtnText"), [q ? q.textContent.replace(/\s*\(.*\)\s*/, "").replace(/^Under /, "≤ ").trim() : "", even ? "Even volume" : ""].filter(Boolean).join(" · "));
   box.closest(".fmt-section").classList.toggle("cv-one", select.options.length < 2 && $("normalizeBox").hidden);
 }
 function cvQOpen(open) {
   $("cvQPop").hidden = !open;
   $("cvQBtn").setAttribute("aria-expanded", String(open));
-  if (open && window.VHM && !VHM.calm()) $("cvQPop").animate([{ opacity: 0, transform: "translateY(-6px) scale(.97)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: VHM.EASE });
 }
+smoothHidden($("cvQPop")); // (motion.js: it fades out before it goes)
 $("cvQBtn").addEventListener("click", (e) => { e.stopPropagation(); cvQOpen($("cvQPop").hidden); });
 $("cvQuality").addEventListener("click", (e) => { if (e.target.closest("button")) setTimeout(() => cvQOpen(false), 160); });
 document.addEventListener("click", (e) => { if (!$("cvQPop").hidden && !e.target.closest("#cvQPop, #cvQBtn")) cvQOpen(false); });
@@ -322,14 +322,14 @@ function looksLikeLink(text) {
 function showPreview(kind, title, meta, thumbnail) {
   const box = $("preview");
   box.className = "preview show " + kind;
-  $("previewTitle").textContent = title;
-  $("previewMeta").textContent = meta || "";
+  cvSay($("previewTitle"), title);
+  cvSay($("previewMeta"), meta || "");
   if (kind === "loading" || kind === "error") {
     $("previewThumb").style.backgroundImage = "";
     $("previewThumb").classList.remove("empty");
     $("previewThumb").innerHTML = "";
     $("previewThumb").dataset.icon = "none";
-  } else setThumb($("previewThumb"), thumbnail, format);
+  } else cvThumb($("previewThumb"), thumbnail, format);
   $("wholePlaylist").hidden = true;
   $("thumbGet").hidden = !thumbnail;
   showFormatExtras();
@@ -1085,8 +1085,8 @@ async function checkCopied() {
     // Its title and picture (the lookup is kept, so "Use it" opens straight away).
     const res = await api("/api/info", { url: links[0] }).catch(() => null);
     if (offerText !== text || !res || !res.ok) return;
-    $("copiedTitle").textContent = res.preview.title || short(links[0]);
-    setThumb($("copiedThumb"), res.preview.thumbnail, "mp4");
+    cvSay($("copiedTitle"), res.preview.title || short(links[0]));
+    cvThumb($("copiedThumb"), res.preview.thumbnail, "mp4");
   }
 }
 $("copiedUse").addEventListener("click", () => {
@@ -1170,6 +1170,24 @@ function cvGlow(el) {
   const glow = (n) => `inset 0 0 0 400px color-mix(in srgb, var(--accent) ${n}%, transparent)`;
   el.animate([{ boxShadow: glow(0) }, { boxShadow: glow(20), offset: .16 }, { boxShadow: glow(0) }], { duration: 2200, easing: "ease-out" });
 }
+// New words fade in, so a text never just flips.
+function cvSay(el, text) {
+  if (el.textContent === text) return;
+  el.textContent = text;
+  if (window.VHM && !VHM.calm() && el.offsetWidth) el.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: VHM.EASE });
+}
+// A percentage counts up between two looks at the app instead of skipping numbers.
+function cvPercent(el, pct, fmt) {
+  if (el.dataset.vhmN === String(pct) && el.textContent) return;
+  const from = parseFloat(el.dataset.vhmN) || 0;
+  VHM.countUp(el, pct, { dur: 700, from: el.textContent && from < pct ? from : pct, fmt });
+}
+// A picture fades in when it arrives.
+function cvThumb(el, url, fmt) {
+  const had = el.style.backgroundImage;
+  setThumb(el, url, fmt);
+  if (url && el.style.backgroundImage !== had && !VHM.calm()) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 480, easing: "ease-out" });
+}
 function renderJob(el, job) {
   if (!el) {
     el = document.createElement("div");
@@ -1196,24 +1214,26 @@ function renderJob(el, job) {
   const lib = job.library; // (3.1.3) went straight into the Library: there's no file on the PC
   setDrag(el, job.status === "done" && !lib ? { kind: "job", id: job.id } : null);
   el.title = job.status === "done" && !lib ? DRAG_HINT : "";
-  setThumb(el.querySelector(".thumb"), job.thumbnail, lib ? "mp3" : job.format);
+  cvThumb(el.querySelector(".thumb"), job.thumbnail, lib ? "mp3" : job.format);
   el.querySelector(".title").textContent = job.title;
   el.querySelector(".title").title = job.title;
   el.querySelector(".badge").textContent = (lib ? ["Library", lib.categoryName, lib.genre, job.trimLabel]
     : [job.format.toUpperCase(), job.qualityLabel.replace(/ \(.*\)/, ""), job.trimLabel]).filter(Boolean).join(" · ");
-  el.querySelector(".msg").textContent = job.message;
+  if (was && was !== job.status) cvSay(el.querySelector(".msg"), job.message); else el.querySelector(".msg").textContent = job.message;
 
   const bar = el.querySelector(".bar");
   bar.hidden = job.status !== "active";
   bar.classList.toggle("indeterminate", !job.progress || job.progress >= 100);
   bar.firstElementChild.style.width = job.progress && job.progress < 100 ? job.progress + "%" : "";
-  el.querySelector(".pct").textContent =
-    job.status === "active" && job.progress && job.progress < 100 ? Math.floor(job.progress) + "%" : "";
+  const pct = el.querySelector(".pct");
+  if (job.status === "active" && job.progress && job.progress < 100) cvPercent(pct, Math.floor(job.progress), (n) => Math.floor(n) + "%");
+  else { cancelAnimationFrame(pct._vhmRaf); pct.textContent = ""; delete pct.dataset.vhmN; }
 
   const actions = el.querySelector(".actions");
   const wanted = { queued: ["remove"], active: job.cancel || job.uploading ? [] : ["stop"],
     done: lib ? ["remove"] : ["folder", "remove"], error: ["retry", "remove"] }[job.status];
   if (actions.dataset.kind !== wanted.join()) {
+    if (actions.dataset.kind !== undefined) VHM.pop(actions, { from: .8, dur: 360 });
     actions.dataset.kind = wanted.join();
     actions.innerHTML = "";
     const titles = { remove: "Remove from list", retry: "Try again", folder: "Show in folder", stop: "Stop this download" };
@@ -1250,25 +1270,13 @@ function renderQueue(jobs) {
   const list = $("jobs");
   const existing = new Map([...list.children].map((el) => [el.dataset.id, el]));
   const ordered = [...jobs].reverse(); // newest on top
-  // (3.22) New downloads slide in at the top; the rest glide down to make room.
-  const fresh = list.dataset.drawn ? ordered.filter((j) => !existing.has(String(j.id))) : [];
-  const draw = () => {
-    ordered.forEach((job, i) => {
-      const el = renderJob(existing.get(String(job.id)), job);
-      existing.delete(String(job.id));
-      if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null);
-    });
-    existing.forEach((el) => el.remove());
-  };
-  if (fresh.length && list.offsetParent && !VHM.calm()) {
-    VHM.flip([...list.children], draw, { dur: 460 });
-    for (const job of fresh) {
-      const el = list.querySelector(`[data-id="${job.id}"]`);
-      if (el) el.animate([{ opacity: 0, transform: "translateY(-12px) scale(.98)" }, { opacity: 1, transform: "none" }],
-        { duration: 480, easing: VHM.EASE, fill: "backwards" });
-    }
-  } else draw();
-  list.dataset.drawn = "1";
+  // (New ones rise in, the rest glides: cvmotion.js.)
+  ordered.forEach((job, i) => {
+    const el = renderJob(existing.get(String(job.id)), job);
+    existing.delete(String(job.id));
+    if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null);
+  });
+  existing.forEach((el) => el.remove());
 }
 
 // The popup that offers a new version of the app.
@@ -1408,7 +1416,12 @@ function cvButtonReset() {
   b.classList.remove("cv-busy", "cv-show");
   b.style.removeProperty("--p");
   delete b.dataset.show;
-  $("convertState").hidden = true;
+  const text = $("convertState"), was = !text.hidden;
+  cancelAnimationFrame(text._vhmRaf);
+  delete text.dataset.vhmN;
+  text.hidden = true;
+  text.textContent = "";
+  if (was) VHM.swap($("convertText"), () => {});
 }
 function cvButtonState(jobs) {
   if (!cvMine) return;
@@ -1420,8 +1433,10 @@ function cvButtonState(jobs) {
     b.classList.add("cv-busy");
     b.classList.remove("cv-show");
     b.style.setProperty("--p", pct + "%");
-    $("convertState").textContent = pct ? `Converting ${pct}%` : "Starting...";
-    $("convertState").hidden = false;
+    const text = $("convertState"), first = text.hidden;
+    text.hidden = false;
+    if (first || !pct) cvSay(text, pct ? `Converting ${pct}%` : "Starting...");
+    else cvPercent(text, pct, (n) => `Converting ${Math.floor(n)}%`);
     return;
   }
   const done = mine.filter((j) => j.status === "done");
@@ -1430,8 +1445,9 @@ function cvButtonState(jobs) {
   b.classList.remove("cv-busy");
   b.classList.add("cv-show");
   b.dataset.show = done[done.length - 1].id;
-  $("convertState").textContent = done.length > 1 ? "Show files" : "Show file";
+  cancelAnimationFrame($("convertState")._vhmRaf);
   $("convertState").hidden = false;
+  cvSay($("convertState"), done.length > 1 ? "Show files" : "Show file");
   if (window.VHM && !VHM.calm()) b.animate([{ transform: "scale(.96)" }, { transform: "none" }], { duration: 420, easing: VHM.SPRING });
   clearTimeout(cvShowTimer);
   cvShowTimer = setTimeout(cvButtonReset, 30000);

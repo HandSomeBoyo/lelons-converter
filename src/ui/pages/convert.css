@@ -40,7 +40,7 @@
 #queue .bar, #filesWork .file-row .bar {
   height: 4px; margin-top: 9px; border-radius: 99px; background: color-mix(in srgb, var(--text) 8%, transparent);
 }
-#queue .bar > div, #filesWork .file-row .bar > div { border-radius: inherit; transition: width .7s var(--ease); }
+#queue .bar > div, #filesWork .file-row .bar > div { border-radius: inherit; transition: width .75s linear; }
 
 /* The check mark of a finished job (pops in when it finishes) */
 .cv-check {
@@ -134,7 +134,6 @@
 #videoTab .copied-offer { margin-top: 18px; border-radius: var(--r); }
 #videoTab .preview { margin-top: 18px; border-radius: var(--r); padding: 14px; gap: 16px; }
 #videoTab .preview .thumb { width: 136px; height: 76px; border-radius: var(--r-sm); }
-#videoTab .preview.show { animation: cv-rise .42s var(--ease-out) both; }
 #videoTab .playlist { margin-top: 12px; border-radius: var(--r); }
 #videoTab .notice:not(:empty) { text-align: center; margin-top: 14px; }
 
@@ -286,12 +285,10 @@
 html.no-gpu .cv-pill, html.no-gpu .cv-seg button, html.no-gpu #queue .bar > div, html.no-gpu #filesWork .file-row .bar > div,
 html.no-gpu #imagesWork .image-row, html.no-gpu #imagesWork .image-row .actions, html.no-gpu #filesWork .dropzone, html.no-gpu #imagesWork .dropzone,
 html.no-gpu #filesWork .dropzone > svg, html.no-gpu #imagesWork .dropzone > svg, html.no-gpu #videoTab #form .convert, html.no-gpu #videoTab #form .convert svg { transition: none; }
-html.no-gpu #videoTab .preview.show { animation: none; }
 html.no-gpu #imagesWork .image-row:hover { transform: none; box-shadow: none; }
 @media (prefers-reduced-motion: reduce) {
   .cv-pill, .cv-seg button, #queue .bar > div, #filesWork .file-row .bar > div, #imagesWork .image-row, #imagesWork .image-row .actions,
   #filesWork .dropzone > svg, #imagesWork .dropzone > svg, #videoTab #form .convert, #videoTab #form .convert svg { transition: none; }
-  #videoTab .preview.show { animation: none; }
   #imagesWork .image-row:hover { transform: none; }
 }
 
@@ -408,7 +405,7 @@ body:has(#videoTab:not([hidden])) .top { z-index: 2; }
 #videoTab #form .convert { position: relative; overflow: hidden; isolation: isolate; }
 #videoTab #form .convert::before {
   content: ""; position: absolute; inset: 0; z-index: -1; width: 0; background: rgba(255, 255, 255, .38);
-  transition: width .6s var(--ease), opacity .3s;
+  transition: width .75s linear, opacity .4s;
 }
 #videoTab #form .convert.cv-busy::before { width: var(--p, 0%); }
 #videoTab #form .convert.cv-show::before { width: 100%; opacity: 0; }
@@ -427,3 +424,38 @@ html.no-gpu #videoTab > .cv-scene, html.no-gpu #videoTab #form .convert::before 
 #videoTab #form .convert { min-width: 162px; justify-content: center; } /* room for "Converting 99%" so the box never moves */
 #videoTab > .cv-scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 #videoTab > .cv-scene canvas[hidden] { display: none; }
+
+/* ---------------------------------------------------------------- 3.25: smooth everywhere (with cvmotion.js) */
+#videoTab, #historyTab { position: relative; }
+/* What just went away, fading where it was. It isn't in the way of anything. */
+.cv-ghost { position: absolute; pointer-events: none; overflow: visible; }
+:is(#videoTab, #historyTab) > .cv-ghost { max-width: none; width: auto; margin: 0; }
+.cv-ghost > * { max-width: none; width: 100%; }
+.cv-ghost, .cv-ghost * { animation: none !important; transition: none !important; }
+/* (cvmotion.js brings these in itself; the app-wide rise would play on top of it) */
+:is(#videoTab, #historyTab) :is(.job, .image-row, .image-options, .preview, .copied-offer, .playlist, .notice, .queue-head, .watch-box) { animation: none; }
+/* The quality list and the History menu close as softly as they open */
+#videoTab .cv-qpop:not([hidden]) { animation: cv-pop-in .26s var(--ease-out); transform-origin: 50% 0; }
+#videoTab .cv-qpop.leaving, #historyTab .hist-menu.leaving { animation: cv-pop-out .22s ease-out forwards; pointer-events: none; }
+@keyframes cv-pop-in { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
+@keyframes cv-pop-out { to { opacity: 0; transform: translateY(-4px) scale(.98); } }
+/* Paste turns into the clear button, and the drop strip says "Let go" */
+#videoTab #form .url-tool:not([hidden]) { animation: cv-tool .32s var(--ease-out); }
+@keyframes cv-tool { from { opacity: 0; transform: scale(.85); } }
+.dragging #videoTab .cv-drop-let { animation: cv-rise .32s var(--ease-out); }
+/* Every button gives a little when you press it */
+:is(#videoTab, #historyTab) :is(.link, .small-button, .outline-button, .ghost-button, .icon-button, .icon-chip, .toggle-chip, .cv-seg button, .url-tool) {
+  transition: color .2s var(--ease), background-color .2s var(--ease), border-color .2s var(--ease), box-shadow .2s var(--ease), opacity .2s var(--ease), transform .3s var(--spring), scale .3s var(--spring);
+}
+:is(#videoTab, #historyTab) :is(.small-button, .outline-button, .ghost-button, .icon-chip, .toggle-chip, .cv-seg button, .url-tool, .cv-work .link):active { scale: .95; }
+#videoTab .image-go .convert { transition: filter .2s, opacity .3s, background-color .3s, transform .35s var(--spring); }
+html.no-gpu :is(.cv-qpop, .hist-menu).leaving { visibility: hidden; }
+html.no-gpu :is(#videoTab, #historyTab) :is(.cv-qpop, .hist-menu, .url-tool, .cv-drop-let) { animation: none; }
+html.no-gpu :is(#videoTab, #historyTab) :is(.link, .small-button, .outline-button, .ghost-button, .icon-button, .icon-chip, .toggle-chip, .cv-seg button, .url-tool) { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  :is(#videoTab, #historyTab) :is(.cv-qpop, .hist-menu, .url-tool, .cv-drop-let) { animation: none; }
+  :is(#videoTab, #historyTab) :is(.link, .small-button, .outline-button, .ghost-button, .icon-button, .icon-chip, .toggle-chip, .cv-seg button, .url-tool) { transition: none; }
+}
+/* The first and last row follow the round corners of their list, also while it closes up */
+#videoTab :is(#jobs, #fileList) > :first-child { border-top-left-radius: 22px; border-top-right-radius: 22px; }
+#videoTab :is(#jobs, #fileList) > :last-child { border-bottom-left-radius: 22px; border-bottom-right-radius: 22px; }
