@@ -223,3 +223,16 @@ html.no-gpu .set3 .set-find-list > *, html.no-gpu #settingsModal.leaving { anima
   .set3 .set-seg.pilled::before, .set-meter i, .set3 .set-mic-bar span { transition: none !important; }
   .set3 .set-find-list > * { animation: none; }
 }
+
+/* ---------------------------------------------------------------- 3.25: About */
+.set-hero { display: flex; align-items: center; gap: 18px; margin-bottom: 26px; }
+.set-hero .mark { flex: none; width: 64px; height: 64px; border-radius: 18px; }
+.set-hero .mark svg { width: 100%; height: 100%; }
+.set-hero-text { display: flex; flex-direction: column; gap: 3px; }
+.set-hero-text b { font: 700 21px var(--head); letter-spacing: -.02em; color: var(--text); }
+.set-hero-text span { font-size: 13.5px; color: var(--muted); }
+.set-hero-text small { font-size: 13px; color: var(--green); }
+.set-hero-text small[hidden], .set-news ul[hidden] { display: none; }
+.set-news ul { margin: 0; padding: 16px 18px 14px 34px; display: flex; flex-direction: column; gap: 9px; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
+.set-news ul + .set-row { box-shadow: inset 0 1px 0 var(--gl-line); }
+body:has(#settingsModal:not([hidden])) :is(#whatsNewModal, #phoneAppModal) { z-index: 120; }

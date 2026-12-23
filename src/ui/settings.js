@@ -523,6 +523,8 @@ const SET_FIND_WORDS = {  // other words people use for a row (by its title)
   "Noise suppression": "noise background deepfilter fan keyboard", "Speakers or headphones": "output audio device",
   "Volume": "loud quiet sound", "Use my graphics card": "gpu hardware performance speed glitch",
   "Desktop notifications": "notify pop-up popup alerts", "Update automatically": "update version",
+  "Check for updates": "version new about", "What's new": "changes news version notes",
+  "Get the phone app": "iphone mobile qr", "Take the tour again": "help guide tutorial",
   "Screenshot key": "snip hotkey shortcut", "Hear my own microphone": "monitor echo",
 };
 let setFindHits = [], setFindAt = 0;
@@ -667,3 +669,26 @@ function segPlace(seg, glide) {
     segPlace(seg, false);
   });
 }
+
+// ---- (3.25) Settings > About: the version, updates and what's new
+let aboutDrawn = "";
+function drawAbout(s) {
+  $("setAboutVersion").textContent = "Version " + s.version;
+  $("setAboutState").hidden = !s.appUpdate;
+  $("setAboutState").textContent = s.appUpdate ? `Version ${s.appUpdate.version} is ready to install.` : "";
+  if (aboutDrawn === s.version || typeof CHANGES === "undefined") return;
+  aboutDrawn = s.version;
+  const entry = CHANGES.find((c) => c.version === s.version);
+  $("setNewsLabel").textContent = entry ? "New in this version" : "What's new";
+  $("setNews").hidden = !entry;
+  $("setNews").replaceChildren(...(entry ? entry.items.slice(0, 3) : []).map((text) => Object.assign(document.createElement("li"), { textContent: text })));
+}
+$("setNewsAll").addEventListener("click", () => showWhatsNew(CHANGES.slice(0, 3), ""));
+$("setPhoneApp").addEventListener("click", () => openPhoneApp());
+$("setTourAgain").addEventListener("click", () => { closeSettings(); openTour(); });
+// What's new and the phone app open on top of Settings: Escape closes only them.
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || $("settingsModal").hidden) return;
+  const top = ["whatsNewModal", "phoneAppModal"].map($).find((m) => !m.hidden);
+  if (top) { e.stopPropagation(); top.hidden = true; }
+}, true);

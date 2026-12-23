@@ -2656,6 +2656,7 @@
       <button type="button" data-set="voice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/></svg><span>Voice &amp; calls</span></button>
       <button type="button" data-set="snip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><circle cx="12" cy="12" r="3"/></svg><span>Screenshots</span></button>
       <button type="button" data-set="trash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/></svg><span>Trash</span></button>
+      <button type="button" data-set="about"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><path d="M12 7.6v.1"/></svg><span>About</span></button>
       <div class="set-about"><b>VaultHub</b><span id="version"></span></div>
     </nav>
     <div class="set-main">
@@ -2674,12 +2675,6 @@
               <span class="set-text"><b>Always save to <span class="set-folder" id="setFolderName"></span></b><small>Everything goes straight into this folder.</small></span></label>
             <button type="button" class="ghost-button set-button" id="setFolderChange">Change</button>
           </div>
-        </div>
-        <div class="set-label">Updates</div>
-        <div class="set-group">
-          <label class="check set-row"><span class="set-text"><b>Update automatically</b><small>Looks for a new version when the app opens.</small></span><input type="checkbox" id="autoUpdate"></label>
-          <div class="set-row"><span class="set-text"><b id="setVersionName">VaultHub</b><small id="setVersionLine">See if there's something new right now.</small></span>
-            <button type="button" class="ghost-button set-button" id="checkNow">Check now</button></div>
         </div>
         <div class="set-label">App</div>
         <div class="set-group">
@@ -2825,6 +2820,33 @@
         <div class="set-group trash-list" id="trashList"></div>
         <p class="set-help" id="trashNote" hidden></p>
         <p class="set-help trash-intro">Deleted documents, boards and sounds stay here for 30 days, then they're gone for good.</p>
+      </section>
+
+      <section class="set-page" data-set="about" hidden>
+        <h3 class="set-title">About</h3>
+        <div class="set-hero">
+          <div class="mark" aria-hidden="true"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M16 18h10l6 15 6-15h10L36.5 46h-9z"/></svg></div>
+          <div class="set-hero-text"><b>VaultHub</b><span id="setAboutVersion"></span><small id="setAboutState" hidden></small></div>
+        </div>
+        <div class="set-label">Updates</div>
+        <div class="set-group">
+          <div class="set-row"><span class="set-text"><b id="setVersionName">Check for updates</b><small id="setVersionLine">See if there's something new right now.</small></span>
+            <button type="button" class="ghost-button set-button" id="checkNow">Check now</button></div>
+          <label class="check set-row"><span class="set-text"><b>Update automatically</b><small>Looks for a new version when the app opens.</small></span><input type="checkbox" id="autoUpdate"></label>
+        </div>
+        <div class="set-label" id="setNewsLabel">New in this version</div>
+        <div class="set-group set-news">
+          <ul id="setNews"></ul>
+          <div class="set-row"><span class="set-text"><b>What's new</b><small>Everything that changed in the last few updates.</small></span>
+            <button type="button" class="ghost-button set-button" id="setNewsAll">See all</button></div>
+        </div>
+        <div class="set-label">More</div>
+        <div class="set-group">
+          <div class="set-row"><span class="set-text"><b>Get the phone app</b><small>VaultHub on your iPhone: chats, your PCs and more.</small></span>
+            <button type="button" class="ghost-button set-button" id="setPhoneApp">Show</button></div>
+          <div class="set-row"><span class="set-text"><b>Take the tour again</b><small>A quick look at what's where.</small></span>
+            <button type="button" class="ghost-button set-button" id="setTourAgain">Start</button></div>
+        </div>
       </section>
     </div>
 

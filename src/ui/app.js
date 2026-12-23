@@ -1266,7 +1266,7 @@ function render(s) {
   if (!s || !s.quality) return; // (an answer that's only an error)
   $("version").textContent = "Version " + s.version;
   $("sideVersion").textContent = "Version " + s.version;
-  if ($("setVersionName")) $("setVersionName").textContent = "VaultHub " + s.version;  // (Settings > General > Updates)
+  if (typeof drawAbout === "function") drawAbout(s);  // (Settings > About)
   if (typeof checkWhatsNew === "function") checkWhatsNew(s);
   const key = format + ":" + s.quality[format];
   if (key !== shownQuality) {
