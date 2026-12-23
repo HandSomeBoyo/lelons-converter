@@ -300,6 +300,63 @@ def delete(cid):
         pass
 
 
+def trim(cid, start, end, replace=False):
+    """(3.25) Keep only start..end (seconds) of a clip. Made again (not cut on keyframes), so it starts on
+    the exact frame. replace: the trimmed one takes the clip's place and the old one goes to the Recycle Bin;
+    else it's saved next to it as "<name> (trimmed)"."""
+    path = path_of(cid)
+    if not path:
+        raise Error("That clip isn't there anymore.")
+    meta = dict(_index().get(cid) or {})
+    whole = float(meta.get("seconds") or media.probe(path).get("duration") or 0)
+    start, end = max(0.0, float(start)), float(end)
+    if whole:
+        end = min(end, whole)
+    if end - start < 0.5:
+        raise Error("Keep at least half a second.")
+    base, ext = os.path.splitext(path)
+    ext = ext.lower() if ext.lower() in (".mp4", ".mov", ".mkv") else ".mp4"
+    target = f"{base} (trimmed){ext}"
+    n = 2
+    while os.path.exists(target):
+        target = f"{base} (trimmed {n}){ext}"
+        n += 1
+    temp = target + ".part" + ext
+    try:
+        media.run_video(["-ss", f"{start:.3f}", "-i", path, "-t", f"{end - start:.3f}", "-map", "0:v:0", "-map", "0:a?"],
+                        ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"], temp, end - start, None)
+    except OSError:
+        try:
+            os.remove(temp)
+        except OSError:
+            pass
+        raise Error("Couldn't trim it. Try again, or check the clip still plays.")
+    if replace:
+        if not _recycle(path):
+            os.remove(temp)
+            raise Error("Couldn't swap it in. Is the clip open in another program?")
+        target = os.path.splitext(path)[0] + ext
+        os.replace(temp, target)
+        try:
+            os.remove(os.path.join(THUMBS, cid + ".jpg"))
+        except OSError:
+            pass
+    else:
+        os.replace(temp, target)
+    info = media.probe(target)
+    new = {**meta, "size": os.path.getsize(target), "seconds": round(info.get("duration") or 0, 1),
+           "w": info.get("width") or meta.get("w") or 0, "h": info.get("height") or meta.get("h") or 0,
+           "at": (meta.get("at") or time.time()) + (0 if replace else 0.001)}  # (a copy sits right before the original)
+    nid = _id(target)
+    with _lock:
+        index = _index()
+        if replace and nid != cid:
+            index.pop(cid, None)
+        index[nid] = new
+        _save_index(index)
+    return {"id": nid}
+
+
 def _recycle(path):
     if os.name != "nt":
         try:

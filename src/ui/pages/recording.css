@@ -53,3 +53,33 @@ body:has(.rec-page:not([hidden])) .top { z-index: 2; }
 @media (prefers-reduced-motion: reduce) {
   #gamesTab .gm-card:hover, #povsTab .pv-card:hover, #clipsTab .cl-card:hover { transform: none; }
 }
+
+/* ---------------------------------------------------------------- (3.25) trimming a clip, under the video */
+.cl-trim-btn { display: inline-flex; align-items: center; gap: 7px; height: 32px; margin-right: 6px; padding: 0 12px; border: 0; border-radius: 999px;
+  background: var(--panel2); color: var(--text); font: 600 13px var(--head); cursor: pointer; transition: background-color .2s, transform .3s var(--spring); }
+.cl-trim-btn svg { width: 15px; height: 15px; }
+.cl-trim-btn:hover { background: color-mix(in srgb, var(--text) 12%, var(--panel2)); }
+.cl-trim-btn:active { transform: scale(.96); }
+.cl-trim-btn.on { background: var(--accent); color: var(--ink); }
+.cl-trim { padding: 14px 18px 14px; }
+.cl-trim[hidden], .cl-view-foot[hidden] { display: none; }
+.cl-trim-track { position: relative; height: 54px; border-radius: 10px; background: var(--panel2); cursor: pointer; touch-action: none; user-select: none; }
+.cl-trim-pics { position: absolute; inset: 0; display: flex; overflow: hidden; border-radius: inherit; }
+.cl-trim-pics canvas { flex: 1; min-width: 0; height: 100%; object-fit: cover; animation: rr-fade .3s var(--ease) both; }
+.cl-trim-dim { position: absolute; top: 0; bottom: 0; background: rgba(0, 0, 0, .62); pointer-events: none; }
+.cl-trim-dim.l { left: 0; border-radius: 10px 0 0 10px; }
+.cl-trim-dim.r { right: 0; border-radius: 0 10px 10px 0; }
+.cl-trim-sel { position: absolute; top: -2px; bottom: -2px; border: 2px solid var(--accent); border-left-width: 0; border-right-width: 0; border-radius: 8px; pointer-events: none; }
+.cl-trim-h { position: absolute; top: -2px; bottom: -2px; width: 14px; background: var(--accent); pointer-events: auto; cursor: ew-resize; }
+.cl-trim-h.l { left: -12px; border-radius: 8px 0 0 8px; }
+.cl-trim-h.r { right: -12px; border-radius: 0 8px 8px 0; }
+.cl-trim-h::after { content: ""; position: absolute; left: 5px; right: 5px; top: 50%; height: 16px; margin-top: -8px; border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 55%, transparent); }
+.cl-trim-head { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); pointer-events: none; }
+.cl-trim-track.dragging .cl-trim-head { opacity: 0; }
+.cl-trim-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.cl-trim-row .sp { flex: 1; }
+.cl-trim-times { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cl-trim-times b { color: var(--text); font-weight: 600; }
+.cl-trim-row .small-button { height: 34px; }
+.cl-trim-row .small-button.sure { background: var(--red); color: #fff; }

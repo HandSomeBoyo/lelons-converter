@@ -394,8 +394,9 @@ function clView(id, from, dir) {
   }
   box.innerHTML = `
     <div class="cl-view-card">
-      <div class="cl-view-head"><div><b id="clViewName">${clEsc(c.name)}</b><small>${clEsc([c.game, clWhen(c.at), clBroken(c) ? "" : clLength(c.seconds)].filter(Boolean).join(" · "))}</small></div>
+      <div class="cl-view-head"><div><b id="clViewName" title="${clEsc(c.name)}">${clEsc(clTitle(c))}</b><small>${clEsc([c.game, clWhen(c.at), clBroken(c) ? "" : clLength(c.seconds)].filter(Boolean).join(" · "))}</small></div>
         <span class="sp"></span>
+        ${clBroken(c) ? "" : `<button type="button" class="cl-trim-btn" id="clViewTrim" title="Keep only the good part">${CL_I.clip}<span>Trim</span></button>`}
         <button type="button" class="cl-icon-btn ${c.fav ? "on" : ""}" id="clViewFav" title="${c.fav ? "Unstar" : "Star"}">${CL_I.star}</button>
         <button type="button" class="cl-icon-btn" id="clViewMore" title="More">${CL_I.more}</button>
         <button type="button" class="cl-icon-btn" id="clViewX" title="Close (Esc)">${CL_I.x}</button></div>
@@ -404,13 +405,15 @@ function clView(id, from, dir) {
         ${i > 0 ? `<button type="button" class="cl-nav prev" id="clPrev" title="Newer">${CL_I.left}</button>` : ""}
         ${i < list.length - 1 ? `<button type="button" class="cl-nav next" id="clNext" title="Older">${CL_I.right}</button>` : ""}
       </div>
-      <div class="cl-view-foot"><span class="cl-drag can-drag" id="clViewDrag">${CL_I.clip}Drag me into Resolve, Discord or a folder</span></div>
+      <div class="cl-trim" id="clTrim" hidden></div>
+      <div class="cl-view-foot" id="clViewFoot"><span class="cl-drag can-drag" id="clViewDrag">${CL_I.clip}Drag me into Resolve, Discord or a folder</span></div>
     </div>`;
   if (fresh) requestAnimationFrame(() => box.classList.add("on"));
   if (fresh) recOpenFrom(box.querySelector(".cl-view-card"), from);
   else if (dir && window.VHM) VHM.swap(box.querySelector(".cl-view-video"), () => {}, { dir, dist: 24 });
   $("clViewX").onclick = clCloseView;
   $("clViewFav").onclick = () => clFav(c);
+  if ($("clViewTrim")) $("clViewTrim").onclick = () => clTrimOpen(c);
   $("clViewMore").onclick = (e) => clPop(e.currentTarget, [["Rename", () => clRename(c, $("clViewName"))], ["Show in folder", () => api("/api/clips-show", { id: c.id })], ["Delete", () => clDelete(c), true]]);
   if ($("clPrev")) $("clPrev").onclick = () => clView(list[i - 1].id, null, -1);
   if ($("clNext")) $("clNext").onclick = () => clView(list[i + 1].id, null, 1);
@@ -420,6 +423,7 @@ function clView(id, from, dir) {
 function clCloseView() {
   const box = $("clView");
   CL.open = null;
+  CL.trim = null;
   if (!box) return;
   const v = $("clVideo");
   if (v) v.pause();
@@ -429,7 +433,9 @@ function clCloseView() {
 
 document.addEventListener("keydown", (e) => {
   if (!CL.open || (e.target.closest && e.target.closest("input"))) return;
+  if (e.key === "Escape" && CL.trim) { e.preventDefault(); clTrimClose(); return; }
   if (e.key === "Escape") { e.preventDefault(); clCloseView(); }
+  if (CL.trim && (e.key === "ArrowLeft" || e.key === "ArrowRight")) return; // (the arrows move the video while trimming)
   if (e.key === "ArrowLeft" && $("clPrev")) $("clPrev").click();
   if (e.key === "ArrowRight" && $("clNext")) $("clNext").click();
 });
@@ -448,7 +454,149 @@ api("/api/clips-list", {}).then((res) => {
 if (!$("clipsTab").hidden) clipsTabChanged("clips");
 
 // (3.25) The name on a clip's card: the game, until you give it a name of your own.
-function clTitle(c) { return c.game && /\d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.\d{2}( \(\d+\))?$/.test(c.name) ? c.game : c.name; }
+function clTitle(c) {
+  const m = c.game && c.name.match(/\d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.\d{2}( \(\d+\))?( \(trimmed( \d+)?\))?$/);
+  return m ? c.game + (m[2] ? " (trimmed)" : "") : c.name;
+}
 
 // (3.5.1) A clip from when the recorder got stuck: a tiny file with no picture.
 function clBroken(c) { return !c.w && c.size < 50000; }
+
+// ---------------------------------------------------------------- (3.25) trimming a clip
+
+// Under the video: a strip of pictures from the clip with two handles. The part between them plays on a loop;
+// "Save as new clip" keeps the original, "Cut the original" puts the old one in the Recycle Bin.
+const clTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}.${Math.floor((s % 1) * 10)}`;
+
+function clTrimOpen(c) {
+  const v = $("clVideo"), box = $("clTrim");
+  if (!v || !box) return;
+  const ready = () => {
+    const len = v.duration && isFinite(v.duration) ? v.duration : c.seconds;
+    if (!len) return;
+    CL.trim = { id: c.id, len, start: 0, end: len };
+    $("clViewTrim").classList.add("on");
+    $("clViewFoot").hidden = true;
+    box.hidden = false;
+    box.innerHTML = `
+      <div class="cl-trim-track" id="clTrimTrack">
+        <div class="cl-trim-pics" id="clTrimPics"></div>
+        <div class="cl-trim-dim l"></div><div class="cl-trim-dim r"></div>
+        <div class="cl-trim-sel" id="clTrimSel"><i class="cl-trim-h l" data-h="start"></i><i class="cl-trim-h r" data-h="end"></i></div>
+        <div class="cl-trim-head" id="clTrimHead"></div>
+      </div>
+      <div class="cl-trim-row">
+        <span class="cl-trim-times" id="clTrimTimes"></span><span class="sp"></span>
+        <button type="button" class="link" id="clTrimCancel">Cancel</button>
+        <button type="button" class="small-button ghost-button" id="clTrimCut" title="The old one goes to the Recycle Bin">Cut the original</button>
+        <button type="button" class="small-button convert" id="clTrimSave">Save as new clip</button>
+      </div>`;
+    if (window.VHM) VHM.pop(box, { from: .98 });
+    clTrimDraw();
+    clTrimPics(c, len);
+    const track = $("clTrimTrack");
+    track.addEventListener("pointerdown", (e) => {
+      const t = CL.trim;
+      if (!t) return;
+      const r = track.getBoundingClientRect(), at = () => Math.max(0, Math.min(1, (e2x - r.left) / r.width)) * t.len;
+      let e2x = e.clientX;
+      const px = (s) => Math.abs(r.left + (s / t.len) * r.width - e2x);
+      const h = e.target.dataset.h || (px(t.start) < px(t.end) ? "start" : "end");
+      // a click on the strip inside the part, away from both ends: just jump there
+      if (!e.target.dataset.h && Math.min(px(t.start), px(t.end)) > 16 && at() > t.start && at() < t.end) { v.currentTime = at(); return; }
+      track.setPointerCapture(e.pointerId);
+      track.classList.add("dragging");
+      v.pause();
+      const move = (ev) => {
+        if (ev) e2x = ev.clientX;
+        const x = at();
+        if (h === "start") t.start = Math.min(x, t.end - .5); else t.end = Math.max(x, t.start + .5);
+        t.start = Math.max(0, t.start); t.end = Math.min(t.len, t.end);
+        v.currentTime = h === "start" ? t.start : Math.max(t.start, t.end - .05);
+        clTrimDraw();
+      };
+      move();
+      const up = () => { track.classList.remove("dragging"); track.removeEventListener("pointermove", move); v.currentTime = t.start; v.play().catch(() => {}); };
+      track.addEventListener("pointermove", move);
+      track.addEventListener("pointerup", up, { once: true });
+      track.addEventListener("pointercancel", up, { once: true });
+    });
+    $("clTrimCancel").onclick = clTrimClose;
+    $("clTrimSave").onclick = () => clTrimSave(c, false);
+    $("clTrimCut").onclick = (e) => recSure(e.currentTarget, "Click again to cut it", () => clTrimSave(c, true));
+    v.loop = false;
+    v.ontimeupdate = () => {
+      const t = CL.trim;
+      if (!t) return;
+      if (!v.paused && (v.currentTime >= t.end || v.currentTime < t.start - .2)) v.currentTime = t.start; // the part plays on a loop
+      $("clTrimHead").style.left = (v.currentTime / t.len) * 100 + "%";
+    };
+    v.onended = () => { if (CL.trim) { v.currentTime = CL.trim.start; v.play().catch(() => {}); } };
+  };
+  if (v.readyState >= 1) ready(); else v.addEventListener("loadedmetadata", ready, { once: true });
+}
+
+function clTrimDraw() {
+  const t = CL.trim;
+  if (!t || !$("clTrimSel")) return;
+  const a = (t.start / t.len) * 100, b = (t.end / t.len) * 100;
+  $("clTrimSel").style.left = a + "%";
+  $("clTrimSel").style.right = 100 - b + "%";
+  document.querySelector(".cl-trim-dim.l").style.width = a + "%";
+  document.querySelector(".cl-trim-dim.r").style.width = 100 - b + "%";
+  const keep = t.end - t.start;
+  $("clTrimTimes").innerHTML = `<b>${clTime(t.start)} – ${clTime(t.end)}</b> · keeps ${keep < 60 ? keep.toFixed(1) + " s" : clLength(keep)}`;
+  const whole = t.start < .05 && t.end > t.len - .05;
+  $("clTrimSave").disabled = $("clTrimCut").disabled = whole;
+}
+
+// Little pictures along the strip, taken from the clip by a second (hidden) player.
+async function clTrimPics(c, len) {
+  const strip = $("clTrimPics");
+  if (!strip) return;
+  const n = Math.max(6, Math.min(12, Math.round(strip.clientWidth / 90)));
+  const v = Object.assign(document.createElement("video"), { muted: true, preload: "auto", src: `/clip-video/${c.id}?${c.size}` });
+  const seek = (t) => new Promise((ok) => { const done = () => { v.removeEventListener("seeked", done); ok(); }; v.addEventListener("seeked", done); v.currentTime = t; setTimeout(done, 3000); });
+  await new Promise((ok) => { v.addEventListener("loadeddata", ok, { once: true }); v.addEventListener("error", ok, { once: true }); setTimeout(ok, 4000); });
+  for (let i = 0; i < n; i++) {
+    if (!CL.trim || CL.trim.id !== c.id || !strip.isConnected) break;
+    await seek(((i + .5) / n) * len);
+    const cv = document.createElement("canvas");
+    cv.width = 160; cv.height = 90;
+    try { cv.getContext("2d").drawImage(v, 0, 0, 160, 90); } catch (e) { break; }
+    strip.append(cv);
+  }
+  v.removeAttribute("src");
+  v.load();
+}
+
+function clTrimClose() {
+  CL.trim = null;
+  const v = $("clVideo");
+  if (v) { v.ontimeupdate = v.onended = null; }
+  if ($("clTrim")) { $("clTrim").hidden = true; $("clTrim").innerHTML = ""; }
+  if ($("clViewFoot")) $("clViewFoot").hidden = false;
+  if ($("clViewTrim")) $("clViewTrim").classList.remove("on");
+}
+
+async function clTrimSave(c, replace) {
+  const t = CL.trim;
+  if (!t) return;
+  const btns = [$("clTrimSave"), $("clTrimCut")];
+  btns.forEach((b) => { b.disabled = true; });
+  const mine = replace ? $("clTrimCut") : $("clTrimSave"), was = mine.textContent;
+  mine.textContent = "Trimming...";
+  $("clVideo").pause();
+  const res = await api("/api/clips-trim", { id: c.id, start: t.start, end: t.end, replace }).catch(() => null);
+  if (!res || !res.ok) {
+    mine.textContent = was;
+    btns.forEach((b) => { b.disabled = false; });
+    return callToast((res && res.error) || "Couldn't trim it.");
+  }
+  if (window.VHDunes) VHDunes.gust();
+  callToast(replace ? "Trimmed. The old one is in the Recycle Bin." : "Saved as a new clip.");
+  CL.sig = "";
+  await clLoad();
+  clTrimClose();
+  clView(res.id);
+}
