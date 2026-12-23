@@ -2227,7 +2227,9 @@ class Handler(BaseHTTPRequestHandler):
                 replays.delete(cid)
                 result = {}
             elif action == "trim":  # (3.25) keep only a part of a clip
-                result = replays.trim(cid, data.get("start") or 0, data.get("end") or 0, bool(data.get("replace")))
+                v = data.get("vertical")
+                result = replays.trim(cid, data.get("start") or 0, data.get("end") or 0, bool(data.get("replace")),
+                                      v if isinstance(v, dict) else None)
             else:
                 return self.send_error(404)
         except (replays.Error, OSError, ValueError, TypeError) as e:

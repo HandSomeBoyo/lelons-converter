@@ -83,3 +83,22 @@ body:has(.rec-page:not([hidden])) .top { z-index: 2; }
 .cl-trim-times b { color: var(--text); font-weight: 600; }
 .cl-trim-row .small-button { height: 34px; }
 .cl-trim-row .small-button.sure { background: var(--red); color: #fff; }
+
+/* (3.25) vertical clips: Normal | Vertical, Crop | Fit, and the 9:16 frame on the video */
+.cl-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--panel2); }
+.cl-seg[hidden] { display: none; }
+.cl-seg button { height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: 600 12.5px var(--head); cursor: pointer;
+  transition: background-color .2s var(--ease), color .2s; }
+.cl-seg button:hover { color: var(--text); }
+.cl-seg button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .25); }
+.cl-seg.small button { height: 26px; padding: 0 10px; }
+.cl-vframe { position: absolute; overflow: hidden; pointer-events: none; }
+.cl-vbox { position: absolute; top: 0; bottom: 0; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 6px;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, .6); pointer-events: auto; cursor: grab; touch-action: none; transition: box-shadow .25s var(--ease); }
+.cl-vbox:active { cursor: grabbing; }
+.cl-vbox span { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); padding: 5px 10px; border-radius: 999px; white-space: nowrap;
+  background: rgba(0, 0, 0, .6); color: #fff; font: 600 12px var(--head); }
+.cl-vframe.fit .cl-vbox { left: 0 !important; width: 100% !important; border: 0; box-shadow: none; cursor: default; }
+.cl-trim-row { flex-wrap: wrap; row-gap: 10px; }
+.cl-vbox span { top: 12px; bottom: auto; }  /* (the player's own buttons are at the bottom) */
+.cl-view-card:has(.cl-trim:not([hidden])) .cl-nav { display: none; }

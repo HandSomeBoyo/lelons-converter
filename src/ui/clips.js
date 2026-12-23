@@ -455,8 +455,8 @@ if (!$("clipsTab").hidden) clipsTabChanged("clips");
 
 // (3.25) The name on a clip's card: the game, until you give it a name of your own.
 function clTitle(c) {
-  const m = c.game && c.name.match(/\d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.\d{2}( \(\d+\))?( \(trimmed( \d+)?\))?$/);
-  return m ? c.game + (m[2] ? " (trimmed)" : "") : c.name;
+  const m = c.game && c.name.match(/\d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.\d{2}( \(\d+\))?( \((trimmed|vertical)( \d+)?\))?$/);
+  return m ? c.game + (m[3] ? ` (${m[3]})` : "") : c.name;
 }
 
 // (3.5.1) A clip from when the recorder got stuck: a tiny file with no picture.
@@ -466,6 +466,7 @@ function clBroken(c) { return !c.w && c.size < 50000; }
 
 // Under the video: a strip of pictures from the clip with two handles. The part between them plays on a loop;
 // "Save as new clip" keeps the original, "Cut the original" puts the old one in the Recycle Bin.
+const clBin = /Mac/.test(navigator.platform) ? "Trash" : "Recycle Bin";
 const clTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}.${Math.floor((s % 1) * 10)}`;
 
 function clTrimOpen(c) {
@@ -474,7 +475,7 @@ function clTrimOpen(c) {
   const ready = () => {
     const len = v.duration && isFinite(v.duration) ? v.duration : c.seconds;
     if (!len) return;
-    CL.trim = { id: c.id, len, start: 0, end: len };
+    CL.trim = { id: c.id, len, start: 0, end: len, vertical: "", vx: .5 };
     $("clViewTrim").classList.add("on");
     $("clViewFoot").hidden = true;
     box.hidden = false;
@@ -486,9 +487,11 @@ function clTrimOpen(c) {
         <div class="cl-trim-head" id="clTrimHead"></div>
       </div>
       <div class="cl-trim-row">
+        <div class="cl-seg" id="clShape" title="Vertical: 9:16 for Shorts, TikTok and Reels"><button type="button" data-v="" class="on">Normal</button><button type="button" data-v="crop">Vertical</button></div>
+        <div class="cl-seg small" id="clFitPick" hidden><button type="button" data-f="crop" class="on">Crop</button><button type="button" data-f="fit">Fit</button></div>
         <span class="cl-trim-times" id="clTrimTimes"></span><span class="sp"></span>
         <button type="button" class="link" id="clTrimCancel">Cancel</button>
-        <button type="button" class="small-button ghost-button" id="clTrimCut" title="The old one goes to the Recycle Bin">Cut the original</button>
+        <button type="button" class="small-button ghost-button" id="clTrimCut" title="The old one goes to the ${clBin}">Cut the original</button>
         <button type="button" class="small-button convert" id="clTrimSave">Save as new clip</button>
       </div>`;
     if (window.VHM) VHM.pop(box, { from: .98 });
@@ -521,6 +524,8 @@ function clTrimOpen(c) {
       track.addEventListener("pointerup", up, { once: true });
       track.addEventListener("pointercancel", up, { once: true });
     });
+    $("clShape").onclick = (e) => { const b = e.target.closest("button"); if (b) clTrimShape(b.dataset.v ? ($("clFitPick").querySelector(".on").dataset.f) : ""); };
+    $("clFitPick").onclick = (e) => { const b = e.target.closest("button"); if (b) clTrimShape(b.dataset.f); };
     $("clTrimCancel").onclick = clTrimClose;
     $("clTrimSave").onclick = () => clTrimSave(c, false);
     $("clTrimCut").onclick = (e) => recSure(e.currentTarget, "Click again to cut it", () => clTrimSave(c, true));
@@ -547,7 +552,7 @@ function clTrimDraw() {
   const keep = t.end - t.start;
   $("clTrimTimes").innerHTML = `<b>${clTime(t.start)} – ${clTime(t.end)}</b> · keeps ${keep < 60 ? keep.toFixed(1) + " s" : clLength(keep)}`;
   const whole = t.start < .05 && t.end > t.len - .05;
-  $("clTrimSave").disabled = $("clTrimCut").disabled = whole;
+  $("clTrimSave").disabled = $("clTrimCut").disabled = whole && !t.vertical;
 }
 
 // Little pictures along the strip, taken from the clip by a second (hidden) player.
@@ -575,6 +580,7 @@ function clTrimClose() {
   const v = $("clVideo");
   if (v) { v.ontimeupdate = v.onended = null; }
   if ($("clTrim")) { $("clTrim").hidden = true; $("clTrim").innerHTML = ""; }
+  if ($("clVFrame")) $("clVFrame").remove();
   if ($("clViewFoot")) $("clViewFoot").hidden = false;
   if ($("clViewTrim")) $("clViewTrim").classList.remove("on");
 }
@@ -587,16 +593,64 @@ async function clTrimSave(c, replace) {
   const mine = replace ? $("clTrimCut") : $("clTrimSave"), was = mine.textContent;
   mine.textContent = "Trimming...";
   $("clVideo").pause();
-  const res = await api("/api/clips-trim", { id: c.id, start: t.start, end: t.end, replace }).catch(() => null);
+  const vertical = t.vertical ? { mode: t.vertical, x: t.vx } : null;
+  const res = await api("/api/clips-trim", { id: c.id, start: t.start, end: t.end, replace: replace && !vertical, vertical }).catch(() => null);
   if (!res || !res.ok) {
     mine.textContent = was;
     btns.forEach((b) => { b.disabled = false; });
     return callToast((res && res.error) || "Couldn't trim it.");
   }
   if (window.VHDunes) VHDunes.gust();
-  callToast(replace ? "Trimmed. The old one is in the Recycle Bin." : "Saved as a new clip.");
+  callToast(vertical ? "Saved as a vertical clip, ready for Shorts and TikTok." : replace ? `Trimmed. The old one is in the ${clBin}.` : "Saved as a new clip.");
   CL.sig = "";
   await clLoad();
   clTrimClose();
   clView(res.id);
 }
+
+// (3.25) Vertical (9:16): "crop" keeps a tall part of the picture, shown as a frame on the video that you drag
+// left or right; "fit" keeps the whole picture in the middle over a blurred copy of it.
+function clTrimShape(mode) {
+  const t = CL.trim;
+  if (!t) return;
+  t.vertical = mode;
+  $("clShape").querySelectorAll("button").forEach((b) => b.classList.toggle("on", !!b.dataset.v === !!mode));
+  $("clFitPick").hidden = !mode;
+  $("clFitPick").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.f === (mode || "crop")));
+  $("clTrimCut").hidden = !!mode;
+  $("clTrimSave").textContent = mode ? "Save vertical clip" : "Save as new clip";
+  clTrimFrame();
+  clTrimDraw();
+}
+
+function clTrimFrame() {
+  const t = CL.trim, v = $("clVideo"), wrap = v && v.parentElement;
+  let f = $("clVFrame");
+  if (!t || !t.vertical || !v || !v.videoWidth) { if (f) f.remove(); return; }
+  if (!f) {
+    f = Object.assign(document.createElement("div"), { id: "clVFrame", className: "cl-vframe" });
+    f.innerHTML = `<div class="cl-vbox"><span>9:16</span></div>`;
+    wrap.append(f);
+    const box = f.firstElementChild;
+    box.addEventListener("pointerdown", (e) => {
+      if (CL.trim.vertical !== "crop") return;
+      e.preventDefault();
+      box.setPointerCapture(e.pointerId);
+      const x0 = e.clientX, v0 = CL.trim.vx, room = f.clientWidth - box.offsetWidth;
+      const move = (ev) => { CL.trim.vx = room > 0 ? Math.max(0, Math.min(1, v0 + (ev.clientX - x0) / room)) : .5; clTrimFrame(); };
+      box.addEventListener("pointermove", move);
+      box.addEventListener("pointerup", () => box.removeEventListener("pointermove", move), { once: true });
+    });
+  }
+  // where the picture really is inside the player (it can have black bars)
+  const W = v.clientWidth, H = v.clientHeight, k = Math.min(W / v.videoWidth, H / v.videoHeight);
+  const pw = v.videoWidth * k, ph = v.videoHeight * k;
+  Object.assign(f.style, { left: v.offsetLeft + (W - pw) / 2 + "px", top: v.offsetTop + (H - ph) / 2 + "px", width: pw + "px", height: ph + "px" });
+  const box = f.firstElementChild, fit = t.vertical === "fit";
+  f.classList.toggle("fit", fit);
+  const bw = Math.min(pw, ph * 9 / 16);
+  box.style.width = bw + "px";
+  box.style.left = (fit ? (pw - bw) / 2 : (pw - bw) * t.vx) + "px";
+  box.querySelector("span").textContent = fit ? "The whole picture fits, blurred above and below" : "Drag to pick what stays";
+}
+addEventListener("resize", () => { if (CL.trim) clTrimFrame(); });
