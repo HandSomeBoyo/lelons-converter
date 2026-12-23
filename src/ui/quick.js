@@ -51,7 +51,8 @@ const qkLinks = (text) => {
 const qk = { items: [], at: 0, loaded: false };
 
 // The pages in the side bar (new pages show up here on their own), in the order of Ctrl+1-9.
-const qkTabButtons = () => [...document.querySelectorAll("#tabs button[data-tab]")];
+// (Pages hidden from the side bar don't get a number, see sidebar.js.)
+const qkTabButtons = () => [...document.querySelectorAll("#tabs button[data-tab]")].filter((b) => !b.hidden && !b.classList.contains("side-hidden"));
 // Every page, also the ones inside a place (Files sits in Convert): the side bar's own pages first.
 // (The Library has a place of its own without pages inside it, so its side bar button counts too.)
 const qkAllPages = () => [...document.querySelectorAll("#tabs button[data-tab], .sub-tabs button[data-tab]")]
@@ -500,4 +501,8 @@ document.addEventListener("mouseup", (e) => {
 });
 
 // The side bar's names show their shortcut when you hover them.
-qkTabButtons().forEach((b, n) => { if (n < 9 && b.title && !/Ctrl\+/.test(b.title)) b.title += ` (Ctrl+${n + 1})`; });
+function qkSideTitles() {
+  document.querySelectorAll("#tabs button[data-tab]").forEach((b) => { b.title = b.title.replace(/ \(Ctrl\+\d\)$/, ""); });
+  qkTabButtons().forEach((b, n) => { if (n < 9 && b.title) b.title += ` (Ctrl+${n + 1})`; });
+}
+qkSideTitles();

@@ -1,0 +1,118 @@
+/* (3.25) The "open" side bar: no box. The list sits right on the page (or the dunes), with a soft fade behind it so
+   the words stay easy to read. The open page gets a solid pill (white in dark, black in light) that slides between
+   places. Your name sits at the bottom. Loaded last so it wins over the older side bar rules. */
+
+:root { --side-w: 216px; }
+html.side-small { --side-w: 64px; }
+
+/* the soft fade behind the list */
+.side-fade {
+  position: fixed; inset: 0 auto 0 0; z-index: calc(var(--z-tabs) - 1); width: calc(var(--side-w) + 140px); pointer-events: none;
+  background: linear-gradient(90deg, rgba(0, 0, 0, .74), rgba(0, 0, 0, .5) 45%, rgba(0, 0, 0, .16) 78%, transparent);
+  transition: width .45s var(--ease);
+}
+:root[data-theme="light"] .side-fade { background: linear-gradient(90deg, rgba(255, 255, 255, .74), rgba(255, 255, 255, .52) 45%, rgba(255, 255, 255, .16) 78%, transparent); }
+body.chat-page .side-fade { opacity: 0; }
+
+/* no box */
+.sidebar, :root[data-theme="light"] .sidebar, html.no-gpu .sidebar {
+  background: none; box-shadow: none; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none;
+  padding: 18px 4px 12px 6px;
+}
+#sideVersion { display: none; }
+.side-brand .word { font-size: 18px; }
+
+.side-search {
+  background: none; box-shadow: none; border: 0; margin: 4px 0 8px;
+  color: color-mix(in srgb, var(--text) 52%, transparent);
+}
+.side-search kbd { background: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 16%, transparent); }
+
+/* the rows: round pills */
+.sidebar .tabs button, .side-link {
+  border-radius: 999px; padding: 8px 14px; font-size: 14px; color: color-mix(in srgb, var(--text) 74%, transparent);
+  transition: color .25s var(--ease), background-color .2s;
+}
+.sidebar .tabs button svg, .side-link svg { opacity: .75; transition: opacity .2s, color .25s var(--ease); }
+.sidebar .tabs button:hover, .side-link:hover { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
+.sidebar .tabs button:hover svg, .side-link:hover svg { opacity: 1; }
+
+/* the open page: a solid pill that slides (the pill is the side bar's sliding line) */
+.sidebar .tabs .tab-line, :root[data-theme="light"] .sidebar .tabs .tab-line {
+  border-radius: 999px; background: var(--text); box-shadow: none;
+}
+.sidebar .tabs button.active, .sidebar .tabs button.active:hover { color: var(--bg); background: none; font-weight: 600; }
+.sidebar .tabs button.active svg, :root[data-theme="light"] .sidebar .tabs button.active svg { color: var(--bg); opacity: 1; }
+.sidebar .tabs button.active .tab-badge { background: var(--bg); color: var(--text); }
+
+.sidebar .tab-group { padding-left: 16px; font-size: 11px; color: color-mix(in srgb, var(--text) 55%, transparent); }
+
+/* click a group's name to fold it away */
+.tab-group-arrow { width: 12px; height: 12px; opacity: 0; transition: transform .26s var(--ease), opacity .2s; }
+.tab-group:hover .tab-group-arrow, .tab-group:focus-visible .tab-group-arrow, .tab-group.shut .tab-group-arrow { opacity: .8; }
+.tab-group.shut .tab-group-arrow { transform: rotate(-90deg); }
+html.side-small .tab-group-arrow { display: none; }
+
+/* pages you hid (still there while open) */
+.sidebar .tabs > button.side-hidden:not(.active), .sidebar .tabs > .tab-group.side-hidden { display: none; }
+.side-menu {
+  position: fixed; z-index: 200; min-width: 150px; padding: 5px; border-radius: 14px; background: var(--panel);
+  box-shadow: 0 0 0 1px var(--line), 0 14px 40px rgba(0, 0, 0, .4); animation: side-me-pop .18s var(--ease);
+}
+.side-menu[hidden] { display: none; }
+.side-menu button { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 8px 12px; border-radius: 10px; font: 500 13.5px/1.2 var(--head); color: var(--text); cursor: pointer; }
+.side-menu button:hover, .side-menu button:focus-visible { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.side-picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.side-pick {
+  all: unset; display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 999px; cursor: pointer;
+  font: 500 13px/1.2 var(--head); color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); opacity: .7; transition: background-color .2s, color .2s, opacity .2s;
+}
+.side-pick svg { width: 15px; height: 15px; }
+.side-pick:hover { opacity: 1; }
+.side-pick.on { background: var(--text); color: var(--bg); opacity: 1; }
+.side-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.side-picks-note { margin: 12px 0 0; font-size: 12.5px; color: var(--muted); }
+
+/* MyVault sits at the bottom of the list, right above Chat and Settings */
+.sidebar .tabs #mvSideBtn { margin-top: auto; }
+.side-foot { border-top: 0; margin-top: 2px; padding-top: 0; }
+
+/* you, at the very bottom: picture, name and role; click for the account menu */
+.side-me { margin: 10px 0 0; }
+.side-me .account-button {
+  all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 7px 10px; border-radius: 999px; transition: background-color .2s;
+}
+.side-me .account-button:hover, .side-me .account-button[aria-expanded="true"] { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.side-me .account-button .avatar { width: 30px; height: 30px; font-size: 13px; flex: none; }
+.side-me-text { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.side-me-text b { font: 600 13px/1.25 var(--head); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-me-text small { font-size: 11.5px; color: color-mix(in srgb, var(--text) 48%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* the account menu opens upward, next to the side bar */
+.side-me .account-panel {
+  position: fixed; top: auto; right: auto; left: calc(var(--side-gap) + 8px); bottom: calc(var(--side-gap) + 58px);
+  border-radius: 16px; transform-origin: bottom left; animation: side-me-pop .25s var(--ease);
+}
+@keyframes side-me-pop { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+
+/* folded: icons only, the pill becomes a round button */
+html.side-small .sidebar { padding-left: 4px; padding-right: 4px; }
+html.side-small .side-search kbd, html.side-small .side-me-text { display: none; }
+html.side-small .sidebar .tabs button, html.side-small .side-link { justify-content: center; gap: 0; padding-left: 0; padding-right: 0; }
+html.side-small .sidebar .tabs button > :not(svg), html.side-small .side-link > :not(svg, .chat-badge) { display: none; }
+html.side-small .side-link .chat-badge:not([hidden]) { position: absolute; top: 2px; right: 4px; margin: 0; }
+html.side-small .side-brand { padding-left: 13px; }
+html.side-small .side-fold { left: 13px; }
+html.side-small .sidebar .tabs button > :is(.tab-dot, .tab-badge, .lv-onair):not([hidden]) { display: block; position: absolute; top: 2px; right: 6px; margin: 0; }
+html.side-small .side-me .account-button { justify-content: center; padding: 7px 0; }
+
+/* short windows: keep the group names (small) instead of turning them into lines */
+@media (max-height: 940px) { .sidebar .tabs button, .side-link { padding-top: 6px; padding-bottom: 6px; } }
+@media (max-height: 770px) {
+  .sidebar .tab-group { height: 22px; padding: 8px 0 2px 16px; margin: 0; color: color-mix(in srgb, var(--text) 55%, transparent); background: none; }
+  .sidebar .tabs button, .side-link { padding-top: 4px; padding-bottom: 4px; }
+  .side-me { margin-top: 4px; }
+}
+@media (max-height: 640px) { .side-me-text small { display: none; } }
+
+@media (prefers-reduced-motion: reduce) { .side-me .account-panel { animation: none; } }

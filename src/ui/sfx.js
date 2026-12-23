@@ -82,7 +82,7 @@ function avatarEl(url, name, cls = "") {
 
 const sfxUser = () => sfxAccount && sfxAccount.user;
 
-// Who's logged in. Loaded when the app opens, so the account button at the top right shows your picture.
+// Who's logged in. Loaded when the app opens, so the account button in the side bar shows your picture.
 async function loadAccount() {
   const res = await api("/api/sfx-account", {}).catch(() => null);
   if (!res || !res.ok) {
@@ -169,11 +169,15 @@ function drawSfxAccount() {
       id: "libMeAvatar", className: "avatar account-empty",
       innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.4 7.5-5.4s6.3 1.8 7.5 5.4"/></svg>',
     }));
+    $("libMeSideName").textContent = "Log in";
+    $("libMeSideNote").textContent = "or create an account";
     return;
   }
   $("libMeAvatar").replaceWith(Object.assign(avatarEl(user.avatarUrl, user.username), { id: "libMeAvatar" }));
   $("libMeCardAvatar").replaceWith(Object.assign(avatarEl(user.avatarUrl, user.username, "big"), { id: "libMeCardAvatar" }));
   $("libMeName").textContent = user.username;
+  $("libMeSideName").textContent = user.username; // (the side bar's own line with your name)
+  $("libMeSideNote").textContent = user.roleName;
   $("libMeRole").textContent = user.roleName;
   $("libMeRole").className = "role role-" + user.role;
   $("libPeopleOpen").hidden = !user.isOwner;

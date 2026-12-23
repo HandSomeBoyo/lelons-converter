@@ -156,12 +156,12 @@ document.getElementById("sidebar").addEventListener("transitionend", (e) => {
 });
 drawSideFold();
 
-// ---- side bar groups (Convert, Create, Tools): click a group's name to fold its pages away, and again to bring
+// ---- side bar groups (Make, Stream, Your PCs): click a group's name to fold its pages away, and again to bring
 // them back. Remembered. The open page always stays in view, and a folded group shows a dot when a page in it has news.
 const sideGroupsShut = new Set(Array.isArray(loadPref("sideGroupsShut")) ? loadPref("sideGroupsShut") : []);
 function groupButtons(head) {
   const out = [];
-  for (let el = head.nextElementSibling; el && !el.classList.contains("tab-group"); el = el.nextElementSibling) if (el.matches("button[data-tab]")) out.push(el);
+  for (let el = head.nextElementSibling; el && !el.classList.contains("tab-group") && el.id !== "mvSideBtn"; el = el.nextElementSibling) if (el.matches("button[data-tab]")) out.push(el);
   return out;
 }
 function drawSideGroups() {
