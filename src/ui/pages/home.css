@@ -295,3 +295,5 @@ body:has(#homeTab.hm-hero:not([hidden])) .top { z-index: 2; }
 @media (max-width: 760px) { #homeTab .home-paste { flex-direction: row; } }
 :root[data-theme="light"] #homeTab.hm-hero :is(.home-paste, .hm-keys > .hm-key, .hw-customize), :root[data-theme="light"] #homeTab.hm-hero .hw-grid:not(.hw-editing) .hw-chip { background-color: var(--panel); }
 @media (max-width: 760px) { #homeTab.hm-hero .headline { padding-top: 38px; } }
+/* the light theme: the sand goes on under the dunes */
+:root[data-theme="light"] body:has(#homeTab.hm-hero:not([hidden]))::before { background: #efe3d0; }
