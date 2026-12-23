@@ -1,7 +1,7 @@
 /* (3.7.0) The volume pop-up by the clock (audio-popup.js): just the volumes, nothing else.
    (3.8.0) New look: the main volume on its own card, each app with its icon, its name over its slider. */
 @font-face { font-family: InterVar; src: url(fonts/intervariable.woff2) format("woff2"); font-weight: 100 900; }
-:root { --bg: #19191a; --card: #222224; --card2: #2b2b2e; --track: #343438; --text: #f3f1ec; --muted: #8f8c86; --accent: #ffcf3f; color-scheme: dark; }
+:root { --bg: #19191a; --card: #222224; --card2: #2b2b2e; --track: #343438; --text: #f3f1ec; --muted: #8f8c86; --accent: #f1f1ee; color-scheme: dark; }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px InterVar, "Segoe UI", system-ui, sans-serif; overflow: hidden; user-select: none; }
 .vp { padding: 12px; animation: in .22s cubic-bezier(.2, .8, .2, 1); }

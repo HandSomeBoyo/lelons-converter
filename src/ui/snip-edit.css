@@ -1,6 +1,6 @@
 /* (3.13.0) The screenshot editor (see snip-edit.js). Calm, flat, rounded: like the rest of VaultHub. */
 :root { --bg: #141414; --panel: #1d1d1d; --panel2: #262626; --line: #2e2e2e; --text: #f1efe9; --muted: #8d8a83;
-  --accent: #ffcf3f; --ink: #141414; --stage: #101010; --ease: cubic-bezier(.22, 1, .36, 1); color-scheme: dark; }
+  --accent: #f1f1ee; --ink: #141414; --stage: #101010; --ease: cubic-bezier(.22, 1, .36, 1); color-scheme: dark; }
 :root[data-theme="light"] { --bg: #f4f2ee; --panel: #fff; --panel2: #ebe8e2; --line: #e2ded6; --text: #1c1b19; --muted: #6f6b63;
   --stage: #e9e6e0; color-scheme: light; }
 * { box-sizing: border-box; margin: 0; }
