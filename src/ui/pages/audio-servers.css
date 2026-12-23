@@ -61,7 +61,7 @@
 #audioTab .au-mute.on { background: var(--red); color: #fff; }
 #audioTab .au-ab { gap: 0; padding: 2px; border-radius: var(--r-xs); background: var(--au-well); }
 #audioTab .au-ab button { border: 0; height: 22px; border-radius: 6px; background: none; transition: background-color .2s var(--ease), color .2s var(--ease); }
-#audioTab .au-ab button.on { background: var(--accent); color: #1a1a1a; border: 0; }
+#audioTab .au-ab button.on { background: var(--accent); color: var(--ink); border: 0; }
 #audioTab .au-media button, #audioTab .au-test { transition: color .15s, transform .35s var(--spring); }
 #audioTab .au-media button:active, #audioTab .au-test:active { transform: scale(.94); transition-duration: .1s; }
 #audioTab .au-test { border: 0; }
@@ -105,7 +105,7 @@
 #auobsTab .au-row.muted .au-val { color: var(--red); }
 #auobsTab .au-tracks { gap: 0; padding: 2px; border-radius: var(--r-xs); background: var(--au-well); }
 #auobsTab .au-tracks button { width: 24px; height: 22px; border-radius: 6px; background: none; transition: background-color .2s var(--ease), color .2s var(--ease); }
-#auobsTab .au-tracks button.on { background: var(--accent); color: #1a1a1a; }
+#auobsTab .au-tracks button.on { background: var(--accent); color: var(--ink); }
 #auobsTab .au-mute { transition: background-color .2s var(--ease), color .2s var(--ease), transform .35s var(--spring); }
 #auobsTab .au-mute.on:not(.ear) { background: var(--red); color: #fff; }
 
@@ -164,8 +164,8 @@
 #serversTab .gs-first > small { font-size: 13.5px; }
 #serversTab .gs-first ol { flex-direction: row; gap: 12px; margin-top: 18px; }
 #serversTab .gs-first li { flex: 1; flex-direction: column; gap: 10px; padding: 16px; border-radius: var(--r-sm); background: var(--panel2); }
-#serversTab .gs-first li i { background: var(--accent); color: #141414; }
-#serversTab .gs-list:has(> .gs-first) > .gs-new { grid-column: 1 / -1; min-height: 0; justify-self: start; flex-direction: row; padding: 12px 22px; border: 0; background: var(--accent); color: #141414; }
+#serversTab .gs-first li i { background: var(--accent); color: var(--ink); }
+#serversTab .gs-list:has(> .gs-first) > .gs-new { grid-column: 1 / -1; min-height: 0; justify-self: start; flex-direction: row; padding: 12px 22px; border: 0; background: var(--accent); color: var(--ink); }
 #serversTab .gs-list:has(> .gs-first) > .gs-new:hover { filter: brightness(1.06); }
 
 /* a server: the status header */
