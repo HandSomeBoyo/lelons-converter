@@ -98,3 +98,19 @@ html.no-gpu #storageTab .st-line { animation: none !important; }
 .st-cpop-row button.on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--fc); }
 @keyframes st-cpop { from { opacity: 0; transform: translateY(-4px) scale(.97); } }
 html.no-gpu .st-cpop { animation: none; }
+
+/* Pinned folders: starred ones as colored cards over All files */
+#storageTab .st-pins { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-bottom: 14px; }
+#storageTab .st-pin { position: relative; cursor: pointer; border-radius: var(--r); border: 1px solid color-mix(in srgb, var(--fc) 45%, var(--panel)); background: color-mix(in srgb, var(--fc) 24%, var(--panel)); transition: background-color .18s; }
+#storageTab .st-pin:hover { background: color-mix(in srgb, var(--fc) 34%, var(--panel)); }
+#storageTab .st-pin-go { width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 42px 14px 16px; border: 0; border-radius: inherit; background: none; color: var(--text); text-align: left; cursor: pointer; }
+#storageTab .st-pin-go svg { width: 34px; height: 34px; flex: none; color: var(--fc); fill: currentColor; stroke-width: 1; }
+#storageTab .st-pin-go span { min-width: 0; display: grid; gap: 2px; }
+#storageTab .st-pin-go :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#storageTab .st-pin-go b { font-size: 14.5px; font-weight: 600; }
+#storageTab .st-pin-go small { font-size: 12.5px; color: color-mix(in srgb, var(--text) 72%, transparent); }
+#storageTab .st-star.on svg { fill: currentColor; }
+#storageTab .st-pin > .st-star { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; background: none; border: 0; color: var(--text); opacity: .75; }
+#storageTab .st-pin > .st-star:hover { opacity: 1; }
+#storageTab .icons .st-fl.dir .st-acts { gap: 2px; padding: 3px; }
+#storageTab .icons .st-fl.dir .st-acts .st-ico { width: 25px; height: 25px; }
