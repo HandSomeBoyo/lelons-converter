@@ -12,12 +12,12 @@ body.dunes-on .top { z-index: 2; }
 /* the place switch (like Live | Soundboard | ...) and big centered titles, like Recording */
 body.dunes-on main > .tab-page > .sub-tabs { margin-left: auto; margin-right: auto; background: var(--panel); }
 :is(#myvaultTab, #channelTab, #commentsTab, #titlesTab, #copyrightTab, #liveTab, #lvboardTab, #lvalertsTab, #lvinputTab, #lvstatsTab, #lvtwitchTab,
-  #audioTab, #auobsTab, #audevTab, #serversTab, #projectsTab, #resolveTab, #remoteTab, #storageTab, #accountTab) .headline {
+  #serversTab, #projectsTab, #resolveTab, #remoteTab, #storageTab, #accountTab) .headline {
   margin: 30px auto 34px; text-align: center; font: 760 clamp(32px, 4.8vw, 52px)/1.06 var(--head); letter-spacing: -.04em; text-wrap: balance; }
 :is(#myvaultTab, #channelTab, #commentsTab, #titlesTab, #copyrightTab, #liveTab, #lvboardTab, #lvalertsTab, #lvinputTab, #lvstatsTab, #lvtwitchTab,
-  #audioTab, #auobsTab, #audevTab, #serversTab, #projectsTab, #resolveTab, #remoteTab, #storageTab, #accountTab) .headline br { display: none; }
+  #serversTab, #projectsTab, #resolveTab, #remoteTab, #storageTab, #accountTab) .headline br { display: none; }
 :is(#myvaultTab, #channelTab, #commentsTab, #titlesTab, #copyrightTab, #liveTab, #lvboardTab, #lvalertsTab, #lvinputTab, #lvstatsTab, #lvtwitchTab,
-  #audioTab, #auobsTab, #audevTab, #serversTab, #projectsTab, #resolveTab, #remoteTab, #storageTab, #accountTab) .headline em {
+  #serversTab, #projectsTab, #resolveTab, #remoteTab, #storageTab, #accountTab) .headline em {
   display: block; margin-top: 10px; font: 500 16px/1.4 var(--head); letter-spacing: -.01em; color: color-mix(in srgb, var(--text) 82%, transparent); }
 
 /* ---------------------------------------------------------------- Settings: the window floats on the dunes (instead of the blurred page) */
@@ -39,7 +39,6 @@ body:has(#settingsModal:not([hidden])) .vh-dunes { z-index: 99; animation: vhd-i
 #resolveTab .rt-intro > div { background: var(--panel); }
 #serversTab .gsx-sec small, #serversTab .gsx-sec h3, #remoteTab .rd-sec, #storageTab .st-empty { text-shadow: 0 1px 8px rgba(0, 0, 0, .85); }
 :root[data-theme="light"] :is(#serversTab .gsx-sec :is(small, h3), #remoteTab .rd-sec, #storageTab .st-empty) { text-shadow: 0 1px 8px rgba(255, 255, 255, .9); }
-#audioTab .au-side .btn, .au-page .au-side .btn { background: var(--panel); }
 
 @media (prefers-reduced-motion: reduce) { .vh-dunes { animation: none !important; } }
 

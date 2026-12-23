@@ -20,8 +20,7 @@ function saveImageOptions() {
 // The side bar has 8 places. Some hold a few pages, picked with the bar at the top of the page.
 const TAB_SECTIONS = { convert: ["video", "files", "images", "history"], 
   recording: ["games", "povs", "clips"], youtube: ["channel", "comments", "titles", "copyright"],
-  live: ["live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch"],
-  audio: ["audio", "auobs", "audev"] };
+  live: ["live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch"] };
 const sectionOf = (tab) => Object.keys(TAB_SECTIONS).find((k) => TAB_SECTIONS[k].includes(tab) && document.querySelector(`.sub-tabs button[data-tab="${tab}"]`)) || "";
 // A page that belongs in a place but still sits in the side bar (like Comments) moves into that place's bar.
 for (const [section, tabs] of Object.entries(TAB_SECTIONS)) {
@@ -37,7 +36,7 @@ for (const [section, tabs] of Object.entries(TAB_SECTIONS)) {
 
 // (Mac version) Pages that don't work on a Mac yet: where you land instead.
 const IS_MAC = document.documentElement.classList.contains("mac");
-const MAC_OFF = {audio: "home", auobs: "home", audev: "home"};
+const MAC_OFF = {};
 
 function showTab(tab) {
   // (3.25) Link, Files and Images are one Convert page now: the old names still lead there.
@@ -54,7 +53,7 @@ function showTab(tab) {
     b.classList.toggle("active", b.dataset.tab === (tab === "stats" ? "home" : tab));
     if (b.closest(".sub-tabs")) b.setAttribute("aria-selected", String(b.dataset.tab === tab));
   });
-  for (const name of ["home", "feed", "stats", "video", "files", "images", "resolve", "remote", "myvault", "sfx", "projects", "docs", "boards", "games", "povs", "clips", "channel", "comments", "titles", "copyright", "history", "account", "live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch", "audio", "auobs", "audev", "servers", "storage"]) $(name + "Tab").hidden = tab !== name;
+  for (const name of ["home", "feed", "stats", "video", "files", "images", "resolve", "remote", "myvault", "sfx", "projects", "docs", "boards", "games", "povs", "clips", "channel", "comments", "titles", "copyright", "history", "account", "live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch", "servers", "storage"]) $(name + "Tab").hidden = tab !== name;
   if (tab === "home" && typeof openHome === "function") openHome();
   if (tab === "stats" && typeof openStats === "function") openStats();
   if (tab === "video" && typeof cvDrawLatest === "function") cvDrawLatest();
@@ -71,7 +70,6 @@ function showTab(tab) {
   if (typeof gamesTabChanged === "function") gamesTabChanged(tab);
   if (typeof povsTabChanged === "function") povsTabChanged(tab);
   if (typeof clipsTabChanged === "function") clipsTabChanged(tab);
-  if (typeof audioTabChanged === "function") audioTabChanged(tab);
   if (typeof serversTabChanged === "function") serversTabChanged(tab);
   if (typeof storageTabChanged === "function") storageTabChanged(tab);
   if (typeof feedTabChanged === "function") feedTabChanged(tab);
@@ -88,7 +86,7 @@ document.querySelectorAll("#tabs button, .sub-tabs button").forEach((b) => b.add
   showTab(b.dataset.tab);
 }));
 // The app opens on the tab used last; after the update that added Home, on Home once.
-if (["video", "files", "images", "resolve", "remote", "myvault", "sfx", "projects", "docs", "boards", "games", "povs", "clips", "channel", "comments", "titles", "copyright", "history", "live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch", "audio", "auobs", "audev", "servers", "storage"].includes(loadPref("tab")) && loadPref("homeSeen")) showTab(loadPref("tab"));
+if (["video", "files", "images", "resolve", "remote", "myvault", "sfx", "projects", "docs", "boards", "games", "povs", "clips", "channel", "comments", "titles", "copyright", "history", "live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch", "servers", "storage"].includes(loadPref("tab")) && loadPref("homeSeen")) showTab(loadPref("tab"));
 if (!loadPref("homeSeen")) savePref("homeSeen", 1);
 
 // A page inside a place has news (like a game on sale): a dot on the place's side bar button too.

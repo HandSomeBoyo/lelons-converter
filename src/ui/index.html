@@ -110,7 +110,6 @@
       <div class="tab-group" data-group="stream" role="button" tabindex="0" aria-label="Stream"><svg class="tab-group-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="12.5" height="12" rx="3"/><path d="m15.5 11 5-3v8l-5-3"/></svg><span>Stream</span><svg class="tab-group-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div>
       <button data-section="live" data-tab="live" title="Live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.3 5.3a9.5 9.5 0 0 0 0 13.4M18.7 5.3a9.5 9.5 0 0 1 0 13.4"/></svg><span>Live</span><i class="lv-onair" id="lvOnAir" hidden>LIVE</i><b class="tab-dot" hidden></b></button>
       <button data-section="recording" data-tab="games" title="Recording"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/></svg><span>Recording</span><b class="tab-dot" hidden></b></button>
-      <button data-section="audio" data-tab="audio" data-mac-off title="Audio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9.5v5M9.5 6v12M14 9v6M18.5 7.5v9"/></svg><span>Audio</span></button>
       <div class="tab-group" data-group="pcs" role="button" tabindex="0" aria-label="Your PCs"><svg class="tab-group-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M8.5 20h7M12 16v4"/></svg><span>Your PCs</span><svg class="tab-group-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div>
       <button data-tab="servers" title="Servers/Mods: your own Minecraft server, and mods for your games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/></svg><span>Servers/Mods</span></button>
       <button data-tab="storage" id="storageSideBtn" title="Storage: your server PC as your own storage server" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span>Storage</span></button>
@@ -140,11 +139,6 @@
       <button type="button" role="tab" data-tab="lvinput" title="Input overlay" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="3"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/></svg><span>Input overlay</span></button>
       <button type="button" role="tab" data-tab="lvstats" title="Stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5h16"/><path d="M7 16v-4M11.5 16V8.5M16 16v-6"/></svg><span>Stats</span></button>
       <button type="button" role="tab" data-tab="lvtwitch" title="Twitch stats" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5h15v10l-4 4h-4l-3 3v-3H5z"/><path d="M11 8v4M15.5 8v4"/></svg><span>Twitch stats</span></button>
-</div>
-<div class="sub-tabs" data-section="audio" role="tablist">
-      <button type="button" role="tab" data-tab="audio" title="Mixer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4v16M12 4v16M18 4v16"/><circle cx="6" cy="14" r="2" fill="currentColor"/><circle cx="12" cy="8" r="2" fill="currentColor"/><circle cx="18" cy="12" r="2" fill="currentColor"/></svg><span>Mixer</span></button>
-      <button type="button" role="tab" data-tab="auobs" title="OBS"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="8" r="2"/><circle cx="8.6" cy="14" r="2"/><circle cx="15.4" cy="14" r="2"/></svg><span>OBS</span></button>
-      <button type="button" role="tab" data-tab="audev" title="Devices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3.5" y="13.5" width="4" height="6" rx="1.5"/><rect x="16.5" y="13.5" width="4" height="6" rx="1.5"/></svg><span>Devices</span></button>
 </div>
     </div>
     <!-- (3.1) The call you're in sits here, at the bottom of the side bar (it used to float at the top) -->
@@ -1941,9 +1935,6 @@
     <div class="rec-scene" aria-hidden="true"><div class="rec-view"></div></div>
   </section>
   <section class="tab-page gs-page" id="serversTab" hidden></section>
-  <section class="tab-page au-page" id="audioTab" hidden></section>
-  <section class="tab-page au-page" id="auobsTab" hidden></section>
-  <section class="tab-page au-page" id="audevTab" hidden></section>
 
   <section class="tab-page rec-page" id="povsTab" hidden>
     <div class="rec-scene" aria-hidden="true"><div class="rec-view"></div></div>
@@ -3140,7 +3131,7 @@
 // (and Home's page showed) for a moment, until the scripts below had loaded.
 (function () {
   var t = loadPref("tab"), home = document.querySelector('#tabs button[data-tab="home"]');
-  var pages = ["video", "files", "images", "resolve", "remote", "myvault", "sfx", "projects", "docs", "boards", "games", "povs", "clips", "channel", "comments", "titles", "copyright", "history", "live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch", "audio", "auobs", "audev", "servers"];
+  var pages = ["video", "files", "images", "resolve", "remote", "myvault", "sfx", "projects", "docs", "boards", "games", "povs", "clips", "channel", "comments", "titles", "copyright", "history", "live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch", "servers"];
   if (pages.indexOf(t) < 0 || !loadPref("homeSeen")) return home.classList.add("active");  // (the same list as images.js)
   var page = document.getElementById(t + "Tab"), sub = document.querySelector('.sub-tabs button[data-tab="' + t + '"]');
   var side = sub ? document.querySelector('#tabs button[data-section="' + sub.closest(".sub-tabs").dataset.section + '"]') : document.querySelector('#tabs button[data-tab="' + t + '"]');
@@ -3239,7 +3230,6 @@
 <script src="clips.js"></script>
 <script src="pagedunes.js"></script>
 <script src="recording.js"></script>
-<script src="audio.js"></script>
 <script src="gameservers.js"></script>
 <script src="gs-ark.js"></script>
 <script src="storage.js"></script>

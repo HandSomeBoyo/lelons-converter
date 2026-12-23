@@ -4,7 +4,7 @@
 // the whole window, so it fills it and stays put while the page scrolls. dunes.js moves the sand.
 // pages/dunes-pages.css puts what you read on solid panels over it.
 const DUNE_PAGES = ["myvault", "channel", "comments", "titles", "copyright", "live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch",
-  "audio", "auobs", "audev", "servers", "projects", "resolve", "remote", "storage", "account"];
+  "servers", "projects", "resolve", "remote", "storage", "account"];
 
 const dunesScene = (() => {
   const scene = document.createElement("div");
