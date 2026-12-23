@@ -1428,8 +1428,16 @@
   <section class="tab-page" id="filesTab" hidden></section>
 
   <section class="tab-page" id="sfxTab" hidden>
+    <div class="lib-scene" id="libScene" aria-hidden="true"><div class="lib-view"></div></div>
     <div class="lib-head">
       <h1 class="headline">Sounds from the crew.<br><em>Play it. Grab it.</em></h1>
+      <div class="lib-search" id="libSearchWrap" hidden>
+        <div class="lib-drop-hint" aria-hidden="true">Let go to upload it</div>
+        <label class="input history-search lib-search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+            <input id="sfxSearch" placeholder="Search sounds" autocomplete="off" spellcheck="false">
+          </label>
+      </div>
     </div>
 
     <div class="nothing" id="libLoggedOut" hidden>
@@ -1452,19 +1460,15 @@
       </aside>
       <div class="lib-main">
         <div class="lib-tools">
-          <label class="input history-search">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-            <input id="sfxSearch" placeholder="Search sounds" autocomplete="off" spellcheck="false">
-          </label>
           <div class="lib-people">
-            <button type="button" class="lib-people-button" id="sfxPeopleButton" title="Only sounds from one person" aria-haspopup="menu">
-              <span class="lib-faces" id="sfxPeopleFaces"></span><span id="sfxPeopleText">Everyone</span>
+            <button type="button" class="lib-people-button" id="sfxPeopleButton" title="Sort the sounds, or only show one person's" aria-haspopup="menu">
+              <svg class="lib-filter-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg><span class="lib-faces" id="sfxPeopleFaces"></span><span id="sfxPeopleText">Filter</span>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
             </button>
-            <div class="lib-menu people-pop" id="sfxPeoplePop" hidden><div class="side-people" id="sfxPeople"></div></div>
-          </div>
+            <div class="lib-menu people-pop lib-filter-pop" id="sfxPeoplePop" hidden>
+            <p class="lib-filter-head">Sort by</p>
           <label class="quality lib-sort" title="Sort by">
-            <span>Sort</span>
+            <span>Sort by</span>
             <select id="sfxSort">
               <option value="favorites">Favorites first</option>
               <option value="newest">Newest</option>
@@ -1476,8 +1480,12 @@
             </select>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
           </label>
+            <p class="lib-filter-head">Uploaded by</p>
+            <div class="side-people" id="sfxPeople"></div>
+          </div>
+          </div>
           <button type="button" class="outline-button find-open" id="findOpen" title="Search free sound effects, copyright-free music and meme sounds online">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.2 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.2-3.6-8.5s1.2-6.2 3.6-8.5z"/></svg><span class="find-text">Find sounds &amp; music</span></button>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.2 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.2-3.6-8.5s1.2-6.2 3.6-8.5z"/></svg><span class="find-text">Find online</span></button>
           <button type="button" class="small-button sfx-upload-button" id="sfxUploadOpen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Upload</button>
         </div>
         <div class="pl-bar" id="sfxPlaylistBar" hidden>
@@ -3098,6 +3106,8 @@
 <script src="files.js"></script>
 <script src="history.js"></script>
 <script src="cvmotion.js"></script>
+<script src="sfxart.js"></script>
+<script src="libmotion.js"></script>
 <script src="sfx.js"></script>
 <script src="tolibrary.js"></script>
 <script src="playlists.js"></script>
