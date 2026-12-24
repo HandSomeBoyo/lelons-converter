@@ -299,3 +299,60 @@ body.dunes-on #accountTab .acct-tabs { background: var(--panel); box-shadow: 0 6
 body.dunes-on #accountTab .ap-cap { align-self: flex-start; padding: 3px 10px; border-radius: 99px; background: var(--panel); color: var(--text); }
 /* With the app's own (white) color, the name and role on a light card use dark ink */
 :root[data-theme="light"] :is(#pePreview, .profile-dialog):not([style*="--pf"]) :is(.ap-name b, .role, #profileName) { color: var(--text); }
+
+/* ================================================================ (3.25b) Profile: your profile big on top like a real profile page, the editor in two columns under it */
+#accountTab .acct-pane { max-width: 980px; }
+#accountTab form.pe { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+#accountTab .ap-previewcol { position: static; gap: 10px; }
+#accountTab .ap-caprow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#accountTab .ap-caprow .outline-button { height: 34px; padding: 0 14px; font-size: 13px; }
+#accountTab .ap-hero.pe-preview { border-radius: 22px; box-shadow: 0 24px 60px -28px rgba(0, 0, 0, .6); }
+#accountTab .ap-hero .pf-banner.ap-banner { height: 210px; }
+#accountTab .ap-hero .pf-banner.ap-banner::after { content: ""; position: absolute; inset: auto 0 0; height: 60px; pointer-events: none;
+  background: linear-gradient(transparent, rgba(0, 0, 0, .18)); }
+#accountTab .ap-hero .pf-face.ap-face { left: 32px; top: 146px; }
+#accountTab .ap-hero .pf-face.ap-face .avatar.huge { width: 118px; height: 118px; font-size: 46px; box-shadow: 0 0 0 6px var(--panel); }
+#accountTab .ap-hero .ap-cam svg { width: 26px; height: 26px; }
+#accountTab .ap-hero .ap-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; padding: 14px 32px 26px; }
+#accountTab .ap-hero .ap-who { padding-left: 140px; min-height: 60px; min-width: 0; }
+#accountTab .ap-hero .ap-who .pf-status, #accountTab .ap-hero .ap-who .pf-bio, #accountTab .ap-hero .ap-who .ap-links-view { margin-left: -140px; }
+#accountTab .ap-hero .ap-who .pf-status { margin-top: 26px; }
+#accountTab .ap-hero .ap-name b { font-size: 26px; letter-spacing: -.01em; }
+#accountTab .ap-hero .ap-what { min-width: 0; }
+#accountTab .ap-hero .ap-stats { margin-top: 0; }
+#accountTab .ap-hero .ap-stats > div { padding: 10px 12px; border-radius: 12px; }
+#accountTab .ap-hero .ap-stats b { font-size: 17px; }
+#accountTab .ap-hero .ap-show-view { margin-top: 8px; }
+/* the editor: About and Look side by side, then Showcase and what shows */
+#accountTab .ap-editcol { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+#accountTab .ap-editcol > .ap-savebar { grid-column: 1 / -1; }
+#accountTab .ap-editcol .acct-card { border-radius: 18px; }
+/* banners: a picture gallery, 2 across, wide like the real banner */
+#accountTab .ap-banner-pick .ap-presets { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+#accountTab .ap-preset { height: auto; aspect-ratio: 16 / 5; border-radius: 10px; padding: 6px 9px; font-size: 11.5px; overflow: hidden; }
+#accountTab .ap-preset.on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--text); }
+#accountTab .ap-rings { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+#accountTab .ap-ring-pick { padding: 8px 2px 6px; font-size: 11px; }
+#accountTab .ap-ring-pick .avatar.big { width: 34px; height: 34px; font-size: 14px; }
+#accountTab .pe-colors { display: flex; flex-wrap: wrap; gap: 9px; }
+@container page (max-width: 860px) {
+  #accountTab .ap-editcol { grid-template-columns: minmax(0, 1fr); }
+  #accountTab .ap-hero .ap-body { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  #accountTab .ap-hero .pf-banner.ap-banner { height: 150px; }
+  #accountTab .ap-hero .pf-face.ap-face { top: 92px; left: 22px; }
+  #accountTab .ap-hero .pf-face.ap-face .avatar.huge { width: 96px; height: 96px; font-size: 38px; }
+  #accountTab .ap-hero .ap-who { padding-left: 116px; }
+  #accountTab .ap-hero .ap-who .pf-status, #accountTab .ap-hero .ap-who .pf-bio, #accountTab .ap-hero .ap-who .ap-links-view { margin-left: -116px; }
+  #accountTab .ap-hero .ap-body { padding: 12px 22px 22px; }
+}
+/* Look is the tall one: it gets the right column, the rest stack on the left */
+@container page (min-width: 861px) {
+  #accountTab .ap-editcol { grid-template-areas: "about look" "case look" "show look" "save save"; grid-template-rows: auto auto 1fr auto; }
+  #accountTab .ap-editcol > .ap-about { grid-area: about; }
+  #accountTab .ap-editcol > .ap-look { grid-area: look; }
+  #accountTab .ap-editcol > .acct-card:has(#peShowcase) { grid-area: case; }
+  #accountTab .ap-editcol > .acct-card:has(#peShow) { grid-area: show; }
+  #accountTab .ap-editcol > .ap-savebar { grid-area: save; }
+}
+#accountTab .ap-banner-pick { --pf-ink: var(--ink); }
+#accountTab .ap-preset.none { color: var(--pf-ink); text-shadow: none; }
