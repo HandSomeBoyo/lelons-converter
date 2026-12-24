@@ -477,3 +477,5 @@ body.dunes-on #accountTab .ap-cap { align-self: flex-start; padding: 3px 10px; b
   .ibx:not(.reading) .ibx-message, .ibx.reading .ibx-list { display: none; }
   .ibx-back { display: block; }
 }
+/* (3.25) The page sits in the middle, under its centered title (logged out too) */
+#accountTab :is(.acct, .acct-out) { margin-left: auto; margin-right: auto; }
