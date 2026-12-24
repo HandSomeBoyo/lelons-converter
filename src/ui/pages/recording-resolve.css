@@ -281,3 +281,18 @@ main:has(> #resolveTab:not([hidden])) { max-width: min(1400px, max(880px, 92vw))
 .rt-intro b { font: 600 14px var(--head); }
 .rt-intro span { font-size: 12.5px; line-height: 1.45; color: var(--muted); }
 @container page (max-width: 700px) { .rt-intro { grid-template-columns: minmax(0, 1fr); } }
+
+/* 3.25.0 smooth pass: everything that changes eases instead of jumping */
+#resolveTab .chips button { transition: background-color .22s var(--ease), color .22s var(--ease), border-color .22s var(--ease), box-shadow .22s var(--ease), transform .3s var(--spring); }
+#resolveTab .chips button:active { transform: scale(.95); transition-duration: .1s; }
+#resolveTab .rt-intro > div { transition: transform .35s var(--spring), border-color .25s var(--ease); }
+#resolveTab .rt-intro > div:hover { transform: translateY(-3px); border-color: rgba(var(--accent-rgb), .45); }
+#resolveTab .rt-file-row .small-button, #resolveTab .rt-back, #resolveTab .nudge { transition: transform .3s var(--spring), background-color .2s var(--ease), border-color .2s var(--ease); }
+#resolveTab .rt-file-row .small-button:active, #resolveTab .rt-back:active, #resolveTab .nudge:active { transform: scale(.94); transition-duration: .1s; }
+#resolveTab .subs-row { transition: background-color .3s var(--ease), box-shadow .3s var(--ease); }
+#resolveTab .rt-pane-switch button:active { transform: scale(.96); }
+#resolveTab .subs-play { transition: transform .3s var(--spring); }
+#resolveTab .subs-play:active { transform: scale(.9); transition-duration: .1s; }
+#resolveTab .rt-proj-pill:active { transform: scale(.97); }
+#resolveTab .rt-proj-pill { transition: border-color .2s var(--ease), background .2s var(--ease), transform .3s var(--spring); }
+#resolveTab .rt-timeline .playhead { transition: none; }
