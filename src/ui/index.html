@@ -1535,7 +1535,8 @@
       <form class="pe" id="profileEditor" autocomplete="off">
         <!-- (3.25) Left: your profile card as friends see it, live. Right: what you change. -->
         <aside class="ap-previewcol">
-          <p class="ap-cap">What friends see</p>
+          <div class="ap-caprow"><p class="ap-cap">What friends see</p>
+            <button type="button" class="outline-button" id="acctSeeProfile">Open my full profile</button></div>
           <div class="ap-hero pe-preview" id="pePreview">
             <button type="button" class="pf-banner ap-banner" id="peBannerView" title="Change your banner">
               <span class="ap-edit" id="peBanner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/></svg><span>Change banner</span></span>
@@ -1544,15 +1545,18 @@
             <button type="button" class="pf-face ap-face" id="acctPicture" title="Change your picture"><span id="peFace"></span><span class="ap-cam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/></svg></span><i class="pf-dot"></i></button>
             <input type="file" id="acctPictureInput" accept="image/*" hidden>
             <div class="ap-body">
-              <div class="ap-name"><b id="peName"></b><span class="role" id="acctRole"></span></div>
-              <p class="pf-status" id="peStatusView" hidden></p>
-              <p class="pf-bio" id="peBioView" hidden></p>
-              <div class="ap-links-view" id="peLinksView"></div>
-              <div class="ap-stats" id="peStats"></div>
-              <div class="ap-show-view" id="peShowView"></div>
+              <div class="ap-who">
+                <div class="ap-name"><b id="peName"></b><span class="role" id="acctRole"></span></div>
+                <p class="pf-status" id="peStatusView" hidden></p>
+                <p class="pf-bio" id="peBioView" hidden></p>
+                <div class="ap-links-view" id="peLinksView"></div>
+              </div>
+              <div class="ap-what">
+                <div class="ap-stats" id="peStats"></div>
+                <div class="ap-show-view" id="peShowView"></div>
+              </div>
             </div>
           </div>
-          <button type="button" class="outline-button" id="acctSeeProfile">Open my full profile</button>
         </aside>
 
         <div class="ap-editcol">
@@ -1617,8 +1621,8 @@
 
       <div class="acct-pane" data-pane="account" hidden>
       <form class="acct-card" id="acctNameForm">
-        <h2>Username</h2>
-        <p class="acct-help">Everyone sees this name. 3 to 20 letters, numbers, dots, dashes or _.</p>
+        <h2>Your name</h2>
+        <p class="acct-help">Everyone sees it. 3 to 20 letters, numbers, dots, dashes or _.</p>
         <div class="acct-row">
           <label class="lib-field"><input id="acctUsername" maxlength="20" autocomplete="username" spellcheck="false" aria-label="Username"></label>
           <button type="submit" class="small-button" id="acctNameSave" disabled>Save</button>
@@ -1639,7 +1643,7 @@
       </div>
       <div class="acct-card" id="acctDevices">
         <h2>Your devices</h2>
-        <p class="acct-help">Log out any computer you don't know, then change your password.</p>
+        <p class="acct-help">Log out any device you don't know, then change your password.</p>
         <div id="devList"></div>
         <p class="acct-note" id="devNote"></p>
         <button type="button" class="small-button acct-quiet acct-out-all" id="devOutOthers" hidden>Log out everywhere else</button>
@@ -1693,7 +1697,7 @@
       <div class="acct-pane" data-pane="people" hidden>
       <div class="acct-card" id="libPeople" hidden>
         <h2>People and roles</h2>
-        <p class="acct-help"><b>Admins</b> can upload and delete sounds. <b>Viewers</b> can listen. New accounts start as viewers.</p>
+        <p class="acct-help"><b>Admins</b> can upload and delete sounds. <b>Viewers</b> can listen. Click someone to change their role.</p>
         <p class="sfx-error" id="libPeopleError"></p>
         <div id="libPeopleList"></div>
       </div>
@@ -1704,7 +1708,11 @@
         <h2>Feedback inbox</h2>
         <p class="acct-help">Bugs and wishes from friends. Mark them done when handled.</p>
         <p class="sfx-error" id="inboxError"></p>
-        <div id="inboxList"></div>
+        <p class="ibx-empty" id="inboxEmpty" hidden>Nothing yet. When friends use "Send feedback", it shows up here.</p>
+        <div class="ibx" id="inboxBox" hidden>
+          <div class="ibx-list" id="inboxList"></div>
+          <div class="ibx-message" id="inboxMessage"></div>
+        </div>
       </div>
       </div>
     </div>
