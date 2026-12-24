@@ -626,7 +626,7 @@ class Projects:
             self.jobs = [j for j in self.jobs if j["status"] in ("waiting", "working")]
 
     def snapshot(self):
-        keep = ("id", "project", "kind", "name", "status", "step", "done", "total", "message", "result")
+        keep = ("id", "project", "kind", "name", "folder", "status", "step", "done", "total", "message", "result")
         with self.lock:
             return {"jobs": [{k: j.get(k) for k in keep} for j in self.jobs]}
 
