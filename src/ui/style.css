@@ -771,6 +771,14 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px;
 .acct-card .small-button.acct-danger { color: var(--red); border-color: var(--red); }
 
 
+.person { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+.person-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.person-info b { font-size: 14.5px; }
+.person-info span { font-size: 12.5px; color: var(--muted); }
+.person-role { flex: none; }
+.person .actions { flex: none; width: 30px; display: flex; justify-content: flex-end; }
+#libPeople .person:first-of-type { border-top: 0; }
+
 /* Finished files you can drag into other apps */
 .can-drag { cursor: grab; }
 .can-drag :is(button, input) { cursor: pointer; }
