@@ -520,6 +520,9 @@ function pjGlide(root, change) {
     Object.assign(ghost.style, { position: "fixed", left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px",
       margin: 0, pointerEvents: "none", zIndex: 5 });
     host.append(ghost);
+    const g = ghost.getBoundingClientRect();  // (the page's animation can hold it to the page, not the window)
+    ghost.style.left = 2 * r.left - g.left + "px";
+    ghost.style.top = 2 * r.top - g.top + "px";
     ghost.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.96)" }], { duration: 260, easing: VHM.EASE, fill: "forwards" })
       .finished.then(() => ghost.remove(), () => ghost.remove());
   }
@@ -777,7 +780,7 @@ async function pjInvite() {
 function pjFootageView(view) {
   const footage = pjFootage();
   const folders = [...new Set([...footage.map((f) => f.folder)])].sort((a, b) => a.localeCompare(b));
-  if (pjBinFolder && !folders.includes(pjBinFolder) && !pjBinFolder.startsWith("+")) pjBinFolder = "";
+  if (pjBinFolder && !folders.includes(pjBinFolder) && !pjNewFolders.has(pjBinFolder)) pjBinFolder = "";
   const bin = pjEl("div", "pj-bin");
   const side = pjEl("div");
   const list = pjEl("div", "pj-bin-side");
@@ -791,11 +794,16 @@ function pjFootageView(view) {
   for (const f of folders) pick(f, f, footage.filter((x) => x.folder === f).length);
   if (pjCanAdd()) {
     const add = pjButton("New folder", "", () => {
-      const name = (prompt("Name of the folder (like A-cam, Drone or Audio):", PJ_FOLDERS.find((f) => !folders.includes(f)) || "") || "").trim().slice(0, 40);
-      if (!name) return;
-      pjBinFolder = name;
-      pjNewFolders.add(name);
-      renderPj();
+      const input = pjEl("input");
+      Object.assign(input, { maxLength: 40, autocomplete: "off", value: PJ_FOLDERS.find((f) => !folders.includes(f)) || "" });
+      pjDialog({ title: "New folder", sub: "Like A-cam, Drone or Audio.", body: pjField("Name", input), go: "Make it", onGo: async () => {
+        const name = input.value.trim();
+        if (!name) { pjDialogNote("Give it a name."); return false; }
+        pjBinFolder = name;
+        pjNewFolders.add(name);
+        renderPj();
+        return true;
+      } });
     }, "plus");
     list.append(add);
   }
@@ -994,15 +1002,49 @@ function pjTakesDrop(files) {
   return true;
 }
 
+// Files dropped on the page (or picked in the page) are handed to the app one by one. Each shows in the box
+// right away, with how far it's read; once the app has it, its own job takes over.
+let pjSending = [], pjSendCount = 0;
 async function pjSendFiles(files, folder, shot = "") {
-  $("pjJobs").hidden = false;
-  for (const file of files) {
-    const res = await fetch("/api/pj-add", { method: "POST", headers: { "X-File-Name": encodeURIComponent(file.name),
-      "X-Project": pjOpen.project.id, "X-Folder": encodeURIComponent(folder), "X-Shot": shot }, body: file })
-      .then((r) => r.json()).catch(() => ({ ok: false, error: "Couldn't open " + file.name }));
+  const project = pjOpen.project.id;
+  const mine = [...files].map((file) => {
+    const j = { id: "send" + ++pjSendCount, kind: "up", name: file.name, status: "waiting", step: "Reading", done: 0, total: file.size, file };
+    j.stop = () => {
+      j.stopped = true;
+      if (j.xhr) j.xhr.abort();
+      pjSending = pjSending.filter((x) => x !== j);
+      drawPjJobs();
+    };
+    return j;
+  });
+  pjSending.push(...mine);
+  drawPjJobs();
+  for (const j of mine) {
+    if (j.stopped) continue;
+    j.status = "working";
+    drawPjJobs();
+    const res = await pjSendOne(j, project, folder, shot);
+    if (j.stopped) continue;
     if (!res.ok) pjOops(res.error);
-    pjPollJobs();
+    await pjPollJobs();
+    pjSending = pjSending.filter((x) => x !== j);
+    drawPjJobs();
   }
+}
+function pjSendOne(j, project, folder, shot) {
+  return new Promise((resolve) => {
+    const failed = () => resolve({ ok: false, error: "Couldn't open " + j.name });
+    const xhr = j.xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/pj-add");
+    xhr.setRequestHeader("X-File-Name", encodeURIComponent(j.name));
+    xhr.setRequestHeader("X-Project", project);
+    xhr.setRequestHeader("X-Folder", encodeURIComponent(folder));
+    xhr.setRequestHeader("X-Shot", shot);
+    xhr.upload.onprogress = (e) => { j.done = e.loaded; drawPjJobs(); };
+    xhr.onload = () => { try { resolve(JSON.parse(xhr.responseText)); } catch { failed(); } };
+    xhr.onerror = xhr.onabort = failed;
+    xhr.send(j.file);
+  });
 }
 
 async function pjGetAll() {
@@ -1557,43 +1599,78 @@ async function pjPollJobs() {
   }
 }
 
+// The box in the corner with what's being added or downloaded. It sits outside the page (in index.html): the
+// page's own animation would otherwise hold a "fixed" box to the page, below the window's edge.
+// Rows are kept and only changed, so the bars move smoothly and the buttons stay under the mouse.
 function drawPjJobs() {
   const box = $("pjJobs");
-  box.hidden = !pjJobs.length;
-  if (!pjJobs.length) return box.replaceChildren();
-  const head = pjEl("div", "fx-jobs-head");
-  head.append(pjEl("strong", "", "Projects"));
-  const clear = pjButton("Clear", "link", async () => { const r = await api("/api/pj-clear", {}); if (r.ok) { pjJobs = r.jobs; drawPjJobs(); } });
-  head.append(clear);
-  const label = (j) => {
-    const pct = j.total ? Math.min(100, Math.round((j.done / j.total) * 100)) : 0;
-    if (j.status === "done") return { up: "Added · friends get it from your PC", cut: `Cut ${(j.result && j.result.n) || ""} is saved`, get: "On your PC", edit: "Ready for Resolve" }[j.kind];
-    if (j.status === "error") return j.message;
-    if (j.status === "waiting") return "Waiting...";
-    if (j.step && !/^Upload|^Download|^Checking/.test(j.step)) return j.step + "...";
-    return `${j.step || (j.kind === "up" || j.kind === "cut" ? "Adding" : "Downloading")} ${j.total ? pct + "% · " + pjSize(j.done) + " of " + pjSize(j.total) : ""}`;
-  };
-  const rows = pjJobs.map((j) => {
-    const row = pjEl("div", "fx-job " + j.status);
-    const pct = j.total ? Math.min(100, Math.round((j.done / j.total) * 100)) : 0;
-    const text = pjEl("div", "fx-job-text");
-    text.append(pjEl("b", "", (j.kind === "up" || j.kind === "cut" ? "↑ " : "↓ ") + j.name), pjEl("small", "", label(j)));
-    const bar = pjEl("div", "fx-job-bar");
-    const fill = pjEl("i");
-    fill.style.width = (j.status === "done" ? 100 : pct) + "%";
-    bar.append(fill);
-    row.append(text);
-    if (j.status === "working" || j.status === "waiting") {
-      const stop = pjButton("", "fx-icon", async () => { await api("/api/pj-cancel", { id: j.id }); pjPollJobs(); }, "x");
-      stop.title = "Stop";
-      row.append(stop);
-    } else if (j.status === "done" && j.kind === "edit" && j.result) {
-      row.append(pjButton("Show", "link", () => api("/api/pj-show", { path: j.result.file })));
-    }
-    row.append(bar);
-    return row;
-  });
-  box.replaceChildren(head, ...rows);
+  const jobs = [...pjJobs, ...pjSending];
+  box.hidden = !jobs.length || $("projectsTab").hidden;
+  if (!jobs.length) return box.replaceChildren();
+  let head = box.querySelector(".fx-jobs-head");
+  if (!head) {
+    head = pjEl("div", "fx-jobs-head");
+    head.append(pjEl("strong"), pjButton("Clear", "link", async () => {
+      const r = await api("/api/pj-clear", {}).catch(() => ({ ok: false }));
+      if (r.ok) { pjJobs = r.jobs; drawPjJobs(); }
+    }));
+    box.replaceChildren(head);
+  }
+  const running = jobs.filter((j) => j.status === "working" || j.status === "waiting").length;
+  const failed = jobs.filter((j) => j.status === "error").length;
+  head.firstChild.textContent = running ? `${jobs.length - running} of ${jobs.length} done` : failed ? `${failed} didn't work` : "All done";
+  head.lastChild.hidden = running === jobs.length;
+  const old = new Map([...box.querySelectorAll(".fx-job")].map((row) => [row.dataset.id, row]));
+  for (const j of jobs) {
+    let row = old.get(j.id);
+    old.delete(j.id);
+    if (!row) { row = pjJobRow(j); box.append(row); }
+    pjDrawJob(row, j);
+  }
+  for (const row of old.values()) row.remove();
+}
+
+function pjJobRow(j) {
+  const row = pjEl("div", "fx-job");
+  row.dataset.id = j.id;
+  const text = pjEl("div", "fx-job-text");
+  const name = pjEl("b", "", (j.kind === "up" || j.kind === "cut" ? "↑ " : "↓ ") + j.name);
+  name.title = j.name;
+  text.append(name, pjEl("small"));
+  const bar = pjEl("div", "fx-job-bar");
+  bar.append(pjEl("i"));
+  row.append(text, bar);
+  return row;
+}
+
+function pjJobLabel(j, pct) {
+  if (j.status === "done") return { up: "Added · friends get it from your PC", cut: `Cut ${(j.result && j.result.n) || ""} is saved`, get: "On your PC", edit: "Ready for Resolve" }[j.kind];
+  if (j.status === "error") return j.message;
+  if (j.status === "waiting") return "Waiting...";
+  if (j.step && !/^Upload|^Download|^Checking|^Reading/.test(j.step)) return j.step + "...";
+  return `${j.step || (j.kind === "up" || j.kind === "cut" ? "Adding" : "Downloading")} ${j.total ? pct + "% · " + pjSize(j.done) + " of " + pjSize(j.total) : ""}`;
+}
+
+function pjDrawJob(row, j) {
+  const pct = j.total ? Math.min(100, Math.round((j.done / j.total) * 100)) : 0;
+  row.querySelector("small").textContent = pjJobLabel(j, pct);
+  row.querySelector(".fx-job-bar i").style.width = (j.status === "done" ? 100 : pct) + "%";
+  if (row.dataset.status === j.status) return;
+  row.dataset.status = j.status;
+  row.className = "fx-job " + j.status;
+  row.querySelectorAll(":scope > button").forEach((b) => b.remove());
+  let button = null;
+  if (j.status === "working" || j.status === "waiting") {
+    button = pjButton("", "fx-icon", async () => {
+      if (j.stop) return j.stop();
+      await api("/api/pj-cancel", { id: j.id }).catch(() => null);
+      pjPollJobs();
+    }, "x");
+    button.title = "Stop";
+  } else if (j.status === "done" && j.kind === "edit" && j.result) {
+    button = pjButton("Show", "link", () => api("/api/pj-show", { path: j.result.file }));
+  }
+  if (button) row.querySelector(".fx-job-text").after(button);
 }
 
 // ---- opening the tab, and keeping it fresh
@@ -1613,6 +1690,7 @@ function pjAccountChanged() {
 
 async function pjTabChanged(tab) {
   clearInterval(pjTicker);
+  drawPjJobs();
   if (tab !== "projects") {
     pjStopVideo();
     if (pjAudio) pjAudio.pause();

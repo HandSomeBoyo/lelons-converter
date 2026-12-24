@@ -91,3 +91,6 @@ html.no-gpu #projectsTab .pj-tab-line, html.no-gpu #projectsTab .pj-mark-face, h
 /* the keys under the bar */
 #projectsTab .pj-keys { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 #projectsTab .pj-keys kbd { font: 600 10.5px var(--head); padding: 1px 6px; border-radius: 5px; background: var(--panel2); box-shadow: inset 0 -1px 0 var(--line); color: var(--text); }
+
+/* room to scroll past the box in the corner while clips are being added */
+body:has(#pjJobs:not([hidden])) #projectsTab { padding-bottom: 260px; }
