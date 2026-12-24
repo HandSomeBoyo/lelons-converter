@@ -3,6 +3,7 @@
 
 const CHANGES = [
   { version: "3.25.0", items: [
+    "New page: Apps. VaultAudio and VaultServer will be there to install later. For now they say Coming soon.",
     "Servers/Mods is one page now: your servers at the top, your modded games under them. No more switch.",
     "Inside a server: 5 tabs instead of 8. Overview shows how friends join, who's on and everyone who has played, even when the server is off. The map and backups are in World, and the lag finder is in Overview.",
     "Games without a picture get their own color instead of a grey box, and server cards show how many can play and the last backup.",

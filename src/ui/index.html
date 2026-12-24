@@ -28,6 +28,7 @@
 <link rel="stylesheet" href="pages/chat.css">
 <link rel="stylesheet" href="pages/settings-c.css">
 <link rel="stylesheet" href="pages/sidebar.css">
+<link rel="stylesheet" href="pages/apps.css">
 <!--SAVED-->
 <script src="theme.js"></script>
 </head>
@@ -114,6 +115,7 @@
       <button data-tab="servers" title="Servers/Mods: your own Minecraft server, and mods for your games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/></svg><span>Servers/Mods</span></button>
       <button data-tab="storage" id="storageSideBtn" title="Storage: your server PC as your own storage server" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span>Storage</span></button>
       <button data-tab="remote" id="remoteSideBtn" title="Remote" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M8.5 20h7M12 16v4"/><path d="m10 8.5 4 1.5-1.7.7-.7 1.7z" fill="currentColor"/></svg><span>Remote</span></button>
+      <button data-tab="apps" id="appsSideBtn" title="Apps: more apps from VaultHub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><path d="M16.75 13.5v6.5M13.5 16.75H20"/></svg><span>Apps</span></button>
       <button data-tab="myvault" id="mvSideBtn" class="mv-side-btn" title="MyVault: your passwords, locked"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg><span>MyVault</span><i class="mv-side-state" id="mvSideState"></i></button>
     </nav>
     <div id="subTabsHome" hidden>
@@ -1858,6 +1860,27 @@
     <div class="bd-board" id="bdBoard" hidden></div>
   </section>
 
+  <!-- (3.25) Apps: our own apps that will install from here. Not made yet, so each one only says "Coming soon". -->
+  <section class="tab-page" id="appsTab" hidden>
+    <h1 class="headline">Apps. <em>More from VaultHub, in their own windows.</em></h1>
+    <ul class="app-cards">
+      <li class="app-card">
+        <span class="app-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16M12 4v16M18 4v16"/><circle cx="6" cy="14" r="2" fill="currentColor"/><circle cx="12" cy="8" r="2" fill="currentColor"/><circle cx="18" cy="12" r="2" fill="currentColor"/></svg></span>
+        <h2>VaultAudio</h2>
+        <small>Mixer for every app and mic</small>
+        <p>A volume for every app and mic, plus a volume pop-up by the clock.</p>
+        <span class="app-soon">Coming soon</span>
+      </li>
+      <li class="app-card">
+        <span class="app-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="7" rx="2.5"/><rect x="4" y="13" width="16" height="7" rx="2.5"/><path d="M8 7.5h.01M8 16.5h.01M12 7.5h4M12 16.5h4"/></svg></span>
+        <h2>VaultServer</h2>
+        <small>For your Server PC</small>
+        <p>Keeps your game servers and shared files running on the Server PC.</p>
+        <span class="app-soon">Coming soon</span>
+      </li>
+    </ul>
+  </section>
+
   <section class="tab-page" id="projectsTab" hidden>
     <div id="pjHome">
       <div class="pj-top">
@@ -3131,7 +3154,7 @@
 // (and Home's page showed) for a moment, until the scripts below had loaded.
 (function () {
   var t = loadPref("tab"), home = document.querySelector('#tabs button[data-tab="home"]');
-  var pages = ["video", "files", "images", "resolve", "remote", "myvault", "sfx", "projects", "docs", "boards", "games", "povs", "clips", "channel", "comments", "titles", "copyright", "history", "live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch", "servers"];
+  var pages = ["video", "files", "images", "resolve", "remote", "myvault", "sfx", "projects", "docs", "boards", "games", "povs", "clips", "channel", "comments", "titles", "copyright", "history", "live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch", "servers", "apps"];
   if (pages.indexOf(t) < 0 || !loadPref("homeSeen")) return home.classList.add("active");  // (the same list as images.js)
   var page = document.getElementById(t + "Tab"), sub = document.querySelector('.sub-tabs button[data-tab="' + t + '"]');
   var side = sub ? document.querySelector('#tabs button[data-section="' + sub.closest(".sub-tabs").dataset.section + '"]') : document.querySelector('#tabs button[data-tab="' + t + '"]');

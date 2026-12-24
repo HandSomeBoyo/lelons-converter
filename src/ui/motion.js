@@ -163,7 +163,7 @@ drawSideFold();
 let sideGroupOpen = loadPref("sideGroupOpen") || "", sideGroupPage = null;
 function groupButtons(head) {
   const out = [];
-  for (let el = head.nextElementSibling; el && !el.classList.contains("tab-group") && el.id !== "mvSideBtn"; el = el.nextElementSibling) if (el.matches("button[data-tab]")) out.push(el);
+  for (let el = head.nextElementSibling; el && !el.classList.contains("tab-group") && el.id !== "appsSideBtn" && el.id !== "mvSideBtn"; el = el.nextElementSibling) if (el.matches("button[data-tab]")) out.push(el);
   return out;
 }
 const sidePageNews = (b) => !b.hidden && !!b.querySelector(":is(.tab-badge, .tab-dot, .lv-onair):not([hidden])");
