@@ -340,9 +340,12 @@ async function rtLoadWave() {
   const id = rtId;
   const res = await api("/api/rt-wave", { id }).catch(() => ({ ok: false }));
   if (id !== rtId || !res.ok) return;
+  const first = !subs.peaks;
   subs.peaks = res.peaks;
   rtZoomSpan = 0;
   drawTimeline();
+  // (3.25) the sound grows up out of the line
+  if (first && window.VHM && !VHM.calm()) { const c = $("rtCanvas"); c.animate([{ opacity: 0, transform: "scaleY(.15)" }, { opacity: getComputedStyle(c).opacity, transform: "none" }], { duration: 650, easing: VHM.EASE }); }
 }
 
 function subsClock(t) {
@@ -597,6 +600,7 @@ function rtShow(view) {
   const swap = () => { for (const [id, name] of [["rtPick", "pick"], ["rtSetup", "setup"], ["rtSubs", "subs"], ["rtDone", "done"]]) $(id).hidden = view !== name; };
   if (was && view && was !== view && window.VHM && !$("resolveTab").hidden) VHM.swap($("rtWork").querySelector(".rt-side"), swap, { dir: (RT_ORDER[view] || 0) >= (RT_ORDER[was] || 0) ? 1 : -1, dist: 18, dur: 340 });
   else swap();
+  if (was !== view && window.VHM && !$("resolveTab").hidden) rtPanelIn(view);
   rtDrawSteps(view);
 }
 
@@ -618,7 +622,9 @@ function drawResolve() {
   const item = rtItem();
   const has = !!(item || rtLocal);
   $("rtDrop").hidden = has;
+  const opening = has && $("rtWork").hidden;
   $("rtWork").hidden = !has;
+  if (opening && window.VHM) VHM.stagger([$("rtScreen"), $("rtWork").querySelector(".rt-file-row"), $("rtWork").querySelector(".rt-side"), $("rtWork").querySelector(".rt-desk")], { y: 16, step: 70, dur: 600 });
   const waiting = rtServer.filter((f) => f.tool === "subtitles" && f.status === "done" && f.hasCues && !f.sent).length;
   $("resolveTabBadge").hidden = !waiting;
   $("resolveTabBadge").textContent = waiting || "";
@@ -902,6 +908,8 @@ const cueStart = (c) => c.start + subs.offset;
 let subsRowHeight = 108;
 function drawSubsList() {
   const list = $("subsList");
+  const fresh = !subs.rows || list.dataset.n !== String(subs.cues.length);
+  list.dataset.n = subs.cues.length;
   list.innerHTML = "";
   list.classList.add("virtual");
   const space = document.createElement("div");
@@ -910,6 +918,7 @@ function drawSubsList() {
   list.append(space);
   subs.rows = new Map();
   drawSubsWindow();
+  if (fresh) { rtLaneGrow(); if (window.VHM) VHM.stagger([...subs.rows.values()].sort((a, b) => a.dataset.i - b.dataset.i), { y: 12, step: 40, max: 10 }); }
   drawSubsMarks();
   subs.current = -2;
   drawCaption();
@@ -1197,9 +1206,17 @@ function drawLane() {
   g.font = `500 11.5px ${font}`;
   g.textBaseline = "middle";
   const current = subs.cues[rtLane.current];
+  // (3.25) New lines grow onto the track from the left instead of popping in.
+  const grow = rtLane.born ? Math.min(1, (performance.now() - rtLane.born) / 700) : 1;
+  if (grow < 1) { g.save(); g.beginPath(); g.rect(0, 0, w * (1 - Math.pow(1 - grow, 3)), h); g.clip(); }
   for (const cue of subs.cues) if (cue !== current) bar(cue, false);
   if (current) bar(current, true);
   g.globalAlpha = 1;
+  if (grow < 1) { g.restore(); requestAnimationFrame(drawLane); } else rtLane.born = 0;
+}
+function rtLaneGrow() {
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("no-gpu");
+  if (!calm && !$("resolveTab").hidden) rtLane.born = performance.now();
 }
 window.addEventListener("resize", () => drawLane());
 
@@ -1438,6 +1455,7 @@ async function rtLivePoll() {
   const res = await api("/api/rt-sofar", { id }).catch(() => null);
   if (!rtLiveTimer || id !== rtId || !res || !res.ok || rtView === "subs") return;
   if (!res.cues.length) return;
+  if (!subs.live) rtLaneGrow();
   subs.live = true;
   subs.cues = res.cues;
   subs.offset = res.offset || 0;
@@ -1467,7 +1485,10 @@ function rtPane(name) {
   box.dataset.pane = name;
   for (const b of $("rtPaneSwitch").querySelectorAll("button")) b.setAttribute("aria-selected", String(b.dataset.pane === name));
   if (name === "lines") requestAnimationFrame(drawSubsWindow);
-  if (window.VHM) VHM.pop(name === "lines" ? $("subsList") : $("rtLook"), { from: .98 });
+  if (window.VHM) {
+    if (name === "look") VHM.stagger($("rtLook").querySelectorAll(":scope > :not([hidden])"), { y: 8, step: 28, dur: 420 });
+    else requestAnimationFrame(() => VHM.stagger([...(subs.rows || new Map()).values()].sort((a, b) => a.dataset.i - b.dataset.i), { y: 8, step: 28, max: 8, dur: 420 }));
+  }
 }
 $("rtPaneSwitch").addEventListener("click", (e) => { const b = e.target.closest("button[data-pane]"); if (b) rtPane(b.dataset.pane); });
 
@@ -1478,3 +1499,13 @@ function rtProjectPop(open) {
 $("rtProjectPill").addEventListener("click", (e) => { e.stopPropagation(); rtProjectPop($("rtProject").hidden); });
 document.addEventListener("pointerdown", (e) => { if (!$("rtProject").hidden && !e.target.closest(".rt-proj-wrap")) rtProjectPop(false); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("rtProject").hidden && !$("rtProjectForm").contains(e.target)) rtProjectPop(false); });
+
+// The parts of a panel follow it in, one after another.
+function rtPanelIn(view) {
+  const side = $("rtWork").querySelector(".rt-side");
+  if (view === "pick") VHM.stagger($("rtTools").children, { y: 12, step: 55, delay: 60 });
+  if (view === "setup") VHM.stagger($("rtSetup").querySelectorAll("#rtOptions > .opt-row:not([hidden]), #rtOptions > .rt-more, .rt-part, #rtNote, #rtGo"), { y: 10, step: 35, delay: 60 });
+  if (view === "subs") VHM.stagger($("rtSubs").querySelectorAll(".rt-subs-head > *, .rt-subs-foot"), { y: 8, step: 35, delay: 40 });
+  if (view === "done") VHM.stagger($("rtDone").querySelectorAll(":scope > :not(.rt-done-icon)"), { y: 10, step: 45, delay: 120 });
+  side.scrollTop = 0;
+}
