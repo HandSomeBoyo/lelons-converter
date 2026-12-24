@@ -235,7 +235,7 @@ function gsDrawList() {
   page.innerHTML = html;
   if (keep && $(keep)) { const el = $(keep); el.focus(); try { el.setSelectionRange(caret, caret); } catch (e) { /* (not a text box) */ } }
   // (3.22.0) the cards rise in when the list first fills (the page itself is already open)
-  const cards = page.querySelectorAll(".gs-srv, .gs-first, .mp-game");
+  const cards = page.querySelectorAll(".gsx-sec, .gs-srv, .gs-first, .mp-game");
   const how = gsmAfter("list", "");
   if (!how && !GSM.cards && cards.length && window.VHM) VHM.stagger(cards, { y: 10, step: 40, dur: 480 });
   GSM.cards = cards.length;
