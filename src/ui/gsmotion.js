@@ -1,5 +1,5 @@
 // (3.25.0) Servers/Mods: smooth motion on top of gameservers.js / mods.js (which already rise views in and slide tabs).
-// - Opening a server: its picture and name fly from the card into the page's header; going back flies them home.
+// - Opening a server: its card grows into the page's header; going back shrinks the header into the card again.
 // - Opening a game: its cover grows into the game's banner; going back shrinks it into the card again.
 // - Switches finish their slide even when the page redraws right after the click.
 // - New players online, new mods and a new join address pop in; progress bars grow from where they were.
@@ -41,13 +41,13 @@
     if (!el || !from) return;
     const to = el.getBoundingClientRect();
     if (!to.width || !from.width) return;
-    // o.font: [old font size, new font size] for a line of text (its box may be much wider than the words)
-    const k = o.font ? o.font[0] / o.font[1] : 0;
-    const sx = o.keepSize ? 1 : k || from.width / to.width, sy = o.keepSize ? 1 : k || from.height / to.height;
+    const sx = from.width / to.width, sy = from.height / to.height;
     play(sel, [{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${sx}, ${sy})` }, { transform: "none" }],
       { duration: o.dur || 520, easing: VHM.SHEET, origin: "0 0" });
   }
-  const fontOf = (el) => el && parseFloat(getComputedStyle(el).fontSize);
+  // What's inside a box that just grew into place fades in once the box has (nearly) its size
+  const grow = (sel) => page.querySelectorAll(sel).forEach((el, i) =>
+    el.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 320, delay: 200 + i * 30, easing: VHM.EASE, fill: "backwards" }));
 
   // ---- before a click is handled: remember where things are
   document.addEventListener("click", (e) => {
@@ -55,11 +55,9 @@
     const t = (sel) => e.target.closest(sel);
     let b;
     if ((b = t(".gs-srv[data-open]")) && !t("[data-start], [data-copy]")) {
-      const nm = b.querySelector(".t b");
-      M.to = { kind: "srv", id: b.dataset.open, ico: rect(b.querySelector(".gs-ico")), name: rect(nm), size: fontOf(nm), at: now() };
+      M.to = { kind: "srv", id: b.dataset.open, card: rect(b), at: now() };
     } else if (t("[data-back]") && GS.view === "server") {
-      const h2 = q(".gs-head h2");
-      M.back = { kind: "srv", id: GS.id, ico: rect(q(".gs-head .gs-ico")), name: rect(h2), size: fontOf(h2) };
+      M.back = { kind: "srv", id: GS.id, head: rect(q(".gs-head")) };
     } else if ((b = t("[data-mp-game]"))) {
       M.to = { kind: "game", id: b.dataset.mpGame, cover: rect(b.querySelector(".mp-cover")), at: now() };
     } else if (t("[data-mp-back]") && typeof MP !== "undefined") {
@@ -87,10 +85,10 @@
     if (to && (calm || now() - to.at > 3000)) M.to = null;
     else if (to && to.kind === "srv" && GS.view === "server" && GS.id === to.id && q(".gs-head h2")) {
       M.to = null;
+      // the card grows into the page's header, and what's in the header fades in once it has its size
       q(".gs-head").getAnimations().forEach((a) => a.cancel());
-      play(".gs-head", [{ opacity: 0, transform: "scale(.985)" }, { opacity: 1, transform: "none" }], { duration: 360, easing: VHM.EASE });
-      fly(".gs-head .gs-ico", to.ico, { keepSize: true });
-      fly(".gs-head h2", to.name, { font: to.size && [to.size, fontOf(q(".gs-head h2"))] });
+      fly(".gs-head", to.card, { dur: 480 });
+      grow(".gs-head > *");
     } else if (to && to.kind === "game" && GS.side === "mods" && q(".mp-banner")) {
       M.to = null;
       q(".mp-banner").getAnimations().forEach((a) => a.cancel());
@@ -105,9 +103,8 @@
         const sel = `.gs-srv[data-open="${CSS.escape(back.id)}"]`, card = q(sel);
         if (card) {
           card.getAnimations().forEach((a) => a.cancel());
-          fly(sel + " .gs-ico", back.ico, { keepSize: true });
-          fly(sel + " .t b", back.name, { font: back.size && [back.size, fontOf(card.querySelector(".t b"))] });
-          play(sel, [{ opacity: .4, transform: "scale(.97)" }, { opacity: 1, transform: "none" }], { duration: 420, easing: VHM.SPRING });
+          fly(sel, back.head, { dur: 480 });
+          grow(sel + " > *");
         }
       } else {
         const sel = `.mp-game[data-mp-game="${CSS.escape(back.id)}"]`, card = q(sel);
