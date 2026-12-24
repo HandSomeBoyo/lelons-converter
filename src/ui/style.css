@@ -730,16 +730,12 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px;
 .lib-login-hint { margin: 14px 0 0; font-size: 13px; color: var(--muted); }
 /* The Account page */
 /* (2.33.0) Your devices */
-.dev { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
-.dev:first-child { border-top: 0; padding-top: 2px; }
 .dev-icon { flex: none; width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--panel2, rgba(255,255,255,.06)); color: var(--muted); }
 .dev-icon svg { width: 22px; height: 22px; }
-.dev.this .dev-icon { color: var(--accent); }
 .dev-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .dev-info b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dev-info small { font-size: 12.5px; color: var(--muted); }
 .dev-here { margin-left: 8px; padding: 2px 8px; border-radius: 99px; font: 600 11px var(--head); letter-spacing: .5px; color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); vertical-align: 2px; }
-.dev .small-button { height: 34px; padding: 0 12px; }
 #devOutOthers { margin-top: 12px; }
 /* (2.33.0) Invite codes */
 .inv-make { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
@@ -749,15 +745,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px;
 .inv-make-button { height: 44px; }
 .inv-make-button:disabled { opacity: .5; }
 #invList { margin-top: 14px; }
-.inv { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
-.inv-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .inv-code { font: 600 18px ui-monospace, Consolas, monospace; letter-spacing: 2px; color: var(--text); user-select: all; }
-.inv-info small { font-size: 12.5px; color: var(--muted); }
-.inv.ran-out .inv-code { color: var(--muted); text-decoration: line-through; }
-.inv.is-new { animation: inv-new 1.6s ease-out; }
-@keyframes inv-new { from { background: color-mix(in srgb, var(--accent) 22%, transparent); } to { background: transparent; } }
-.inv .actions { display: flex; gap: 8px; }
-.inv .small-button { height: 34px; padding: 0 12px; }
 .inv-empty { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
 .avatar.huge { width: 88px; height: 88px; font-size: 34px; }
 .acct, .acct-out { max-width: 640px; }
@@ -781,14 +769,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px;
 .acct-card .small-button.acct-logout, .acct-card .small-button.acct-danger { background: transparent; color: var(--text); border: 1px solid var(--line2); }
 .acct-card .small-button.acct-logout:hover { border-color: var(--text); }
 .acct-card .small-button.acct-danger { color: var(--red); border-color: var(--red); }
-#libPeople .person:first-of-type { border-top: 0; }
 
-.person { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
-.person-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.person-info b { font-size: 14.5px; }
-.person-info span { font-size: 12.5px; color: var(--muted); }
-.person-role { flex: none; }
-.person .actions { flex: none; width: 30px; display: flex; justify-content: flex-end; }
 
 /* Finished files you can drag into other apps */
 .can-drag { cursor: grab; }
@@ -9100,9 +9081,6 @@ body .chat-panel.with-rail.srv-on.has-pane.cw-s { grid-template-columns: 72px mi
 #accountTab .inv-make-button { height: 40px; }
 #accountTab .inv-pick .quality select { min-width: 150px; }
 #accountTab .inv-code { font-size: 16px; letter-spacing: 1.5px; }
-.inv .actions { align-items: center; gap: 4px; }
-.inv .inv-del { color: var(--muted); }
-.inv .inv-del:hover { color: var(--red); }
 /* Look: color and ring in one card */
 .ap-look-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; }
 .ap-sub { margin: 0 0 10px; font-family: inherit; font-size: 12.5px; font-weight: 500; color: var(--muted); }
