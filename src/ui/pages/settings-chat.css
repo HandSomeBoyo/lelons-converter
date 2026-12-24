@@ -243,3 +243,59 @@ html.no-gpu #settingsModal .set-nav button, html.no-gpu #accountTab .acct-tabs b
   #settingsModal .set-pill, #accountTab .acct-pill, #quickModal .qk-hl, #chatPanel .chat-row { transition: none !important; }
 }
 :root[data-theme="light"] #accountTab .ap-preset.bn-plain { color: var(--text); text-shadow: none; }
+
+/* ================================================================ (3.25) Account: smooth motion everywhere (off in the flat look and with reduce motion) */
+/* a tab slides in from its side, then its cards rise one after another */
+#accountTab .acct-pane:not([hidden]) { animation: acx-pane .45s var(--ease-out) both; }
+#accountTab .acct[data-dir="back"] .acct-pane:not([hidden]) { animation-name: acx-pane-back; }
+@keyframes acx-pane { from { opacity: 0; transform: translateX(18px); } }
+@keyframes acx-pane-back { from { opacity: 0; transform: translateX(-18px); } }
+#accountTab .acct-pane:not([hidden]) > .acct-card, #accountTab .acct-pane:not([hidden]) .ap-previewcol,
+#accountTab .acct-pane:not([hidden]) .ap-editcol > .acct-card { animation: acx-rise .55s var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 55ms); }
+@keyframes acx-rise { from { opacity: 0; transform: translateY(14px) scale(.985); } }
+/* the card on the left follows what you pick, softly */
+#accountTab .ap-hero .pf-banner.ap-banner { transition: background-color .5s var(--ease), filter .3s var(--ease); }
+#accountTab .ap-hero .ap-banner:hover { filter: brightness(1.06); }
+#accountTab .ap-hero .ap-name b { transition: color .5s var(--ease); }
+#accountTab .ap-hero .pf-status { transition: border-color .5s var(--ease); }
+#accountTab .ap-hero .pf-status:not([hidden]) { animation: acx-pop .35s var(--ease-out); }
+#accountTab .ap-hero .ap-stats { transition: opacity .3s var(--ease); }
+#accountTab .ap-hero .avatar.huge { transition: outline-color .4s var(--ease), box-shadow .4s var(--ease); }
+.ap-link-chip { animation: acx-pop .35s var(--ease-out) backwards; transition: opacity .3s var(--ease); }
+.ap-show-view .pf-show-tile { animation: acx-pop .4s var(--ease-out) backwards; }
+.ap-show-view .pf-show-tile:nth-child(2) { animation-delay: 50ms; }
+.ap-show-view .pf-show-tile:nth-child(3) { animation-delay: 100ms; }
+@keyframes acx-pop { from { opacity: 0; transform: scale(.92); } }
+#accountTab .ap-face.ap-bounce { animation: acx-bounce .55s var(--spring, cubic-bezier(.34, 1.56, .64, 1)); }
+@keyframes acx-bounce { 40% { transform: scale(1.08); } }
+/* pickers: a small lift on hover, a quick press, and the picked one glides into place */
+#accountTab .ap-preset, #accountTab .ap-ring-pick { transition: transform .25s var(--ease-out), box-shadow .25s var(--ease), border-color .25s var(--ease), color .25s var(--ease); }
+#accountTab .ap-preset:hover, #accountTab .ap-ring-pick:hover { transform: translateY(-2px); }
+#accountTab .ap-preset:active, #accountTab .ap-ring-pick:active, #accountTab .pe-chip:active, #accountTab .pe-color:active { transform: scale(.95); transition-duration: .08s; }
+#accountTab .pe-color { transition: transform .25s var(--ease-out), box-shadow .25s var(--ease); }
+#accountTab .pe-chip { transition: background .25s var(--ease), border-color .25s var(--ease), color .25s var(--ease), transform .2s var(--ease-out); }
+/* the save bar rises up, Saved! gives a small nod */
+#accountTab .ap-savebar { transition: transform .4s var(--ease-out), opacity .3s var(--ease); }
+#accountTab .ap-savebar .acct-note.good { animation: acx-pop .35s var(--ease-out); }
+/* Account tab: the password and delete boxes open smoothly, Save lights up softly */
+#accountTab #acctPasswordForm:not([hidden]), #accountTab #acctDeleteForm:not([hidden]) { animation: acx-open .35s var(--ease-out); }
+@keyframes acx-open { from { opacity: 0; transform: translateY(-6px); } }
+#accountTab #acctNameSave { transition: background .3s var(--ease), color .3s var(--ease), border-color .3s var(--ease); }
+#accountTab .acct-note:not(:empty) { animation: acx-open .3s var(--ease-out); }
+/* People: the picked role slides its color over */
+#accountTab .person .chips button { transition: background .25s var(--ease), color .25s var(--ease), border-color .25s var(--ease); }
+/* a row folds away (log out a device, delete a code, remove a person) */
+#accountTab .acct-leaving { overflow: hidden; opacity: 0; transform: translateX(14px); height: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important;
+  border-color: transparent; transition: opacity .2s var(--ease), transform .25s var(--ease), height .28s var(--ease), padding .28s var(--ease); }
+/* hover: rows light up gently */
+#accountTab :is(.dev, .inv, .person, .inbox-item, .link-row) { transition: background .2s var(--ease); border-radius: 10px; }
+
+html.no-gpu #accountTab *, html.no-gpu .ap-link-chip, html.no-gpu .ap-show-view * { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  #accountTab *, .ap-link-chip, .ap-show-view * { animation: none !important; transition: none !important; }
+}
+/* (3.25) On the dunes: the tab bar is a solid strip and the "What friends see" line stays readable */
+body.dunes-on #accountTab .acct-tabs { background: var(--panel); box-shadow: 0 6px 18px -10px rgba(0, 0, 0, .5); }
+body.dunes-on #accountTab .ap-cap { align-self: flex-start; padding: 3px 10px; border-radius: 99px; background: var(--panel); color: var(--text); }
+/* With the app's own (white) color, the name and role on a light card use dark ink */
+:root[data-theme="light"] :is(#pePreview, .profile-dialog):not([style*="--pf"]) :is(.ap-name b, .role, #profileName) { color: var(--text); }

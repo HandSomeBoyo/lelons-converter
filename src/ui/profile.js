@@ -504,16 +504,38 @@ function peDrawPreviewText() {
   const yt = $("peYoutube").value.trim().replace(/^(https?:\/\/)?(www\.)?(youtube\.com\/)?/i, "");
   const tw = $("peTwitch").value.trim().replace(/^(https?:\/\/)?(www\.)?(twitch\.tv\/)?@?/i, "").replace(/\/$/, "");
   const hideVideos = peHide.includes("videos");
-  $("peLinksView").replaceChildren(...[[yt, "youtube"], [tw, "twitch"]].filter(([name]) => name).map(([name, key]) => {
-    const chip = pfEl("span", "ap-link-chip" + (hideVideos ? " off" : ""));
-    chip.innerHTML = key === "youtube"
-      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4" fill="#ff3d3d"/><path d="M10 9v6l5-3z" fill="#fff"/></svg>'
-      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3 3.5 6.5V19h4v2.5h2.5l2.5-2.5h3.5l5-5V3z" fill="#a970ff"/><path d="M11 7.5v5M15.5 7.5v5" stroke="#fff" stroke-width="2"/></svg>';
-    chip.append(name);
+  // (Kept chips just get their new text, so typing doesn't replay their pop-in on every key.)
+  setChildren($("peLinksView"), [[yt, "youtube"], [tw, "twitch"]].filter(([name]) => name).map(([name, key]) => {
+    let chip = peChips[key];
+    if (!chip) {
+      chip = peChips[key] = pfEl("span", "ap-link-chip");
+      chip.innerHTML = key === "youtube"
+        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4" fill="#ff3d3d"/><path d="M10 9v6l5-3z" fill="#fff"/></svg>'
+        : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3 3.5 6.5V19h4v2.5h2.5l2.5-2.5h3.5l5-5V3z" fill="#a970ff"/><path d="M11 7.5v5M15.5 7.5v5" stroke="#fff" stroke-width="2"/></svg>';
+      chip.append(pfEl("span"));
+    }
+    chip.lastChild.textContent = name;
+    chip.classList.toggle("off", hideVideos);
     return chip;
   }));
-  $("peShowView").replaceChildren(...(peLookNow.show || []).map((item) => pfShowTile(item)));
-  for (const b of $("peShowView").querySelectorAll("button")) b.tabIndex = -1;
+  for (const key of ["youtube", "twitch"]) if (peChips[key] && !peChips[key].isConnected) delete peChips[key];
+  const showKey = (peLookNow.show || []).map((x) => x.kind + ":" + x.id).join();
+  if (showKey !== peShowKey) {
+    peShowKey = showKey;
+    $("peShowView").replaceChildren(...(peLookNow.show || []).map((item) => pfShowTile(item)));
+    for (const b of $("peShowView").querySelectorAll("button")) b.tabIndex = -1;
+  }
+  // The ring changed: the picture gives a little bounce.
+  const ring = peLookNow.ring || "";
+  if (peRingWas !== null && ring !== peRingWas) peBounce($("acctPicture"));
+  peRingWas = ring;
+}
+const peChips = {};
+let peShowKey = null, peRingWas = null;
+function peBounce(el) {
+  el.classList.remove("ap-bounce");
+  void el.offsetWidth;
+  el.classList.add("ap-bounce");
 }
 
 function drawProfileEditor() {
@@ -693,6 +715,7 @@ $("profileEditor").addEventListener("submit", async (e) => {
   }
   peFill(res.profile);
   note("peNote", "Saved! Your friends see it now.", true);
+  if (typeof dunesCheer === "function") dunesCheer($("pePreview")); // (3.25) a breath of sand off your card
   drawProfileEditor();
   setTimeout(() => { if ($("peNote").classList.contains("good")) { note("peNote", ""); drawProfileEditor(); } }, 2500);
 });
