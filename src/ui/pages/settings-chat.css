@@ -285,7 +285,7 @@ html.no-gpu #settingsModal .set-nav button, html.no-gpu #accountTab .acct-tabs b
 #accountTab .acct-leaving { overflow: hidden; opacity: 0; transform: translateX(14px); height: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important;
   border-color: transparent; transition: opacity .2s var(--ease), transform .25s var(--ease), height .28s var(--ease), padding .28s var(--ease); }
 /* hover: rows light up gently */
-#accountTab :is(.inbox-item, .link-row) { transition: background .2s var(--ease); border-radius: 10px; }
+#accountTab .link-row { transition: background .2s var(--ease); border-radius: 10px; }
 
 html.no-gpu #accountTab *, html.no-gpu .ap-link-chip, html.no-gpu .ap-show-view * { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
@@ -434,4 +434,46 @@ body.dunes-on #accountTab .ap-cap { align-self: flex-start; padding: 3px 10px; b
 }
 @container page (max-width: 460px) {
   #libPeopleList { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ================================================================ (3.25e) Inbox like a mail app: the list on the left, the picked message on the right */
+.ibx { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 14px; align-items: stretch; }
+.ibx[hidden], .ibx-empty[hidden] { display: none; }
+.ibx-empty { margin: 0; padding: 34px 0 26px; text-align: center; font-size: 13.5px; color: var(--muted); }
+.ibx-list { display: flex; flex-direction: column; gap: 4px; min-height: 320px; max-height: 520px; overflow-y: auto; scrollbar-width: thin; }
+.ibx-row { all: unset; box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 12px; border-radius: 12px; cursor: pointer;
+  transition: background .2s var(--ease), opacity .2s var(--ease); }
+.ibx-row:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.ibx-row.on { background: var(--panel2); }
+.ibx-row:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+.ibx-row .avatar { flex: none; width: 36px; height: 36px; font-size: 14px; }
+.ibx-row.done:not(.on) { opacity: .6; }
+.ibx-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ibx-top { display: flex; align-items: baseline; gap: 8px; }
+.ibx-top b { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ibx-row.done .ibx-top b { font-weight: 500; }
+.ibx-top small { flex: none; font-size: 12px; color: var(--muted); }
+.ibx-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ibx-peek { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ibx-label { margin: 10px 12px 4px; font-size: 12.5px; color: var(--muted); }
+#accountTab .inbox-kind { flex: none; padding: 2px 8px; border-radius: 99px; font: 600 11px var(--head); color: var(--muted); background: color-mix(in srgb, currentColor 15%, transparent); }
+#accountTab .inbox-kind.kind-bug { color: var(--red); }
+#accountTab .inbox-kind.kind-idea { color: #f2c14e; }
+:root[data-theme="light"] #accountTab .inbox-kind.kind-idea { color: #8a5a00; }
+.ibx-message { display: flex; flex-direction: column; min-width: 0; padding: 20px; border-radius: 16px; background: var(--panel2); box-shadow: 0 0 0 1px var(--line); }
+.ibx-message.ibx-in > * { animation: acx-open .3s var(--ease-out) backwards; }
+.ibx-head { display: flex; align-items: center; gap: 12px; }
+.ibx-head .avatar.big { width: 44px; height: 44px; font-size: 17px; }
+.ibx-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ibx-who b { font: 600 15px var(--head); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ibx-who small { font-size: 12.5px; color: var(--muted); }
+.ibx-text { flex: 1; margin: 18px 0 22px; font-size: 15px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.ibx-actions { display: flex; gap: 8px; }
+#accountTab .ibx-actions .ibx-delete:is(:hover, .sure) { color: var(--red); border-color: var(--red); }
+.ibx-back { display: none; align-self: flex-start; margin-bottom: 14px; font-size: 13px; }
+@container page (max-width: 700px) {
+  .ibx { grid-template-columns: minmax(0, 1fr); }
+  .ibx-list { min-height: 0; max-height: none; }
+  .ibx:not(.reading) .ibx-message, .ibx.reading .ibx-list { display: none; }
+  .ibx-back { display: block; }
 }

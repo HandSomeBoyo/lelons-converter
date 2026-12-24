@@ -812,19 +812,9 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px;
   content: ""; position: absolute; top: 1px; right: 1px; width: 10px; height: 10px; border-radius: 50%;
   background: var(--accent); border: 2px solid var(--bg, #141414);
 }
-.inbox-item { display: flex; gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); }
-.inbox-item:first-child { border-top: 0; }
-.inbox-item .avatar { width: 32px; height: 32px; font-size: 13px; flex: none; }
-.inbox-main { flex: 1; min-width: 0; }
-.inbox-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
 .inbox-kind { font: 600 10.5px var(--head); padding: 2px 7px; border-radius: 3px; background: var(--panel2); color: var(--muted); }
 .inbox-kind.kind-bug { color: var(--red); }
 .inbox-kind.kind-idea { color: var(--accent); }
-.inbox-when { font-size: 12.5px; color: var(--muted); }
-.inbox-text { margin: 6px 0 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-.inbox-item.done .inbox-main { opacity: .5; }
-.inbox-item .actions { display: flex; align-items: flex-start; gap: 4px; flex: none; }
-.inbox-done { height: 32px; padding: 0 12px; font-size: 13px; }
 :root[data-theme="light"] .wave .hover-line { background: rgba(28, 27, 25, .35); }
 
 /* "3 online" at the top right: opens the live chat */
@@ -1246,7 +1236,7 @@ button, .convert, .small-button, .ghost-button, .outline-button, .toggle button,
 .chat-unread { animation: pop-in .35s var(--spring) both; }
 
 /* Things appearing in lists */
-.job, .upload-strip, .playlist-row, .image-row, .inbox-item { animation: rise-in .45s var(--ease-out) both; }
+.job, .upload-strip, .playlist-row, .image-row { animation: rise-in .45s var(--ease-out) both; }
 @keyframes rise-in { from { opacity: 0; transform: translateY(6px); } }
 .preview.show { animation: rise-in .45s var(--ease-out) both; }
 .playlist:not([hidden]) { animation: rise-in .5s var(--ease-out) both; }

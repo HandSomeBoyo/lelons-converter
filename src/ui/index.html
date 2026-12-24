@@ -1448,7 +1448,11 @@
         <h2>Feedback inbox</h2>
         <p class="acct-help">Bugs and wishes from friends. Mark them done when handled.</p>
         <p class="sfx-error" id="inboxError"></p>
-        <div id="inboxList"></div>
+        <p class="ibx-empty" id="inboxEmpty" hidden>Nothing yet. When friends use "Send feedback", it shows up here.</p>
+        <div class="ibx" id="inboxBox" hidden>
+          <div class="ibx-list" id="inboxList"></div>
+          <div class="ibx-message" id="inboxMessage"></div>
+        </div>
       </div>
       </div>
     </div>
