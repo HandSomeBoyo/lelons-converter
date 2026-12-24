@@ -356,3 +356,6 @@ body.dunes-on #accountTab .ap-cap { align-self: flex-start; padding: 3px 10px; b
 }
 #accountTab .ap-banner-pick { --pf-ink: var(--ink); }
 #accountTab .ap-preset.none { color: var(--pf-ink); text-shadow: none; }
+/* (3.25c) photo banners: dark fade under the name so it reads on bright photos */
+#accountTab .ap-preset:not(.none):not(.bn-plain) { box-shadow: inset 0 -30px 24px -10px rgba(0,0,0,.6); text-shadow: 0 1px 3px rgba(0,0,0,.7); color: #fff; }
+#accountTab .ap-preset.on:not(.none):not(.bn-plain) { box-shadow: inset 0 -30px 24px -10px rgba(0,0,0,.6), 0 0 0 2px var(--panel), 0 0 0 4px var(--text); }
