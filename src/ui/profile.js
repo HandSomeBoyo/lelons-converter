@@ -380,9 +380,9 @@ $("profileAll").addEventListener("click", () => {
 // ---------------------------------------------------------------- your own profile (Account page)
 
 // (2.33.0) Ready-made banners (used when there's no banner picture) and rings around your picture.
-// (3.25) Real pictures (ui/banners/). The old keys stay, so banners people already picked get the new picture.
+// (3.25) Real photos (ui/banners/, from Unsplash, see SOURCES.txt). The old keys stay, so banners people already picked get the new picture.
 const PF_BANNERS = [["", "Your color"], ["dunes", "Dunes"], ["sunset", "Sunset"], ["galaxy", "Night sky"], ["aurora", "Northern lights"],
-  ["ocean", "Ocean"], ["peaks", "Mountains"], ["grass", "Hills"], ["forest", "Forest"], ["plain", "Plain"]];
+  ["ocean", "Ocean"], ["beach", "Beach"], ["peaks", "Mountains"], ["grass", "Hills"], ["forest", "Forest"], ["plain", "Plain"]];
 const PF_RINGS = [["", "No ring"], ["color", "Colored"], ["glow", "Glowing"], ["rainbow", "Rainbow"]];
 
 // Puts a ready-made banner and a ring on a profile (the viewer or the editor).

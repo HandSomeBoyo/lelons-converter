@@ -55,7 +55,7 @@ UPLOAD_KINDS = [
 
 
 
-LOOK_BANNERS = ("galaxy", "sunset", "ocean", "plain", "grass", "dunes", "aurora", "peaks", "forest")
+LOOK_BANNERS = ("galaxy", "sunset", "ocean", "plain", "grass", "dunes", "aurora", "peaks", "forest", "beach")
 LOOK_RINGS = ("color", "glow", "rainbow")
 
 

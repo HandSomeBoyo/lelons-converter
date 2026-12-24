@@ -6879,12 +6879,13 @@ html.side-small .sidebar .tabs .tab-dot { position: absolute; top: 6px; right: 8
 .acct-tabs button[hidden], .acct-pane[hidden] { display: none; }
 
 /* Ready-made banners (also on the profile popup when there's no banner picture) */
-/* (3.25) ready-made banners are real pictures now */
+/* (3.25) ready-made banners are real photos now (ui/banners/, from Unsplash) */
 .bn-dunes:not(.has-picture) { background: url("banners/dunes.jpg") center / cover; }
 .bn-sunset:not(.has-picture) { background: url("banners/sunset.jpg") center / cover; }
 .bn-galaxy:not(.has-picture) { background: url("banners/night.jpg") center / cover; }
 .bn-aurora:not(.has-picture) { background: url("banners/aurora.jpg") center / cover; }
 .bn-ocean:not(.has-picture) { background: url("banners/ocean.jpg") center / cover; }
+.bn-beach:not(.has-picture) { background: url("banners/beach.jpg") center / cover; }
 .bn-peaks:not(.has-picture) { background: url("banners/peaks.jpg") center / cover; }
 .bn-grass:not(.has-picture) { background: url("banners/grass.jpg") center / cover; }
 .bn-forest:not(.has-picture) { background: url("banners/forest.jpg") center / cover; }
