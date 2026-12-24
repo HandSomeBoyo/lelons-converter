@@ -400,7 +400,7 @@ function gsDrawServer() {
   else if (GS.tab === "mods") body = gsModsView(s);
   else if (GS.tab === "lag") body = `<button type="button" class="gs-link gsx-back" data-tab-go="overview">${GS_I.back}Overview</button>${gsLagView(s)}`;
   else if (GS.tab === "settings") body = gsSettingsView(s);
-  else body = `${gsWorldView(s)}${s.kind !== "vanilla" ? `<p class="gsx-h">Live map</p>${gsMapView(s)}` : ""}<p class="gsx-h">Backups</p>${gsBackupsView(s)}`;
+  else body = `<div id="gsWorldBox">${gsWorldView(s)}</div>${s.kind !== "vanilla" ? `<p class="gsx-h">Live map</p>${gsMapView(s)}` : ""}<p class="gsx-h">Backups</p>${gsBackupsView(s)}`;
   page.innerHTML = `
     <div class="gs-head st-${gsEsc(s.state)}"><button type="button" class="gs-btn icon vh-press" data-back title="Back">${GS_I.back}</button>${gsSrvIcon(s)}
       <div class="t"><h2>${gsEsc(s.name)}</h2><small>${sub}</small></div>${running ? gsAddr(s.address) : ""}${btn}</div>
@@ -451,8 +451,8 @@ function gsOverview(s) {
   const running = s.state === "running";
   const lag = s.remote ? "" : `<div class="gs-card"><p class="gs-cardh">Laggy?</p><small class="gs-muted">The lag finder looks inside the running server and tells you what slows it down.</small>
       <button type="button" class="gs-btn gs-retry" data-tab-go="lag">Find the lag</button></div>`;
-  return `${running ? `<div class="gs-statrow">${gsStatsCard(s)}</div>` : ""}<div class="gs-row"><div class="gs-grow gs-col">${gsPlayersMain(s)}</div>
-    <div class="gs-side">${gsJoinCard(s)}${gsOnlineCard(s)}${gsPlayersSide(s)}${lag}</div></div>`;
+  return `${running ? `<div class="gs-statrow">${gsStatsCard(s)}</div>` : ""}<div class="gs-row"><div class="gs-grow gs-col" id="gsPlMain">${gsPlayersMain(s)}</div>
+    <div class="gs-side">${gsJoinCard(s)}${gsOnlineCard(s)}<div class="gs-col" id="gsPlSide">${gsPlayersSide(s)}</div>${lag}</div></div>`;
 }
 
 function gsConsole(s) {
@@ -983,7 +983,12 @@ async function gsLoadPlayers() {
   if (GS.id !== id || !res.ok) return;
   const changed = JSON.stringify(res) !== JSON.stringify(GS.players);
   GS.players = { players: res.players, days: res.days };
-  if (changed && GS.tab === "overview") gsDrawServer();
+  // (3.25.0) only the players parts change: a full redraw here would cut the page's opening motion short
+  if (changed && GS.tab === "overview" && GS.srv) {
+    const main = $("gsPlMain"), side = $("gsPlSide");
+    if (main && side) { main.innerHTML = gsPlayersMain(GS.srv); side.innerHTML = gsPlayersSide(GS.srv); if (window.VHM) VHM.stagger(main.children, { y: 6, dur: 360 }); }
+    else gsDrawServer();
+  }
 }
 
 // ---- the map (BlueMap)
@@ -1040,7 +1045,9 @@ async function gsLoadWorld() {
   if (GS.id !== id) return;
   if (!res.ok) return gsToast(res.error);
   GS.world = res.world;
-  if (GS.tab === "world") gsDrawServer();
+  const box = $("gsWorldBox");
+  if (GS.tab === "world" && box && GS.srv) { box.innerHTML = gsWorldView(GS.srv); if (window.VHM) VHM.stagger(box.querySelectorAll(".gs-card"), { y: 6, step: 40, dur: 360 }); }
+  else if (GS.tab === "world") gsDrawServer();
 }
 
 async function gsAddWorldFile(file, t = gsHere()) {
