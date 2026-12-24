@@ -64,6 +64,15 @@ $("libInvitesOpen").addEventListener("click", () => { showTab("account"); acctPa
 
 // (2.33.0) The page's tabs: Profile, Account, Invites, People.
 function acctPane(name) {
+  // (3.25) The new tab slides in from the side it's on, its cards one after another.
+  const tabs = [...$("acctTabs").querySelectorAll("button[data-pane]")];
+  const was = tabs.findIndex((b) => b.classList.contains("active")), now = tabs.findIndex((b) => b.dataset.pane === name);
+  $("acctMain").dataset.dir = now < was ? "back" : "on";
+  const pane = $("acctMain").querySelector(`.acct-pane[data-pane="${name}"]`);
+  if (pane) {
+    const parts = name === "profile" ? [pane.querySelector(".ap-previewcol"), ...pane.querySelectorAll(".ap-editcol > .acct-card")] : [...pane.children];
+    parts.filter(Boolean).forEach((el, i) => el.style.setProperty("--i", Math.min(i, 6)));
+  }
   for (const b of $("acctTabs").querySelectorAll("button")) b.classList.toggle("active", b.dataset.pane === name);
   for (const pane of $("acctMain").querySelectorAll(".acct-pane")) pane.hidden = pane.dataset.pane !== name;
   acctxMovePill(true);
@@ -86,6 +95,15 @@ $("acctTabs").addEventListener("click", (e) => {
 $("acctOutLogin").addEventListener("click", (e) => { e.stopPropagation(); openLogin("login"); });
 $("acctOutSignup").addEventListener("click", (e) => { e.stopPropagation(); openLogin("signup"); });
 $("acctLogout").addEventListener("click", logOut);
+
+// (3.25) A row folds away smoothly before it's taken out (logging out a device, deleting a code, removing a person).
+function acctLeave(el, then) {
+  if (document.documentElement.classList.contains("no-gpu") || matchMedia("(prefers-reduced-motion: reduce)").matches) return then();
+  el.style.height = el.offsetHeight + "px";
+  void el.offsetHeight; // (so the fold starts from the real height)
+  el.classList.add("acct-leaving");
+  setTimeout(then, 280);
+}
 
 // ---- picture
 
@@ -249,9 +267,11 @@ function drawPeople() {
         }
         peopleSure.delete(person.id);
         $("libPeopleError").textContent = "";
-        people = people.filter((p) => p.id !== person.id);
-        drawPeople();
-        loadPeople(api("/api/sfx-remove-person", { id: person.id }));
+        acctLeave(el, () => {
+          people = people.filter((p) => p.id !== person.id);
+          drawPeople();
+          loadPeople(api("/api/sfx-remove-person", { id: person.id }));
+        });
       };
       el.querySelector(".actions").append(remove);
     }
@@ -322,11 +342,11 @@ function drawInviteCodes() {
     if (inv.mine || sfxUser().isOwner) {
       const del = Object.assign(document.createElement("button"), { type: "button", className: "icon-button inv-del",
         innerHTML: SFX_ICONS.trash, title: "Delete the code (people who already joined keep their accounts)" });
-      del.onclick = () => {
+      del.onclick = () => acctLeave(el, () => {
         inviteCodes = inviteCodes.filter((x) => x !== inv);
         drawInviteCodes();
         loadInviteCodes({ what: "delete", code: inv.code });
-      };
+      });
       actions.append(del);
     }
     return el;
@@ -366,11 +386,11 @@ function drawDevices() {
     ].filter(Boolean).join(" · ");
     if (!d.this) {
       const out = Object.assign(document.createElement("button"), { type: "button", className: "small-button acct-logout", textContent: "Log out" });
-      out.onclick = () => {
+      out.onclick = () => acctLeave(el, () => {
         acctDevices = acctDevices.filter((x) => x !== d);
         drawDevices();
         loadDevices({ what: "out", id: d.id });
-      };
+      });
       el.append(out);
     }
     return el;
