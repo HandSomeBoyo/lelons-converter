@@ -853,6 +853,7 @@ function pjFootageView(view) {
     clip.append(still, name);
     return clip;
   }));
+  pjDrawUpTiles(grid, true);
   main.append(head, grid);
   const offline = pjOfflineNote(shown);
   if (offline) main.append(offline);
@@ -874,6 +875,41 @@ function pjFootageView(view) {
   view.append(bin);
 }
 const pjNewFolders = new Set();
+
+// Clips still being added stand in the grid too, after the ones that are in, each with how far it is. A finished
+// one stays until the page is drawn again with the real clip in its place (fresh: that drawing).
+function pjDrawUpTiles(grid, fresh = false) {
+  const busy = (j) => j.status === "waiting" || j.status === "working";
+  const old = new Map([...grid.querySelectorAll(".pj-clip.adding")].map((el) => [el.dataset.up, el]));
+  for (const j of [...pjJobs, ...pjSending]) {
+    if (j.kind !== "up" || j.project !== pjOpen.project.id || (pjBinFolder && j.folder !== pjBinFolder)) continue;
+    // Handed over from the page to the app: a new id, but still the same clip.
+    let id = j.id;
+    if (!old.has(id)) id = [...old.keys()].find((k) => k.startsWith("send") && old.get(k).title === j.name && !pjSending.some((x) => x.id === k)) || id;
+    let tile = old.get(id);
+    if (!busy(j) && !(tile && j.status === "done" && !fresh)) continue;
+    old.delete(id);
+    if (!tile) {
+      tile = pjEl("div", "pj-clip adding");
+      tile.title = j.name;
+      const still = pjStill(null, "");
+      const pg = pjEl("span", "pj-pg");
+      pg.append(pjEl("i"));
+      still.append(pjEl("b", "pj-pct"), pg);
+      const name = pjEl("div", "cn");
+      name.append(pjEl("span", "", j.name));
+      tile.append(still, name);
+      grid.append(tile);
+    }
+    tile.dataset.up = j.id;
+    tile.dataset.k = "up:" + j.id;
+    const pct = j.status === "done" ? 100 : j.total ? Math.min(100, Math.round((j.done / j.total) * 100)) : 0;
+    tile.classList.toggle("waiting", j.status === "waiting");
+    tile.querySelector(".pj-pct").textContent = j.status === "waiting" ? "Waiting" : pct + "%";
+    tile.querySelector(".pj-pg i").style.width = pct + "%";
+  }
+  for (const el of old.values()) el.remove();
+}
 
 // (2.41.0) How a clip is doing on this PC: on it, coming in (from whom, how far), or waiting for someone.
 function pjDrawClipState(clip, still, state, f) {
@@ -997,10 +1033,32 @@ function pjFileInput(folder, shot = "") {
 }
 
 function pjTakesDrop(files) {
-  if ($("projectsTab").hidden || !pjOpen || !pjCanAdd() || pjView !== "footage") return false;
-  pjSendFiles(files, pjBinFolder || "Footage");
+  if (!pjDropFolder()) return false;
+  const folder = pjDropFolder();
+  if (pjView !== "footage") { pjView = "footage"; pjBinFolder = ""; renderPj(); }
+  pjSendFiles(files, folder);
   return true;
 }
+
+// Files can be dropped anywhere on an open project: the folder they'd go in, or "" when they can't.
+function pjDropFolder() {
+  if ($("projectsTab").hidden || !pjOpen || !pjCanAdd() || document.querySelector(".modal:not([hidden])")) return "";
+  return (pjView === "footage" && pjBinFolder) || "Footage";
+}
+
+// While files are held over the page, all of it lights up. "dragover" keeps coming as long as they are there,
+// so when it stops (dropped, taken away, Esc) the light goes out by itself.
+let pjDropTimer = 0;
+function pjDropLight(folder) {
+  clearTimeout(pjDropTimer);
+  const box = $("pjDropAll");
+  box.classList.toggle("on", !!folder);
+  if (!folder) return;
+  $("pjDropFolder").textContent = folder;
+  pjDropTimer = setTimeout(() => pjDropLight(""), 700);
+}
+window.addEventListener("dragover", (e) => { if ([...(e.dataTransfer?.types || [])].includes("Files")) pjDropLight(pjDropFolder()); });
+window.addEventListener("drop", () => pjDropLight(""), true);
 
 // Files dropped on the page (or picked in the page) are handed to the app one by one. Each shows in the box
 // right away, with how far it's read; once the app has it, its own job takes over.
@@ -1008,7 +1066,7 @@ let pjSending = [], pjSendCount = 0;
 async function pjSendFiles(files, folder, shot = "") {
   const project = pjOpen.project.id;
   const mine = [...files].map((file) => {
-    const j = { id: "send" + ++pjSendCount, kind: "up", name: file.name, status: "waiting", step: "Reading", done: 0, total: file.size, file };
+    const j = { id: "send" + ++pjSendCount, kind: "up", project, folder, name: file.name, status: "waiting", step: "Reading", done: 0, total: file.size, file };
     j.stop = () => {
       j.stopped = true;
       if (j.xhr) j.xhr.abort();
@@ -1026,6 +1084,7 @@ async function pjSendFiles(files, folder, shot = "") {
     const res = await pjSendOne(j, project, folder, shot);
     if (j.stopped) continue;
     if (!res.ok) pjOops(res.error);
+    else j.handed = true;
     await pjPollJobs();
     pjSending = pjSending.filter((x) => x !== j);
     drawPjJobs();
@@ -1580,6 +1639,7 @@ async function pjPollJobs() {
   if (gen !== pjJobsGen) return;
   if (res && res.ok) {
     pjJobs = res.jobs;
+    pjSending = pjSending.filter((j) => !j.handed);  // the app has these now, as its own jobs
     drawPjJobs();
     let refresh = false;
     for (const j of pjJobs) {
@@ -1592,6 +1652,7 @@ async function pjPollJobs() {
         else if (!$("pjModal").hidden) { $("pjModalHeading").textContent = "That didn't work"; pjDialogNote(j.message); }
       }
     }
+    if (refresh) pjRedraw = true;
     if (refresh && pjOpen) openPj(pjOpen.project.id, true);
   }
   if (pjJobs.some((j) => j.status === "waiting" || j.status === "working")) {
@@ -1603,6 +1664,8 @@ async function pjPollJobs() {
 // page's own animation would otherwise hold a "fixed" box to the page, below the window's edge.
 // Rows are kept and only changed, so the bars move smoothly and the buttons stay under the mouse.
 function drawPjJobs() {
+  const grid = pjOpen && $("pjPage").querySelector(".pj-clips");
+  if (grid) pjDrawUpTiles(grid);
   const box = $("pjJobs");
   const jobs = [...pjJobs, ...pjSending];
   box.hidden = !jobs.length || $("projectsTab").hidden;
@@ -1620,14 +1683,17 @@ function drawPjJobs() {
   const failed = jobs.filter((j) => j.status === "error").length;
   head.firstChild.textContent = running ? `${jobs.length - running} of ${jobs.length} done` : failed ? `${failed} didn't work` : "All done";
   head.lastChild.hidden = running === jobs.length;
+  const rows = [];
   const old = new Map([...box.querySelectorAll(".fx-job")].map((row) => [row.dataset.id, row]));
   for (const j of jobs) {
     let row = old.get(j.id);
     old.delete(j.id);
-    if (!row) { row = pjJobRow(j); box.append(row); }
+    if (!row) row = pjJobRow(j);
     pjDrawJob(row, j);
+    rows.push(row);
   }
   for (const row of old.values()) row.remove();
+  rows.forEach((row, i) => { if (box.children[i + 1] !== row) box.insertBefore(row, box.children[i + 1] || null); });
 }
 
 function pjJobRow(j) {
