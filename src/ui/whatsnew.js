@@ -6,6 +6,7 @@ const CHANGES = [
     "VaultHub has a whole new look. Moving sand dunes behind the pages, white instead of yellow, big clean titles and smooth animations everywhere. Switch between dark and light to see the sun set and rise.",
     "New side bar: fewer things to look at, one group open at a time, and you can pin or hide pages with a right-click. Prefer a bar at the top? Settings, Appearance, Menu.",
     "Switching pages and folding the side bar are smoother: no more blink between pages, and less lag.",
+    "Click \"3 online\" at the top to see who's on, and send them a message.",
     "Customize on Home and the Live console is one calm panel: switch boxes on or off, pick a size, drag to change the order, and undo a mistake. Add a box from a gallery with a picture of each, and see where it lands first.",
     "Convert is one page now. Paste a link or drop videos, songs, pictures or whole folders in the same place.",
     "MyVault is a calm list with the copy buttons always there, logos for your sites, and quick copy with Ctrl+C.",
