@@ -101,7 +101,7 @@ void main() {
     vec2 from = (uv - vec2(SUN, mix(HORIZON + .035, HORIZON - .105, rise))) * vec2(1.385, 1.);
     float off = length(from), sky = 1. - sand;
     c += vec3(1., .74, .5) * dawn * sky * (.13 * exp(-max(above, 0.) / .09) + .3 * exp(-off / .1));
-    c = mix(c, mix(vec3(1., .66, .38), vec3(1., .95, .86), smoothstep(.02, .3, day)), sky * smoothstep(.0235, .0195, off) * smoothstep(1., .72, day) * .92);
+    c = mix(c, mix(vec3(1., .66, .38), vec3(1., .95, .86), min(smoothstep(.02, .3, day), smoothstep(.2, .8, rise))), sky * smoothstep(.0235, .0195, off) * smoothstep(1., .72, day) * .92);
     c *= mix(vec3(1), vec3(1.07, .985, .89), dawn * sand * .7);
   }
   color = vec4(c + (hash(gl_FragCoord.xy + fract(t) * 91.) - .5) / 255., 1);
@@ -118,15 +118,17 @@ void main() {
   }
   const all = [];
   const reduce = matchMedia("(prefers-reduced-motion: reduce)"), root = document.documentElement;
-  const calm = () => reduce.matches || root.classList.contains("no-gpu");
+  const calm = () => reduce.matches || root.classList.contains("no-gpu") || root.classList.contains("dunes-still"); // (3.25 Settings > Moving sand)
   const picture = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = "scene/" + src; });
 
   // scene: the element with the still picture as its background (background-position 50% 34%, cover).
   // blowing: says if the page is busy (converting), then the wind blows harder.
   function attach(scene, { blowing = () => false } = {}) {
-    let gl, canvas, u, day = 0, turning = null, has = {}, raf = 0, last = 0, clock = 0, speed = 0, wind = 0, looked = 0, busy = false, state = "off", tick = 0, from = null, sandy = 0, spot = [0, 0, 0];
+    let gl, canvas, u, day = 0, sun = 0, turning = null, has = {}, raf = 0, last = 0, clock = 0, speed = 0, wind = 0, looked = 0, busy = false, state = "off", tick = 0, from = null, sandy = 0, spot = [0, 0, 0];
     const lightTheme = () => root.dataset.theme === "light";
-    const wanted = () => !calm() && !document.hidden && document.hasFocus() && scene.offsetWidth > 0;
+    // Settings has a scene of its own over the page: the page's one waits, and leaves the sunrise to it.
+    const over = document.getElementById("settingsModal"), covered = () => over && !over.hidden && !scene.closest(".vh-dunes");
+    const wanted = () => !calm() && !document.hidden && document.hasFocus() && scene.offsetWidth > 0 && !covered();
 
     async function start() {
       state = "loading";
@@ -196,7 +198,7 @@ void main() {
     async function setTheme() {
       await load(lightTheme() ? "light" : "dark");
       if (!has[lightTheme() ? "light" : "dark"]) return setTheme();
-      if (!turning) day = lightTheme() ? 1 : 0;
+      if (!turning) sun = day = lightTheme() ? 1 : 0;
     }
     // Sunrise (or sunset): the rest of the app changes color (apply) partway.
     function turn(light, apply) {
@@ -210,7 +212,7 @@ void main() {
     function turned() {
       const { light, apply } = turning;
       turning = null;
-      day = light ? 1 : 0;
+      sun = day = light ? 1 : 0;
       if (apply) apply();
     }
     function turnStep(dt, go) {
@@ -218,7 +220,11 @@ void main() {
       if (!turning.ready) return;
       const { light, apply } = turning;
       day = Math.max(0, Math.min(1, day + (light ? dt : -dt) / SUNRISE));
-      if (apply && (light ? day > .34 : day < .72)) { turning.apply = null; fade(apply); }
+      // Morning: the sun is up, and stands still, before the page fades over. Evening: it sinks all the way
+      // while the sky darkens. (A step at a time, so changing your mind halfway doesn't make it jump.)
+      const to = light ? Math.min(1, day / .36) : Math.max(0, 1 - (1 - day) / .9);
+      sun += Math.max(-dt * 1.4, Math.min(dt * 1.4, to - sun));
+      if (apply && (light ? day > .34 : day < .62)) { turning.apply = null; fade(apply); }
       if (day === (light ? 1 : 0)) turned();
     }
     function draw() {
@@ -230,9 +236,8 @@ void main() {
       const box = w / h, cropW = Math.min(1, box / PIC), cropH = Math.min(1, PIC / box);
       gl.uniform4f(u.crop, (1 - cropW) * .5, (1 - cropH) * .34, cropW, cropH);
       gl.uniform1f(u.t, clock);
-      const up = Math.min(1, day / .36);
       gl.uniform1f(u.day, day * day * (3 - 2 * day));
-      gl.uniform1f(u.rise, up * up * (3 - 2 * up)); // the sun is up, and stands still, before the page fades over
+      gl.uniform1f(u.rise, sun * sun * (3 - 2 * sun));
       gl.uniform1f(u.gale, wind);
       gl.uniform2f(u.size, w, h);
       if (from && from.isConnected) {
@@ -274,6 +279,7 @@ void main() {
     for (const e of ["focus", "blur"]) addEventListener(e, wake);
     document.addEventListener("visibilitychange", wake);
     reduce.addEventListener("change", wake);
+    if (over) new MutationObserver(wake).observe(over, { attributes: true, attributeFilter: ["hidden"] });
     new ResizeObserver(wake).observe(scene); // also when its page opens or closes
     new MutationObserver(() => { if (state === "on") setTheme().then(wake).catch(() => {}); else wake(); })
       .observe(root, { attributes: true, attributeFilter: ["data-theme", "class"] });
@@ -283,7 +289,10 @@ void main() {
   }
   function gust() { gustAt = performance.now(); all.forEach((d) => d.wake()); }
   // the page itself fades over (WebView2 can; elsewhere it just changes)
+  // With Settings open its window eases over by itself instead. A picture of the whole page fading away
+  // would show the sun twice: where it was, and where it has moved to.
   function fade(apply) {
+    if (typeof themeEase === "function" && themeEase(apply)) return;
     if (!document.startViewTransition) return apply();
     const v = document.startViewTransition(apply);
     v.ready.then(() => {
