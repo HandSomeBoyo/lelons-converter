@@ -78,7 +78,8 @@ let tabLineReady = false;
 function moveTabLine(instant) {
   // (a page in a closed group, icons only, or the top bar: the highlight sits on the group)
   const active = document.querySelector("html:not(.side-small) #tabs .tab-group.here, html:is(.side-small, .side-top) #tabs .tab-group.has-page") || document.querySelector("#tabs button.active");
-  if (!active || !active.offsetHeight || document.querySelector("#accountTab:not([hidden])")) {
+  // (and on a pinned tile, the tile has it)
+  if (!active || !active.offsetHeight || document.querySelector("html.side-on-pin:not(.side-small, .side-top)") || document.querySelector("#accountTab:not([hidden])")) {
     tabLine.style.opacity = "0";
     return;
   }
@@ -166,16 +167,22 @@ function groupButtons(head) {
   for (let el = head.nextElementSibling; el && !el.classList.contains("tab-group") && el.id !== "appsSideBtn" && el.id !== "mvSideBtn"; el = el.nextElementSibling) if (el.matches("button[data-tab]")) out.push(el);
   return out;
 }
+// Pinned pages: up to 4 small tiles above the list (drawn in sidebar.js). A place goes by its section, because
+// data-tab changes to the last page used inside it.
+const sideKey = (b) => b.dataset.section || b.dataset.tab;
+let sidePins = Array.isArray(loadPref("sidePins")) ? loadPref("sidePins") : ["convert", "library", "projects", "live"];
 const sidePageNews = (b) => !b.hidden && !!b.querySelector(":is(.tab-badge, .tab-dot, .lv-onair):not([hidden])");
 // (icons only, or the bar across the top: a group's pages are in a list that slides out, see sidebar.js)
 const sideHasLists = () => document.documentElement.matches(".side-small, .side-top");
 const sideGroupHeads = () => [...document.querySelectorAll("#tabs .tab-group[data-group]")];
 function drawSideGroups() {
   const page = document.querySelector("#tabs button.active"), lists = sideHasLists();
-  if (page !== sideGroupPage) { // went to another page
+  const onPin = !!page && !page.hidden && sidePins.includes(sideKey(page));
+  document.documentElement.classList.toggle("side-on-pin", onPin);
+  if (page !== sideGroupPage) { // went to another page (a pinned one shows on its tile, so the list stays as it is)
     sideGroupPage = page;
     const home = page && sideGroupHeads().find((h) => groupButtons(h).includes(page));
-    if (home && home.dataset.group !== sideGroupOpen) openSideGroup(home.dataset.group);
+    if (home && !(onPin && !sideHasLists()) && home.dataset.group !== sideGroupOpen) openSideGroup(home.dataset.group);
   }
   for (const head of sideGroupHeads()) {
     const shut = head.dataset.group !== sideGroupOpen, pages = groupButtons(head);
