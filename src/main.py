@@ -2506,6 +2506,9 @@ class Handler(BaseHTTPRequestHandler):
         if what == "poll":
             return sfx._rpc("lelons_remote_help", token=token, what="poll", data={"id": hid},
                             after=int(data.get("after") or 0)) or {}
+        if what == "point":  # (4.1) the friend helping you points at something (a yellow dot, see remote.help_point)
+            remote.help_point(data.get("x"), data.get("y"))
+            return {}
         if what == "control":  # "Only let them look" while being helped
             remote.help_control(bool(data.get("on")))
             return {"here": remote.help_public()}

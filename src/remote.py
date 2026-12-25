@@ -373,6 +373,25 @@ def help_control(on):
         _let_go()
 
 
+def help_point(x, y):
+    """(4.1) The friend helping you clicked to point at something (only while they may only look)."""
+    s = _state["session"]
+    if not (s and s.get("help")) or os.name != "nt" or not _overlay["tid"]:
+        return
+    try:
+        x, y = min(1.0, max(0.0, float(x))), min(1.0, max(0.0, float(y)))
+    except (TypeError, ValueError):
+        return
+    mons = monitors() or [(0, 0, 1920, 1080)]
+    screen = s.get("screen", 0)
+    left, top, right, bottom = mons[screen] if 0 <= screen < len(mons) else mons[0]
+    px, py = int(left + x * (right - left)), int(top + y * (bottom - top))
+    try:
+        ctypes.windll.user32.PostThreadMessageW(_overlay["tid"], WM_APP_POINT, px & 0xFFFFFFFF, py & 0xFFFFFFFF)
+    except OSError:
+        pass
+
+
 def help_drop():
     """The friend's help ended (or you said stop before it started)."""
     with _lock:
@@ -1035,8 +1054,10 @@ def input_events(events):
     """Mouse and keys from the controlling PC (only while a session is on). Returns {"stop": bool}."""
     if not _state["session"] or _state["stop"]:
         return host_state()
-    if _state["session"].get("help") and not _state["session"].get("control"):
-        return host_state()  # (4.1) a friend who may only look
+    if _state["session"].get("help"):
+        if not _state["session"].get("control"):
+            return host_state()  # (4.1) a friend who may only look
+        _overlay["moved"] = time.time()  # (their name follows the mouse for a moment)
     if not isinstance(events, list):
         return host_state()
     items = []
@@ -1122,11 +1143,13 @@ def _let_go():
 
 _overlay = {"thread": None, "hwnds": [], "text": "", "tid": 0}
 WM_APP_HIDE = 0x8000 + 40
+WM_APP_POINT = 0x8000 + 41  # (4.1) a yellow dot where the friend helping you points
 
 
 def _overlay_show(peer, helping=False):
     if os.name != "nt":
         return
+    _overlay["peer"], _overlay["helping"] = peer, helping
     _overlay["text"] = (f"{peer} is helping you  ·  Ctrl+Alt+End stops it" if helping
                         else f"{peer} is controlling this PC  ·  Ctrl+Alt+End stops it")
     if _overlay["thread"] and _overlay["thread"].is_alive():
@@ -1162,6 +1185,8 @@ def _overlay_run():
     dark = gdi32.CreateSolidBrush(0x111111)
     WNDPROC = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
     bar = {"hwnd": None, "stop": (0, 0, 0, 0)}
+    ring = gdi32.CreateSolidBrush(0x1A1A1A)
+    marks = {"tag": None, "dot": None, "name": str(_overlay.get("peer") or ""), "alpha": 0, "shown": False}
 
     class PAINTSTRUCT(ctypes.Structure):
         _fields_ = [("hdc", wintypes.HDC), ("fErase", wintypes.BOOL), ("rcPaint", wintypes.RECT),
@@ -1188,6 +1213,44 @@ def _overlay_run():
             gdi32.SelectObject(dc, old)
             gdi32.DeleteObject(font)
             user32.EndPaint(hwnd, ctypes.byref(ps))
+            return 0
+        if msg == 0x000F and hwnd in (marks["tag"], marks["dot"]):  # (4.1) the name by the mouse, the dot
+            ps = PAINTSTRUCT()
+            dc = user32.BeginPaint(hwnd, ctypes.byref(ps))
+            r = wintypes.RECT()
+            user32.GetClientRect(hwnd, ctypes.byref(r))
+            user32.FillRect(dc, ctypes.byref(r), yellow if hwnd == marks["tag"] else ring)
+            if hwnd == marks["dot"]:
+                inner = gdi32.CreateEllipticRgn(10, 10, r.right - 9, r.bottom - 9)
+                gdi32.FillRgn(dc, inner, yellow)
+                gdi32.DeleteObject(inner)
+            else:
+                gdi32.SetBkMode(dc, 1)
+                gdi32.SetTextColor(dc, 0x111111)
+                font = gdi32.CreateFontW(-13, 0, 0, 0, 600, 0, 0, 0, 0, 0, 0, 5, 0, "Segoe UI")
+                old = gdi32.SelectObject(dc, font)
+                user32.DrawTextW(dc, marks["name"], -1, ctypes.byref(r), 0x20 | 0x4 | 0x1)
+                gdi32.SelectObject(dc, old)
+                gdi32.DeleteObject(font)
+            user32.EndPaint(hwnd, ctypes.byref(ps))
+            return 0
+        if msg == 0x0113 and hwnd == marks["dot"]:  # WM_TIMER: the dot fades out
+            marks["alpha"] -= 22
+            if marks["alpha"] <= 0:
+                user32.KillTimer(hwnd, 1)
+                user32.ShowWindow(hwnd, 0)
+            elif marks["alpha"] <= 255:  # (it stays for about a second first)
+                user32.SetLayeredWindowAttributes(hwnd, 0, marks["alpha"], 0x2)
+            return 0
+        if msg == 0x0113 and hwnd == marks["tag"]:  # WM_TIMER: the name follows the mouse while they move it
+            pt = wintypes.POINT()
+            user32.GetCursorPos(ctypes.byref(pt))
+            show = time.time() - _overlay.get("moved", 0) < 2.5
+            if show:
+                user32.SetWindowPos(hwnd, None, pt.x + 18, pt.y + 20, 0, 0, 0x1 | 0x4 | 0x10)  # NOSIZE|NOZORDER|NOACTIVATE
+            if show != marks["shown"]:
+                marks["shown"] = show
+                user32.ShowWindow(hwnd, 4 if show else 0)
             return 0
         if msg == 0x0021:  # WM_MOUSEACTIVATE: clicking the bar doesn't take the focus
             return 3  # MA_NOACTIVATE
@@ -1234,6 +1297,16 @@ def _overlay_run():
     # the bar and stop the session. Only a real click on Stop, from the mouse on this PC, stops it.
     bar["hwnd"] = make(bx, by, bw, 44, True)
     hwnds.append(bar["hwnd"])
+    if _overlay.get("helping"):  # (4.1) the helper's name by the mouse, and the dot when they point
+        tw = 24 + 8 * len(marks["name"])
+        marks["tag"] = make(left, top, tw, 24, True)
+        marks["dot"] = make(left, top, 44, 44, True)
+        user32.SetWindowRgn(marks["tag"], gdi32.CreateRoundRectRgn(0, 0, tw + 1, 25, 12, 12), True)
+        user32.SetWindowRgn(marks["dot"], gdi32.CreateEllipticRgn(0, 0, 45, 45), True)
+        for hwnd in (marks["tag"], marks["dot"]):
+            user32.ShowWindow(hwnd, 0)
+        user32.SetTimer(marks["tag"], 2, 30, None)
+        hwnds += [marks["tag"], marks["dot"]]
     _overlay["hwnds"] = hwnds
     hotkey = user32.RegisterHotKey(None, 0x7E01, 0x1 | 0x2 | 0x4000, 0x23)  # Ctrl+Alt+End (MOD_NOREPEAT)
 
@@ -1274,6 +1347,14 @@ def _overlay_run():
             break
         if msg.message == WM_APP_HIDE:
             break
+        if msg.message == WM_APP_POINT and marks["dot"]:
+            x, y = ctypes.c_int32(msg.wParam & 0xFFFFFFFF).value, ctypes.c_int32(msg.lParam & 0xFFFFFFFF).value
+            user32.SetWindowPos(marks["dot"], None, x - 22, y - 22, 0, 0, 0x1 | 0x4 | 0x10)
+            marks["alpha"] = 255 + 22 * 25
+            user32.SetLayeredWindowAttributes(marks["dot"], 0, 255, 0x2)
+            user32.ShowWindow(marks["dot"], 4)
+            user32.SetTimer(marks["dot"], 1, 40, None)  # stays a second, then fades in about half a second
+            continue
         user32.TranslateMessage(ctypes.byref(msg))
         user32.DispatchMessageW(ctypes.byref(msg))
     if hotkey:

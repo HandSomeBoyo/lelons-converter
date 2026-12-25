@@ -11375,3 +11375,14 @@ button.st-linked:hover { background: color-mix(in srgb, var(--green) 10%, transp
 .rhp-live { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #111; margin-right: 8px; animation: rhpPulse 1.6s ease-in-out infinite; }
 @keyframes rhpIn { from { opacity: 0; transform: translate(-50%, -8px); } }
 @keyframes rhpPulse { 50% { opacity: .35; } }
+/* (4.1) "They said yes": a green tick on the friend's picture, then it grows into their screen */
+.rd-friend-hero { position: relative; }
+.rd-friend-hero .rd-yes { position: absolute; left: calc(50% + 26px); top: calc(50% + 22px); width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #34c759; color: #fff; transform: scale(0); opacity: 0; }
+.rd-friend-hero .rd-yes svg { width: 18px; height: 18px; }
+.rd-friend-hero .rd-av.big { transition: box-shadow .35s ease, transform .35s cubic-bezier(.2, .8, .2, 1); }
+.rd-friend-hero.yes .rd-av.big { box-shadow: 0 0 0 6px #34c759; transform: scale(1.06); }
+.rd-friend-hero.yes .rd-yes { animation: rdYes .42s cubic-bezier(.2, 1.4, .4, 1) forwards; }
+@keyframes rdYes { to { transform: scale(1); opacity: 1; } }
+/* (4.1) Only looking at a friend's screen: where you clicked to point */
+.rd-point { position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; background: #ffd23f; box-shadow: 0 0 0 3px rgba(17, 17, 17, .6); pointer-events: none; animation: rdPoint 1.3s ease-out forwards; }
+@keyframes rdPoint { 0% { transform: scale(.3); } 15% { transform: scale(1.1); } 25% { transform: scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: scale(1.6); } }

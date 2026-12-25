@@ -601,7 +601,7 @@ function rdFriendsSide(friends) {
 function rdFriendPane(f) {
   if (rd.helpCtl == null) rd.helpCtl = loadPref("rdHelpCtl") ?? true;
   const n = rdEsc(f.username);
-  return `<div class="rd-hero rd-friend-hero">${rdAvatar(f, "big")}</div>
+  return `<div class="rd-hero rd-friend-hero">${rdAvatar(f, "big")}<span class="rd-yes">${RD_ICONS.check}</span></div>
     <div class="rd-pane-title"><div><h2 title="${n}">${n}</h2><span class="rd-stat"><i class="rd-dot${f.gone ? " off" : ""}"></i>${f.gone ? "Not online" : "Online · VaultHub open"}</span></div>
       ${f.gone ? "" : `<button type="button" class="convert rd-big-go vh-press" data-help="${n}">${RD_ICONS.play}Connect</button>`}</div>
     <div class="rd-set rd-help-set"><div class="rd-row"><span>Ask to use their mouse and keys<small>Off: you only see their screen. They can still say "only look".</small></span>
@@ -645,6 +645,7 @@ async function rdHelpAsk(friend, control) {
       rd.helpDev = { id: `help:${ask.id}`, help: ask.id, name: friend, kind: "desktop", host: true, online: true,
         friendKey: mine.friendKey || "", control: !!mine.control };
       rd.from = null;
+      await rdHelpYes(friend);
       return rdConnect(rd.helpDev.id);
     }
     if (status === "declined" || status === "ended" || Date.now() > until) {
@@ -668,6 +669,33 @@ async function rdHelpConnPoll(c) {
       rdConnSignal({ ...s, from: c.id });
     }
   } finally { c.polling = false; }
+}
+
+const rdLookOnly = (c) => !!(c && c.dev.help && !c.dev.control);
+
+// (4.1) Only looking: a click drops a yellow dot on your friend's screen (and a ripple here).
+function rdPoint(c, at, e) {
+  const now = performance.now();
+  if (now - (rdPoint.at || 0) < 250) return; // not a flood
+  rdPoint.at = now;
+  rdSend(c, { point: [Math.round(at.x * 10000) / 10000, Math.round(at.y * 10000) / 10000] });
+  const area = $("rdInput");
+  if (!area) return;
+  const r = area.getBoundingClientRect();
+  const dot = document.createElement("i");
+  dot.className = "rd-point";
+  dot.style.left = e.clientX - r.left + "px"; dot.style.top = e.clientY - r.top + "px";
+  area.appendChild(dot);
+  setTimeout(() => dot.remove(), 1300);
+}
+
+// (4.1) Your friend said yes: their picture gets a green tick, then it grows into their screen.
+function rdHelpYes(friend) {
+  const hero = document.querySelector(".rd-friend-hero");
+  if (!hero || (window.VHM && VHM.calm())) return Promise.resolve();
+  hero.classList.add("yes");
+  rd.from = hero.getBoundingClientRect(); // (3.22) the connecting screen grows out of the picture
+  return new Promise((r) => setTimeout(r, 700));
 }
 
 // ---- connecting to one of your PCs
@@ -836,6 +864,12 @@ function rdCtl(c, data) {
     return;
   }
   if (typeof msg.cur === "string") { c.cur = msg.cur; rdCursorShow(); return; }
+  if (typeof msg.helpControl === "boolean") { // (4.1) your friend switched between "only look" and mouse and keys
+    const was = rdLookOnly(c);
+    c.dev.control = msg.helpControl;
+    if (was !== rdLookOnly(c)) rdGameHint(msg.helpControl ? `${c.dev.name} let you use their mouse and keys.` : `${c.dev.name} switched to only look. Click to point at things instead.`);
+    return;
+  }
   // (3.25) What was copied on that PC (after Ctrl+C there): now it's on this PC's clipboard too.
   if (typeof msg.clip === "string") { c.clipSent = msg.clip; rdPost("/api/remote-clip-set", { text: msg.clip }); return; }
   // (3.25) The window in front on that PC runs as admin: Windows doesn't let Remote's clicks and keys in.
@@ -957,7 +991,9 @@ function rdHint(show) {
   const h = $("rdHint");
   if (!h) return;
   h.hidden = !show;
-  h.innerHTML = `Your mouse and keyboard now control ${rdEsc(rd.conn ? rd.conn.dev.name : "it")}. Click the picture to start typing. Move to the top for the bar.`;
+  h.innerHTML = rd.conn && rdLookOnly(rd.conn)
+    ? `You can see ${rdEsc(rd.conn.dev.name)}'s screen. Click anywhere to point at it: a yellow dot shows there for them.`
+    : `Your mouse and keyboard now control ${rdEsc(rd.conn ? rd.conn.dev.name : "it")}. Click the picture to start typing. Move to the top for the bar.`;
   if (show && rdSession.wake) rdSession.wake();
   clearTimeout(rdHint.t);
   if (show) rdHint.t = setTimeout(() => { h.hidden = true; }, 6000);
@@ -1208,11 +1244,13 @@ function rdInputs() {
     if (locked()) return rdSend(rd.conn, { e: [{ t: "d", b: btn(e) }] });
     try { area.setPointerCapture(e.pointerId); } catch (err) { /* not while the mouse is locked */ }
     if (rd.conn.game) { rdGameLock(); return; } // back into the game: this click only grabs the mouse
+    if (rdLookOnly(rd.conn)) return rdPoint(rd.conn, at(e), e); // (4.1) only looking: a click points instead
     rdSend(rd.conn, { e: [{ t: "m", ...at(e) }, { t: "d", b: btn(e) }] });
   });
   area.addEventListener("pointerup", (e) => {
     if (!live()) return;
     if (locked()) return rdSend(rd.conn, { e: [{ t: "u", b: btn(e) }] });
+    if (rdLookOnly(rd.conn)) return;
     if (!rd.conn.game) rdSend(rd.conn, { e: [{ t: "m", ...at(e) }, { t: "u", b: btn(e) }] });
   });
   area.addEventListener("contextmenu", (e) => e.preventDefault());

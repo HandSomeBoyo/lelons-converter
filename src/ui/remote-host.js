@@ -286,6 +286,8 @@ async function rhMessage(sess, data) {
     rdPost("/api/remote-screen", { screen: msg.screen }); // the hidden window starts again on that screen
   }
   if (msg.keys) rhKeys(sess, msg.keys);
+  // (4.1) A friend helping you points at something: a yellow dot on this screen for a moment.
+  if (sess.help && Array.isArray(msg.point) && msg.point.length === 2) rdPost("/api/remote-help-point", { x: Number(msg.point[0]), y: Number(msg.point[1]) });
   // (4.1) A friend who may only look: no clipboard and no screen size either (keys and mouse are stopped in remote.py).
   if (sess.help && !(rh.me.help && rh.me.help.control)) return;
   // (3.25) Copy and paste between the PCs: what was copied there goes on this clipboard, and after a
@@ -378,6 +380,8 @@ async function rhWatch(sess) {
   }
   const st = await rdPost("/api/remote-host-state");
   if (st.ok) { sess.battery = st.battery; rhCursor(sess, st.cur); }
+  // (4.1) Tell the friend helping when "only look" was switched on or off here.
+  if (sess.help && rh.me.help && rh.me.help.control !== sess.helpCtl) { sess.helpCtl = rh.me.help.control; rhSend(sess, { helpControl: sess.helpCtl }); }
   if (st.ok && st.stop) rhEnd("stopped");
 }
 
