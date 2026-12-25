@@ -13,7 +13,6 @@ function drawSideHidden() {
   }
   drawSidePicks();
   if (typeof qkSideTitles === "function") qkSideTitles();
-  if (sideTopNow()) placeSideEnd();
   followTabLine();
 }
 function setSideHidden(key, hide) {
@@ -146,34 +145,40 @@ window.addEventListener("blur", closeSideFly);
 window.addEventListener("resize", closeSideFly);
 
 // ---- the menu's place: down the side, or a bar across the top (Settings > Appearance > Menu). Remembered.
-// The bar is the same side bar laid out flat. Its right end also takes Help, the bell and Search.
+// The bar is the same side bar laid out flat. Its right end has just Search, the bell, Chat and your picture:
+// the pages below the groups (MyVault), Settings and Help are in your picture's menu there.
 const sideRight = Object.assign(document.createElement("div"), { className: "side-right" });
-const sideSpot = Object.assign(document.createElement("span"), { className: "side-spot" }); // (MyVault's place in the right end)
 const sideTopRight = document.querySelector(".top > .top-right"), sideSearch = document.getElementById("quickOpen"), sideFoot = document.querySelector(".side-foot");
-sideRight.append(sideSpot);
-// The buttons below the groups (MyVault) stay in the list so everything finds them, and are placed over their spot.
-function placeSideEnd() {
-  if (!sideTopNow()) return;
+const sideMore = Object.assign(document.createElement("div"), { className: "lib-menu side-more" });
+function drawSideMore() {
   const end = sidePages().filter((b) => !b.classList.contains("in-group") && b.dataset.tab !== "home" && !b.hidden && !(b.classList.contains("side-hidden") && !b.classList.contains("active")));
-  const step = sideSpot.offsetHeight; // (as wide as the round buttons are)
-  sideSpot.style.width = end.length * step + "px";
-  const from = sideSpot.getBoundingClientRect().left - document.getElementById("tabs").getBoundingClientRect().left;
-  end.forEach((b, i) => { b.style.left = from + i * step + "px"; });
+  const row = (icon, name, fn, on) => {
+    const el = Object.assign(document.createElement("button"), { type: "button", className: on ? "on" : "" });
+    el.append(icon.cloneNode(true), name);
+    el.addEventListener("click", (e) => { e.stopPropagation(); closeMenu(); fn(); });
+    return el;
+  };
+  const settings = document.getElementById("settingsOpen"), help = document.getElementById("helpButton");
+  sideMore.replaceChildren(
+    ...end.map((b) => row(b.querySelector("svg"), sideName(b), () => b.click(), b.classList.contains("active"))),
+    row(settings.querySelector("svg"), "Settings", () => settings.click()),
+    row(help.querySelector("svg"), "Help", () => help.click()));
 }
+document.getElementById("libMeButton").addEventListener("click", () => { if (sideTopNow()) drawSideMore(); });
 function drawMenuPlace() {
   const top = sideTopNow(), bar = document.getElementById("sidebar");
   document.documentElement.classList.toggle("side-top", top);
   closeSideFly();
   if (top && !sideRight.isConnected) {
-    sideRight.prepend(sideTopRight, sideSearch);
-    sideRight.append(sideFoot);
+    sideRight.append(sideSearch, sideTopRight, sideFoot);
     bar.append(sideRight);
+    document.getElementById("libMeCard").after(sideMore);
   } else if (!top && sideRight.isConnected) {
     document.querySelector(".top").append(sideTopRight);
     document.getElementById("tabs").before(sideSearch);
     bar.append(sideFoot);
     sideRight.remove();
-    for (const b of sidePages()) b.style.left = "";
+    sideMore.remove();
   }
   for (const b of document.querySelectorAll("#menuPlace button")) {
     const on = (b.dataset.place === "top") === top;
@@ -182,7 +187,6 @@ function drawMenuPlace() {
   }
   drawSideFold();
   drawSideGroups();
-  placeSideEnd();
   followTabLine();
 }
 document.getElementById("menuPlace").addEventListener("click", (e) => {
@@ -200,8 +204,6 @@ document.getElementById("menuPlace").addEventListener("click", (e) => {
   const soft = document.startViewTransition && !reduceMotion.matches && !html.classList.contains("no-gpu");
   if (soft) document.startViewTransition(go); else go();
 });
-new ResizeObserver(() => { if (sideTopNow()) { placeSideEnd(); followTabLine(); } }).observe(sideRight);
-window.addEventListener("resize", placeSideEnd);
 // Pages scroll under the top bar: then the fade behind it gets stronger, so the names stay easy to read.
 const drawSideScrolled = () => document.documentElement.classList.toggle("side-scrolled", scrollY > 6);
 window.addEventListener("scroll", drawSideScrolled, { passive: true });

@@ -161,7 +161,6 @@ html.side-top .side-fold { display: none; }
 html.side-top .sidebar .tabs { flex-direction: row; align-items: center; gap: 2px; min-width: max-content; overflow: visible; }
 html.side-top .sidebar .tabs > button, html.side-top .sidebar .tabs .tab-group[data-group] { width: auto; margin: 0; padding: 9px 15px; gap: 6px; white-space: nowrap; }
 html.side-top .sidebar .tabs > button[data-tab="home"] > svg, html.side-top .tab-group-icon { display: none; }
-html.side-top .sidebar .tabs > button.in-group { display: none; }
 html.side-top .sidebar .tabs .tab-group[data-group]:not(.shut, .has-page) { color: color-mix(in srgb, var(--text) 74%, transparent); font-weight: 500; }
 html.side-top .sidebar .tabs .tab-group[data-group]:is(:hover, .fly-open):not(.has-page) { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
 html.side-top .sidebar .tabs .tab-group[data-group].has-page, html.side-top .sidebar .tabs .tab-group[data-group].has-page:hover { color: var(--bg); background: none; font-weight: 600; }
@@ -172,20 +171,29 @@ html.side-top .tab-group.has-news::after { content: ""; position: absolute; top:
 html.side-top .tab-group.has-news.has-page::after { background: var(--bg); }
 /* the right end: round icon buttons */
 .side-right { display: flex; align-items: center; justify-content: flex-end; min-width: max-content; }
-.side-spot { flex: none; height: var(--side-btn); }
 html.side-top .side-right .top-right { flex: none; gap: 0; }
-html.side-top .side-right .online-pill { margin: 0 6px; }
+html.side-top .side-right .online-pill { display: none; } /* (Chat is right there) */
 html.side-top .side-foot { display: flex; flex-direction: row; align-items: center; margin: 0; padding: 0; }
-html.side-top .side-right .side-link, html.side-top .side-right .head-button, html.side-top .sidebar .tabs > button:not(.in-group, [data-tab="home"]) {
+html.side-top .side-right .side-link, html.side-top .side-right .head-button {
   position: relative; flex: none; width: var(--side-btn); height: var(--side-btn); margin: 0; padding: 0; justify-content: center; border-radius: 50%; color: color-mix(in srgb, var(--text) 74%, transparent);
 }
 html.side-top .side-right .side-link:hover, html.side-top .side-right .head-button:hover { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
-html.side-top .side-right :is(.side-link, .head-button) svg, html.side-top .sidebar .tabs > button:not(.in-group) svg { width: 18px; height: 18px; }
-html.side-top .side-right .side-link > :not(svg, .chat-badge), html.side-top .sidebar .tabs > button:not(.in-group, [data-tab="home"]) > :not(svg) { display: none; }
+html.side-top .side-right :is(.side-link, .head-button) svg { width: 18px; height: 18px; }
+html.side-top .side-right .side-link > :not(svg, .chat-badge) { display: none; }
 html.side-top .side-right .side-link .chat-badge:not([hidden]) { position: absolute; top: 1px; right: 0; margin: 0; }
-html.side-top .sidebar .tabs > button:not(.in-group, [data-tab="home"]) { position: absolute; top: calc(50% - var(--side-btn) / 2); }
-html.side-top .sidebar .tabs #mvSideBtn { margin-top: 0; }
-html.side-top .sidebar .tabs > button:not(.in-group, [data-tab="home"]).active { color: var(--bg); }
+/* (these are in your picture's menu instead) */
+html.side-top .sidebar .tabs > button:not([data-tab="home"]) { display: none; }
+html.side-top .sidebar:has(#libMe:not([hidden])) :is(#settingsOpen, #helpButton) { display: none; }
+html.side-top .help-pop { position: fixed; top: calc(var(--top-h) - 2px); right: 16px; }
+html.side-top .side-more { padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+.side-more button { display: flex; align-items: center; gap: 11px; }
+.side-more svg { width: 17px; height: 17px; flex: none; opacity: .75; }
+.side-more button.on { background: var(--text); color: var(--bg); font-weight: 600; }
+.side-more button.on svg { opacity: 1; }
+html.side-top #libFeedbackOpen { display: none; } /* (also in Help) */
+/* a ring around your picture while one of those pages is open */
+html.side-top .account-button .avatar { transition: box-shadow .25s var(--ease); }
+html.side-top .sidebar:has(.tabs > button.active:not(.in-group, [data-tab="home"])) .account-button .avatar { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
 html.side-top .side-me { margin: 0 0 0 6px; }
 html.side-top .side-me-text { display: none; }
 html.side-top .side-me .account-button { width: auto; padding: 4px; }
