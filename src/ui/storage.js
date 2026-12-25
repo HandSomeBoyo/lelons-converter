@@ -923,7 +923,7 @@ function stSetup() {
       <div class="st-lf-btns">${!found.length && s.canWake ? `<button type="button" class="st-btn y" data-st-act="wake">${ST_ICONS.power}Wake it up</button>` : ""}<button type="button" class="st-btn" data-st-act="st-how" aria-expanded="${st.how ? "true" : "false"}">${ST_HELP}How to set it up</button></div>
       <div class="st-lf-how${st.how ? " open" : ""}"><div><ol>
         ${step(1, "Open VaultHub on the server PC", `Signed in to the same account${who ? ` (${stEsc(who)})` : ""}`)}
-        ${step(2, "Storage › Use this PC as the server", `Your files go in <span class="st-path">${stEsc(srv.root || srv.suggest || "a VaultHub Storage folder")}</span>. Leave VaultHub open there, it can sit in the tray.`)}
+        ${step(2, "Storage › Use this PC as the server", `Your files go in <span class="st-path">${stEsc(srv.root || srv.suggest || "a VaultHub Storage folder")}</span>${srv.on ? "" : ` (<button type="button" class="st-link" data-st-act="pick-root">change</button>)`}. Leave VaultHub open there, it can sit in the tray.`)}
         ${step(3, "It shows up here by itself", "From any home, on any Wi-Fi. No Tailscale or router settings. Already use Tailscale? That still works.")}
       </ol></div></div>
       <div class="st-lf-chips">${chips}</div>
