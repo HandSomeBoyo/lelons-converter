@@ -3,8 +3,6 @@
 const sideHidden = new Set(Array.isArray(loadPref("sideHidden")) ? loadPref("sideHidden") : []);
 const sidePages = () => [...document.querySelectorAll("#tabs button[data-tab]")];
 const sideName = (b) => b.querySelector("span").textContent;
-// (data-tab changes to the last page used inside a place, so a place goes by its section)
-const sideKey = (b) => b.dataset.section || b.dataset.tab;
 
 function drawSideHidden() {
   for (const b of sidePages()) b.classList.toggle("side-hidden", sideHidden.has(sideKey(b)));
@@ -40,27 +38,152 @@ function drawSidePicks() {
 const sideMenu = Object.assign(document.createElement("div"), { className: "side-menu", hidden: true });
 document.body.append(sideMenu);
 const closeSideMenu = () => { sideMenu.hidden = true; };
+const sideMenuItem = (label, fn, icon) => {
+  const el = Object.assign(document.createElement("button"), { type: "button" });
+  if (icon) el.append(icon.cloneNode(true));
+  el.append(label);
+  if (fn) el.addEventListener("click", () => { closeSideMenu(); fn(); }); else el.disabled = true;
+  return el;
+};
+function openSideMenu(items, x, y) {
+  sideMenu.replaceChildren(...items);
+  sideMenu.hidden = false;
+  sideMenu.style.left = Math.min(x, innerWidth - sideMenu.offsetWidth - 8) + "px";
+  sideMenu.style.top = Math.max(8, Math.min(y, innerHeight - sideMenu.offsetHeight - 8)) + "px";
+}
 document.getElementById("tabs").addEventListener("contextmenu", (e) => {
   const b = e.target.closest("button[data-tab]");
   if (!b) return;
   e.preventDefault();
   if (b.dataset.tab === "home") return closeSideMenu();
-  const item = (label, fn) => {
-    const el = Object.assign(document.createElement("button"), { type: "button", textContent: label });
-    el.addEventListener("click", () => { closeSideMenu(); fn(); });
-    return el;
-  };
-  const key = sideKey(b), hidden = sideHidden.has(key);
-  const items = [item(`${hidden ? "Show" : "Hide"} ${sideName(b)}`, () => setSideHidden(key, !hidden))];
-  if (sideHidden.size) items.push(item("Show all pages", () => { sideHidden.clear(); savePref("sideHidden", []); drawSideHidden(); }));
-  sideMenu.replaceChildren(...items);
-  sideMenu.hidden = false;
-  sideMenu.style.left = Math.min(e.clientX, innerWidth - sideMenu.offsetWidth - 8) + "px";
-  sideMenu.style.top = Math.min(e.clientY, innerHeight - sideMenu.offsetHeight - 8) + "px";
+  const key = sideKey(b), hidden = sideHidden.has(key), name = sideName(b);
+  const items = [];
+  if (sidePins.includes(key)) items.push(sideMenuItem(`Unpin ${name}`, () => setSidePins(sidePins.filter((k) => k !== key))));
+  else if (sidePinButtons().length < SIDE_PINS_MAX) items.push(sideMenuItem(`Pin ${name}`, () => addSidePin(key)));
+  else items.push(sideMenuItem("4 pages are pinned already"));
+  items.push(sideMenuItem(`${hidden ? "Show" : "Hide"} ${name}`, () => setSideHidden(key, !hidden)));
+  if (sideHidden.size) items.push(sideMenuItem("Show all pages", () => { sideHidden.clear(); savePref("sideHidden", []); drawSideHidden(); }));
+  openSideMenu(items, e.clientX, e.clientY);
 });
 document.addEventListener("pointerdown", (e) => { if (!sideMenu.contains(e.target)) closeSideMenu(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !sideMenu.hidden) { e.stopPropagation(); closeSideMenu(); } }, true);
 window.addEventListener("blur", closeSideMenu);
+
+// ---- pinned pages: up to 4 icon tiles above the list. Right-click a page to pin it, drag the tiles to move them.
+const SIDE_PINS_MAX = 4;
+const sidePinDrag = { tile: null, x: 0, moved: false };
+const sidePinBox = Object.assign(document.createElement("div"), { className: "side-pins" });
+sidePinBox.setAttribute("aria-label", "Pinned pages");
+document.getElementById("tabs").before(sidePinBox);
+// (a pinned page that isn't there right now, like Storage when you're logged out, keeps its place)
+const sidePinButtons = () => sidePins.map((key) => sidePages().find((b) => sideKey(b) === key)).filter((b) => b && !b.hidden);
+const sidePinAdd = Object.assign(document.createElement("button"), { type: "button", className: "side-pin-add", title: "Pin a page" });
+sidePinAdd.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg>';
+sidePinAdd.setAttribute("aria-label", "Pin a page");
+sidePinAdd.addEventListener("click", () => {
+  const box = sidePinAdd.getBoundingClientRect();
+  openSideMenu(sidePages().filter((b) => !b.hidden && b.dataset.tab !== "home" && !sidePins.includes(sideKey(b)))
+    .map((b) => sideMenuItem(sideName(b), () => addSidePin(sideKey(b)), b.querySelector("svg"))), box.left, box.bottom + 6);
+});
+function drawSidePins() {
+  if (sidePinDrag.tile && sidePinDrag.moved) return; // (it's drawn when you let go)
+  const pins = sidePinButtons(), had = new Map([...sidePinBox.querySelectorAll(".side-pin")].map((t) => [t.dataset.key, t]));
+  const tiles = pins.map((b) => {
+    const key = sideKey(b);
+    let tile = had.get(key);
+    if (!tile) {
+      tile = Object.assign(document.createElement("button"), { type: "button", className: "side-pin", title: sideName(b) });
+      tile.dataset.key = key;
+      tile.setAttribute("aria-label", sideName(b));
+      tile.append(b.querySelector("svg").cloneNode(true));
+    }
+    const on = b.classList.contains("active");
+    tile.classList.toggle("on", on);
+    if (on) tile.setAttribute("aria-current", "page"); else tile.removeAttribute("aria-current");
+    tile.classList.toggle("news", sidePageNews(b));
+    return tile;
+  });
+  const now = tiles.length && tiles.length < SIDE_PINS_MAX ? [...tiles, sidePinAdd] : tiles;
+  // Only touched when a tile came, went or moved. The others glide to their new place, a new one pops in.
+  if (now.length !== sidePinBox.children.length || now.some((t, i) => t !== sidePinBox.children[i])) {
+    const was = new Map([...sidePinBox.children].map((t) => [t, t.getBoundingClientRect()]));
+    sidePinBox.replaceChildren(...now);
+    if (was.size && !reduceMotion.matches) for (const t of now) glideSidePin(t, was.get(t));
+  }
+  sidePinBox.hidden = !tiles.length;
+}
+function glideSidePin(tile, from) {
+  if (tile === sidePinDrag.tile) return;
+  const to = tile.getBoundingClientRect();
+  if (!from) tile.animate([{ opacity: 0, transform: "scale(.7)" }, { opacity: 1, transform: "none" }], { duration: 240, easing: "cubic-bezier(.2, .8, .2, 1)" });
+  else if (Math.abs(from.left - to.left) > 1) tile.animate([{ transform: `translateX(${from.left - to.left}px)` }, { transform: "none" }], { duration: 240, easing: "cubic-bezier(.2, .8, .2, 1)" });
+}
+function setSidePins(pins) {
+  sidePins = pins;
+  savePref("sidePins", pins);
+  drawSidePins();
+  drawSideGroups();
+  followTabLine();
+}
+// (a pin that isn't there right now makes room if all 4 places are taken)
+function addSidePin(key) {
+  let pins = sidePins;
+  if (pins.length >= SIDE_PINS_MAX) { const there = sidePinButtons().map(sideKey), gone = pins.find((k) => !there.includes(k)); pins = pins.filter((k) => k !== gone); }
+  setSidePins([...pins, key]);
+}
+sidePinBox.addEventListener("pointerdown", (e) => {
+  const tile = e.target.closest(".side-pin");
+  if (tile && e.button === 0) Object.assign(sidePinDrag, { tile, x: e.clientX, moved: false });
+});
+document.addEventListener("pointermove", (e) => {
+  const { tile, x } = sidePinDrag;
+  if (!tile) return;
+  if (!sidePinDrag.moved) {
+    if (Math.abs(e.clientX - x) < 6) return;
+    sidePinDrag.moved = true;
+    tile.setPointerCapture(e.pointerId);
+    tile.classList.add("dragging");
+  }
+  tile.style.transform = `translateX(${e.clientX - sidePinDrag.x}px)`;
+  const mid = tile.getBoundingClientRect().left + tile.offsetWidth / 2;
+  const tiles = [...sidePinBox.querySelectorAll(".side-pin")], at = tiles.indexOf(tile);
+  const boxLeft = sidePinBox.getBoundingClientRect().left;
+  const over = tiles.findIndex((t) => t !== tile && mid > boxLeft + t.offsetLeft && mid < boxLeft + t.offsetLeft + t.offsetWidth);
+  if (over < 0) return;
+  const was = new Map(tiles.map((t) => [t, t.getBoundingClientRect()])), left = tile.offsetLeft;
+  if (over > at) tiles[over].after(tile); else tiles[over].before(tile);
+  sidePinDrag.x += tile.offsetLeft - left; // (it stays under the mouse)
+  tile.style.transform = `translateX(${e.clientX - sidePinDrag.x}px)`;
+  if (!reduceMotion.matches) for (const t of tiles) glideSidePin(t, was.get(t));
+});
+function dropSidePin() {
+  const { tile, moved } = sidePinDrag;
+  sidePinDrag.tile = null;
+  if (!tile || !moved) return;
+  setTimeout(() => { sidePinDrag.moved = false; });
+  const from = tile.getBoundingClientRect();
+  tile.classList.remove("dragging");
+  tile.style.transform = "";
+  if (!reduceMotion.matches) glideSidePin(tile, from);
+  const order = [...sidePinBox.querySelectorAll(".side-pin")].map((t) => t.dataset.key);
+  setSidePins([...order, ...sidePins.filter((k) => !order.includes(k))]);
+}
+document.addEventListener("pointerup", dropSidePin);
+document.addEventListener("pointercancel", dropSidePin);
+sidePinBox.addEventListener("click", (e) => {
+  const tile = e.target.closest(".side-pin");
+  if (!tile || sidePinDrag.moved) return; // (the end of a drag isn't a click)
+  const b = sidePages().find((p) => sideKey(p) === tile.dataset.key);
+  if (b) b.click();
+});
+sidePinBox.addEventListener("contextmenu", (e) => {
+  const tile = e.target.closest(".side-pin");
+  if (!tile) return;
+  e.preventDefault();
+  openSideMenu([sideMenuItem(`Unpin ${tile.title}`, () => setSidePins(sidePins.filter((k) => k !== tile.dataset.key)))], e.clientX, e.clientY);
+});
+new MutationObserver(drawSidePins).observe(document.getElementById("tabs"), { subtree: true, attributes: true, attributeFilter: ["class", "hidden"] });
+drawSidePins();
 
 // ---- icons only, or the bar across the top: pointing at a group (or clicking it) slides out a small list with its pages
 const sideFly = Object.assign(document.createElement("div"), { className: "side-fly" });
@@ -175,7 +298,7 @@ function drawMenuPlace() {
     document.getElementById("libMeCard").after(sideMore);
   } else if (!top && sideRight.isConnected) {
     document.querySelector(".top").append(sideTopRight);
-    document.getElementById("tabs").before(sideSearch);
+    sidePinBox.before(sideSearch);
     bar.append(sideFoot);
     sideRight.remove();
     sideMore.remove();
