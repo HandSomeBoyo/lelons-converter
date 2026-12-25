@@ -401,6 +401,7 @@ function openSideFly(head) {
     row.addEventListener("click", () => { closeSideFly(); b.click(); });
     list.append(row);
   }
+  const was = wasOpen && sideFly.firstElementChild.getBoundingClientRect(), wasLeft = wasOpen && sideFly.offsetLeft;
   sideFly.replaceChildren(list);
   sideFly.setAttribute("aria-label", name);
   // Next to the icon, or centered under the name in the top bar, and always inside the window.
@@ -419,6 +420,18 @@ function openSideFly(head) {
   sideFly.style.transition = "";
   sideFly.classList.add("open");
   head.classList.add("fly-open");
+  if (sideMotionOk()) rollInSideFly(list, was, sideTopNow() ? Math.sign(parseFloat(sideFly.style.left) - wasLeft) : 0);
+}
+// The names in the list come in softly, one right after the other. Going from one group to the next, the list also
+// changes size smoothly, and in the top bar the names come from the side you're going to.
+function rollInSideFly(list, was, side) {
+  const now = { width: list.offsetWidth, height: list.offsetHeight };
+  if (was) list.animate([{ width: was.width + "px", height: was.height + "px", minWidth: 0, boxSizing: "border-box", overflow: "hidden" },
+    { width: now.width + "px", height: now.height + "px", minWidth: 0, boxSizing: "border-box", overflow: "hidden" }],
+  { duration: 240, easing: getComputedStyle(list).getPropertyValue("--ease").trim() || "ease" });
+  const from = was && side ? `translateX(${side * 10}px)` : "translateY(-6px)";
+  [...list.children].forEach((row, i) => row.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: "none" }],
+    { duration: 240, delay: 20 + i * 30, easing: "cubic-bezier(.2, .8, .2, 1)", fill: "backwards" }));
 }
 function closeSideFly() {
   clearTimeout(sideFlyTimer);
@@ -526,7 +539,8 @@ const drawSideScrolled = () => document.documentElement.classList.toggle("side-s
 window.addEventListener("scroll", drawSideScrolled, { passive: true });
 
 // (Storage and Remote only turn up once you're logged in)
-new MutationObserver(drawSideHidden).observe(document.getElementById("tabs"), { subtree: true, attributes: true, attributeFilter: ["hidden"] });
+// (a page's little badge coming or going doesn't count, that used to stop the highlight on its way)
+new MutationObserver((changes) => { if (changes.some((c) => c.target.matches("button[data-tab]"))) drawSideHidden(); }).observe(document.getElementById("tabs"), { subtree: true, attributes: true, attributeFilter: ["hidden"] });
 drawMenuPlace();
 drawSideHidden();
 

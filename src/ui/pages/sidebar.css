@@ -200,7 +200,10 @@ html:not(.side-small, .side-top) .tab-group.shut[data-run] > span::after { displ
 .sidebar .side-pin[data-run]::after { position: absolute; top: 6px; right: 6px; }
 html.side-small .sidebar .tabs > button.in-group[data-run]::after { content: none; } /* (so it comes in again with its name) */
 html.side-small .sidebar .tab-group[data-run]::after { position: absolute; top: 5px; right: 12px; }
-html.side-top .sidebar .tab-group[data-run]::after { position: absolute; top: 6px; right: 6px; }
+/* (in the top bar the dot sits where the arrow is; the arrow is back while its list is open) */
+html.side-top .sidebar .tab-group[data-run]::after { position: absolute; top: calc(50% - 3px); right: 15px; transition: opacity .2s var(--ease), scale .2s var(--ease); }
+html.side-top .sidebar .tab-group[data-run].fly-open::after { opacity: 0; scale: .4; }
+html.side-top .sidebar .tab-group[data-run]:not(.fly-open) .tab-group-arrow { opacity: 0; }
 @keyframes side-run-in { from { opacity: 0; transform: scale(.3); } }
 
 .side-fly {
@@ -240,7 +243,7 @@ html.side-top .tab-group-arrow, html.side-top .tab-group.shut .tab-group-arrow {
 html.side-top .tab-group.fly-open .tab-group-arrow { transform: rotate(180deg); }
 html.side-top .tab-group.news > span::after { display: none; }
 html.side-top .tab-group.has-news::after { content: ""; position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
-html.side-top .tab-group.has-news.has-page::after { background: var(--bg); }
+html.side-top .tab-group.has-news.has-page:not([data-run])::after { background: var(--bg); }
 /* the right end: round icon buttons */
 .side-right { display: flex; align-items: center; justify-content: flex-end; min-width: max-content; }
 html.side-top .side-right .top-right { flex: none; gap: 0; }
