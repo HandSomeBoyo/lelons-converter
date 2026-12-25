@@ -96,7 +96,15 @@ jobs:
         run: |
           $app = "$env:LOCALAPPDATA\Programs\VaultHub"
           Start-Process "$app\runtime\VaultHub.exe" -ArgumentList '-E','-s',"`"$app\app\main.py`""; Start-Sleep 12
+          # VaultHub's own ffmpeg is busy (like the Clips recorder), and another app's copy that must be left alone
+          $ff = "$app\runtime\ffmpeg\ffmpeg.exe"; $other = "$env:RUNNER_TEMP\other"; mkdir -Force $other | Out-Null; Copy-Item $ff $other
+          $busy = '-loglevel','quiet','-re','-f','lavfi','-i','testsrc=size=64x64','-t','600','-f','null','-'
+          $mine = Start-Process $ff -ArgumentList $busy -PassThru -WindowStyle Hidden; $theirs = Start-Process "$other\ffmpeg.exe" -ArgumentList $busy -PassThru -WindowStyle Hidden
+          Start-Sleep 2; "FFMPEG TEST: before: own running $(-not $mine.HasExited), other running $(-not $theirs.HasExited)"
+          (Get-Item $ff).LastWriteTime = "2001-01-01"
           Start-Process dist\VaultHub.Setup.exe -ArgumentList "/S" -Wait
+          "FFMPEG TEST: own closed $($mine.HasExited), file replaced $((Get-Item $ff).LastWriteTime.Year -gt 2001), other left alone $(-not $theirs.HasExited)"
+          Stop-Process -Id $theirs.Id -Force -ErrorAction SilentlyContinue
           "UPDATE TEST: main.py there: $(Test-Path "$app\app\main.py"), VaultHub.exe there: $(Test-Path "$app\runtime\VaultHub.exe")"
           Get-Process VaultHub -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
           Start-Process "$app\Uninstall.exe" -ArgumentList "/S" -Wait; Start-Sleep 15
