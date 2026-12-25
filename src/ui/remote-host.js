@@ -264,6 +264,13 @@ async function rhMessage(sess, data) {
     rdPost("/api/remote-screen", { screen: msg.screen }); // the hidden window starts again on that screen
   }
   if (msg.keys) rhKeys(sess, msg.keys);
+  // (3.25) Copy and paste between the PCs: what was copied there goes on this clipboard, and after a
+  // Ctrl+C or Ctrl+X here, what got copied goes back.
+  if (typeof msg.clip === "string") { sess.clip = msg.clip; rdPost("/api/remote-clip-set", { text: msg.clip.slice(0, 60000) }); }
+  if (msg.clipAsk) {
+    const r = await rdPost("/api/clipboard-text", { limit: 60000 });
+    if (rh.sess === sess && r.ok && typeof r.text === "string" && r.text && r.text !== sess.clip) { sess.clip = r.text; rhSend(sess, { clip: r.text }); }
+  }
   // (3.4.1) Screen size: the sizes this screen can use, or change it for now (back at the end).
   if (msg.res === "list") { const r = await rdPost("/api/remote-resolutions"); if (r.ok) rhSend(sess, { resList: r }); }
   if (Array.isArray(msg.setRes) && msg.setRes.length === 2) {

@@ -240,3 +240,8 @@ html.no-gpu #remoteTab *, html.no-gpu .rd-step .c, html.no-gpu .rd-step .c svg {
   #remoteTab .rd-pane { padding: 18px; }
   #remoteTab .rd-pane-title { flex-wrap: wrap; }
 }
+#remoteTab .rd-power { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+#remoteTab .rd-power .rd-small { margin: 0; display: inline-flex; align-items: center; gap: 7px; }
+#remoteTab .rd-power svg { width: 14px; height: 14px; }
+.rd-ghost { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: blur(6px) brightness(.55); transform: scale(1.02); pointer-events: none; transition: opacity .5s ease; }
+.rd-ghost.gone { opacity: 0; }
