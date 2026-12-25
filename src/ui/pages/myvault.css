@@ -142,3 +142,46 @@ html.no-gpu #myvaultTab .mv-shell .mv-detail { transition: none; }
 #myvaultTab .mv-star { color: #f1c84b; }
 :root[data-theme="light"] #myvaultTab .mv-star { color: #d9a400; }
 :root[data-theme="light"] #myvaultTab :is(.mv-ring .fg, .mv-d-ring .fg) { stroke: var(--text); }
+
+/* (3.25) "Used a lot" cards over the list */
+#myvaultTab .mv-recent .mv-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 2px 4px; }
+#myvaultTab .mv-card.mv-row { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 12px; margin: 0; border-radius: 16px; background: color-mix(in srgb, var(--panel2) 70%, transparent);
+  transition: background .2s, transform .35s var(--spring); }
+#myvaultTab .mv-card.mv-row:hover { background: var(--panel2); transform: translateY(-1px); }
+#myvaultTab .mv-card.mv-row::before { display: none; }
+#myvaultTab .mv-card .mv-ic { width: 32px; height: 32px; border-radius: 10px; font-size: 14px; }
+#myvaultTab .mv-card .mv-ic.img img { width: 21px; height: 21px; }
+#myvaultTab .mv-card-nm { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#myvaultTab .mv-card-btns { display: flex; gap: 4px; flex: none; }
+#myvaultTab .mv-card-btns button { width: 30px; height: 30px; border: 0; border-radius: 9px; display: grid; place-items: center; background: var(--panel); color: var(--text); cursor: pointer;
+  transition: background .2s, transform .35s var(--spring); }
+#myvaultTab .mv-card-btns button:hover { background: var(--line2); }
+#myvaultTab .mv-card-btns button:active { transform: scale(.92); transition-duration: .08s; }
+#myvaultTab .mv-card-btns button svg { width: 14px; height: 14px; }
+#myvaultTab .mv-card-btns button.done { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+#myvaultTab .mv-card-btns button.done svg { animation: mv-check .45s var(--spring) both; }
+#myvaultTab .mv-recent.gone { display: none; }
+@container page (max-width: 1100px) { #myvaultTab .mv-recent .mv-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } #myvaultTab .mv-recent .mv-card:nth-child(3) { display: none; } }
+@container page (max-width: 560px) { #myvaultTab .mv-recent .mv-cards { grid-template-columns: minmax(0, 1fr); } #myvaultTab .mv-recent .mv-card:nth-child(n+2) { display: none; } }
+
+/* row codes roll like the big one */
+#myvaultTab .mv-otp b { display: inline-flex; }
+#myvaultTab .mv-otp b i { display: inline-block; font-style: normal; }
+#myvaultTab .mv-otp b i.sp { width: .5em; }
+/* a row leaving (deleted / moved out of this folder) */
+#myvaultTab .mv-ghost { box-sizing: border-box; background: var(--panel); }
+/* Sync now: the arrows turn while it syncs */
+#myvaultTab .mv-spin { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 2px; color: var(--muted); animation: mv-spin 1s linear infinite; }
+#myvaultTab .mv-spin svg { width: 14px; height: 14px; }
+@keyframes mv-spin { to { transform: rotate(360deg); } }
+/* locking: the shackle drops back down and the keyhole comes back */
+#myvaultTab .mv-lock.shut .mv-shackle { animation: mv-shut .42s .18s var(--spring) both; }
+#myvaultTab .mv-lock.shut .mv-keyhole { animation: pcs-fade .3s .45s both; }
+#myvaultTab .mv-lock.shut .mv-lock-ic { animation: mv-thunk .4s .4s var(--ease-out) both; }
+@keyframes mv-shut { from { transform: translateY(-3.2px); } }
+@keyframes mv-thunk { 40% { transform: scale(.94); } }
+#myvaultTab .mv-foot kbd { font: 600 11px var(--head); padding: 1px 5px; border-radius: 5px; background: var(--panel); color: var(--text); text-shadow: none; }
+html.no-gpu #myvaultTab :is(.mv-card-btns button.done svg, .mv-lock.shut .mv-shackle, .mv-lock.shut .mv-keyhole, .mv-lock.shut .mv-lock-ic) { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  #myvaultTab :is(.mv-card-btns button.done svg, .mv-lock.shut .mv-shackle, .mv-lock.shut .mv-keyhole, .mv-lock.shut .mv-lock-ic, .mv-spin) { animation: none !important; }
+}
