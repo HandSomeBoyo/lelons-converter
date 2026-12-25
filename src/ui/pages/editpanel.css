@@ -1,10 +1,9 @@
 /* (4.0) Edit a page's boxes (editpanel.js): a calm panel on the right, a gallery beside it, undo, and a
    dashed outline on the page where a new box will land. The page makes room for the panel and glides. */
 
-main { transition: padding-right .5s var(--vh-spring-soft, cubic-bezier(.22, 1, .36, 1)); }
+/* (4.0 smooth pass) The page makes room at once and Home's boxes glide to their new spots (transform only). Gliding the
+   page's padding laid the whole page out again every frame (and Home placed every box again each frame), which lagged. */
 html.vhe-open main { padding-right: var(--vhe-room, 416px); }
-/* (while the page makes room, the boxes follow it frame by frame instead of springing behind it) */
-html.vhe-squeeze #homeTab .hw-grid.hw-ready > .hw { transition: none !important; }
 
 .vhe { position: fixed; z-index: 45; top: 12px; right: 12px; bottom: 12px; width: 360px; display: flex; flex-direction: column; padding: 20px 18px 14px;
   border-radius: 20px; background: color-mix(in srgb, var(--panel) 96%, transparent); box-shadow: 0 0 0 1px var(--line), 0 24px 60px rgba(0, 0, 0, .45);

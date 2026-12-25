@@ -11,7 +11,7 @@ html.side-small { --side-w: 64px; }
   background: linear-gradient(90deg, rgba(0, 0, 0, .74), rgba(0, 0, 0, .5) 45%, rgba(0, 0, 0, .16) 78%, transparent);
   transform-origin: 0 0; /* (folding: sidebar.js stretches it to its new width with transform, no layout) */
 }
-html.side-folding body { overflow-x: clip; } /* (the page gliding over doesn't make a scroll bar for a moment) */
+body { overflow-x: clip; } /* (the window never scrolls sideways: the page gliding over when the side bar folds doesn't make a scroll bar for a moment) */
 :root[data-theme="light"] .side-fade { background: linear-gradient(90deg, rgba(255, 255, 255, .74), rgba(255, 255, 255, .52) 45%, rgba(255, 255, 255, .16) 78%, transparent); }
 body.chat-page .side-fade { opacity: 0; }
 
@@ -170,7 +170,7 @@ html.side-folding .sidebar { overflow: visible; }
 html.side-folding .sidebar :is(.side-brand, .side-name, .side-fold, .tab-group, .tab-group-arrow, .tabs > button, .tabs > button > span, .side-link > span, .side-pin) { transition: none !important; }
 html.side-folding .sidebar .tabs .tab-line { opacity: 0 !important; transition: none; }
 html.side-folding .side-pin.on { background: none; }
-html.side-folding.side-fits .sidebar .tabs, html.side-folding .sidebar .tabs > :is(.tab-group, button:not(.in-group)) { overflow: visible !important; }
+html.side-folding .sidebar .tabs.side-fits, html.side-folding .sidebar .tabs > :is(.tab-group, button:not(.in-group)) { overflow: visible !important; }
 html.side-folding .side-fold svg { transition: none; }
 html.side-folding .sidebar .tabs > [data-run]::after { animation-delay: .22s !important; animation-fill-mode: backwards !important; } /* (after its icon or name) */
 .side-gone { position: absolute; inset: 0; pointer-events: none; }

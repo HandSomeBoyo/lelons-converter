@@ -305,11 +305,8 @@ const HW_CAT = { now: "Friends", live: "Friends", online: "Friends", activity: "
 const HW_KIND = { now: "people", start: "chips", live: "video", paste: "input", channels: "number", uploads: "thumbs", online: "people",
   chat: "chat", calls: "people", twitch: "number", crew: "graph", mychannel: "graph", stats: "number", sales: "thumbs" };
 const hwSessFrom = (layout = hwLayout()) => layout.items.filter((it) => hwThere(it.id)).map((it) => it.id);
-const hwSqueeze = () => {
-  document.documentElement.classList.add("vhe-squeeze");
-  clearTimeout(hwSqueeze.t);
-  hwSqueeze.t = setTimeout(() => document.documentElement.classList.remove("vhe-squeeze"), 600);
-};
+// (4.0 smooth pass) The page makes room at once now, so the boxes just glide to their new spots by themselves.
+const hwSqueeze = () => {};
 
 // Each box's own settings, behind the arrow on its row.
 const HW_OPTS = {

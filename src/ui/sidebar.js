@@ -379,14 +379,16 @@ function glideSideFold(small, set) {
   // (The dunes are fixed behind the whole window, outside the page: they stay where they are by themselves.)
   // The list doesn't cut off an icon on its way (unless there's more in it than fits).
   const list = document.getElementById("tabs");
-  html.classList.toggle("side-fits", list.scrollHeight <= list.clientHeight + 1);
+  // (on the list, not the whole window: a class on <html> makes the window work out the style of everything again)
+  list.classList.toggle("side-fits", list.scrollHeight <= list.clientHeight + 1);
   Promise.allSettled(anims.map((a) => a.finished)).then(() => {
     if (run !== sideFolding) return;
     html.classList.add("side-glided"); // (hands over to the normal highlight, without a fade)
-    html.classList.remove("side-folding", "side-fits");
+    html.classList.remove("side-folding");
+    list.classList.remove("side-fits");
     anims.forEach((a) => a.cancel());
     following = false; // (motion.js: the highlight stops following, the page is where it ends up)
-    window.dispatchEvent(new Event("resize")); // (what fits itself to the page's width does it once, now)
+    setTimeout(() => window.dispatchEvent(new Event("resize")), 80); // (what fits itself to the page's width does it once, a moment after, not in the same frame)
     bar.querySelectorAll(".side-gone").forEach((el) => el.remove());
     snapTabLine();
     drawSideGlide();
