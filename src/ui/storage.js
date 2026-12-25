@@ -879,6 +879,7 @@ async function stGsOpenFull(id, tab) {
 // (3.23.0) No Tailscale needed any more: your PCs find the server PC through your VaultHub account (stlink.js).
 // Tailscale still works the same when it's there.
 const ST_USER = stIc('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>');
+const ST_HELP = stIc('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.6M12 17h.01"/>');
 const ST_LAPTOP = stIc('<rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/>');
 
 // (3.24.1) The connection dropped and is being made again: say so, instead of the setup page.
@@ -886,44 +887,48 @@ function stBackSoon() {
   return `<div class="st-head"><h1 class="st-title">Storage.</h1></div><div class="st-empty"><b>Reconnecting to ${stEsc(SL.name || "your server PC")}…</b><br>The connection dropped. It comes back by itself, usually in a few seconds.<br><br><button type="button" class="st-btn sm" data-st-act="sl-disconnect">Stop trying</button></div>`;
 }
 
+// (4.0) The start page before a server PC is connected: one calm "looking for it" screen.
+// The rings' delays come from the clock, so a redraw (PC list updates) doesn't restart them.
 function stSetup() {
   const s = st.status;
   const srv = s.server || {};
-  const me = (SL.devices || []).find((d) => d.me);
   const who = typeof sfxUser === "function" && sfxUser() ? sfxUser().username : "";
-  const step = (n, title, text) => `<div class="st-lk-pc"><span class="st-used-n">${n}</span><div class="n"><b>${title}</b><small>${text}</small></div></div>`;
   const pcs = (SL.devices || []).filter((d) => d.kind !== "phone").sort((a, b) => (SL.found.has(b.id) - SL.found.has(a.id)) || (b.me - a.me) || (b.online - a.online));
-  const row = (d) => {
+  const found = pcs.filter((d) => !d.me && SL.found.has(d.id));
+  const chip = (d) => {
     const server = SL.found.has(d.id);
-    const ic = d.me ? (d.kind === "laptop" ? ST_LAPTOP : ST_ICONS.mon) : server ? ST_ICONS.pc : d.kind === "laptop" ? ST_LAPTOP : ST_ICONS.mon;
-    const sub = d.me ? "This PC" : server ? "Online · storage server" : d.online ? "Online · not a storage server" : `Offline${d.seen ? " · seen " + stAgo(d.seen).toLowerCase() : ""}`;
-    const busy = SL.conn && SL.conn.id === d.id;
-    const btn = d.me ? `<span class="st-pill">You're here</span>`
-      : server ? `<button type="button" class="st-btn y" data-st-act="sl-connect" data-id="${stEsc(d.id)}"${busy ? " disabled" : ""}>${busy ? "Connecting…" : ST_ICONS.link + "Connect"}</button>` : "";
-    return `<div class="st-lk-pc"><span class="ic">${ic}</span><div class="n"><b>${stEsc(server ? SL.found.get(d.id).name : d.name)}</b><small><span class="st-lk-dot${d.online || d.me ? "" : " off"}"></span>${stEsc(sub)}</small></div>${btn}</div>`;
+    const name = stEsc(server ? SL.found.get(d.id).name : d.name);
+    const ic = server ? ST_ICONS.pc : d.kind === "laptop" ? ST_LAPTOP : ST_ICONS.mon;
+    const tip = d.me ? "This PC" : server ? "Storage server" : d.online ? "Online · not a storage server" : `Offline${d.seen ? " · seen " + stAgo(d.seen).toLowerCase() : ""}`;
+    if (server && !d.me) {
+      const busy = SL.conn && SL.conn.id === d.id;
+      return `<button type="button" class="st-lf-chip srv" data-st-act="sl-connect" data-id="${stEsc(d.id)}" title="${stEsc(tip)}"${busy ? " disabled" : ""}>${ic}${name}<em>${busy ? "Connecting…" : "Connect"}</em></button>`;
+    }
+    return `<span class="st-lf-chip${d.online || d.me ? "" : " off"}" title="${stEsc(tip)}">${ic}${name}${d.me ? "<em>you</em>" : ""}</span>`;
   };
-  const list = pcs.length ? pcs.map(row).join("") : `<div class="st-mute small">Looking for your PCs…</div>`;
+  const chips = pcs.length ? pcs.map(chip).join("") : `<span class="st-mute small">Looking for your PCs…</span>`;
+  const t = (Date.now() % 3600) / 1000;
+  const rings = [0, 1.2, 2.4].map((d) => `<span class="r" style="animation-delay:${(d - t).toFixed(2)}s"></span>`).join("");
+  const step = (n, title, text) => `<li><i>${n}</i><div><b>${title}</b><small>${text}</small></div></li>`;
+  const title = found.length ? (found.length === 1 ? `Found ${stEsc(SL.found.get(found[0].id).name)}` : "Found your server PCs") : "Looking for your server PC…";
+  const sub = found.length ? "Press Connect to open your files." : "It shows up here as soon as VaultHub is open on it.";
   const thisPc = srv.on
-    ? `<div class="st-card st-self"><div class="st-row">${stTower(true)}<div class="grow"><b>This PC is your storage server</b><div class="st-mute small">${srv.running ? `Sharing ${stEsc(srv.root)}. Keep VaultHub open here, it can sit in the tray.` : srv.error === "port" ? "Something else on this PC is using VaultHub's storage port. Restart the PC." : "Starting…"}</div></div>
-        <span class="st-pill ${srv.running ? "ok" : "warn"}">${srv.running ? "Running" : "Not running"}</span><button type="button" class="st-btn" data-st-act="server-off">Stop</button></div></div>`
-    : `<div class="st-card st-self"><div class="st-row">${stTower(true)}<div class="grow"><b>Is this the server PC?</b><div class="st-mute small">Make it your storage server. Your files go in this folder: <span class="st-path">${stEsc(srv.root || srv.suggest || "")}</span> <button type="button" class="st-link" data-st-act="pick-root">Change</button></div></div>
-        <button type="button" class="st-btn y" data-st-act="server-on">Use this PC as the server</button></div></div>`;
+    ? `<div class="st-lf-foot">${srv.running ? `This PC is your storage server, sharing <span class="st-path">${stEsc(srv.root)}</span>` : srv.error === "port" ? "Something else on this PC is using VaultHub's storage port. Restart the PC." : "Starting the storage server…"} <button type="button" class="st-link" data-st-act="server-off">Stop</button></div>`
+    : `<div class="st-lf-foot">Is this the server PC? <button type="button" class="st-link" data-st-act="server-on">Use this PC as the server</button></div>`;
   return `<div class="st-head"><h1 class="headline">Storage.<br><em>Turn a spare PC into your own private storage server.</em></h1></div>
-    <div class="st-hero st-how"><div class="st-how-row">
-      <div class="st-how-pc"><span class="st-node big">${me && me.kind === "laptop" ? ST_LAPTOP : ST_ICONS.mon}</span><b>This PC</b></div>
-      <div class="st-lk-mid"><div class="st-flow"><b></b><b></b><b></b></div><div class="st-how-pc"><span class="st-lk-acct">${ST_USER}</span><b>Your VaultHub account</b></div><div class="st-flow"><b></b><b></b><b></b></div></div>
-      <div class="st-how-pc">${stTower(true)}<b>Server PC</b></div></div>
-      <div class="st-mute st-how-note">No Tailscale, no router settings. Your PCs find each other through your account, then talk straight to each other, locked.</div></div>
-    ${s.canWake ? `<div class="st-card st-wake"><div class="t"><b>Is your server PC asleep or off?</b><small class="st-mute">If it's at home, this PC can try to wake it up over your home network.</small></div><button type="button" class="st-btn y" data-st-act="wake">${ST_ICONS.power}Wake it up</button></div>` : ""}
-    <div class="st-lk-two">
-      <div class="st-card"><div class="st-lk-h"><b>PCs on your account</b><span class="st-mute small">${stEsc(who)}</span></div><div>${list}</div>
-        <div class="st-lk-note">Only PCs signed in to your account show up here. The first time a PC connects, you allow it on the server PC.</div></div>
-      <div class="st-card"><div class="st-lk-h"><b>Server PC not there?</b></div>
+    <div class="st-lf${found.length ? " found" : ""}">
+      <div class="st-lf-radar" aria-hidden="true">${found.length ? "" : rings}<div class="st-lf-core">${stTower(true)}</div></div>
+      <b class="st-lf-t">${title}</b>
+      <small class="st-lf-s">${sub}</small>
+      <div class="st-lf-btns">${!found.length && s.canWake ? `<button type="button" class="st-btn y" data-st-act="wake">${ST_ICONS.power}Wake it up</button>` : ""}<button type="button" class="st-btn" data-st-act="st-how" aria-expanded="${st.how ? "true" : "false"}">${ST_HELP}How to set it up</button></div>
+      <div class="st-lf-how${st.how ? " open" : ""}"><div><ol>
         ${step(1, "Open VaultHub on the server PC", `Signed in to the same account${who ? ` (${stEsc(who)})` : ""}`)}
-        ${step(2, "Storage › Use this PC as the server", "Leave VaultHub open there, it can sit in the tray")}
-        ${step(3, "It shows up here by itself", "Works from any home, on any Wi-Fi")}
-        <div class="st-lk-note">Already use Tailscale? That still works too, nothing to change.</div></div>
-    </div>${thisPc}${stLinkModal()}`;
+        ${step(2, "Storage › Use this PC as the server", `Your files go in <span class="st-path">${stEsc(srv.root || srv.suggest || "a VaultHub Storage folder")}</span>. Leave VaultHub open there, it can sit in the tray.`)}
+        ${step(3, "It shows up here by itself", "From any home, on any Wi-Fi. No Tailscale or router settings. Already use Tailscale? That still works.")}
+      </ol></div></div>
+      <div class="st-lf-chips">${chips}</div>
+      ${thisPc}
+    </div>${stLinkModal()}`;
 }
 
 // Connecting, waiting for Allow on the server PC (with the code to check), or what went wrong.
@@ -1111,6 +1116,13 @@ async function stAct(what, el) {
   // (3.23.0) through your account (stlink.js)
   if (what === "sl-connect") return slAct("connect", d.id);
   if (what === "sl-cancel") return slAct("cancel");
+  if (what === "st-how") {  // (4.0) opens in place, so the rings keep going
+    st.how = !st.how;
+    const box = document.querySelector("#storageTab .st-lf-how");
+    if (box) box.classList.toggle("open", st.how);
+    if (el) el.setAttribute("aria-expanded", st.how ? "true" : "false");
+    return;
+  }
   if (what === "sl-disconnect") { st.linkPop = false; return slAct("disconnect"); }
   if (what === "link-pop") {
     st.linkPop = !st.linkPop; stDrawKeep();

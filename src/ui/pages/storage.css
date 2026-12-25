@@ -204,3 +204,40 @@ html.no-gpu .st-cpop { animation: none; }
 @container page (max-width: 700px) { #storageTab .st-set { grid-template-columns: minmax(0, 1fr); padding: 14px; } #storageTab .st-set-l { grid-template-columns: repeat(2, minmax(0, 1fr)); } #storageTab .st-set-r { margin: 12px 0 0; padding: 20px 10px 4px; border-left: 0; border-top: 1px solid var(--hair); min-height: 0; } #storageTab .st-od .st-c2 { grid-template-columns: minmax(0, 1fr); } #storageTab .st-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 html.no-gpu #storageTab :is(.st-sand, .st-dir, .st-dir .f) { animation: none !important; transition: none; }
 @media (prefers-reduced-motion: reduce) { #storageTab .st-sand { animation: none !important; } }
+
+/* (4.0) Start page before a server PC is connected: "Looking for your server PC" */
+#storageTab .st-lf { display: flex; flex-direction: column; align-items: center; text-align: center; margin: 26px auto 0; max-width: 760px; animation: stLfIn .5s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes stLfIn { from { opacity: 0; transform: translateY(10px); } }
+#storageTab .st-lf-radar { position: relative; width: 210px; height: 210px; display: grid; place-items: center; margin-bottom: 22px; }
+#storageTab .st-lf-radar .r { position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--accent) 50%, transparent); opacity: 0; animation: stLfPing 3.6s cubic-bezier(.2, .7, .3, 1) infinite; will-change: transform, opacity; }
+@keyframes stLfPing { 0% { transform: scale(.45); opacity: .9; } 100% { transform: scale(1); opacity: 0; } }
+#storageTab .st-lf-core { width: 110px; height: 110px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); transition: border-color .4s, box-shadow .4s; }
+#storageTab .st-lf.found .st-lf-core { border-color: color-mix(in srgb, #3ccf6e 55%, transparent); box-shadow: 0 0 0 8px color-mix(in srgb, #3ccf6e 10%, transparent); }
+#storageTab .st-lf-t { font-size: 22px; letter-spacing: -.01em; }
+#storageTab .st-lf-s { margin-top: 6px; color: var(--muted); font-size: 13.5px; }
+#storageTab .st-lf-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 22px; }
+#storageTab .st-lf-how { display: grid; grid-template-rows: 0fr; opacity: 0; width: 100%; max-width: 520px; transition: grid-template-rows .35s cubic-bezier(.2, .8, .2, 1), opacity .25s, margin .35s; }
+#storageTab .st-lf-how > div { overflow: hidden; }
+#storageTab .st-lf-how.open { grid-template-rows: 1fr; opacity: 1; margin-top: 18px; }
+#storageTab .st-lf-how ol { list-style: none; margin: 0; padding: 12px 20px; text-align: left; border-radius: 20px; border: 1px solid var(--line); background: color-mix(in srgb, var(--panel) 88%, transparent); }
+#storageTab .st-lf-how li { display: flex; gap: 14px; padding: 10px 0; }
+#storageTab .st-lf-how li + li { border-top: 1px solid var(--line); }
+#storageTab .st-lf-how li i { font-style: normal; flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+#storageTab .st-lf-how li div { display: grid; gap: 3px; min-width: 0; }
+#storageTab .st-lf-how li b { font-size: 14px; }
+#storageTab .st-lf-how li small { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+#storageTab .st-lf-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 30px; }
+#storageTab .st-lf-chip { display: inline-flex; align-items: center; gap: 8px; padding: 7px 13px 7px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--text); background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid var(--line); font-family: inherit; }
+#storageTab .st-lf-chip svg { width: 15px; height: 15px; flex: none; color: #3ccf6e; }
+#storageTab .st-lf-chip.off { color: var(--muted); }
+#storageTab .st-lf-chip.off svg { color: var(--muted); opacity: .7; }
+#storageTab .st-lf-chip em { font-style: normal; font-weight: 500; color: var(--muted); }
+#storageTab .st-lf-chip.srv { cursor: pointer; border-color: color-mix(in srgb, var(--accent) 45%, transparent); transition: background-color .15s, transform .12s; }
+#storageTab .st-lf-chip.srv em { color: var(--accent); font-weight: 600; }
+#storageTab .st-lf-chip.srv:hover { background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
+#storageTab .st-lf-chip.srv:active { transform: scale(.97); }
+#storageTab .st-lf-chip.srv:disabled { opacity: .6; cursor: default; }
+#storageTab .st-lf-foot { margin-top: 24px; color: var(--muted); font-size: 13.5px; }
+#storageTab .st-lf-foot .st-link { font-weight: 600; }
+[data-theme="light"] #storageTab .st-lf-s, [data-theme="light"] #storageTab .st-lf-foot { color: color-mix(in srgb, var(--text) 80%, transparent); }
+@media (prefers-reduced-motion: reduce) { #storageTab .st-lf, #storageTab .st-lf-radar .r { animation: none !important; } #storageTab .st-lf-radar .r:first-child { opacity: .5; transform: scale(.8); } }
