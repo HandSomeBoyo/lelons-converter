@@ -63,10 +63,18 @@ const LVMO = (() => {
     };
     w.run = run;
     // a MutationObserver runs before the next paint, so the first frame already shows the old spot
+    // (4.0) Many changes in one frame are looked at once, after the window has laid them out and before it paints
+    // them (a one-time ResizeObserver): measuring right at each change laid the whole page out each time.
+    let soon = null;
+    const runSoon = () => {
+      if (soon) return;
+      soon = new ResizeObserver(() => { soon.disconnect(); soon = null; run(); });
+      soon.observe(root);
+    };
     new MutationObserver((list) => {
       if (o.ignore && list.every((m) => m.target.closest && m.target.closest(o.ignore))) return;
       if (list.every((m) => m.target._lvmHeld && m.type === "attributes")) return; // (a number held while it counts)
-      run();
+      runSoon();
     }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class", "style"] });
     run();
     watchers.push(w);
