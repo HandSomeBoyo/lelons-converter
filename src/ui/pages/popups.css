@@ -36,6 +36,9 @@
   outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 70%, transparent);
 }
 
+/* (a field inside a box that already lights up around it doesn't get a second ring) */
+.modal > .dialog:not(.set2):not(.share-dialog):not(.mv-dlg):not(.st-lk-ask) .input > :is(input, textarea):focus-visible { box-shadow: none; }
+
 /* the buttons row at the bottom */
 .modal > .dialog:not(.set2):not(.share-dialog):not(.mv-dlg):not(.st-lk-ask) .dialog-actions { gap: 8px; margin-top: 24px; }
 .modal > .dialog:not(.set2):not(.share-dialog):not(.mv-dlg):not(.st-lk-ask) .dialog-actions :is(.small-button, .ghost-button, .outline-button, .danger-button) {

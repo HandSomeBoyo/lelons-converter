@@ -189,7 +189,10 @@ const sideGroupHeads = () => [...document.querySelectorAll("#tabs .tab-group[dat
 function drawSideGroups() {
   const page = document.querySelector("#tabs button.active"), lists = sideHasLists();
   const onPin = !!page && !page.hidden && sidePins.includes(sideKey(page)) && (!document.documentElement.classList.contains("side-top") || sidePinsRoom.matches);
+  const wasOnPin = document.documentElement.classList.contains("side-on-pin");
   document.documentElement.classList.toggle("side-on-pin", onPin);
+  // (the highlight comes or goes with it: it was left where it stood, and hid the page's name)
+  if (wasOnPin !== onPin) moveTabLine();
   if (page !== sideGroupPage) { // went to another page (a pinned one shows on its tile, so the list stays as it is)
     sideGroupPage = page;
     const home = page && sideGroupHeads().find((h) => groupButtons(h).includes(page));

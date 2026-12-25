@@ -7,7 +7,7 @@ html.side-small { --side-w: 64px; }
 
 /* the soft fade behind the list */
 .side-fade {
-  position: fixed; inset: 0 auto 0 0; z-index: calc(var(--z-tabs) - 1); width: calc(var(--side-w) + 140px); pointer-events: none;
+  position: fixed; inset: 0 auto 0 0; z-index: -1; width: calc(var(--side-w) + 140px); pointer-events: none; /* (behind the page: it only softens the picture, not the buttons and cards next to the list) */
   background: linear-gradient(90deg, rgba(0, 0, 0, .74), rgba(0, 0, 0, .5) 45%, rgba(0, 0, 0, .16) 78%, transparent);
   transform-origin: 0 0; /* (folding: sidebar.js stretches it to its new width with transform, no layout) */
 }
@@ -285,7 +285,7 @@ html.side-top .side-me-text { display: none; }
 html.side-top .side-me .account-button { width: auto; padding: 4px; }
 html.side-top .side-me .account-panel { left: auto; right: 16px; top: calc(var(--top-h) - 2px); bottom: auto; transform-origin: top right; }
 /* behind the row: a soft fade, and stronger with blur once the page has scrolled under it */
-html.side-top .side-fade { inset: 0 0 auto 0; width: auto; height: 120px; z-index: 34; transition: none; background: linear-gradient(180deg, rgba(0, 0, 0, .7), rgba(0, 0, 0, .42) 45%, transparent); }
+html.side-top .side-fade { inset: 0 0 auto 0; width: auto; height: calc(var(--top-h) + 10px); z-index: 34; transition: none; background: linear-gradient(180deg, rgba(0, 0, 0, .7), rgba(0, 0, 0, .42) 45%, transparent); }
 :root.side-top[data-theme="light"] .side-fade { background: linear-gradient(180deg, rgba(255, 255, 255, .74), rgba(255, 255, 255, .45) 45%, transparent); }
 html.side-top .side-fade::before {
   content: ""; position: absolute; inset: 0 0 auto 0; height: 92px; opacity: 0; transition: opacity .3s var(--ease);
@@ -361,3 +361,9 @@ html.side-top .set-mini-cards { top: 106px; }
 @media (max-height: 640px) { .side-me-text small { display: none; } }
 
 @media (prefers-reduced-motion: reduce) { .side-me .account-panel { animation: none; } .side-fly { transition: none; } }
+
+/* (4.0) "something new" (the feedback inbox) is a dot on your picture, not loose in the corner of the row */
+.side-me .account-button.has-news::after { top: 7px; left: 32px; right: auto; }
+html:is(.side-small, .side-top) .side-me .account-button.has-news::after { top: 2px; left: auto; right: 2px; }
+/* (the Chat button has the unread count already: not a second one hanging off "online") */
+.online-pill .chat-unread { display: none; }

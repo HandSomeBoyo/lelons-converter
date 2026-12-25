@@ -220,7 +220,8 @@ html.no-gpu #docsHome .doc-card:hover .doc-thumb, html.no-gpu #boardsTab .bd-til
 #boardsTab .bd-board:not(.bd-has-pic) .bd-bar { background: none; padding: 6px 4px 12px; }
 #boardsTab .bd-bar { backdrop-filter: none; }
 #boardsTab .bd-board:not(.bd-has-pic) :is(.bd-title, .bd-bar-btn):hover, #boardsTab .bd-board:not(.bd-has-pic) .bd-bar-btn.on { background: color-mix(in srgb, var(--text) 14%, transparent); }
-#boardsTab .bd-board:not(.bd-has-pic) .bd-filter-btn.on { background: var(--accent); color: var(--ink); }
+#boardsTab .bd-board:not(.bd-has-pic) :is(.bd-filter-btn.on, .bd-share, .bd-share:hover) { background: var(--accent); color: var(--ink); }
+#boardsTab .bd-board:not(.bd-has-pic) .bd-share:hover { background: color-mix(in srgb, var(--accent) 88%, var(--text)); }
 #boardsTab .bd-bar-btn { border-radius: 10px; }
 #boardsTab .bd-title { font-size: 22px; letter-spacing: -.02em; }
 #boardsTab .bd-dot { flex: none; width: 12px; height: 12px; margin: 0 0 0 10px; border-radius: 50%; background: var(--bdc); box-shadow: 0 0 0 1px rgba(255, 255, 255, .22); }

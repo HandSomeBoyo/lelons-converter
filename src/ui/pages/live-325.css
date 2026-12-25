@@ -172,3 +172,4 @@ body.lv-onair #liveTab .lv-air.on .lv-air-stat { border-left-color: rgba(255, 90
 /* going live: the bar glows red in, the dunes dim slowly */
 body.lv-onair #liveTab .lv-air.on { transition: background-color .6s var(--ease), box-shadow .6s var(--ease); }
 @media (prefers-reduced-motion: reduce) { .lvo-nav > .lvo-pill, .lst-switch .find-sources > .lst-pill { transition: none; } }
+:root[data-theme="light"] .lvs-ok { color: #177a3e; background: rgba(23, 122, 62, .12); }

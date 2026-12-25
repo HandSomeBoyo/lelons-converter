@@ -170,3 +170,7 @@ html.no-gpu #chatPanel.srv-on.members-over > .srv-members, html.no-gpu :is(#chat
 @media (prefers-reduced-motion: reduce) {
   #chatPanel .chat-side, #chatPanel > .srv-side, #chatPanel > .srv-members, #chatPanel > .chat-pane, #chatRoomTools .cn-bell svg, #chatConvos .fresh, .cn-invite, .cn-invite-copy.done, .cn-invite-state.checking::before { animation: none !important; }
 }
+/* (4.0) the page you came from has no highlight while Chat is open, so its icon keeps the normal color */
+body.chat-page #tabs button.active svg { color: currentColor !important; }
+/* role colors are picked for dark: deeper in light, so you can read them */
+:root[data-theme="light"] :is(#srvMembers .srv-role[style], #srvMembers .srv-mem-text b[style], .srv-friend b[style], #chatPanel .name[style]) { filter: brightness(.62) saturate(1.2); }
