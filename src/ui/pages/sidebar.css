@@ -85,6 +85,25 @@ body.chat-page #tabs :is(.tab-group.here, .tab-group.has-page, button.active) { 
 .side-pin-add { background: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 14%, transparent); opacity: 0; }
 .side-pin-add svg { width: 16px; height: 16px; }
 .sidebar:hover .side-pin-add, .side-pin-add:focus-visible { opacity: 1; }
+/* dragging a page up to the tiles */
+html.side-pinning, html.side-pinning * { cursor: grabbing !important; }
+html.side-pinning .side-pin-add { opacity: 1; }
+.side-pin-slot { box-sizing: border-box; height: 42px; border-radius: 14px; background: color-mix(in srgb, var(--text) 5%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 30%, transparent); }
+.side-pin.giving-way { opacity: .35; box-shadow: inset 0 0 0 1.5px var(--text); }
+.sidebar .tabs > button.side-dragged { opacity: .4; }
+.side-pin-chip {
+  position: fixed; left: 0; top: 0; z-index: 210; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 14px; pointer-events: none;
+  background: var(--panel2); color: var(--text); box-shadow: 0 0 0 1px var(--line), 0 12px 30px rgba(0, 0, 0, .4);
+}
+.side-pin-chip svg { width: 19px; height: 19px; }
+/* the highlight on its way between a tile and the list */
+.side-glide { position: absolute; left: 0; top: 0; z-index: 0; background: var(--text); pointer-events: none; opacity: 0; }
+html.side-gliding:not(.side-small, .side-top) .side-glide { opacity: 1; }
+html.side-gliding:not(.side-small, .side-top) .sidebar .tabs .tab-line { opacity: 0 !important; transition: none; }
+html.side-gliding .side-pin { transition: color .14s; } /* (the tile it leaves lets go of it at once) */
+html.side-gliding .side-pin.on { background: none; }
+html.side-gliding :is(.side-pin.on, .sidebar .tabs button.active, .sidebar .tabs button.active svg) { transition: color .12s .16s !important; } /* (its name turns dark when the highlight gets there) */
+html.side-glided :is(.side-pin, .tab-line) { transition: none !important; }
 /* the open page is on a tile: its row in the list is just bold */
 html.side-on-pin:not(.side-small, .side-top) .sidebar .tabs :is(button.active, button.active:hover, button.active svg, .tab-group.here, .tab-group.here:hover) { color: var(--text) !important; }
 
@@ -293,7 +312,7 @@ html.side-top .set-mini-cards { top: 106px; }
 
 /* short windows: tighter rows (not in the top bar, which has just the one) */
 @media (max-height: 640px) {
-  .side-pin, .side-pin-add { height: 34px; border-radius: 12px; }
+  .side-pin, .side-pin-add, .side-pin-slot { height: 34px; border-radius: 12px; }
   html:not(.side-top) .sidebar .tabs button, html:not(.side-top) .side-link { padding-top: 5px; padding-bottom: 5px; }
   html:not(.side-small, .side-top) .sidebar .tabs .tab-group[data-group], html.side-small .sidebar .tabs .tab-group[data-group] { padding-top: 5px; padding-bottom: 5px; }
 }
