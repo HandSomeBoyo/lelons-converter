@@ -1192,9 +1192,9 @@ button, .convert, .small-button, .ghost-button, .outline-button, .toggle button,
 }
 .tab-line.ready { transition: transform .5s var(--ease), width .5s var(--ease), opacity .2s; }
 
-/* Pages fade up into place */
-.tab-page:not([hidden]) { animation: page-in .55s var(--ease-out) both; }
-@keyframes page-in { from { opacity: 0; transform: translateY(10px); } }
+/* (4.0) Pages no longer fade up as a whole: the old page goes at once, so the new one starting invisible left an empty
+   moment between the two (the "blink"), and the bar at the top of a place blinked with it. Their parts settle in
+   instead (pagemotion.css), starting half there. */
 
 /* Popups: the background blurs, the card rises and settles */
 .modal {
@@ -3885,8 +3885,8 @@ html { scroll-padding-top: 16px; }
 /* ---- folded in (or a narrow window): the side bar shows icons only (the name shows when you point at it) */
 html.side-small { --side-w: 64px; }
 .sidebar { transition: width .45s var(--ease); }
-body { transition: padding-left .45s var(--ease); }
-.player-bar, .chat-panel { transition: left .45s var(--ease); }
+/* (4.0) No transition on the page's padding or these lefts: that laid the whole page out every frame. sidebar.js
+   moves them over with transform instead (glideSideFold). */
 html.side-small .side-brand { flex-direction: column; gap: 12px; padding: 0 0 12px; }
 html.side-small .side-name, html.side-small .sidebar .tabs button span, html.side-small .side-link span { display: none; }
 html.side-small .sidebar .tabs button, html.side-small .side-link { justify-content: center; padding: 10px 0; }

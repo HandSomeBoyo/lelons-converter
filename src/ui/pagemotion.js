@@ -62,11 +62,21 @@
       if (page.hidden || calm()) return;
       const seen = new Set(before);
       const parts = partsOf(page).filter((el) => !seen.has(el)); // what was already on screen stays put
-      if (parts.length) rise(page, parts, true);
+      if (parts.length) { rise(page, parts, true); settle(page); }
     });
     watch.observe(page, { childList: true, subtree: true });
     page._moWait = watch;
     setTimeout(() => { if (page._moWait === watch) { watch.disconnect(); page._moWait = null; } }, 1500);
+  }
+
+  // (4.0) A page that opens again plays every entrance its rows and cards have (they restart when the page shows), each
+  // from invisible, on top of the parts rising in: a flash of empty cards, and on long lists many things moving at once
+  // (lag). The parts rising in are the page's entrance; anything else that would play once is put at its end at once.
+  // (Things that loop, like a live dot, keep going. Things that arrive later still come in as before.)
+  function settle(page) {
+    if (!page.getAnimations) return;
+    for (const a of page.getAnimations({ subtree: true }))
+      if (typeof CSSAnimation !== "undefined" && a instanceof CSSAnimation && a.animationName !== "mo-rise" && isFinite(a.effect.getTiming().iterations)) a.finish();
   }
 
   // ---- the sliding pill in the bar at the top of a page
@@ -127,6 +137,7 @@
       rise(page, parts.length > 1 ? parts : [], false);
       if (parts.length < 2) waitForParts(page, parts);
     } else if (page && !was) rise(page, [], false);
+    if (page && !was && !SKIP.has(page.id)) settle(page);
     return out;
   };
 })();

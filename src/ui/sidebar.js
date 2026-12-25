@@ -335,6 +335,12 @@ function glideSideFold(small, set) {
   const was = sideSpots(sideSeen(SIDE_ICONS)), barBox = bar.getBoundingClientRect(), litWas = noLit || !lit() ? null
     : html.classList.contains("side-folding") ? { ...sideBoxOf(sideGlide), r: parseFloat(getComputedStyle(sideGlide).borderTopLeftRadius) } : sideBoxOf(lit());
   const gone = small ? sideSeen(SIDE_NAMES).map((el) => sideGoneCopy(el, el.getBoundingClientRect(), barBox)) : [];
+  // (4.0) The open page (and the player bar, the chat, the fade behind the list) move over with transform only:
+  // they take their new place at once and glide there from the old one. Animating the page's padding laid the
+  // whole page out again every frame, which is what made folding stutter on big pages.
+  const slid = [document.querySelector("main > .tab-page:not([hidden])"), ...document.querySelectorAll(".player-bar, .chat-panel, .side-fade")]
+    .filter((el) => el && el.getClientRects().length);
+  const slidWas = slid.map((el) => el.getBoundingClientRect()); // (also halfway through the last fold)
   sideFoldAnims.forEach((a) => a.cancel());
   bar.querySelectorAll(".side-gone").forEach((el) => el.remove());
   html.classList.add("side-folding");
@@ -343,6 +349,12 @@ function glideSideFold(small, set) {
   const ease = getComputedStyle(html).getPropertyValue("--ease").trim() || "ease", move = { duration: SIDE_FOLD_MS, easing: ease };
   const now = sideSpots(sideSeen(SIDE_ICONS)), anims = sideFoldAnims = [];
   const litNow = litWas && lit() && lit().offsetHeight ? sideBoxOf(lit()) : null;
+  slid.forEach((el, i) => {
+    const a = slidWas[i], b = el.getBoundingClientRect();
+    if (el.classList.contains("side-fade")) {
+      if (b.width && Math.abs(a.width - b.width) > .5) anims.push(el.animate([{ transform: `scaleX(${a.width / b.width})` }, { transform: "none" }], move));
+    } else if (Math.abs(a.left - b.left) > .5) anims.push(el.animate([{ translate: `${a.left - b.left}px 0` }, { translate: "0 0" }], move));
+  });
   const names = small ? [] : [...sideSpots(sideSeen(SIDE_NAMES))];
   for (const [el, to] of now) {
     const from = was.get(el);
@@ -373,6 +385,8 @@ function glideSideFold(small, set) {
     html.classList.add("side-glided"); // (hands over to the normal highlight, without a fade)
     html.classList.remove("side-folding", "side-fits");
     anims.forEach((a) => a.cancel());
+    following = false; // (motion.js: the highlight stops following, the page is where it ends up)
+    window.dispatchEvent(new Event("resize")); // (what fits itself to the page's width does it once, now)
     bar.querySelectorAll(".side-gone").forEach((el) => el.remove());
     snapTabLine();
     drawSideGlide();

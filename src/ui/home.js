@@ -44,7 +44,9 @@ async function loadHome() {
   homeTimer = setTimeout(() => { if (homeVisible()) loadHome(); }, waiting ? 2500 : 30000);
 }
 
-function openHome() { loadHome(); }
+// (4.0) The hello is right the moment Home opens (it said "Hey there." first, then changed once Home had loaded).
+function hmDrawHello() { const el = $("homeHello"); if (el) el.textContent = homeGreeting(typeof sfxUser === "function" ? sfxUser() : null); }
+function openHome() { hmDrawHello(); loadHome(); }
 // Logged in or out (or the account changed): the crew part changes.
 function homeAccountChanged(someoneElse) {
   if (someoneElse && homeVisible()) loadHome();
@@ -109,6 +111,7 @@ function hmDrawDate() {
   if (el) el.textContent = new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
 }
 hmDrawDate();
+hmDrawHello();
 
 // ---- drawing
 

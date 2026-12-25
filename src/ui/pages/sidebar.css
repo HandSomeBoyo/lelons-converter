@@ -9,8 +9,9 @@ html.side-small { --side-w: 64px; }
 .side-fade {
   position: fixed; inset: 0 auto 0 0; z-index: calc(var(--z-tabs) - 1); width: calc(var(--side-w) + 140px); pointer-events: none;
   background: linear-gradient(90deg, rgba(0, 0, 0, .74), rgba(0, 0, 0, .5) 45%, rgba(0, 0, 0, .16) 78%, transparent);
-  transition: width .45s var(--ease);
+  transform-origin: 0 0; /* (folding: sidebar.js stretches it to its new width with transform, no layout) */
 }
+html.side-folding body { overflow-x: clip; } /* (the page gliding over doesn't make a scroll bar for a moment) */
 :root[data-theme="light"] .side-fade { background: linear-gradient(90deg, rgba(255, 255, 255, .74), rgba(255, 255, 255, .52) 45%, rgba(255, 255, 255, .16) 78%, transparent); }
 body.chat-page .side-fade { opacity: 0; }
 
