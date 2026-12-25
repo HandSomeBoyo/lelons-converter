@@ -3786,6 +3786,10 @@ revoke all on lelons.remote_devices, lelons.remote_signals from anon, authentica
 -- lelons_remote(token, what, device, data, after)
 --   'hello'   device = this PC, data {name, kind, host, ctrlKey, hostKey, width, height, busy}
 --             -> {devices, signals (to this PC, after id 'after')}   (every few seconds)
+--             (3.25.0, to stay on Supabase's free plan: send as little as possible on every hello)
+--             The hidden sender (hostKey and no ctrlKey) never looks at the list, so it gets devices [].
+--             data.lite = true: no list either. data.devs = the 'devs' from the last answer: when the list
+--             hasn't changed, the answer is {same: true} with no list.
 --   'signal'  device = this PC, data {to, kind offer|answer|bye, body}
 --   'rename'  device, data {name}
 --   'forget'  device  (takes a PC off your list)
@@ -3796,6 +3800,9 @@ declare
   me lelons.accounts := lelons.who(token);
   d lelons.remote_devices;
   other uuid;
+  devs json;
+  devs_hash text;
+  sigs json;
 begin
   -- (3.1.2) The owner and admins. Everyone only ever sees and reaches the PCs on their own account.
   if me.role not in ('owner', 'admin') then
@@ -3824,14 +3831,28 @@ begin
       ctrl_key = case when excluded.ctrl_key <> '' then excluded.ctrl_key else r.ctrl_key end,
       host_key = case when excluded.host_key <> '' then excluded.host_key else r.host_key end,
       width = excluded.width, height = excluded.height, busy = excluded.busy, seen_at = now();
-    return json_build_object('ok', true,
-      'devices', coalesce((select json_agg(json_build_object('id', r.id, 'name', r.name, 'kind', r.kind, 'host', r.host,
+    sigs := coalesce((select json_agg(json_build_object('id', s.id, 'from', s.from_device, 'kind', s.kind, 'body', s.body) order by s.id)
+                      from lelons.remote_signals s where s.to_device = device and s.id > coalesce(after, 0)), '[]'::json);
+    if (coalesce(data->>'hostKey', '') <> '' and coalesce(data->>'ctrlKey', '') = '')
+       or coalesce((data->>'lite')::boolean, false) then
+      return json_build_object('ok', true, 'devices', '[]'::json, 'signals', sigs);
+    end if;
+    -- What the list looks like, leaving out the "last seen" time of PCs that are online (it moves on every hello).
+    devs_hash := md5(coalesce((select json_agg(json_build_object('id', r.id, 'name', r.name, 'kind', r.kind, 'host', r.host,
+                                 'ctrlKey', r.ctrl_key, 'hostKey', r.host_key, 'width', r.width, 'height', r.height,
+                                 'busy', r.busy, 'me', r.id = device, 'online', r.seen_at > now() - interval '25 seconds',
+                                 'seen', case when r.seen_at > now() - interval '25 seconds' then null
+                                              else floor(extract(epoch from r.seen_at)) end) order by r.created_at)
+                               from lelons.remote_devices r where r.account_id = me.id)::text, ''));
+    if data ? 'devs' and data->>'devs' = devs_hash then
+      return json_build_object('ok', true, 'same', true, 'devs', devs_hash, 'signals', sigs);
+    end if;
+    devs := coalesce((select json_agg(json_build_object('id', r.id, 'name', r.name, 'kind', r.kind, 'host', r.host,
                                  'ctrlKey', r.ctrl_key, 'hostKey', r.host_key, 'width', r.width, 'height', r.height,
                                  'busy', r.busy, 'me', r.id = device, 'online', r.seen_at > now() - interval '25 seconds',
                                  'seen', extract(epoch from r.seen_at)) order by r.created_at)
-                           from lelons.remote_devices r where r.account_id = me.id), '[]'::json),
-      'signals', coalesce((select json_agg(json_build_object('id', s.id, 'from', s.from_device, 'kind', s.kind, 'body', s.body) order by s.id)
-                           from lelons.remote_signals s where s.to_device = device and s.id > coalesce(after, 0)), '[]'::json));
+                      from lelons.remote_devices r where r.account_id = me.id), '[]'::json);
+    return json_build_object('ok', true, 'devices', devs, 'devs', devs_hash, 'signals', sigs);
   end if;
 
   if d.id is null then

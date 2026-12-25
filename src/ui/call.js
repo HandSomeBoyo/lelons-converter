@@ -81,7 +81,8 @@ async function checkCalls() {
     if (res && res.ok && res.move && typeof srvMovedTo === "function") srvMovedTo(res.move.channel, res.move.by);
   } finally {
     callBusy = false;
-    pollCalls(callIsLive() && call.phase !== "incoming" ? 1500 : 3000);
+    // (3.25.0) 6 s while VaultHub is hidden or minimized (was 3 s all day): keeps the online part on Supabase's free plan.
+    pollCalls(callIsLive() && call.phase !== "incoming" ? 1500 : document.hidden ? 6000 : 3000);
   }
 }
 
@@ -1434,5 +1435,6 @@ $("callStopShare").addEventListener("click", callStopShare);
 $("callPop").addEventListener("click", (e) => e.stopPropagation());
 document.addEventListener("click", () => { if (callPopOpen) callPop(null); });
 window.addEventListener("pagehide", () => { if (callIsLive()) callHangUp(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !callBusy) pollCalls(300); }); // (3.25.0)
 
 pollCalls(2500);

@@ -75,13 +75,13 @@ function openRemote() {
 async function rmHello() {
   await rmKeys();
   const r = await rpcMe("lelons_remote", { what: "hello", device: RM.device, after: RM.after,
-    data: { name: phoneName(), kind: "phone", host: false, ctrlKey: RM.keys.pub } });
+    data: { name: phoneName(), kind: "phone", host: false, ctrlKey: RM.keys.pub, devs: RM.devs || "" } });
   if (!r || !r.ok) {
     RM.error = r && r.error === "owner_only" ? "Only the owner and admins can use Remote." : r && r.error === "too_many" ? "Your account has too many PCs on Remote. Remove one on your PC first." : "Can't reach the server right now.";
     return;
   }
   RM.error = "";
-  RM.devices = r.devices || [];
+  if (!r.same || !RM.devices) { RM.devices = r.devices || []; RM.devs = r.devs || ""; } // (the list only comes when it changed)
   for (const s of r.signals || []) {
     RM.after = Math.max(RM.after, s.id);
     if (RM.conn) rmSignal(s);

@@ -38,9 +38,10 @@ async function slTick() {
   if (!slWanted()) { SL.timer = setTimeout(slTick, 5000); return; }
   try {
     if (!SL.keys) SL.keys = await rdKeys("ctrl");
-    const res = await rdPost("/api/remote-hello", { ctrlKey: SL.keys.pub, after: SL.after });
+    // (3.25.0) The list only comes back when it changed (Supabase's free plan).
+    const res = await rdPost("/api/remote-hello", { ctrlKey: SL.keys.pub, after: SL.after, devs: SL.devs || "" });
     if (res.ok) {
-      SL.devices = res.devices || [];
+      if (!res.same) { SL.devices = res.devices || []; SL.devs = res.devs || ""; }
       const me = SL.devices.find((d) => d.me);
       if (me) SL.me = me.id;
       for (const s of res.signals || []) {

@@ -86,7 +86,7 @@ async function psSync() {
     psPump();
     psDraw();
   }
-  psSyncTimer = setTimeout(psSync, document.hidden ? 30000 : 15000);
+  psSyncTimer = setTimeout(psSync, document.hidden ? 60000 : 30000); // (3.25.0 was 30/15 s: Supabase's free plan)
 }
 
 function psStart() {
@@ -127,7 +127,8 @@ async function psCheck() {
   const connecting = [...psConns.values()].some((c) => c.status === "connecting");
   // (fast while waiting for an answer; every few seconds otherwise: that's how friends reach you)
   const anything = psProjects.length || psConns.size || psSends.size;
-  psCheckTimer = setTimeout(psCheck, connecting ? 1000 : anything ? (document.hidden ? 5000 : 3000) : 20000);
+  // (3.25.0 was 5/3 s: Supabase's free plan)
+  psCheckTimer = setTimeout(psCheck, connecting ? 1000 : anything ? (document.hidden ? 10000 : 5000) : 20000);
 }
 
 function psSay(project, to, transfer, kind, sdp) {

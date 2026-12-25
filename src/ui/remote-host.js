@@ -2,13 +2,15 @@
 // It waits for notes from your other PCs, checks they're really yours (keys + allowed on this PC + PIN),
 // then sends this PC's screen and sound, and passes the mouse and keys on to remote.py.
 
-const rh = { keys: null, me: null, after: 0, nonces: new Set(), sess: null, timer: 0, slow: 0, gate: Promise.resolve() };
+const rh = { keys: null, me: null, after: 0, nonces: new Set(), sess: null, timer: 0, slow: 0, gate: Promise.resolve(), busyAt: 0 };
 
 function rhSay(text) { document.getElementById("what").textContent = text; }
 
 async function rhTick() {
   clearTimeout(rh.timer);
-  let wait = 1500; // (3.0) was 2.5 s: connecting starts sooner
+  // (3.0) 1.5 s so connecting starts sooner. (3.25.0) Only while something is going on (a note came in the last
+  // minute, or a session): the rest of the day 4 s, so a PC left on all day doesn't use up the free online plan.
+  let wait = rh.sess || Date.now() - rh.busyAt < 60000 ? 1500 : 4000;
   try {
     const info = await rdPost("/api/remote-info");
     if (info.ok) rh.me = info;
@@ -27,6 +29,7 @@ async function rhTick() {
         for (const s of res.signals || []) {
           if (s.id <= rh.after) continue;
           rh.after = Math.max(rh.after, s.id);
+          rh.busyAt = Date.now();
           rhSignal(s).catch(() => {});
         }
       }
@@ -34,6 +37,7 @@ async function rhTick() {
   } catch (e) {
     wait = 8000;
   }
+  if (wait === 4000 && (rh.sess || Date.now() - rh.busyAt < 60000)) wait = 1500; // (a note just came in)
   rh.timer = setTimeout(rhTick, wait);
 }
 

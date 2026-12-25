@@ -2496,6 +2496,12 @@ class Handler(BaseHTTPRequestHandler):
                                  "width": data.get("width"), "height": data.get("height"), "busy": bool(me["session"])}}
                 if not data.get("sender"):
                     args["data"]["host"] = me["host"] and remote.sender_alive()
+                # (3.25.0) Less to send back (Supabase's free plan): no list at all ("lite"), or none when it's the
+                # same as last time ("devs" = what the last answer said).
+                if data.get("lite"):
+                    args["data"]["lite"] = True
+                elif data.get("devs"):
+                    args["data"]["devs"] = str(data.get("devs"))[:64]
                 result = sfx._rpc("lelons_remote", **args) or {}
                 if not result.get("ok"):
                     return self.send_json({"ok": False, "error": result.get("error") or "no"})
