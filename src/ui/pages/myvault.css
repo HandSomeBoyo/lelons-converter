@@ -65,7 +65,7 @@
 #myvaultTab .mv-row:hover { background: color-mix(in srgb, var(--text) 3.5%, transparent); }
 #myvaultTab .mv-row.sel { background: var(--panel2); }
 #myvaultTab .mv-row .mv-txt b { min-width: 0; }
-#myvaultTab .mv-row .mv-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#myvaultTab .mv-row .mv-nm { margin: 0; color: var(--text); font-size: inherit; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #myvaultTab .mv-row .mv-tag, #myvaultTab .mv-row .mv-star { flex: none; }
 #myvaultTab .mv-row mark { background: color-mix(in srgb, var(--accent) 22%, transparent); color: inherit; border-radius: 4px; padding: 0 1px; }
 /* copy buttons always show (they're the main thing a row does); the open row's code lives only in the pane */
@@ -185,3 +185,7 @@ html.no-gpu #myvaultTab :is(.mv-card-btns button.done svg, .mv-lock.shut .mv-sha
 @media (prefers-reduced-motion: reduce) {
   #myvaultTab :is(.mv-card-btns button.done svg, .mv-lock.shut .mv-shackle, .mv-lock.shut .mv-keyhole, .mv-lock.shut .mv-lock-ic, .mv-spin) { animation: none !important; }
 }
+/* the lock screen: a clear way in without the PIN */
+#myvaultTab .mv-usemaster { display: block; width: min(260px, 100%); height: 44px; margin: 18px auto 0; border: 1px solid var(--line2); border-radius: 14px; background: none; color: var(--text); font: 600 14px Inter, sans-serif; cursor: pointer; transition: background .2s, transform .35s var(--spring); }
+#myvaultTab .mv-usemaster:hover { background: var(--panel2); }
+#myvaultTab .mv-usemaster:active { transform: scale(.97); transition-duration: .08s; }
