@@ -201,7 +201,7 @@ function lvsDrawPicker() {
 function lvStageEdit(on) {
   LVS.edit = !!on && LVS.on;
   document.documentElement.classList.toggle("lv-stage-editing", LVS.edit);
-  if (!LVS.edit) { $("lvsEdit")?.remove(); $("lvsBar")?.remove(); return; }
+  if (!LVS.edit) { $("lvsEdit")?.remove(); $("lvsBar")?.remove(); if (lvsGal) lvsGal.close(); return; }
   lvsDrawEdit();
 }
 
@@ -218,7 +218,7 @@ function lvsDrawEdit() {
     bar.id = "lvsBar";
     bar.className = "lvs-bar";
     bar.innerHTML = `<span class="lvs-bar-t"><b>Editing layout</b> · drag boxes, pull a corner to resize</span>
-      <span class="lvs-add-wrap"><button type="button" class="ghost-button" id="lvsAdd">+ Add a box</button><div class="lv-menu lvs-addmenu" id="lvsAddMenu" hidden></div></span>
+      <span class="lvs-add-wrap"><button type="button" class="ghost-button" id="lvsAdd">+ Add a box</button></span>
       <button type="button" class="link" id="lvsReset">Start over</button>
       <button type="button" class="small-button" id="lvsDone">Done</button>`;
     document.body.append(bar);
@@ -294,22 +294,26 @@ function lvsRoom(l) {
   return null;
 }
 
+// (4.0) "+ Add a box" opens the same gallery as Customize on Home and the console, with a picture of each box.
+let lvsGal = null;
 function lvsAddMenu() {
-  const menu = $("lvsAddMenu"), l = lvsLayout();
-  const off = LV_CARDS.filter((c) => !l[c.id]);
-  menu.innerHTML = off.length ? off.map((c) => `<button type="button" role="menuitem" data-id="${c.id}"><b>${lvEsc(c.name)}</b><small>${lvEsc(c.desc)}</small></button>`).join("")
-    : `<p class="lv-muted" style="padding:8px 10px;margin:0">Every box is on the screen.</p>`;
-  menu.hidden = !menu.hidden;
-  menu.querySelectorAll("[data-id]").forEach((b) => b.onclick = () => {
-    menu.hidden = true;
-    const x = lvsLayout(), spot = lvsRoom(x);
-    if (!spot) { if (typeof callToast === "function") callToast("No room left. Make a box smaller or take one off first."); return; }
-    x[b.dataset.id] = spot;
-    lvsSave(x);
-    lvStageApply();
+  if (lvsGal) { lvsGal.close(); return; }
+  if (typeof VHEdit === "undefined") return;
+  lvsGal = VHEdit.gallery({
+    noun: "box", nouns: "boxes", cats: LV_EDIT.cats,
+    catalog: () => { const l = lvsLayout(); return LV_EDIT.catalog().map((c) => ({ ...c, on: !!l[c.id] })); },
+    add(id) {
+      const x = lvsLayout(), spot = lvsRoom(x);
+      if (!spot) { if (typeof callToast === "function") callToast("No room left. Make a box smaller or take one off first."); return; }
+      x[id] = spot;
+      lvsSave(x);
+      lvStageApply();
+    },
+    land() {},
+    onAdd: () => lvsGal && lvsGal.redraw(),
+    onClose: () => { lvsGal = null; },
   });
 }
-document.addEventListener("click", (e) => { const m = $("lvsAddMenu"); if (m && !m.hidden && !e.target.closest(".lvs-add-wrap")) m.hidden = true; });
 
 // ---------------------------------------------------------------- the Soundboard box
 

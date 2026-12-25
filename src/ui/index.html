@@ -30,6 +30,7 @@
 <link rel="stylesheet" href="pages/sidebar.css">
 <link rel="stylesheet" href="pages/apps.css">
 <link rel="stylesheet" href="pages/myvault.css">
+<link rel="stylesheet" href="pages/editpanel.css">
 <!--SAVED-->
 <script src="theme.js"></script>
 </head>
@@ -211,16 +212,6 @@
       </button>
     </div>
 
-    <div class="hw-bar" id="hwBar" hidden>
-      <p><b>Customize Home.</b> Drag a widget anywhere and it snaps into place. Pick S, M or L for its size, or take it off with the X.</p>
-      <span class="hw-presets" id="hwPresets"><span class="hw-presets-label">Layout</span></span>
-      <span class="hw-bar-buttons">
-        <button type="button" class="link" id="hwReset">Start over</button>
-        <button type="button" class="convert" id="hwDone">Done</button>
-      </span>
-    </div>
-
-
     <div class="hw-grid" id="homeWidgets">
       <div class="hw home-card hw-now-card" data-w="now">
         <div class="hw-now" id="hwNow"></div>
@@ -380,11 +371,6 @@
       <span><b>Add widgets</b><small>Make Home yours: friends, chat, your Twitch, docs, game sales and more.</small></span>
     </button>
 
-    <div class="hw-tray" id="hwTray" hidden>
-      <h3 class="home-sub">Add a widget</h3>
-      <p class="home-muted" id="hwTrayEmpty" hidden>Every widget is on Home already.</p>
-      <div class="hw-tray-list" id="hwTrayList"></div>
-    </div>
   </section>
 
   <section class="tab-page" id="statsTab" hidden>
@@ -3238,6 +3224,7 @@
 <script src="trash.js"></script>
 <script src="tutorial.js"></script>
 <script src="quick.js"></script>
+<script src="editpanel.js"></script>
 <script src="homewidgets.js"></script>
 <script src="liveui.js"></script>
 <script src="livecon.js"></script>
