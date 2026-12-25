@@ -255,6 +255,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && sideDrag
 
 // ---- one highlight for the whole side bar: between a tile and the list (or two tiles) it glides over and changes shape.
 // (inside the list, the list's own sliding highlight does it, see motion.js)
+const sideBar = document.getElementById("sidebar"); // (4.0) the glide classes sit on it, not on <html>
 const sideGlide = document.createElement("span");
 sideGlide.className = "side-glide";
 document.getElementById("sidebar").prepend(sideGlide);
@@ -286,15 +287,15 @@ function drawSideGlide() {
   const from = was && sideLitBox;
   if (!lit || !from || !(tile(lit) || tile(was) || sideGliding) || !sideMotionOk() || document.body.classList.contains("chat-page")) {
     sideGliding = 0;
-    html.classList.remove("side-gliding");
+    sideBar.classList.remove("side-gliding");
     if (lit) measureSideLit();
     return;
   }
   const run = sideGliding = performance.now(), last = 340;
-  html.classList.add("side-gliding");
+  sideBar.classList.add("side-gliding");
   let to = null, start = 0;
   const aim = () => afterDrawn(() => { if (sideGliding === run && lit.isConnected) { to = sideBoxOf(lit); if (to.w) requestAnimationFrame(frame); else stop(); } });
-  const stop = () => { if (sideGliding !== run) return; sideGliding = 0; html.classList.remove("side-gliding"); measureSideLit(); };
+  const stop = () => { if (sideGliding !== run) return; sideGliding = 0; sideBar.classList.remove("side-gliding"); measureSideLit(); };
   function frame() {
     if (sideGliding !== run) return;
     start = start || performance.now();
@@ -310,10 +311,10 @@ function drawSideGlide() {
     afterDrawn(() => {
       if (sideGliding !== run) return;
       sideGliding = 0;
-      html.classList.add("side-glided");
-      html.classList.remove("side-gliding");
+      sideBar.classList.add("side-glided");
+      sideBar.classList.remove("side-gliding");
       snapTabLine();
-      requestAnimationFrame(() => requestAnimationFrame(() => { html.classList.remove("side-glided"); if (!following) tabLine.classList.add("ready"); }));
+      requestAnimationFrame(() => requestAnimationFrame(() => { sideBar.classList.remove("side-glided"); if (!following) tabLine.classList.add("ready"); }));
     });
   }
   aim();
@@ -404,7 +405,7 @@ function glideSideFold(small, set) {
   list.classList.toggle("side-fits", list.scrollHeight <= list.clientHeight + 1);
   Promise.allSettled(anims.map((a) => a.finished)).then(() => {
     if (run !== sideFolding) return;
-    html.classList.add("side-glided"); // (hands over to the normal highlight, without a fade)
+    sideBar.classList.add("side-glided"); // (hands over to the normal highlight, without a fade)
     html.classList.remove("side-folding");
     list.classList.remove("side-fits");
     anims.forEach((a) => a.cancel());
@@ -413,7 +414,7 @@ function glideSideFold(small, set) {
     bar.querySelectorAll(".side-gone").forEach((el) => el.remove());
     snapTabLine();
     drawSideGlide();
-    requestAnimationFrame(() => requestAnimationFrame(() => { html.classList.remove("side-glided"); if (!following) tabLine.classList.add("ready"); }));
+    requestAnimationFrame(() => requestAnimationFrame(() => { sideBar.classList.remove("side-glided"); if (!following) tabLine.classList.add("ready"); }));
   });
 }
 
