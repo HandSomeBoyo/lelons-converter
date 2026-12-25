@@ -23,15 +23,25 @@
   function countUp(el, to, o = {}) {
     const { dur = 800, from = parseFloat(String(el.dataset.vhmN ?? "0")) || 0, fmt = (n) => Math.round(n).toLocaleString() } = o;
     el.dataset.vhmN = to;
-    if (calm() || from === to || !el.isConnected) { el.textContent = fmt(to); return; }
-    const t0 = performance.now();
-    cancelAnimationFrame(el._vhmRaf);
-    const tick = (t) => {
-      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 4);
-      el.textContent = fmt(from + (to - from) * e);
-      if (k < 1) el._vhmRaf = requestAnimationFrame(tick);
-    };
-    el._vhmRaf = requestAnimationFrame(tick);
+    if (calm() || from === to || !el.isConnected) { counting.delete(el); el.textContent = fmt(to); return; }
+    // (4.0) All numbers count in one loop, and only the text itself changes (not the element's children): replacing
+    // the text node each frame woke every watcher of the page, which then measured it (forced layouts, ~15 fps on Stats).
+    const text = el.firstChild && el.firstChild.nodeType === 3 && !el.firstChild.nextSibling ? el.firstChild : null;
+    if (!text) el.textContent = fmt(from);
+    counting.set(el, { t0: performance.now(), dur, from, to, fmt, text: el.firstChild });
+    if (!countRaf) countRaf = requestAnimationFrame(countTick);
+  }
+  const counting = new Map();
+  let countRaf = 0;
+  function countTick(t) {
+    countRaf = 0;
+    for (const [el, c] of counting) {
+      const k = Math.max(0, Math.min(1, (t - c.t0) / c.dur)), e = 1 - Math.pow(1 - k, 4), s = c.fmt(c.from + (c.to - c.from) * e);
+      if (!el.isConnected || c.text.parentNode !== el) { counting.delete(el); continue; } // (redrawn meanwhile: its new text stands)
+      if (c.text.data !== s) c.text.data = s;
+      if (k >= 1) counting.delete(el);
+    }
+    if (counting.size) countRaf = requestAnimationFrame(countTick);
   }
 
   // FLIP: call with the items, then a function that changes the DOM (reorder/add/remove);

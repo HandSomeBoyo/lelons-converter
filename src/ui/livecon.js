@@ -1317,7 +1317,7 @@ function lvStatsSwitch() {
     box.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { if (b.dataset.t !== on) showTab(b.dataset.t); }));
     // (the highlight slides over from the one you came from)
     const fs = box.querySelector(".find-sources");
-    if (typeof LVMO !== "undefined" && fs) { fs._lvmPill = LV.statsPill; LVMO.pill(fs, fs.querySelector("button.active"), "lst-pill"); LV.statsPill = fs._lvmPill; }
+    if (typeof LVMO !== "undefined" && fs) { fs._lvmPill = LV.statsPill; LVMO.pill(fs, fs.querySelector("button.active"), "lst-pill", (to) => { LV.statsPill = to; }); }
   });
 }
 

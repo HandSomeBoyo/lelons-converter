@@ -128,16 +128,26 @@
     const was = page && !page.hidden;
     const barsBefore = new Set(bars().filter(shown));
     const out = base.apply(this, arguments);
-    // Read everything first...
-    const spots = bars().map((bar) => [bar, spotOf(bar)]).filter(([, s]) => s);
-    const parts = page && !was && !SKIP.has(page.id) && !calm() ? partsOf(page) : null;
-    // ...then change it.
-    spots.forEach(([bar, s]) => putPill(bar, s, barsBefore.has(bar)));
-    if (parts) {
-      rise(page, parts.length > 1 ? parts : [], false);
-      if (parts.length < 2) waitForParts(page, parts);
-    } else if (page && !was) rise(page, [], false);
-    if (page && !was && !SKIP.has(page.id)) settle(page);
+    // (4.0) The rest waits until the window has laid the new page out, just before it paints it (a one-time
+    // ResizeObserver): reading it here, in the middle of the click, made the window lay out the whole page there
+    // and then (10-40 ms on a real PC), and everything after it had to wait for that.
+    const run = ++turn;
+    const ro = new ResizeObserver(() => {
+      ro.disconnect();
+      if (run !== turn) return; // (another page was picked meanwhile: that one does it)
+      // Read everything first...
+      const spots = bars().map((bar) => [bar, spotOf(bar)]).filter(([, s]) => s);
+      const parts = page && !was && !page.hidden && !SKIP.has(page.id) && !calm() ? partsOf(page) : null;
+      // ...then change it.
+      spots.forEach(([bar, s]) => putPill(bar, s, barsBefore.has(bar)));
+      if (parts) {
+        rise(page, parts.length > 1 ? parts : [], false);
+        if (parts.length < 2) waitForParts(page, parts);
+      } else if (page && !was) rise(page, [], false);
+      if (page && !was && !SKIP.has(page.id)) settle(page);
+    });
+    ro.observe(page && !page.hidden ? page : document.body);
     return out;
   };
+  let turn = 0;
 })();

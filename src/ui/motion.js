@@ -106,9 +106,16 @@ function moveTabLine(instant) {
 }
 
 // (its own class changes don't count: those are just the slide starting and ending)
-new MutationObserver((changes) => { if (changes.some((c) => c.target !== tabLine)) moveTabLine(); })
+// (4.0) Moved once the new page is drawn: reading the tab's spot right after the page changed made the window lay the
+// whole new page out there and then (10-40 ms on a big page), and again for every other change in the same click.
+let tabLineSoon = 0;
+function moveTabLineSoon() {
+  if (tabLineSoon) return;
+  tabLineSoon = requestAnimationFrame(() => setTimeout(() => { tabLineSoon = 0; moveTabLine(); }, 0));
+}
+new MutationObserver((changes) => { if (changes.some((c) => c.target !== tabLine)) moveTabLineSoon(); })
   .observe(document.getElementById("tabs"), { subtree: true, attributes: true, attributeFilter: ["class"] });
-new MutationObserver(moveTabLine).observe(document.getElementById("accountTab"), { attributes: true, attributeFilter: ["hidden"] });
+new MutationObserver(moveTabLineSoon).observe(document.getElementById("accountTab"), { attributes: true, attributeFilter: ["hidden"] });
 // Resizing the window: the glass follows at once (no slide, no stretch).
 // (Snapped without the slide: putting the slide back on only after the new spot is drawn.)
 function snapTabLine() {
@@ -148,12 +155,19 @@ function followTabLine() {
   followGiveUp = performance.now() + 1500;
   if (following) return;
   following = true;
-  (function frame() {
+  // (4.0) Each look is taken after a frame is drawn (reading it mid-change cost a whole-page layout every frame for
+  // 1.5 s), and it stops as soon as the tab has stood still for a few frames.
+  let still = 0, spot = "";
+  const frame = () => setTimeout(() => {
+    if (!following) return;
     snapTabLine();
-    if (following && performance.now() < followGiveUp) return void requestAnimationFrame(frame);
+    const now = tabLine.style.transform + tabLine.style.width + tabLine.style.height + tabLine.style.opacity;
+    still = now === spot ? still + 1 : 0; spot = now;
+    if (performance.now() < followGiveUp && still < 4) return void requestAnimationFrame(frame);
     following = false;
     tabLine.classList.add("ready");
-  })();
+  }, 0);
+  requestAnimationFrame(frame);
 }
 document.getElementById("sideFold").addEventListener("click", () => {
   savePref("sideSmall", !document.documentElement.classList.contains("side-small"));
@@ -192,7 +206,7 @@ function drawSideGroups() {
   const wasOnPin = document.documentElement.classList.contains("side-on-pin");
   document.documentElement.classList.toggle("side-on-pin", onPin);
   // (the highlight comes or goes with it: it was left where it stood, and hid the page's name)
-  if (wasOnPin !== onPin) moveTabLine();
+  if (wasOnPin !== onPin) moveTabLineSoon();
   if (page !== sideGroupPage) { // went to another page (a pinned one shows on its tile, so the list stays as it is)
     sideGroupPage = page;
     const home = page && sideGroupHeads().find((h) => groupButtons(h).includes(page));
