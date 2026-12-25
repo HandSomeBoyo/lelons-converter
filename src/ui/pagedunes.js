@@ -1,9 +1,9 @@
-// (3.25) The moving dunes behind the rest of the pages: MyVault, YouTube, Live, Audio, Servers/Mods, Projects,
-// Resolve, Remote, Storage, Account, and the Settings window (not Chat: it's on plain black, see pages/chat.css). Home, Convert, Library, Boards, Docs and
+// (3.25) The moving dunes behind most pages: Convert, History, MyVault, YouTube, Live, Audio, Servers/Mods, Projects,
+// Resolve, Remote, Storage, Account, and the Settings window (not Chat: it's on plain black, see pages/chat.css). Home, Library, Boards, Docs and
 // Recording have their own scene in the page; these share ONE (one picture, one moving canvas), fixed behind
 // the whole window, so it fills it and stays put while the page scrolls. dunes.js moves the sand.
 // pages/dunes-pages.css puts what you read on solid panels over it.
-const DUNE_PAGES = ["myvault", "channel", "comments", "titles", "copyright", "live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch",
+const DUNE_PAGES = ["video", "history", "myvault", "channel", "comments", "titles", "copyright", "live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch",
   "servers", "projects", "resolve", "remote", "storage", "account", "apps"];
 
 const dunesScene = (() => {
@@ -29,7 +29,10 @@ for (const el of [...document.querySelectorAll("main > .tab-page"), $("settingsM
 dunesPagesCheck();
 
 // (3.25) Kept, so a page can blow a little sand off something (an answered comment, a good title).
-const pageDunes = typeof VHDunes !== "undefined" ? VHDunes.attach(dunesScene.firstElementChild) : null;
+const pageDunes = typeof VHDunes !== "undefined" ? VHDunes.attach(dunesScene.firstElementChild, {
+  // The wind blows harder while Convert is making something.
+  blowing: () => document.body.dataset.dunePage === "video" && !!document.querySelector("#queue .job.active, #filesWork .image-row.active, #imagesWork .image-row.working"),
+}) : null;
 // el: the element, or just its spot on screen (a DOMRect) when the element is about to be redrawn.
 function dunesCheer(el) {
   if (typeof VHDunes === "undefined") return;

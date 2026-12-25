@@ -950,6 +950,8 @@ window.addEventListener("resize", () => { if (!$("trimModal").hidden) drawWave()
 let convertBusy = false;
 $("form").addEventListener("submit", async (e) => {
   e.preventDefault();
+  // (3.25) The link you copied is waiting in the box: Convert takes it.
+  if (!$("url").value.trim() && !$("convert").dataset.show && !$("copiedOffer").hidden) $("copiedUse").click();
   const url = $("url").value.trim();
   // (3.25) "Show file": the button is showing what you just made.
   if ($("convert").dataset.show && !url) {
@@ -1066,6 +1068,7 @@ const MEDIA_SITE = /^https?:\/\/([\w-]+\.)*(youtube\.com|youtu\.be|tiktok\.com|t
 
 const copiedLinks = (text) => linksIn(text).filter((l) => MEDIA_SITE.test(l));
 
+smoothHidden($("copiedOffer")); // (motion.js: it fades out before it goes)
 function hideOffer() {
   if (offerText) offerSeen.add(offerText);
   offerText = "";
@@ -1393,25 +1396,6 @@ keepRefreshing();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 // (The token from the address: a goodbye message can't carry the window's cookie when it closes.)
 window.addEventListener("pagehide", () => navigator.sendBeacon("/api/bye?t=" + encodeURIComponent(new URLSearchParams(location.search).get("t") || "")));
-
-// (3.25) The dunes from Home behind the top of Convert: as wide as the window (behind the side bar too),
-// filling the whole window.
-function cvPlaceScene() {
-  const tab = $("videoTab"), scene = $("cvScene");
-  if (!tab || tab.hidden) return;
-  const box = tab.getBoundingClientRect(), top = box.top + scrollY;
-  scene.style.left = -box.left + "px";
-  scene.style.top = -top + "px";
-  scene.style.width = document.documentElement.clientWidth + "px";
-  // (the whole window, and further down with the page when it's longer)
-  scene.style.height = Math.round(Math.max(innerHeight, top + tab.offsetHeight + 40)) + "px";
-}
-addEventListener("resize", cvPlaceScene);
-new ResizeObserver(cvPlaceScene).observe($("videoTab"));
-// The sand moves (dunes.js), and the wind blows harder while something is converting.
-const cvDunes = VHDunes.attach($("cvScene").firstElementChild, {
-  blowing: () => !!document.querySelector("#queue .job.active, #filesWork .image-row.active, #imagesWork .image-row.working"),
-});
 
 // (3.25) The Convert button shows how far the download you just started is, then turns into "Show file".
 let cvLastJobs = [], cvMine = null, cvShowTimer = null;

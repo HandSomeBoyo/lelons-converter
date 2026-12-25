@@ -762,7 +762,6 @@
   </section>
 
   <section class="tab-page" id="videoTab" hidden>
-  <div class="cv-scene" id="cvScene" aria-hidden="true"><div class="cv-view"></div></div>
   <h1 class="headline">Paste a link or drop a file.<br><em>Get what you need.</em></h1>
 
   <form class="row" id="form">
@@ -775,6 +774,18 @@
       <button type="button" class="url-tool url-clear" id="urlClear" title="Clear the box" hidden>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
+      <!-- (3.0) A link you just copied: one click to use it. (3.25) It waits right in the box, where a link goes. -->
+      <span class="copied-offer" id="copiedOffer" hidden>
+        <span class="thumb" id="copiedThumb"></span>
+        <span class="copied-text">
+          <span>You copied this link</span>
+          <b id="copiedTitle"></b>
+        </span>
+        <button type="button" class="small-button" id="copiedUse">Use it</button>
+        <button type="button" class="icon-button" id="copiedNo" title="No thanks">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </span>
     </label>
     <!-- (3.22) The format, quality and volume are chips under the box now; this summary stays for the code that names it -->
     <div class="fmt-wrap" hidden>
@@ -836,26 +847,13 @@
   <div class="cv-drop" id="cvDrop">
     <input type="file" id="mediaFiles" accept="video/*,audio/*,image/*,.mkv,.avi,.mov,.wmv,.flv,.webm,.m4a,.flac,.wav,.ogg,.opus,.wma,.aac,.ico,.tif,.tiff,.bmp,.webp" multiple hidden>
     <input type="file" id="imageFiles" accept="image/*,.ico,.tif,.tiff,.bmp,.webp" multiple hidden>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
-    <span class="cv-drop-text"><strong>Or drop videos, songs, pictures or a folder</strong><strong class="cv-drop-let">Let go to add it</strong><span class="cv-drop-hint">anywhere on this page</span></span>
     <span class="cv-drop-links">
-      <button type="button" class="link" id="fileDrop">Choose files</button>
-      <button type="button" class="link" id="fileFolderPick">Choose a folder</button>
-      <button type="button" class="link" id="watchAddSmall" title="Every new video or song you put in that folder gets converted by itself">Watch a folder</button>
+      <button type="button" class="link" id="fileDrop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>Choose files</button>
+      <button type="button" class="link" id="fileFolderPick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Choose a folder</button>
+      <button type="button" class="link" id="watchAddSmall" title="Every new video or song you put in that folder gets converted by itself"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>Watch a folder</button>
     </span>
-  </div>
-
-  <!-- (3.0) A link you just copied: one click to use it -->
-  <div class="copied-offer" id="copiedOffer" hidden>
-    <div class="thumb" id="copiedThumb"></div>
-    <div class="copied-text">
-      <span>Use the link you copied?</span>
-      <b id="copiedTitle"></b>
-    </div>
-    <button type="button" class="small-button" id="copiedUse">Use it</button>
-    <button type="button" class="icon-button" id="copiedNo" title="No thanks">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-    </button>
+    <span class="cv-drop-text">or drop videos, songs, pictures or a folder anywhere here</span>
+    <strong class="cv-drop-let">Let go to add it</strong>
   </div>
 
   <div class="preview" id="preview">
