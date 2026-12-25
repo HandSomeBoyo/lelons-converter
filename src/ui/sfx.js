@@ -444,7 +444,15 @@ function drawGenres() {
 }
 
 // The highlight slides to the picked category.
+// (4.0) Placed once the page is laid out, just before it's painted (a one-time ResizeObserver): reading the sizes
+// right after the list was drawn laid the whole page out in the middle of opening it.
+let catsPillSoon = null;
 function moveCatsPill() {
+  if (catsPillSoon) return;
+  catsPillSoon = new ResizeObserver(() => { catsPillSoon.disconnect(); catsPillSoon = null; placeCatsPill(); });
+  catsPillSoon.observe($("sfxCats"));
+}
+function placeCatsPill() {
   const active = $("sfxCats").querySelector(".lib-cat.active");
   const pill = $("sfxCatsPill");
   if (!active || !active.offsetWidth) { pill.style.opacity = 0; return; }
