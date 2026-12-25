@@ -1,10 +1,13 @@
 // (3.25) The moving dunes behind most pages: Convert, History, MyVault, YouTube, Live, Audio, Servers/Mods, Projects,
-// Resolve, Remote, Storage, Account, and the Settings window (not Chat: it's on plain black, see pages/chat.css). Home, Library, Boards, Docs and
-// Recording have their own scene in the page; these share ONE (one picture, one moving canvas), fixed behind
-// the whole window, so it fills it and stays put while the page scrolls. dunes.js moves the sand.
+// Resolve, Remote, Storage, Account, and the Settings window (not Chat: it's on plain black, see pages/chat.css).
+// (4.0) Home, Library, Boards, Docs and Recording too: they had a scene of their own inside the page, which had to be
+// moved along with it (and jumped when the side bar folded or Home's widgets moved). Now they all share ONE (one
+// picture, one moving canvas), fixed behind the whole window, outside the page: it fills it, all the way down, and
+// stays put while the page scrolls or moves. dunes.js moves the sand.
+// With your own picture behind the pages (Settings > Appearance) there are no dunes at all (html.has-page-bg).
 // pages/dunes-pages.css puts what you read on solid panels over it.
 const DUNE_PAGES = ["video", "history", "myvault", "channel", "comments", "titles", "copyright", "live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch",
-  "servers", "projects", "resolve", "remote", "storage", "account", "apps"];
+  "servers", "projects", "resolve", "remote", "storage", "account", "apps", "home", "sfx", "docs", "boards", "games", "povs", "clips"];
 
 const dunesScene = (() => {
   const scene = document.createElement("div");
@@ -17,7 +20,8 @@ const dunesScene = (() => {
 
 function dunesPagesCheck() {
   const open = document.querySelector("main > .tab-page:not([hidden])");
-  const page = open ? open.id.replace(/Tab$/, "") : "";
+  let page = open ? open.id.replace(/Tab$/, "") : "";
+  if (page === "home" && !open.classList.contains("hm-hero")) page = ""; // (Home has the dunes when it starts with the big box)
   const settings = $("settingsModal"), chat = $("chatPanel");
   const chatOpen = chat && !chat.hidden; // (Chat covers the page: no sand moving behind it)
   const on = !chatOpen && (DUNE_PAGES.includes(page) || (settings && !settings.hidden));
@@ -25,13 +29,22 @@ function dunesPagesCheck() {
   document.body.dataset.dunePage = DUNE_PAGES.includes(page) ? page : "";
 }
 for (const el of [...document.querySelectorAll("main > .tab-page"), $("settingsModal"), $("chatPanel")])
-  if (el) new MutationObserver(dunesPagesCheck).observe(el, { attributes: true, attributeFilter: ["hidden"] });
+  if (el) new MutationObserver(dunesPagesCheck).observe(el, { attributes: true, attributeFilter: el.id === "homeTab" ? ["hidden", "class"] : ["hidden"] });
 dunesPagesCheck();
 
 // (3.25) Kept, so a page can blow a little sand off something (an answered comment, a good title).
 const pageDunes = typeof VHDunes !== "undefined" ? VHDunes.attach(dunesScene.firstElementChild, {
-  // The wind blows harder while Convert is making something.
-  blowing: () => document.body.dataset.dunePage === "video" && !!document.querySelector("#queue .job.active, #filesWork .image-row.active, #imagesWork .image-row.working"),
+  // The wind blows harder while the page is busy: Convert (or Home) making something, a sound playing in the Library,
+  // a card dragged on Boards, a POV going PC to PC.
+  blowing: () => {
+    const page = document.body.dataset.dunePage;
+    if (page === "video") return !!document.querySelector("#queue .job.active, #filesWork .image-row.active, #imagesWork .image-row.working");
+    if (page === "home") return !!document.querySelector("#queue .job.active");
+    if (page === "sfx") return typeof sfxPlaying !== "undefined" && !!sfxPlaying && !sfxAudio.paused;
+    if (page === "boards") return document.body.classList.contains("bd-dragging");
+    if (["games", "povs", "clips"].includes(page)) return typeof recMoving === "function" && recMoving();
+    return false;
+  },
 }) : null;
 // el: the element, or just its spot on screen (a DOMRect) when the element is about to be redrawn.
 function dunesCheer(el) {

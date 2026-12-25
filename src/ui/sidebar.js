@@ -309,7 +309,6 @@ const SIDE_ICONS = ".side-fold, .side-brand .mark, .side-search > svg, #tabs > b
 const SIDE_NAMES = ".side-name, .side-link > span, #tabs > button > span, #tabs .tab-badge, #mvSideState, .tab-group > span, .tab-group-arrow, .side-me-text, .side-pin";
 const SIDE_LOOK = ["display", "flex-direction", "align-items", "place-items", "gap", "box-sizing", "padding", "width", "height", "overflow", "white-space", "text-overflow",
   "font", "letter-spacing", "color", "opacity", "background-color", "border-radius", "transform"];
-const SIDE_SCENES = "#hmScene, #libScene, #docsScene, #bdScene, .rec-scene";
 let sideFolding = 0, sideFoldAnims = [];
 const sideSeen = (what) => [...document.getElementById("sidebar").querySelectorAll(what)].filter((el) => !el.closest(".side-gone")
   && el.getClientRects().length && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
@@ -365,12 +364,7 @@ function glideSideFold(small, set) {
       { duration: 280, delay: 70 + 90 * box.top / innerHeight, easing: ease, fill: "backwards" }));
   }
   followTabLine(); // (until the page has moved over)
-  // The dunes behind a page stay where they are while the page moves over.
-  const scene = [...document.querySelectorAll(SIDE_SCENES)].find((el) => el.offsetParent);
-  if (scene) (function hold() {
-    scene.style.left = -scene.offsetParent.getBoundingClientRect().left + "px";
-    if (run === sideFolding && following) requestAnimationFrame(hold);
-  })();
+  // (The dunes are fixed behind the whole window, outside the page: they stay where they are by themselves.)
   // The list doesn't cut off an icon on its way (unless there's more in it than fits).
   const list = document.getElementById("tabs");
   html.classList.toggle("side-fits", list.scrollHeight <= list.clientHeight + 1);

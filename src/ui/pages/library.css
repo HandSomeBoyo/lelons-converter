@@ -6,13 +6,7 @@
 
 /* ---------------------------------------------------------------- Library: the dunes behind it (3.25, same as Home and Convert)
    The picture fills the window and stays put while the list scrolls over it; dunes.js moves the sand on top. */
-#sfxTab { position: relative; }
-#sfxTab > .lib-scene { position: absolute; z-index: -1; pointer-events: none; box-sizing: content-box; }
-#sfxTab > .lib-scene > .lib-view { position: sticky; top: 0; height: 100vh; background: url("../scene/dunes-dark.jpg") 50% 34% / cover no-repeat; }
-:root[data-theme="light"] #sfxTab > .lib-scene > .lib-view { background-image: url("../scene/dunes-light.jpg"); }
-#sfxTab > .lib-scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-#sfxTab > .lib-scene canvas[hidden] { display: none; }
-body:has(#sfxTab:not([hidden])) .top { z-index: 2; }
+#sfxTab { position: relative; } /* (the picture: the shared scene, pagedunes.js, 4.0) */
 
 /* ---------------------------------------------------------------- Library: logged out */
 
@@ -317,15 +311,15 @@ body:has(#sfxTab:not([hidden])) .player-bar {
 body:has(#sfxTab:not([hidden])) .player-bar::after { display: none; }
 
 /* 5. drag a file over the page: the sand lights up and says where it goes */
-#sfxTab > .lib-scene { transition: filter .45s var(--ease); }
-body.dragging #sfxTab.can-upload > .lib-scene { filter: brightness(1.45); }
-:root[data-theme="light"] body.dragging #sfxTab.can-upload > .lib-scene { filter: brightness(1.06) saturate(1.2); }
+.vh-dunes { transition: filter .45s var(--ease); }
+body.dragging:has(#sfxTab.can-upload:not([hidden])) .vh-dunes { filter: brightness(1.45); }
+:root[data-theme="light"] body.dragging:has(#sfxTab.can-upload:not([hidden])) .vh-dunes { filter: brightness(1.06) saturate(1.2); }
 #sfxTab .lib-search { position: relative; }
 #sfxTab .lib-drop-hint { position: absolute; z-index: 1; inset: 0; display: grid; place-items: center; border-radius: 22px; background: var(--panel);
   box-shadow: inset 0 0 0 1.5px rgba(var(--accent-rgb), .7); color: var(--accent); font: 600 16px var(--head); pointer-events: none;
   opacity: 0; transform: scale(.98); transition: opacity .3s var(--ease), transform .4s var(--spring); }
 body.dragging #sfxTab.can-upload .lib-drop-hint { opacity: 1; transform: none; }
-html.no-gpu #sfxTab > .lib-scene, html.no-gpu #sfxTab .lib-drop-hint, html.no-gpu #sfxTab .sound .lib-more-btn { transition: none; }
+html.no-gpu .vh-dunes, html.no-gpu #sfxTab .lib-drop-hint, html.no-gpu #sfxTab .sound .lib-more-btn { transition: none; }
 
 /* the categories as a row above the list, centered with the search; the list a little narrower so it reads as one column */
 #sfxTab #sfxMain.lib-layout { max-width: 980px; margin: 0 auto; }

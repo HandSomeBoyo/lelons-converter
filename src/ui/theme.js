@@ -98,6 +98,12 @@ function applyPageBg(url) {
   document.documentElement.classList.toggle("has-page-bg", ok);
   document.documentElement.style.setProperty("--page-bg", ok ? `url("${url}")` : "none");
 }
+// (4.0) Your own picture now takes the place of the dunes. A picture picked before 4.0 was made for the old look,
+// so it's taken off once (only the setting: the picture file stays), and you can pick it again in Settings.
+if (loadPref("pageBg40") !== true) {
+  if (loadPref("pageBg")) savePref("pageBg", "");
+  savePref("pageBg40", true);
+}
 applyPageBg(pageSaved.pageBg);
 
 // The Size setting. The app's own window draws the page bigger itself (sharp at any size);

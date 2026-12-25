@@ -4,18 +4,12 @@
    guide wait behind two buttons, the formatting bar always stays, the dunes stay dimmed behind the page.
    Loaded after docs-boards.css, so it wins over the 3.22 Docs rules there. Boards are not touched here. */
 
-/* ---------------------------------------------------------------- the dunes behind the page (same as Library) */
+/* ---------------------------------------------------------------- the dunes behind the page: the shared scene (pagedunes.js, 4.0) */
 #docsTab { position: relative; }
-#docsTab > .docs-scene { position: absolute; z-index: -1; pointer-events: none; box-sizing: content-box; }
-#docsTab > .docs-scene > .docs-view { position: sticky; top: 0; height: 100vh; background: url("../scene/dunes-dark.jpg") 50% 34% / cover no-repeat; }
-:root[data-theme="light"] #docsTab > .docs-scene > .docs-view { background-image: url("../scene/dunes-light.jpg"); }
-#docsTab > .docs-scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-#docsTab > .docs-scene canvas[hidden] { display: none; }
-body:has(#docsTab:not([hidden])) .top { z-index: 2; }
 /* while you write, the dunes go quiet behind the page */
-#docsTab > .docs-scene > .docs-view::after { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, .5); opacity: 0; transition: opacity .6s var(--ease); }
-:root[data-theme="light"] #docsTab > .docs-scene > .docs-view::after { background: rgba(255, 255, 255, .55); }
-#docsTab:has(> #docEditor:not([hidden])) > .docs-scene > .docs-view::after { opacity: 1; }
+.vh-dunes-view::after { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, .5); opacity: 0; transition: opacity .6s var(--ease); pointer-events: none; }
+:root[data-theme="light"] .vh-dunes-view::after { background: rgba(255, 255, 255, .55); }
+body[data-dune-page="docs"]:has(#docEditor:not([hidden])):not(:has(#settingsModal:not([hidden]))) .vh-dunes-view::after { opacity: 1; }
 
 /* ---------------------------------------------------------------- Docs home */
 #docsHome { max-width: 860px; margin: 0 auto; }
@@ -180,7 +174,7 @@ html.no-gpu #docEditor .doc-outline, html.no-gpu #docEditor .doc-guide { animati
 html.no-gpu #docEditor .doc-toolbar { transition: none; }
 
 /* ---------------------------------------------------------------- the teleprompter (teleprompter.js): always dark */
-body.tp-open #docsScene { display: none; } /* (so the moving dunes don't cost anything behind it) */
+body.tp-open .vh-dunes { display: none; } /* (so the moving dunes don't cost anything behind it) */
 .tp {
   position: fixed; inset: 0; z-index: 2000; overflow: hidden; outline: none; background: #050505; color: #f1f1ee; font-family: var(--head);
   user-select: none; animation: tp-in .35s var(--ease);
@@ -259,8 +253,7 @@ body.tp-open #docsScene { display: none; } /* (so the moving dunes don't cost an
 @media (prefers-reduced-motion: no-preference) {
   /* The parts of this page move by themselves: not the whole page too, with the dunes and all */
   html:not(.no-gpu) #docsTab:not([hidden]) { animation: none; }
-  html:not(.no-gpu) :is(#docsScene, #docsHome).mo-rise { animation: none; }
-  html:not(.no-gpu) #docsTab:not([hidden]) > .docs-scene { animation: tp-in .5s var(--ease) backwards; }
+  html:not(.no-gpu) :is(#docsHome).mo-rise { animation: none; }
   html:not(.no-gpu) #docEditor:not([hidden]), html:not(.no-gpu) #docsHome:not([hidden]), html:not(.no-gpu) #docEditor:not([hidden]) .doc-page { animation: none; }
 }
 .tp.bye { animation: dm-fade-out .24s ease-out both; pointer-events: none; }

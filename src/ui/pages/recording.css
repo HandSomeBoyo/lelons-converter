@@ -1,13 +1,7 @@
 /* ================================================================ Recording on the dunes (3.25, same as Home, Convert, Library, Boards, Docs)
-   Games, POVs and Clips each have the picture behind them, filling the window; recording.js places it and
-   dunes.js moves the sand. Everything you read sits on solid panels. Effects stay small. */
+   Games, POVs and Clips have the shared picture behind the whole window (pagedunes.js, 4.0); dunes.js moves the
+   sand. Everything you read sits on solid panels. Effects stay small. */
 .rec-page { position: relative; }
-.rec-page > .rec-scene { position: absolute; z-index: -1; pointer-events: none; box-sizing: content-box; }
-.rec-page .rec-view { position: sticky; top: 0; height: 100vh; background: url("../scene/dunes-dark.jpg") 50% 34% / cover no-repeat; }
-:root[data-theme="light"] .rec-page .rec-view { background-image: url("../scene/dunes-light.jpg"); }
-.rec-page .rec-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.rec-page .rec-view canvas[hidden] { display: none; }
-body:has(.rec-page:not([hidden])) .top { z-index: 2; }
 
 /* one centered column, a big centered title */
 .rec-page > :not(.rec-scene, .sub-tabs) { width: 100%; max-width: 1080px; margin-left: auto; margin-right: auto; box-sizing: border-box; }

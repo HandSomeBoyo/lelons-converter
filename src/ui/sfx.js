@@ -1285,16 +1285,4 @@ $("editSoundCancel").addEventListener("click", closeEditSound);
 $("editSoundModal").addEventListener("click", (e) => { if (e.target === $("editSoundModal")) closeEditSound(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("editSoundModal").hidden) closeEditSound(); });
 
-// (3.25) The dunes behind the Library, as big as the window (like Home and Convert). The wind picks up while a sound plays.
-function libPlaceScene() {
-  const tab = $("sfxTab"), scene = $("libScene");
-  if (!tab || tab.hidden) return;
-  const box = tab.getBoundingClientRect(), top = box.top + scrollY;
-  scene.style.left = -box.left + "px";
-  scene.style.top = -top + "px";
-  scene.style.width = document.documentElement.clientWidth + "px";
-  scene.style.height = Math.round(Math.max(innerHeight, top + tab.offsetHeight + 40)) + "px";
-}
-addEventListener("resize", libPlaceScene);
-new ResizeObserver(libPlaceScene).observe($("sfxTab"));
-const libDunes = VHDunes.attach($("libScene").firstElementChild, { blowing: () => !!sfxPlaying && !sfxAudio.paused });
+// (4.0) The dunes behind the Library are the shared scene (pagedunes.js); the wind picks up while a sound plays.

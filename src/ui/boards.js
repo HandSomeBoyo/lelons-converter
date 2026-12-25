@@ -2387,15 +2387,4 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && bd
 
 // ---------------------------------------------------------------- (3.25) the dunes behind the page, as big as the
 // window (like Home, Convert and the Library). The wind picks up while you drag a card or a list.
-function bdPlaceScene() {
-  const tab = $("boardsTab"), scene = $("bdScene");
-  if (!tab || tab.hidden) return;
-  const box = tab.getBoundingClientRect(), top = box.top + scrollY;
-  scene.style.left = -box.left + "px";
-  scene.style.top = -top + "px";
-  scene.style.width = document.documentElement.clientWidth + "px";
-  scene.style.height = Math.round(Math.max(innerHeight, top + tab.offsetHeight + (document.body.classList.contains("board-open") ? 0 : 40))) + "px";
-}
-addEventListener("resize", bdPlaceScene);
-new ResizeObserver(bdPlaceScene).observe($("boardsTab"));
-const bdDunes = VHDunes.attach($("bdScene").firstElementChild, { blowing: () => document.body.classList.contains("bd-dragging") });
+// (4.0) That's the shared scene now (pagedunes.js), fixed behind the whole window.

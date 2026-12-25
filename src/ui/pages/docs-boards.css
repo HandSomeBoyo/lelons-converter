@@ -179,13 +179,7 @@ html.no-gpu #docsHome .doc-card:hover .doc-thumb, html.no-gpu #boardsTab .bd-til
 
 /* ================================================================ Boards on the dunes (3.25, same as Home, Convert and the Library)
    The picture fills the window and stays put; dunes.js moves the sand on top. Everything you read sits on solid panels. */
-#boardsTab { position: relative; }
-#boardsTab > .bd-scene { position: absolute; z-index: -1; pointer-events: none; box-sizing: content-box; }
-#boardsTab .bd-view { position: sticky; top: 0; height: 100vh; background: url("../scene/dunes-dark.jpg") 50% 34% / cover no-repeat; }
-:root[data-theme="light"] #boardsTab .bd-view { background-image: url("../scene/dunes-light.jpg"); }
-#boardsTab .bd-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-#boardsTab .bd-view canvas[hidden] { display: none; }
-body:has(#boardsTab:not([hidden])) .top { z-index: 2; }
+#boardsTab { position: relative; } /* (the picture: the shared scene, pagedunes.js, 4.0) */
 
 /* the home: a big centered title, then the boards as cards */
 #boardsTab .bd-home { width: 100%; max-width: 980px; margin: 0 auto; }

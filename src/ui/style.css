@@ -6525,9 +6525,10 @@ html.side-small .tab-group[data-group] { cursor: default; }
 .page-bg-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 160px; min-width: 0; }
 .page-bg-text small { color: var(--muted); font-size: 12.5px; }
 .page-bg-error { margin: 10px 0 0; color: var(--red); font-size: 12.5px; }
-/* the picture sits under a soft wash of the theme's color, so the pages stay easy to read */
+/* the picture sits under a soft wash of the theme's color, so the pages stay easy to read. (4.0) It takes the place of
+   the dunes (pages/dunes-pages.css), and what you read sits on solid panels, so the wash is lighter than it was. */
 html.has-page-bg body::before {
-  background-image: linear-gradient(color-mix(in srgb, var(--bg) 80%, transparent), color-mix(in srgb, var(--bg) 88%, transparent)), var(--page-bg);
+  background-image: linear-gradient(color-mix(in srgb, var(--bg) 55%, transparent), color-mix(in srgb, var(--bg) 70%, transparent)), var(--page-bg);
   background-size: cover; background-position: center; background-repeat: no-repeat;
 }
 

@@ -4954,16 +4954,4 @@ new MutationObserver(drawSideButtons).observe($("docGuide"), { attributes: true,
 $("dbxNewFolder").insertAdjacentHTML("beforeend", "<span>New folder</span>");
 $("dbxNewFolder").title = "Keep a project together";
 
-// The dunes, as big as the window, standing still while the page scrolls over them.
-function docsPlaceScene() {
-  const tab = $("docsTab"), scene = $("docsScene");
-  if (!tab || tab.hidden) return;
-  const box = tab.getBoundingClientRect(), top = box.top + scrollY;
-  scene.style.left = -box.left + "px";
-  scene.style.top = -top + "px";
-  scene.style.width = document.documentElement.clientWidth + "px";
-  scene.style.height = Math.round(Math.max(innerHeight, top + tab.offsetHeight + 40)) + "px";
-}
-addEventListener("resize", docsPlaceScene);
-new ResizeObserver(docsPlaceScene).observe($("docsTab"));
-VHDunes.attach($("docsScene").firstElementChild);
+// (4.0) The dunes behind Docs are the shared scene (pagedunes.js), standing still while the page scrolls over them.

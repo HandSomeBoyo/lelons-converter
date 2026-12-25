@@ -29,6 +29,15 @@ body:has(#settingsModal:not([hidden])) .vh-dunes { z-index: 99; animation: vhd-i
 
 /* (Chat has no dunes: it's on plain black, see pages/chat.css) */
 
+/* ---------------------------------------------------------------- (4.0) your own picture behind the pages: it takes the place of the dunes
+   (no two backgrounds on top of each other). It fills the whole window and stays put (style.css html.has-page-bg body::before);
+   the sand stops moving too, since there's nothing to see (dunes.js waits while the scene isn't shown). */
+html.has-page-bg .vh-dunes, html.has-page-bg .vh-dunes-back { display: none !important; }
+html.has-page-bg #settingsModal { background: rgba(0, 0, 0, .3); -webkit-backdrop-filter: blur(14px) saturate(130%); backdrop-filter: blur(14px) saturate(130%); }
+:root[data-theme="light"].has-page-bg #settingsModal { background: rgba(255, 255, 255, .25); }
+/* words that sit right on the picture stay readable on any picture */
+html.has-page-bg main .headline { text-shadow: 0 2px 18px color-mix(in srgb, var(--bg) 70%, transparent); }
+
 /* ---------------------------------------------------------------- page by page: bits that sat on the bare page get a solid panel */
 #myvaultTab .mv-lock-box { width: min(440px, 100%); box-sizing: border-box; padding: 30px 34px 26px; border-radius: 24px; background: var(--panel); box-shadow: 0 30px 70px -34px rgba(0, 0, 0, .7); }
 #lvboardTab .lv-grid > div > .lv-row:first-child > .lv-muted { padding: 5px 12px; border-radius: 999px; background: var(--panel); }

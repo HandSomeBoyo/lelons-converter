@@ -195,24 +195,13 @@ function hwFill(list) {
 const HW_ON_SCENE = ["paste", "start"];
 const hwHasScene = (list) => list.length > 0 && list[0].id === "paste" && list[0].size === "l";
 const hwSceneRoom = () => Math.round(Math.max(70, Math.min(300, innerHeight * .36 - 80)));
-function hwPlaceScene(on, below) {
-  const tab = $("homeTab"), scene = $("hmScene");
-  tab.classList.toggle("hm-hero", on);
-  scene.hidden = !on;
-  if (!on) return;
-  // As wide as the window (behind the side bar too), from the very top to a bit behind the first widgets.
-  const box = tab.getBoundingClientRect(), top = box.top + scrollY;
-  scene.style.left = -box.left + "px";
-  scene.style.top = -top + "px";
-  scene.style.width = document.documentElement.clientWidth + "px";
-  scene.style.height = Math.round(top + $("homeWidgets").offsetTop + below + 130) + "px";
-}
+// (4.0) The picture itself is the one shared scene behind the whole window (pagedunes.js): it stands still while
+// the page scrolls, the side bar folds or the widgets move, and fills the window all the way down.
 addEventListener("resize", () => hwRelayout());
-// The sand moves (dunes.js, shared with Convert), and the wind blows harder while something is converting.
-const hwDunes = VHDunes.attach($("hmScene"), { blowing: () => !!document.querySelector("#queue .job.active") });
 // A little dust blows off a shortcut when the mouse gets there.
-$("homeStart").addEventListener("pointerover", (e) => hwDunes.puff(e.pointerType === "mouse" ? e.target.closest(".hm-key") : null));
-$("homeStart").addEventListener("pointerleave", () => hwDunes.puff(null));
+const hwPuff = (el) => { if (typeof pageDunes !== "undefined" && pageDunes) pageDunes.puff(el); };
+$("homeStart").addEventListener("pointerover", (e) => hwPuff(e.pointerType === "mouse" ? e.target.closest(".hm-key") : null));
+$("homeStart").addEventListener("pointerleave", () => hwPuff(null));
 
 let hwPos = new Map(), hwCols = 3, hwColW = 0, hwList = [];
 function hwRender(list = hwShown()) {
@@ -261,7 +250,6 @@ function hwRender(list = hwShown()) {
     // (3.22) placed with transform, so moving glides on the GPU (home.css springs it)
     el.style.transform = `translate3d(${p.x * (hwColW + HW_GAP)}px, ${p.top}px, 0)`;
   }
-  hwPlaceScene(scene, room || 420);
   grid.style.height = hwPos.height + "px";
   if (!grid.classList.contains("hw-ready")) requestAnimationFrame(() => grid.classList.add("hw-ready")); // glide from now on
 }
