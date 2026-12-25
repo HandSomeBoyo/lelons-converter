@@ -195,12 +195,15 @@ def _fetch_public(url):
             shorts = [_entry(e, True) for e in list(shorts_info.get("entries") or [])[:LISTED] if e.get("id")]
         except Exception:
             shorts = []  # no Shorts tab
+        subscribers = info.get("channel_follower_count")
+        if subscribers is None:
+            subscribers = home._subs_from_page(ydl, url)  # (4.0) YouTube's new channel header
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(_details, videos[:DETAILS] + shorts[:DETAILS]))
     name = info.get("channel") or info.get("uploader") or info.get("title") or ""
     return {
         "url": url, "name": re.sub(r"\s+-\s+Videos$", "", name), "handle": info.get("uploader_id") or "",
-        "avatar": home._avatar(info), "subscribers": info.get("channel_follower_count"),
+        "avatar": home._avatar(info), "subscribers": subscribers,
         "videos": videos, "shorts": shorts,
     }
 

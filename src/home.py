@@ -85,6 +85,28 @@ def _avatar(info):
     return pictures[-1]["url"] if pictures else ""
 
 
+_SUBS = re.compile(r'"accessibilityLabel":"([\d.,]+)\s*(thousand|million|billion|K|M|B)?\s*subscribers?\b', re.I)
+_UNITS = {"k": 1e3, "thousand": 1e3, "m": 1e6, "million": 1e6, "b": 1e9, "billion": 1e9}
+
+
+def _subs_from_page(ydl, url):
+    """(4.0) YouTube's new channel header writes "48" with a little person icon, and the word "subscribers" only in
+    the text for screen readers ("48 subscribers, 25 videos"), so yt-dlp misses it. Read it from there instead."""
+    try:
+        with ydl.urlopen(url + "?hl=en") as page:
+            html = page.read(4_000_000).decode("utf-8", "replace")
+    except Exception:
+        return None
+    found = _SUBS.search(html)
+    if not found:
+        return None
+    try:
+        number = float(found.group(1).replace(",", ""))
+    except ValueError:
+        return None
+    return int(round(number * _UNITS.get((found.group(2) or "").lower(), 1)))
+
+
 def _fetch(url):
     """Look at the channel's Videos page: its name, subscribers and newest uploads."""
     import yt_dlp
@@ -107,13 +129,16 @@ def _fetch(url):
                 "when": entry.get("timestamp"),
                 "thumbnail": f"https://i.ytimg.com/vi/{entry['id']}/mqdefault.jpg",
             })
+        subscribers = info.get("channel_follower_count")
+        if subscribers is None:
+            subscribers = _subs_from_page(ydl, url)
     name = info.get("channel") or info.get("uploader") or info.get("title") or ""
     return {
         "url": url,
         "name": re.sub(r"\s+-\s+Videos$", "", name),
         "handle": info.get("uploader_id") or "",
         "avatar": _avatar(info),
-        "subscribers": info.get("channel_follower_count"),
+        "subscribers": subscribers,
         "uploads": uploads[:UPLOADS],
         "videos": uploads,
     }
