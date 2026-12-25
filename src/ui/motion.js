@@ -201,10 +201,22 @@ function drawSideGroups() {
   }
 }
 function openSideGroup(group) {
+  const other = group !== sideGroupOpen;
   sideGroupOpen = group;
   savePref("sideGroupOpen", group);
   drawSideGroups();
   followTabLine();
+  if (other) rollInSideGroup(group);
+}
+// The pages of the group you open come in softly, one right after the other.
+let sideStarted = false;
+const sideMotionOk = () => sideStarted && !reduceMotion.matches && !document.documentElement.classList.contains("no-gpu");
+function rollInSideGroup(group) {
+  const head = sideGroupHeads().find((h) => h.dataset.group === group);
+  if (!head || sideHasLists() || !sideMotionOk()) return;
+  groupButtons(head).filter((b) => !b.hidden && !b.classList.contains("side-hidden")).forEach((b, i) => b.animate(
+    [{ opacity: 0, transform: "translateY(-7px)" }, { opacity: 1, transform: "none" }],
+    { duration: 260, delay: 30 + i * 35, easing: "cubic-bezier(.2, .8, .2, 1)", fill: "backwards" }));
 }
 document.getElementById("tabs").addEventListener("click", (e) => {
   const head = e.target.closest(".tab-group[data-group]");
@@ -217,6 +229,7 @@ document.getElementById("tabs").addEventListener("keydown", (e) => {
 // A page opened (or a badge changed) while its group is closed: keep things right.
 new MutationObserver(() => drawSideGroups()).observe(document.getElementById("tabs"), { subtree: true, attributes: true, attributeFilter: ["class", "hidden"] });
 drawSideGroups();
+sideStarted = true;
 
 /* ---- scrolling stays inside the open panel
    When the mouse is over a popup, Settings, a menu or a side panel, the wheel
