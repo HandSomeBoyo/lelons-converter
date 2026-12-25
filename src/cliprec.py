@@ -221,6 +221,7 @@ class Recorder:
         flags = media.NO_WINDOW | (LOW_PRIORITY if os.name == "nt" else 0)
         self.proc = subprocess.Popen(args, stdin=subprocess.PIPE if sound else subprocess.DEVNULL,
                                      stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, creationflags=flags)
+        media.tie_to_app(self.proc)  # (4.0) never left running after VaultHub ends (it blocked updates)
         self.started = time.time()
         self.how = "graphics card" if encoder else "processor"
         self.error = ""

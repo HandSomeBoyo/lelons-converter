@@ -188,6 +188,7 @@ class _Site:
                     [media.ffmpeg(), "-hide_banner", "-loglevel", "error", "-nostats", "-fflags", "+genpts",
                      "-f", "mpegts", "-i", "pipe:0", "-map", "0", "-c", "copy", "-f", "flv", "-flvflags", "no_duration_filesize", url],
                     stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, creationflags=media.NO_WINDOW)
+                media.tie_to_app(self.proc)
             except OSError as e:
                 self.state, self.error = "error", f"Couldn't start: {e}"
                 return
@@ -279,6 +280,7 @@ def _ingest_loop():
                  "-i", f"{OBS_SERVER}/{KEY}", "-map", "0", "-c", "copy", "-f", "mpegts", "-mpegts_flags", "resend_headers",
                  "-muxdelay", "0", "pipe:1"],
                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=media.NO_WINDOW)
+            media.tie_to_app(proc)
         except OSError as e:
             with _lock:
                 _state.update(listening=False, error=f"Couldn't start: {e}")

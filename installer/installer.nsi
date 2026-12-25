@@ -87,10 +87,18 @@ FunctionEnd
 
 ; Files of a running app can't be replaced, so close the app first.
 ; Only programs started from this app's folder, or using a file from it
-; (like WebView2Loader.dll), are closed.
+; (like WebView2Loader.dll), are closed. Never another app's ffmpeg.
+; (4.0) This installer is 32-bit, so plain "powershell" was the 32-bit one, and it can't read where a
+; 64-bit program runs from: VaultHub and its ffmpeg (both 64-bit) were never found, so a running
+; recorder's ffmpeg.exe blocked the install. Use the 64-bit PowerShell (Sysnative) when there is one,
+; and ask Windows (CIM) for each program's path, which works either way. VaultHub itself is closed
+; before its ffmpeg, so it can't start a new one in between.
 !macro CloseAppIn DIR
   System::Call 'kernel32::SetEnvironmentVariable(t "LELONS_DIR", t "${DIR}")'
-  nsExec::Exec `powershell -NoProfile -ExecutionPolicy Bypass -Command "$$d = $$env:LELONS_DIR + '\'; Get-Process -ErrorAction SilentlyContinue | Where-Object { try { ($$_.Path -and $$_.Path.StartsWith($$d, 'OrdinalIgnoreCase')) -or ($$_.Modules | Where-Object { $$_.FileName -and $$_.FileName.StartsWith($$d, 'OrdinalIgnoreCase') }) } catch { $$false } } | Stop-Process -Force -ErrorAction SilentlyContinue"`
+  StrCpy $9 "powershell"
+  IfFileExists "$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" 0 +2
+  StrCpy $9 "$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
+  nsExec::Exec `"$9" -NoProfile -ExecutionPolicy Bypass -Command "$$d = $$env:LELONS_DIR.TrimEnd('\') + '\'; $$ids = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $$_.ExecutablePath -and $$_.ExecutablePath.StartsWith($$d, 'OrdinalIgnoreCase') } | ForEach-Object { [int]$$_.ProcessId }); $$ids += @(Get-Process -ErrorAction SilentlyContinue | Where-Object { try { ($$_.Path -and $$_.Path.StartsWith($$d, 'OrdinalIgnoreCase')) -or ($$_.Modules | Where-Object { $$_.FileName -and $$_.FileName.StartsWith($$d, 'OrdinalIgnoreCase') }) } catch { $$false } } | ForEach-Object { $$_.Id }); $$ps = @($$ids | Where-Object { $$_ -ne $$PID } | Sort-Object -Unique | ForEach-Object { Get-Process -Id $$_ -ErrorAction SilentlyContinue }); $$ps | Where-Object { $$_.ProcessName -ne 'ffmpeg' } | Stop-Process -Force -ErrorAction SilentlyContinue; $$ps | Where-Object { $$_.ProcessName -eq 'ffmpeg' } | Stop-Process -Force -ErrorAction SilentlyContinue"`
   Pop $0
   Sleep 800
 !macroend
