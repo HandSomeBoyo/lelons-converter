@@ -20,8 +20,7 @@ function saveImageOptions() {
 // The side bar has 8 places. Some hold a few pages, picked with the bar at the top of the page.
 const TAB_SECTIONS = { convert: ["video", "files", "images", "history"], 
   recording: ["games", "povs", "clips"], youtube: ["channel", "comments", "titles", "copyright"],
-  live: ["live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch"],
-  audio: ["audio", "auobs", "audev"] };
+  live: ["live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch"] };
 const sectionOf = (tab) => Object.keys(TAB_SECTIONS).find((k) => TAB_SECTIONS[k].includes(tab) && document.querySelector(`.sub-tabs button[data-tab="${tab}"]`)) || "";
 // A page that belongs in a place but still sits in the side bar (like Comments) moves into that place's bar.
 for (const [section, tabs] of Object.entries(TAB_SECTIONS)) {
@@ -37,9 +36,11 @@ for (const [section, tabs] of Object.entries(TAB_SECTIONS)) {
 
 // (Mac version) Pages that don't work on a Mac yet: where you land instead.
 const IS_MAC = document.documentElement.classList.contains("mac");
-const MAC_OFF = {audio: "home", auobs: "home", audev: "home"};
+const MAC_OFF = {};
 
 function showTab(tab) {
+  // (3.25) Link, Files and Images are one Convert page now: the old names still lead there.
+  if (tab === "files" || tab === "images") tab = "video";
   if (IS_MAC && MAC_OFF[tab]) tab = MAC_OFF[tab];
   const section = sectionOf(tab);
   if (section) {
@@ -52,7 +53,7 @@ function showTab(tab) {
     b.classList.toggle("active", b.dataset.tab === (tab === "stats" ? "home" : tab));
     if (b.closest(".sub-tabs")) b.setAttribute("aria-selected", String(b.dataset.tab === tab));
   });
-  for (const name of ["home", "feed", "stats", "video", "files", "images", "resolve", "remote", "myvault", "sfx", "projects", "docs", "boards", "games", "povs", "clips", "channel", "comments", "titles", "copyright", "history", "account", "live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch", "audio", "auobs", "audev", "servers", "storage"]) $(name + "Tab").hidden = tab !== name;
+  for (const name of ["home", "feed", "stats", "video", "files", "images", "resolve", "remote", "myvault", "sfx", "projects", "docs", "boards", "games", "povs", "clips", "channel", "comments", "titles", "copyright", "history", "account", "live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch", "servers", "storage", "apps"]) $(name + "Tab").hidden = tab !== name;
   if (tab === "home" && typeof openHome === "function") openHome();
   if (tab === "stats" && typeof openStats === "function") openStats();
   if (tab === "video" && typeof cvDrawLatest === "function") cvDrawLatest();
@@ -69,7 +70,6 @@ function showTab(tab) {
   if (typeof gamesTabChanged === "function") gamesTabChanged(tab);
   if (typeof povsTabChanged === "function") povsTabChanged(tab);
   if (typeof clipsTabChanged === "function") clipsTabChanged(tab);
-  if (typeof audioTabChanged === "function") audioTabChanged(tab);
   if (typeof serversTabChanged === "function") serversTabChanged(tab);
   if (typeof storageTabChanged === "function") storageTabChanged(tab);
   if (typeof feedTabChanged === "function") feedTabChanged(tab);
@@ -86,7 +86,7 @@ document.querySelectorAll("#tabs button, .sub-tabs button").forEach((b) => b.add
   showTab(b.dataset.tab);
 }));
 // The app opens on the tab used last; after the update that added Home, on Home once.
-if (["video", "files", "images", "resolve", "remote", "myvault", "sfx", "projects", "docs", "boards", "games", "povs", "clips", "channel", "comments", "titles", "copyright", "history", "live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch", "audio", "auobs", "audev", "servers", "storage"].includes(loadPref("tab")) && loadPref("homeSeen")) showTab(loadPref("tab"));
+if (["video", "files", "images", "resolve", "remote", "myvault", "sfx", "projects", "docs", "boards", "games", "povs", "clips", "channel", "comments", "titles", "copyright", "history", "live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch", "servers", "storage", "apps"].includes(loadPref("tab")) && loadPref("homeSeen")) showTab(loadPref("tab"));
 if (!loadPref("homeSeen")) savePref("homeSeen", 1);
 
 // A page inside a place has news (like a game on sale): a dot on the place's side bar button too.
@@ -127,6 +127,15 @@ async function addImageFiles(files) {
   }
 }
 
+// (3.25) Videos, songs and pictures all come in through the one Convert page: each goes to its own list.
+const isPictureFile = (f) => f.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|bmp|tiff?|ico)$/i.test(f.name);
+function addAnyFiles(files) {
+  if (typeof clearNotice === "function") clearNotice(); // an old "paste a link first" doesn't belong to these
+  const pictures = files.filter(isPictureFile), others = files.filter((f) => !isPictureFile(f));
+  if (others.length) addMediaFiles(others);
+  if (pictures.length) addImageFiles(pictures);
+}
+
 $("imageFiles").addEventListener("change", (e) => {
   addImageFiles([...e.target.files]);
   e.target.value = "";
@@ -162,7 +171,7 @@ window.addEventListener("drop", (e) => {
   if (typeof rtTakesDrop === "function" && rtTakesDrop(files)) return;
   if (typeof gsTakesDrop === "function" && gsTakesDrop(files, e.dataTransfer)) return;
   if (typeof stTakesDrop === "function" && stTakesDrop(files, e.dataTransfer)) return;
-  const isPicture = (f) => f.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|bmp|tiff?|ico)$/i.test(f.name);
+  const isPicture = isPictureFile;
   // A whole folder: its videos and songs go to the Files tab (or its pictures to Images, if that's all it has).
   const inFolders = typeof droppedFolders === "function" && droppedFolders(e.dataTransfer);
   if (inFolders) {
@@ -174,9 +183,7 @@ window.addEventListener("drop", (e) => {
     });
     return;
   }
-  const pictures = files.filter(isPicture), others = files.filter((f) => !isPicture(f));
-  if (others.length) addMediaFiles(others);
-  if (pictures.length) addImageFiles(pictures);
+  addAnyFiles(files);
 });
 
 // ---- options
@@ -290,7 +297,7 @@ function renderImageRow(el, item) {
       <span class="cv-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>`;
   }
   // (3.22) Just saved: the check mark pops in.
-  if (item.status === "done" && el.dataset.status && el.dataset.status !== "done") VHM.pop(el.querySelector(".cv-check"), { from: .3, dur: 520 });
+  if (item.status === "done" && el.dataset.status && el.dataset.status !== "done") { VHM.pop(el.querySelector(".cv-check"), { from: .3, dur: 520 }); cvGlow(el); }
   el.dataset.status = item.status;
   // Saved, but the choices changed since: it looks ready again (not "Saved as" the old one).
   const madeOther = item.status === "done" && !converting && !imageMade(item);
@@ -345,23 +352,16 @@ function renderImages() {
   const o = imageOptions;
   const list = $("imageList");
   const rows = new Map([...list.children].map((el) => [el._item, el]));
-  const animate = !!list.offsetParent && !VHM.calm();
-  let fresh = 0;
   imageItems.forEach((item, i) => {
-    const isNew = !rows.has(item);
     const el = renderImageRow(rows.get(item), item);
     el._item = item;
     rows.delete(item);
     if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null);
-    // (3.22) New pictures scale into the grid one after another.
-    if (isNew && animate) el.animate([{ opacity: 0, transform: "scale(.94)" }, { opacity: 1, transform: "none" }],
-      { duration: 460, delay: Math.min(fresh++, 8) * 45, easing: VHM.SPRING, fill: "backwards" });
   });
   for (const el of rows.values()) el.remove();
 
   const any = imageItems.length > 0;
-  $("dropzone").classList.toggle("compact", any);
-  $("imagesTab").classList.toggle("has-images", any);
+  $("imagesWork").classList.toggle("has-images", any);
   $("imageOptions").hidden = !any;
   for (const [id, key] of [["imgFormat", "format"], ["imgSize", "size"]]) {
     $(id).querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.value === o[key]));

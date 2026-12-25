@@ -12,7 +12,7 @@ import threading
 import time
 import uuid
 
-SLOW = 8  # seconds between hellos while no phone looks
+SLOW = 12  # seconds between hellos while no phone looks ((3.25.0) was 8: Supabase's free plan)
 FAST = 1.5  # while your phone looks
 
 _started = False

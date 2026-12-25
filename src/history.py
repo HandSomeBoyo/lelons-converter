@@ -193,13 +193,13 @@ def find(item_id):
         return next((dict(i) for i in _load() if i["id"] == item_id), None)
 
 
-def remove(item_id):
+def remove(*ids):
     with _lock:
         items = _load()
         for item in items:
-            if item["id"] == item_id:
+            if item["id"] in ids:
                 _forget_thumb(item)
-        items[:] = [i for i in items if i["id"] != item_id]
+        items[:] = [i for i in items if i["id"] not in ids]
         _save()
 
 

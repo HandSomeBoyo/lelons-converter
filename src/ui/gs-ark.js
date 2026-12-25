@@ -32,8 +32,8 @@ function gsArkKeepForm(f) {
 
 // ---- one server
 
-const gsArkWhat = (s) => `ARK · ${gsEsc(s.mapName || "")}${s.mods ? ` · ${s.mods} mod${s.mods === 1 ? "" : "s"}` : ""}`;
-const gsArkTabs = () => [["console", "Console"], ["mods", "Mods"], ["settings", "Settings"], ["backups", "Backups"]];
+const gsArkWhat = (s) => `ARK${s.mapName ? " · " + gsEsc(s.mapName) : ""}${s.mods ? ` · ${s.mods} mod${s.mods === 1 ? "" : "s"}` : ""}`;
+const gsArkTabs = () => [["overview", "Overview"], ["console", "Console"], ["mods", "Mods"], ["world", "World"], ["settings", "Settings"]];
 
 function gsArkJoin(s) {
   const addr = s.joinIp || s.address, pass = s.settings.password;
@@ -51,7 +51,8 @@ function gsArkJoin(s) {
         ${s.address ? "" : `<small class="gs-muted">Join the same way, with this address:</small>${steps(s.lan)}`}` : ""}</div>`;
 }
 
-function gsArkConsole(s) {
+// (3.25.0) Overview: how friends join, who's on and how it's doing. Console is only the console now.
+function gsArkOverview(s) {
   const running = s.state === "running";
   const players = `<div class="gs-card"><p class="gs-cardh">Online now <span class="gs-muted">${s.players.length} of ${s.maxPlayers}</span></p>
       ${s.players.length ? s.players.map((p) => `<div class="gs-pl">${gsFace(p)}<span>${gsEsc(p)}</span><button type="button" class="gs-link" data-kick="${gsEsc(p)}">Kick</button></div>`).join("")
@@ -63,9 +64,17 @@ function gsArkConsole(s) {
       ${tile(s.memMb ? (s.memMb / 1024).toFixed(1) + " GB" : "...", "Memory used", gsSpark(col(3)))}
       ${tile(`${s.players.length}<i>/${s.maxPlayers}</i>`, st.peak ? `Playing · top ${st.peak}` : "Playing", gsSpark(col(1), Math.max(2, s.maxPlayers)))}
       ${tile(gsAgo(s.uptime) || "Just now", "Running for")}</div></div>` : "";
-  return `<div class="gs-row"><div class="gs-con"><div class="lines" id="gsLines"></div>
-      <input id="gsCmd" placeholder="${running ? "Type a command, like Broadcast Hello or SaveWorld" : "Start the server to type commands"}" ${running ? "" : "disabled"} autocomplete="off" spellcheck="false"></div>
-    <div class="gs-side">${running ? gsArkJoin(s) : ""}${players}${stats}</div></div>`;
+  const join = running ? gsArkJoin(s) : `<div class="gs-card"><p class="gs-cardh">Friends join with</p>
+      <div class="gs-join"><small>Anywhere</small><span class="gs-muted">${s.settings.share ? "The address and join steps show here when the server runs." : "Turned off in Settings"}</span></div>
+      ${s.lan ? `<div class="gs-join"><small>Same Wi-Fi only</small>${gsAddr(s.lan)}</div>` : ""}
+      <small class="gs-muted">Friends only need ARK on Steam.</small></div>`;
+  return `${stats ? `<div class="gs-statrow">${stats}</div>` : ""}<div class="gs-row"><div class="gs-grow gs-col">${join}</div><div class="gs-side">${players}</div></div>`;
+}
+
+function gsArkConsole(s) {
+  const running = s.state === "running";
+  return `<div class="gs-con gsx-con"><div class="lines" id="gsLines"></div>
+      <input id="gsCmd" placeholder="${running ? "Type a command, like Broadcast Hello or SaveWorld" : "Start the server to type commands"}" ${running ? "" : "disabled"} autocomplete="off" spellcheck="false"></div>`;
 }
 
 function gsArkMods(s) {

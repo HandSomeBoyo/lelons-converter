@@ -51,7 +51,7 @@
 /* ---------------------------------------------------------------- right now: a quiet strip */
 #homeTab .hw-grid > .hw.hw-now-card { padding: 10px 12px 10px 18px; }
 #homeTab .hw-now { gap: 8px; }
-#homeTab .hw-now-title { font: 600 12.5px var(--head); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin-right: 8px; }
+#homeTab .hw-now-title { font: 600 13.5px var(--head); color: var(--muted); margin-right: 8px; }
 #homeTab .hw-chip { height: 32px; border-radius: 99px; transition: transform .35s var(--spring), background-color .2s var(--ease); }
 #homeTab .hw-chip:active { transform: scale(.96); transition-duration: .1s; }
 
@@ -66,6 +66,16 @@
 #homeTab .home-paste:focus-within .hm-paste-icon { color: var(--accent); transform: rotate(-12deg); }
 #homeTab .home-paste .input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; box-shadow: none; }
 #homeTab .home-paste .input input { height: 100%; padding: 0 6px; font-size: 16px; background: none; }
+/* The link you just copied, in place of the empty box's hint */
+#homeTab .hm-offer { position: absolute; left: 12px; right: 170px; top: 0; bottom: 0; display: flex; align-items: center; gap: 12px; pointer-events: none; }
+#homeTab .hm-offer[hidden] { display: none; }
+#homeTab .hm-offer .thumb { flex: none; width: 71px; height: 40px; border-radius: 8px; overflow: hidden; }
+#homeTab .hm-offer-text { flex: 0 1 auto; min-width: 0; display: grid; gap: 2px; }
+#homeTab .hm-offer-text b { font: 600 14px var(--head); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#homeTab .hm-offer-text span { font-size: 12px; color: var(--muted); }
+#homeTab .hm-offer .icon-button { flex: none; pointer-events: auto; }
+#homeTab .home-paste.offering .hm-paste-icon { opacity: 0; }
+#homeTab .home-paste.offering input::placeholder { color: transparent; }
 #homeTab .home-paste .convert { flex: none; height: 46px; padding: 0 20px; border-radius: calc(var(--r) - 6px); box-shadow: none; transition: transform .35s var(--spring), filter .2s var(--ease); }
 #homeTab .home-paste .convert:hover { box-shadow: none; }
 #homeTab .home-paste .convert svg { transition: transform .35s var(--spring); }
@@ -79,27 +89,29 @@
 #homeTab .hw-editing > .hw[data-w="channels"] { padding-top: 54px; }
 #homeTab [data-w="channels"] .home-head { align-items: center; margin: 0 0 6px; min-height: 24px; }
 #homeTab [data-w="channels"] .home-head h2 { font: 600 14px var(--head); letter-spacing: -.01em; }
-#homeTab .home-total { align-items: baseline; gap: 12px; margin: 0 0 18px; }
-#homeTab .roll.big { font-size: clamp(44px, 5.4vw, 60px); letter-spacing: -.04em; font-feature-settings: "tnum"; }
+#homeTab .home-total { align-items: baseline; gap: 10px; margin: 0 0 14px; }
+#homeTab .roll.big { font-size: clamp(32px, 3.6vw, 40px); letter-spacing: -.04em; font-feature-settings: "tnum"; }
 #homeTab .roll { font-feature-settings: "tnum"; }
 #homeTab .roll-digit i { text-align: center; }
 #homeTab .roll-digit > span { transition-timing-function: cubic-bezier(.22, 1, .36, 1); }
 #homeTab .home-total-note { font-size: 14px; }
 
-#homeTab .channel-grid { gap: 10px; }
+#homeTab .channel-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@container hw (max-width: 420px) { #homeTab .channel-grid { grid-template-columns: minmax(0, 1fr); } }
 #homeTab .channel-card {
-  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 12px; row-gap: 14px; align-items: center;
-  padding: 14px; background: var(--panel2); box-shadow: none; animation: none;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; align-items: center;
+  padding: 10px 14px; background: var(--panel2); box-shadow: none; animation: none;
   transition: transform .45s var(--vh-spring-soft), background-color .25s var(--ease);
 }
 #homeTab .channel-card:hover { transform: translateY(-2px); background: color-mix(in srgb, var(--text) 6%, var(--panel2)); box-shadow: none; }
 #homeTab .channel-card:active { transform: scale(.98); transition-duration: .1s; }
 #homeTab .channel-card:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
-#homeTab .channel-face .avatar.big { width: 38px; height: 38px; min-width: 38px; font-size: 15px; }
-#homeTab .channel-subs { grid-column: 1 / -1; gap: 2px; }
-#homeTab .channel-subs .roll { font-size: 26px; letter-spacing: -.03em; }
+#homeTab .channel-face .avatar.big { width: 32px; height: 32px; min-width: 32px; font-size: 13px; }
+#homeTab .channel-subs { grid-column: auto; align-items: flex-end; }
+#homeTab .channel-subs .roll { font-size: 18px; letter-spacing: -.02em; }
+#homeTab .channel-subs small { display: none; }
 
-#homeTab .home-sub { margin: 22px 0 12px; font: 600 12.5px var(--head); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+#homeTab .home-sub { margin: 22px 0 12px; font: 600 14px var(--head); color: var(--text); }
 #homeTab .upload-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 #homeTab .upload-card { flex-direction: column; gap: 10px; padding: 0; background: none; box-shadow: none; animation: none; }
 #homeTab .upload-card:hover { background: none; box-shadow: none; transform: none; }
@@ -109,8 +121,15 @@
 #homeTab .upload-body { gap: 4px; padding: 0 2px; }
 #homeTab .upload-title { font-size: 14px; font-weight: 600; }
 #homeTab .upload-meta { font-size: 12px; }
-#homeTab .upload-actions { padding-top: 6px; }
-#homeTab .upload-actions button { height: 30px; padding: 0 12px; font-size: 12.5px; }
+/* Convert and the play button only show when you point at a video */
+#homeTab .upload-card:hover .upload-thumb::after, #homeTab .upload-thumb:focus-visible::after { opacity: 1; transform: none; }
+#homeTab .upload-convert { position: absolute; left: 10px; bottom: 10px; z-index: 1; height: 30px; padding: 0 12px; font-size: 12.5px;
+  background: rgba(20, 20, 22, .82); color: #fff; opacity: 0; transition: opacity .18s var(--ease); }
+#homeTab .upload-convert:hover { background: rgba(20, 20, 22, .95); }
+#homeTab .upload-card:hover .upload-convert, #homeTab .upload-card:focus-within .upload-convert { opacity: 1; }
+@media (hover: none) { #homeTab .upload-convert { opacity: 1; } }
+#homeTab .upload-new { position: absolute; left: 10px; top: 10px; z-index: 1; padding: 3px 9px; border-radius: 99px; background: var(--accent); color: var(--ink); font: 700 11.5px var(--head); }
+#homeTab .upload-new[hidden] { display: none; }
 @container hw (max-width: 760px) { #homeTab .upload-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } #homeTab .upload-card:nth-child(3) { display: none; } }
 @container hw (max-width: 420px) { #homeTab .upload-grid { grid-template-columns: minmax(0, 1fr); } #homeTab .upload-card:nth-child(n+2) { display: none; } }
 
@@ -187,7 +206,6 @@ html.no-gpu #homeTab .hw-add-hint:hover svg, html.no-gpu #homeTab .hw-pick:hover
 
 /* ---------------------------------------------------------------- shortcuts: the things you do most, one click away */
 #homeTab .hm-keys { display: flex; flex-wrap: wrap; gap: 8px; }
-@container page (max-width: 860px) { #homeTab .hm-keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } }
 #homeTab .hm-key { all: unset; box-sizing: border-box; flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 12px; cursor: pointer;
   border-radius: var(--r); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); font: 600 13.5px var(--head); color: var(--text); white-space: nowrap;
   transition: background-color .2s var(--ease), box-shadow .2s var(--ease), transform .35s var(--spring); }
@@ -195,7 +213,8 @@ html.no-gpu #homeTab .hw-add-hint:hover svg, html.no-gpu #homeTab .hw-pick:hover
 #homeTab .hm-key:hover { background: var(--panel2); box-shadow: inset 0 0 0 1px var(--line2); }
 #homeTab .hm-key:active { transform: scale(.97); transition-duration: .1s; }
 #homeTab :is(.hm-key, .hm-pick):focus-visible { box-shadow: 0 0 0 2px var(--accent); }
-#homeTab .hm-key-edit { color: var(--muted); }
+#homeTab .hm-keys > .hm-key { flex: 1 1 140px; }
+#homeTab .hm-keys > .hm-key-edit { flex: 0 0 auto; padding: 0 18px; color: var(--muted); }
 #homeTab .hm-key-edit svg { color: var(--muted); }
 #homeTab .hm-keys-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; padding: 16px; border-radius: var(--r); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
 #homeTab .hm-keys-pick[hidden] { display: none; }
@@ -210,14 +229,69 @@ html.no-gpu #homeTab .hw-add-hint:hover svg, html.no-gpu #homeTab .hw-pick:hover
 /* pick up where you left off, game servers */
 #homeTab .hm-jump-ico { flex: none; display: grid; place-items: center; width: 48px; height: 32px; border-radius: var(--r-xs); background: var(--panel2); color: var(--muted); }
 #homeTab .hm-jump-ico svg { width: 17px; height: 17px; }
+/* (3.25) wide: one slim row, side by side */
+#homeTab .hw-grid > .hw.home-card[data-w="jump"] { min-height: 0; padding-bottom: 14px; }
+#homeTab [data-w="jump"] .home-card-head { margin-bottom: 8px; }
+@container hw (min-width: 560px) { #homeTab #hwJump { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 8px; } }
+@container hw (min-width: 700px) { #homeTab #hwJump { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container hw (min-width: 700px) and (max-width: 860px) { #homeTab #hwJump { grid-template-columns: repeat(3, minmax(0, 1fr)); } #homeTab #hwJump .hw-row:nth-child(4) { display: none; } }
 #homeTab #hwJump .hw-pic { width: 48px; height: 32px; border-radius: var(--r-xs); }
-#homeTab [data-w="jump"][data-size="l"] #hwJump { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
 #homeTab .hm-srv-dot { flex: none; width: 9px; height: 9px; margin: 0 2px; border-radius: 50%; background: var(--line2); }
 #homeTab .hm-srv-dot.on { background: #3ecf7a; }
 #homeTab .hm-srv-dot.wait { background: var(--accent); }
 :root[data-theme="light"] #homeTab :is(.hm-key:not(.hm-key-edit), .hm-pick.on) svg { color: var(--accent-text, var(--accent)); }
 /* short lists stay short */
-#homeTab #homeWidgets > .hw.home-card:is([data-w="servers"], [data-w="online"], [data-w="due"], [data-w="jump"]) { min-height: 0; }
+#homeTab #homeWidgets > .hw.home-card:is([data-w="servers"], [data-w="online"], [data-w="jump"]) { min-height: 0; }
 #homeTab #hwServers .hw-row-button { background: var(--panel2); color: var(--text); box-shadow: none; }
 #homeTab #hwServers .hw-row-button:hover { background: color-mix(in srgb, var(--text) 12%, var(--panel2)); }
 #homeTab #hwServers .hw-row:hover .hw-row-button { background: color-mix(in srgb, var(--text) 9%, var(--panel2)); }
+
+/* ---------------------------------------------------------------- (3.25) the dunes: a picture behind the top of Home (homewidgets.js sizes it) */
+#homeTab { position: relative; }
+/* (4.0) the picture is the shared scene behind the whole window (pagedunes.js), so it stays put and fills it */
+body:has(#homeTab.hm-hero:not([hidden])) .top { z-index: 2; }
+
+#homeTab.hm-hero .hw-top { display: block; position: relative; margin: 26px 0 30px; text-align: center; }
+#homeTab.hm-hero .hw-top .headline { font: 760 clamp(34px, 5.4vw, 58px)/1.06 var(--head); letter-spacing: -.04em; text-wrap: balance; }
+#homeTab.hm-hero .hw-top .headline em { display: block; margin-top: 10px; font: 500 16px var(--head); letter-spacing: -.01em; color: color-mix(in srgb, var(--text) 82%, transparent); }
+#homeTab.hm-hero .hw-customize { position: absolute; right: 0; top: -20px; width: 40px; height: 40px; margin: 0; padding: 0; justify-content: center; border: 0; box-shadow: none; background: var(--panel2); }
+#homeTab.hm-hero .hw-customize span { display: none; }
+#homeTab.hm-hero .hw-grid:not(.hw-editing) > .hw:is([data-w="paste"], [data-w="start"])[data-size="l"] > * { width: min(700px, 100%); margin-left: auto; margin-right: auto; }
+#homeTab.hm-hero .home-paste { height: 68px; padding: 0 9px 0 22px; border-radius: 22px; background: color-mix(in srgb, var(--text) 9%, var(--bg)); box-shadow: none; }
+#homeTab.hm-hero .home-paste .input input { font-size: 17px; }
+#homeTab.hm-hero .home-paste .convert { height: 50px; border-radius: 14px; }
+#homeTab.hm-hero .hm-keys { justify-content: center; }
+#homeTab.hm-hero .hm-keys > .hm-key { flex: 0 0 auto; height: 40px; padding: 0 14px; border-radius: 13px; font-size: 13px; background: color-mix(in srgb, var(--text) 9%, var(--bg)); box-shadow: none; }
+#homeTab.hm-hero .hm-keys > .hm-key:hover { background: color-mix(in srgb, var(--text) 15%, var(--bg)); }
+#homeTab.hm-hero .hm-key svg { width: 17px; height: 17px; }
+#homeTab.hm-hero .hm-keys > .hm-key-edit { width: 40px; padding: 0; font-size: 0; gap: 0; }
+/* what's going on: loose labels on the picture instead of a card */
+#homeTab.hm-hero .hw-grid:not(.hw-editing) > .hw.hw-now-card { padding: 0; background: none; box-shadow: none; }
+#homeTab.hm-hero .hw-grid:not(.hw-editing) .hw-now-title { display: none; }
+#homeTab.hm-hero .hw-grid:not(.hw-editing) .hw-chip { height: 42px; padding: 0 16px; font-weight: 600; font-size: 14px; background-color: color-mix(in srgb, var(--text) 9%, var(--bg)); }
+#homeTab.hm-hero .hw-grid:not(.hw-editing) .hw-chip:hover { background-color: color-mix(in srgb, var(--text) 15%, var(--bg)); }
+#homeTab.hm-hero .hw-chip-faces .avatar { width: 28px; height: 28px; font-size: 12px; }
+#homeTab.hm-hero .hw-chip:has(.hw-chip-faces) { padding-left: 8px; }
+#homeTab.hm-hero .hw-grid > .hw.home-card, #homeTab.hm-hero .hw-grid > .hw[data-w="channels"] { border-radius: 22px; }
+
+/* a small Our channels: the number, and a face per channel */
+#homeTab .hw-grid > .hw[data-w="channels"][data-size="s"] .home-total { display: grid; gap: 4px; margin: 4px 0 16px; }
+#homeTab [data-w="channels"][data-size="s"] #homeEditChannels { display: none; }
+#homeTab [data-w="channels"][data-size="s"] .channel-grid { display: flex; gap: 0; padding-left: 3px; }
+#homeTab [data-w="channels"][data-size="s"] .channel-card { display: block; padding: 0; background: none; border-radius: 50%; }
+#homeTab [data-w="channels"][data-size="s"] .channel-card + .channel-card { margin-left: -7px; }
+#homeTab [data-w="channels"][data-size="s"] .channel-card > :not(.channel-face) { display: none; }
+#homeTab [data-w="channels"][data-size="s"] .channel-face .avatar { box-shadow: 0 0 0 3px var(--panel); }
+#homeTab [data-w="channels"][data-size="s"] .channel-card:hover { z-index: 1; }
+/* a small Pick up where you left off: three, so it's as tall as the ones beside it */
+#homeTab [data-w="jump"][data-size="s"] #hwJump .hw-row:nth-child(4) { display: none; }
+#homeTab [data-w="jump"] .home-card-head h3 { white-space: nowrap; }
+@container hw (max-width: 280px) { #homeTab #hwJumpAll { display: none; } }
+@media (max-width: 760px) { #homeTab .home-paste { flex-direction: row; } }
+:root[data-theme="light"] #homeTab.hm-hero :is(.home-paste, .hm-keys > .hm-key, .hw-customize), :root[data-theme="light"] #homeTab.hm-hero .hw-grid:not(.hw-editing) .hw-chip { background-color: var(--panel); }
+@media (max-width: 760px) { #homeTab.hm-hero .headline { padding-top: 38px; } }
+/* the light theme: the sand goes on under the dunes */
+:root[data-theme="light"] body:has(#homeTab.hm-hero:not([hidden]))::before { background: #efe3d0; }
+/* (4.0) the dunes now go all the way down behind Home: the "Add widgets" hint gets a solid panel like the widgets */
+#homeTab.hm-hero .hw-add-hint { background: var(--panel); }
+#homeTab.hm-hero .hw-add-hint:hover { background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }

@@ -2,6 +2,26 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "4.0.0", items: [
+    "VaultHub has a whole new look. Moving sand dunes behind the pages, white instead of yellow, big clean titles and smooth animations everywhere. Switch between dark and light to see the sun set and rise.",
+    "New side bar: fewer things to look at, and one group open at a time. Press a + at the top to pin the pages you use most, or right-click a page to pin or hide it. Prefer a bar at the top? Settings, Appearance, Menu.",
+    "Switching pages and folding the side bar are smoother: no more blink between pages, and less lag.",
+    "Click \"3 online\" at the top to see who's on, and send them a message.",
+    "Customize on Home and the Live console is one calm panel: switch boxes on or off, pick a size, drag to change the order, and undo a mistake. Add a box from a gallery with a picture of each, and see where it lands first.",
+    "Convert is one page now. Paste a link or drop videos, songs, pictures or whole folders in the same place.",
+    "MyVault is a calm list with the copy buttons always there, logos for your sites, and quick copy with Ctrl+C.",
+    "Remote: your PCs are on the left and the one you pick is on the right. Copy and paste works between them, and you can lock, sleep or restart one without connecting.",
+    "Remote: help a friend. Pick them in the list, they get a pop-up and press Allow, every time. They choose if you can only look or also use the mouse and keys.",
+    "Storage is much tidier too, and folders can have their own color.",
+    "Servers/Mods is one page with 5 tabs instead of 8. You see how friends join and who has played, even when the server is off.",
+    "Chat: invite friends to your game server, mute a chat, and see everyone in a server on the right.",
+    "Live has 4 tabs, channel points sounds, and buttons to raid a friend or shout someone out. Sign in to Twitch again once to use them.",
+    "Projects: draw on the video with your note, and go through the fixes one by one. Recording: trim clips and make them vertical.",
+    "Resolve has a new editing desk with better subtitles: word by word, a color per person and better timing.",
+    "Docs, Boards, Library, YouTube, Account and Settings are redone too, and most small annoyances are gone.",
+    "Installing an update while VaultHub is open no longer gets stuck on ffmpeg.exe.",
+    "The Audio page moved out, because it's becoming its own app. See the new Apps page for what's coming.",
+  ] },
   { version: "3.24.2", items: [
     "Storage without Tailscale: big files download and upload several times faster. Update both this PC and your server PC to get it.",
     "Storage: folders with many small files are much quicker too, because a few files come at the same time.",

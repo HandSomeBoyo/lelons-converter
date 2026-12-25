@@ -13,7 +13,7 @@
   const MAX = 12; // at most this many parts rise in; the rest just show
 
   const shown = (el) => !el.hidden && el.getClientRects().length > 0;
-  const kidsOf = (el) => [...el.children].filter((k) => !k.classList.contains("sub-tabs") && k.tagName !== "SCRIPT" && k.tagName !== "TEMPLATE" && shown(k));
+  const kidsOf = (el) => [...el.children].filter((k) => !k.classList.contains("sub-tabs") && k.id !== "bdScene" && k.tagName !== "SCRIPT" && k.tagName !== "TEMPLATE" && shown(k));
 
   // ---- parts of a page rising in
 
@@ -62,11 +62,23 @@
       if (page.hidden || calm()) return;
       const seen = new Set(before);
       const parts = partsOf(page).filter((el) => !seen.has(el)); // what was already on screen stays put
-      if (parts.length) rise(page, parts, true);
+      if (parts.length) { rise(page, parts, true); settle(page); }
     });
     watch.observe(page, { childList: true, subtree: true });
     page._moWait = watch;
     setTimeout(() => { if (page._moWait === watch) { watch.disconnect(); page._moWait = null; } }, 1500);
+  }
+
+  // (4.0) A page that opens again plays every entrance its rows and cards have (they restart when the page shows), each
+  // from invisible, on top of the parts rising in: a flash of empty cards, and on long lists many things moving at once
+  // (lag). The parts rising in are the page's entrance; anything else that would play once is put at its end at once.
+  // (Things that loop, like a live dot, keep going. Things that arrive later still come in as before.)
+  function settle(page) {
+    if (!page.getAnimations) return;
+    // (4.0) All looked at first, then all finished: finishing one and then looking at the next made the window work out
+    // the page's styles again for every one (14 times, 100+ ms, on the Library and Account).
+    const done = page.getAnimations({ subtree: true }).filter((a) => typeof CSSAnimation !== "undefined" && a instanceof CSSAnimation && a.animationName !== "mo-rise" && isFinite(a.effect.getTiming().iterations));
+    done.forEach((a) => a.finish());
   }
 
   // ---- the sliding pill in the bar at the top of a page
@@ -118,15 +130,26 @@
     const was = page && !page.hidden;
     const barsBefore = new Set(bars().filter(shown));
     const out = base.apply(this, arguments);
-    // Read everything first...
-    const spots = bars().map((bar) => [bar, spotOf(bar)]).filter(([, s]) => s);
-    const parts = page && !was && !SKIP.has(page.id) && !calm() ? partsOf(page) : null;
-    // ...then change it.
-    spots.forEach(([bar, s]) => putPill(bar, s, barsBefore.has(bar)));
-    if (parts) {
-      rise(page, parts.length > 1 ? parts : [], false);
-      if (parts.length < 2) waitForParts(page, parts);
-    } else if (page && !was) rise(page, [], false);
+    // (4.0) The rest waits until the window has laid the new page out, just before it paints it (a one-time
+    // ResizeObserver): reading it here, in the middle of the click, made the window lay out the whole page there
+    // and then (10-40 ms on a real PC), and everything after it had to wait for that.
+    const run = ++turn;
+    const ro = new ResizeObserver(() => {
+      ro.disconnect();
+      if (run !== turn) return; // (another page was picked meanwhile: that one does it)
+      // Read everything first...
+      const spots = bars().map((bar) => [bar, spotOf(bar)]).filter(([, s]) => s);
+      const parts = page && !was && !page.hidden && !SKIP.has(page.id) && !calm() ? partsOf(page) : null;
+      // ...then change it.
+      spots.forEach(([bar, s]) => putPill(bar, s, barsBefore.has(bar)));
+      if (parts) {
+        rise(page, parts.length > 1 ? parts : [], false);
+        if (parts.length < 2) waitForParts(page, parts);
+      } else if (page && !was) rise(page, [], false);
+      if (page && !was && !SKIP.has(page.id)) settle(page);
+    });
+    ro.observe(page && !page.hidden ? page : document.body);
     return out;
   };
+  let turn = 0;
 })();

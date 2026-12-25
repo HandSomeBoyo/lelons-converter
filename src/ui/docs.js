@@ -49,6 +49,8 @@ let docOpenRun = 0;
 const DOC_ICONS = {
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+  prompter: '<rect x="3" y="4.5" width="18" height="12" rx="2.5"/><path d="M7.5 8.5h9M9.5 12.5h5M12 16.5V20M8.5 20h7"/>',
+  pin: '<path d="M9 4h6l-.8 5.8 3.3 3.2v1.5h-11V13l3.3-3.2z"/><path d="M12 14.5V20"/>',
   print: '<path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="7.5" rx="2"/><path d="M7 14h10v6.5H7z"/>',
   bold: '<path d="M7 4.5h6a3.75 3.75 0 0 1 0 7.5H7zM7 12h7a4 4 0 0 1 0 8H7z"/>',
   italic: '<path d="M10 4.5h8M6 19.5h8M14.5 4.5l-5 15"/>',
@@ -422,7 +424,7 @@ async function loadDocsList() {
     if (res.folders && !docsFoldersBusy) docsFolders = res.folders;
   }
   drawInvitesBadge();
-  if (!$("docsTab").hidden && !doc) drawDocsHome();
+  if (!$("docsTab").hidden && !doc) docsQuery() ? docsFind() : drawDocsHome();
   // Invitations come in on their own: look every minute (more often while the list is open).
   if (wantCollab) docsListTimer = setTimeout(loadDocsList, !$("docsTab").hidden && !doc && !document.hidden ? 8000 : 60000);
 }
@@ -462,13 +464,51 @@ function docsSwitchTo(where) {
   if (where !== docsWhere) docsFolderAt = "";
   docsWhere = where;
   savePref("docsWhere", where);
-  drawDocsHome();
+  docsFind();
   if (where === "collab") loadDocsList();
 }
 $("docsSwitch").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => docsSwitchTo(b.dataset.where)));
 $("docsOutLogin").addEventListener("click", (e) => { e.stopPropagation(); openLogin("login"); });
 $("docsOutSignup").addEventListener("click", (e) => { e.stopPropagation(); openLogin("signup"); });
-$("docsSearch").addEventListener("input", () => drawDocsHome());
+$("docsSearch").addEventListener("input", () => docsFind());
+
+// (3.25) The search also looks at the words inside the documents. Local ones: the app reads the files. Shared
+// ones: the start of each document, which the list already has.
+let docsFound = { q: "", hits: {} };
+let docsFindRun = 0;
+const docsQuery = () => $("docsSearch").value.replace(/\s+/g, " ").trim().toLowerCase();
+async function docsFind() {
+  const q = docsQuery(), mine = ++docsFindRun;
+  if (q.length < 2 || docsWhere === "collab") {
+    docsFound = { q, hits: q.length < 2 ? {} : docsFindShared(q) };
+    return drawDocsHome();
+  }
+  await new Promise((done) => setTimeout(done, 100)); // (not for every letter while you type fast)
+  if (mine !== docsFindRun) return;
+  const res = await api("/api/docs-find", { q }).catch(() => null);
+  if (mine !== docsFindRun) return;
+  docsFound = { q, hits: (res && res.ok && res.hits) || {} };
+  drawDocsHome();
+}
+function docsFindShared(q) {
+  const hits = {};
+  for (const d of (docsCollab && docsCollab.docs) || []) {
+    const text = docPlainText(d.preview), at = text.toLowerCase().indexOf(q);
+    if (at < 0) continue;
+    const from = at > 40 ? text.lastIndexOf(" ", at - 30) + 1 : 0, to = at + q.length + 120;
+    hits[d.id] = { page: "", text: (from ? "…" : "") + text.slice(from, to) + (to < text.length ? "…" : "") };
+  }
+  return hits;
+}
+
+// (3.25) Pinned documents stay at the top of their list. Remembered on this computer, like the sorting.
+const docsPinKey = () => "docsPinned" + (docsWhere === "collab" ? "Collab" : "Local");
+const docsPins = () => { const v = loadPref(docsPinKey()); return Array.isArray(v) ? v : []; };
+function docsPin(id) {
+  const pins = docsPins();
+  savePref(docsPinKey(), pins.includes(id) ? pins.filter((x) => x !== id) : [id, ...pins].slice(0, 500));
+  drawDocsHome();
+}
 $("dbxNewFolder").addEventListener("click", () => newFolder()); // (3.22) the + next to Folders in the side list
 
 function moveDocsPill() {
@@ -547,10 +587,11 @@ function drawDocsHome() {
   if (!docsF().folders.some((f) => f.id === docsFolderAt)) docsFolderAt = "";
   drawCrumbs();
   // The documents
-  const search = $("docsSearch").value.trim().toLowerCase();
+  const search = docsQuery();
+  const hits = search && docsFound.q === search ? docsFound.hits : {};
   let list = collab ? (docsCollab ? docsCollab.docs : []) : docsLocal;
   const all = list;
-  if (search) list = list.filter((d) => d.title.toLowerCase().includes(search));
+  if (search) list = list.filter((d) => d.title.toLowerCase().includes(search) || hits[d.id]);
   else list = list.filter((d) => folderOf(d.id) === docsFolderAt);
   let folders = search ? docsF().folders.filter((f) => f.name.toLowerCase().includes(search)) : folderKids(docsFolderAt);
   folders = [...folders].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
@@ -559,10 +600,13 @@ function drawDocsHome() {
   const sort = loadPref("docsSort") || "new";
   list = [...list].sort(sort === "name" ? (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: "base" })
     : sort === "old" ? (a, b) => whenOf(a) - whenOf(b) : (a, b) => whenOf(b) - whenOf(a));
+  // Pinned ones first. In a search: the ones with it in their name, then the ones with it in the text.
+  const pins = new Set(docsPins()), named = (d) => !search || d.title.toLowerCase().includes(search);
+  list.sort((a, b) => named(b) - named(a) || pins.has(b.id) - pins.has(a.id));
   $("docsSort").querySelector("span").textContent = DOCS_SORTS[sort];
   const here = docsF().folders.find((f) => f.id === docsFolderAt);
   $("docsListTitle").textContent = here && !search ? `In ${here.name}` : collab ? "Shared with you" : "On this computer";
-  setChildren($("docsGrid"), list.map(docCard));
+  setChildren($("docsGrid"), list.map((d) => docCard(d, pins.has(d.id), hits[d.id], search)));
   docsDrawRecent(all, search);
   $("docsEmpty").hidden = list.length > 0 || (folders.length > 0 && !search);
   // Nothing at all yet: the big friendly card. (A search, a folder or loading: one short line.)
@@ -570,7 +614,7 @@ function drawDocsHome() {
   $("docsNothing").hidden = !nothing;
   $("docsNothingText").textContent = collab ? "Start one above, then invite people with the Invite button." : "Start one above. It's saved on this computer, and only you can see it.";
   if (nothing) $("docsEmpty").hidden = true;
-  $("docsEmpty").textContent = search ? "Nothing with that name."
+  $("docsEmpty").textContent = search ? collab ? "Nothing found. In shared documents, the search looks at the name and the first part of the text." : "Nothing found."
     : here ? "This folder is empty. Start a document above, or drag documents onto the folder."
     : collab && docsCollabError ? docsCollabError
     : collab && !docsCollab ? "Loading..."
@@ -607,21 +651,38 @@ function docsDrawRecent(all, search) {
 }
 
 const docCards = new Map();
-function docCard(d) {
+function docCard(d, pinned, hit, search) {
   const collab = docsWhere === "collab";
-  const sig = JSON.stringify([d.title, d.updated_at, d.preview, d.people && d.people.map((x) => x.username), d.updated_by, d.settings, d.pages]);
+  const sig = JSON.stringify([d.title, d.updated_at, d.preview, d.people && d.people.map((x) => x.username), d.updated_by, d.settings, d.pages, pinned, hit, hit && search]);
   return keptNode(docCards, docsWhere + d.id, sig, () => {
     const card = document.createElement("div");
-    card.className = "doc-card";
+    // (3.25) A row in a clean list: what kind it is, its name, its first line and when it changed. Before, each
+    // document was a big white page picture with text too small to read.
+    card.className = "doc-card doc-row" + (pinned ? " pinned" : "");
+    card.dataset.key = docsWhere + d.id; // (docsmotion.js)
     card.tabIndex = 0;
-    card.innerHTML = `<span class="doc-thumb ${d.kind === "script" ? "is-script" : ""}"><span class="doc-thumb-page"></span></span>
-      <div class="doc-card-info"><span class="doc-card-icon"></span><div><b></b><small></small></div>
-      <button type="button" class="icon-button doc-card-more" title="More"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18.5" cy="12" r="1.8"/></svg></button></div>`;
-    drawThumb(card.querySelector(".doc-thumb-page"), d.preview || [], d.kind, d.settings);
+    card.innerHTML = `<span class="doc-card-icon"></span>
+      <div class="doc-row-text"><b></b><span class="doc-row-line"></span></div>
+      <small class="doc-row-kind"></small><small class="doc-row-when"></small>
+      <button type="button" class="icon-button doc-pin"></button>
+      <button type="button" class="icon-button doc-card-more" title="More"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18.5" cy="12" r="1.8"/></svg></button>`;
     card.querySelector(".doc-card-icon").innerHTML = docIcon(docTypeOf(d).icon);
-    card.querySelector(".doc-card-info b").textContent = d.title;
+    card.querySelector(".doc-row-text b").textContent = d.title;
+    const line = docFirstLine(d.preview);
+    const lineEl = card.querySelector(".doc-row-line");
+    if (hit) docMarkWords(lineEl, hit.text, search);
+    else lineEl.textContent = line || "Nothing written yet";
+    lineEl.classList.toggle("empty", !hit && !line);
+    const pin = card.querySelector(".doc-pin");
+    pin.innerHTML = docIcon("pin");
+    pin.title = pinned ? "Unpin" : "Pin to the top";
+    pin.setAttribute("aria-label", pin.title);
+    pin.setAttribute("aria-pressed", String(!!pinned));
+    pin.addEventListener("click", (e) => { e.stopPropagation(); docsPin(d.id); });
+    const kindName = docTypeOf(d).name || "";
+    card.querySelector(".doc-row-kind").textContent = kindName === "Blank document" ? "Document" : kindName;
     const when = timeAgo(whenOf(d));
-    card.querySelector(".doc-card-info small").textContent = (collab && d.updated_by ? `${d.updated_by}, ${when}` : when) + (d.pages > 1 ? ` · ${d.pages} pages` : "");
+    card.querySelector(".doc-row-when").textContent = (collab && d.updated_by ? `${d.updated_by}, ${when}` : when) + (d.pages > 1 ? ` · ${d.pages} pages` : "");
     card.draggable = true;
     card.addEventListener("dragstart", (e) => { docsDrag = { doc: d.id }; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/x-vh-doc", d.id); card.classList.add("dragging"); document.body.classList.add("docs-dragging"); });
     card.addEventListener("dragend", () => { docsDrag = null; card.classList.remove("dragging"); document.body.classList.remove("docs-dragging"); });
@@ -629,16 +690,35 @@ function docCard(d) {
       const faces = document.createElement("span");
       faces.className = "doc-faces";
       faces.append(...d.people.filter((x) => x.joined).slice(0, 4).map((x) => docAvatar(x, "tiny")));
-      card.querySelector(".doc-card-info > div").append(faces);
+      card.querySelector(".doc-row-text").after(faces);
     }
     const more = card.querySelector(".doc-card-more");
     more.addEventListener("click", (e) => { e.stopPropagation(); docCardMenu(d, collab, more); });
-    const open = () => openDoc(collab ? "collab" : "local", d.id);
+    const open = () => openDoc(collab ? "collab" : "local", d.id, hit ? { find: search, page: hit.page } : {});
     card.addEventListener("click", open);
-    card.addEventListener("keydown", (e) => { if (e.key === "Enter") open(); });
+    card.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === card) open(); });
     card.addEventListener("contextmenu", (e) => { e.preventDefault(); docCardMenu(d, collab, more); }); // (3.0) right-click = the ... menu
     return card;
   });
+}
+
+// The first words of a document, for its row on the Docs home (from the preview blocks the list already has).
+// DOMParser, not innerHTML: a shared document's text comes from someone else, and nothing in it may load or run here.
+const docHtmlText = (html) => new DOMParser().parseFromString(String(html).replace(/<(br|\/p|\/div|\/li|\/td|\/h\d)\b[^>]*>/gi, "$& "), "text/html")
+  .body.textContent.replace(/\s+/g, " ").trim();
+const docPlainText = (htmls) => (htmls || []).filter((h) => !/^<!--/.test(h || "")).map(docHtmlText).filter(Boolean).join(" ");
+function docMarkWords(el, text, q) {
+  const at = text.toLowerCase().indexOf(q);
+  if (at < 0) { el.textContent = text; return; }
+  el.replaceChildren(text.slice(0, at), Object.assign(document.createElement("mark"), { textContent: text.slice(at, at + q.length) }), text.slice(at + q.length));
+}
+function docFirstLine(htmls) {
+  for (const html of htmls || []) {
+    if (/^<!--/.test(html || "")) continue; // (a PDF's picture, a page's name)
+    const t = docHtmlText(html);
+    if (t) return t.length > 160 ? t.slice(0, 160) + "…" : t;
+  }
+  return "";
 }
 
 async function docCardRemove(d, collab) {
@@ -656,35 +736,6 @@ async function docCardRemove(d, collab) {
   loadDocsList();
   return !!(res && res.ok);
 }
-
-// The little page picture: the first blocks, drawn small.
-function drawThumb(page, htmls, kind, settings) {
-  const pdfThumb = /^<!--pdfthumb (data:image\/jpeg;base64,[\w+/=]+)-->$/.exec(htmls[0] || "");
-  if (pdfThumb || (settings && settings.type === "pdf")) { // a PDF that keeps its look: a picture of its first page
-    page.dataset.paper = "white";
-    const img = Object.assign(document.createElement("img"), { className: "doc-thumb-pdf", alt: "" });
-    if (pdfThumb) img.src = pdfThumb[1];
-    page.replaceChildren(img);
-    return;
-  }
-  const s = { ...docDefaults(kind), ...docCleanSettings(settings) };
-  page.dataset.paper = s.paper;
-  page.style.setProperty("--doc-font", docFontCss(s.font));
-  page.style.setProperty("--doc-line", s.line);
-  const text = document.createElement("div");
-  text.className = "doc-text thumb" + (kind === "script" ? " script" : "");
-  for (const html of htmls) {
-    const el = blockFromHtml({ id: "t", pos: "t", html });
-    el.querySelectorAll("img").forEach((img) => img.replaceWith(Object.assign(document.createElement("span"), { className: "thumb-img" })));
-    text.append(el);
-  }
-  page.replaceChildren(text);
-  docThumbSizer.observe(page);
-}
-// The little page is the real page made small, so it has to know how wide it is.
-const docThumbSizer = new ResizeObserver((entries) => {
-  for (const e of entries) e.target.style.setProperty("--thumb-scale", (e.contentRect.width / 816).toFixed(4));
-});
 
 function drawInvites() {
   const invites = (docsWhere === "collab" && sfxUser() && docsCollab && docsCollab.invites) || [];
@@ -823,6 +874,7 @@ function folderCard(f, docs) {
   return keptNode(folderCards, docsWhere + f.id, sig, () => {
     const card = document.createElement("div");
     card.className = "folder-card";
+    card.dataset.key = "folder:" + f.id; // (docsmotion.js)
     card.tabIndex = 0;
     card.innerHTML = `<span class="folder-icon">${docIcon("folder")}</span><div><b></b><small></small></div>
       <button type="button" class="icon-button doc-card-more" title="More"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18.5" cy="12" r="1.8"/></svg></button>`;
@@ -1024,7 +1076,7 @@ async function openDoc(where, id, opts = {}) {
   drawHere();
   drawMenubar();
   docSaveState();
-  $("docOutline").hidden = loadPref(doc.kind === "script" ? "docOutlineScript" : "docOutlineDoc") === "0";
+  $("docOutline").hidden = loadPref(doc.kind === "script" ? "docOutlineScript" : "docOutlineDoc") !== "1"; // (3.25) closed until you open it
   drawGuide();
   drawTabs();
   docNotesOpenDoc();
@@ -1040,6 +1092,12 @@ async function openDoc(where, id, opts = {}) {
     docsText.focus();
     const first = docsText.querySelector(doc.kind === "script" ? ".sp-scene, .sp-action" : "p, h1, h2, h3, li");
     if (first) docPutCaret(first, 0);
+  }
+  if (opts.find) { // (3.25) opened from a search on the words inside: go to them, with the find box open
+    if (opts.page && docStore.has("t~" + opts.page)) docShowTab(opts.page);
+    $("docFindText").value = opts.find;
+    docOpenFind();
+    if (!docFindHits.length) { $("docFind").hidden = true; docClearFind(); docsText.focus(); }
   }
   if (where === "collab") docSyncSoon(50);
 }
@@ -1619,7 +1677,7 @@ function docShowTab(id) {
     buildToolbar();
     drawMenubar();
     drawGuide();
-    $("docOutline").hidden = loadPref(doc.kind === "script" ? "docOutlineScript" : "docOutlineDoc") === "0";
+    $("docOutline").hidden = loadPref(doc.kind === "script" ? "docOutlineScript" : "docOutlineDoc") !== "1"; // (3.25) closed until you open it
     $("docHint").textContent = ""; // (3.0) not docHint(""): that's the "Title page." hint, which showed on every new page
   }
   docApplySettings();
@@ -1736,7 +1794,13 @@ function docTabMenu(t, button) {
 
 // ---------------------------------------------------------------- dark page (just for you, the document keeps its paper)
 
-const docDark = () => loadPref("docDarkPage") === "1";
+// (3.25) Until you pick, the page follows the app: dark paper in the dark look, white paper in the light look.
+const docDark = () => { const p = loadPref("docDarkPage"); return p === "1" || (p !== "0" && document.documentElement.dataset.theme !== "light"); };
+new MutationObserver(() => {
+  $("docPage").dataset.dark = docDark() ? "1" : "";
+  drawDarkButton();
+  if (doc) docDarkInk();
+}).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 function docSetDark(on) {
   savePref("docDarkPage", on ? "1" : "0");
   $("docPage").dataset.dark = on ? "1" : "";
@@ -1783,6 +1847,7 @@ function drawDarkButton() {
 }
 $("docDarkButton").addEventListener("mousedown", (e) => e.preventDefault());
 $("docDarkButton").addEventListener("click", () => docSetDark(!docDark()));
+$("docPage").dataset.dark = docDark() ? "1" : ""; // (from the start, or the first page you open flashes white)
 drawDarkButton();
 
 // ---------------------------------------------------------------- the writing guide (next to the page)
@@ -1793,7 +1858,9 @@ function drawGuide() {
   docsText.dataset.hint = t.hint || "";
   docsText.style.setProperty("--hint", JSON.stringify(t.hint || ""));
   docEmptyCheck();
-  $("docGuide").hidden = !g || loadPref("docGuideOff:" + t.key) === "1" || !$("docNotes").hidden;
+  // (3.25) The guide waits behind the "How to" button in the top bar until you open it (it used to squeeze the page).
+  $("docGuide").hidden = !g || loadPref("docGuideOff:" + t.key) !== "0" || !$("docNotes").hidden;
+  drawSideButtons();
   if (!g) return;
   // (3.0) Once you've seen a kind's guide in 3 documents, it starts folded to one line ("Show how" opens it).
   if (!$("docGuide").hidden && !docGuideCounted.has(doc.id + ":" + t.key)) {
@@ -2110,7 +2177,7 @@ async function docSaveLocalOnce() {
   docSaveState("Saving...");
   const res = await api("/api/docs-save", { id: d.id, title, blocks, settings: d.settings }).catch(() => null);
   if (doc !== d) return false;
-  if (res && res.ok) { d.title = title; docSaveState(); return true; }
+  if (res && res.ok) { d.title = title; docSaveState(); VHDunes.gust(); return true; } // (3.25) the wind picks up for a moment
   docDirty = true; docTitleDirty = true; docSettingsDirty = true;
   docSaveState((res && res.error) || "Couldn't save. Try again.", true);
   return false;
@@ -2623,6 +2690,7 @@ function docCommand(cmd) {
     $("docOutline").hidden = !$("docOutline").hidden;
     savePref(doc.kind === "script" ? "docOutlineScript" : "docOutlineDoc", $("docOutline").hidden ? "0" : "1");
     docFit();
+    drawSideButtons();
     return drawOutline();
   }
   if (cmd === "numbers-scene") {
@@ -3706,7 +3774,9 @@ function docFit() {
   if (!doc) return;
   if (pdfeIsPage(docTab)) return pdfeFit();
   const width = (DOC_PAGES[docSettings().page] || DOC_PAGES.letter).w;
-  const room = $("docCanvas").clientWidth - 24;
+  // (3.25) In a small window the side panels lie over the page, so they don't make it smaller.
+  const overlay = (document.querySelector("#docEditor .doc-body").clientWidth || 0) <= 960 - 40;
+  const room = (overlay ? document.querySelector("#docEditor .doc-body") : $("docCanvas")).clientWidth - 24;
   const fit = Math.min(1, Math.max(0.45, room / width));
   const want = loadPref("docZoom") || "fit";
   const zoom = want === "fit" ? fit : Math.max(0.25, Math.min(3, +want / 100 || 1));
@@ -3828,7 +3898,8 @@ $("docTitle").addEventListener("input", () => {
   docMarkDirty();
 });
 $("docTitle").addEventListener("keydown", (e) => {
-  if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); docsText.focus(); }
+  // (3.25) Tab too: it used to jump to the File menu, so what you typed next was lost.
+  if (e.key === "Enter" || e.key === "Escape" || (e.key === "Tab" && !e.shiftKey)) { e.preventDefault(); docsText.focus(); }
 });
 $("docTitle").addEventListener("blur", () => {
   if (doc && !$("docTitle").value.trim()) { $("docTitle").value = "Untitled document"; docTitleDirty = true; docMarkDirty(); }
@@ -4441,6 +4512,7 @@ function docMenuItems(name) {
     script ? { label: "Scene numbers", icon: "numbersScene", on: docsText.classList.contains("numbers"), fn: () => docCommand("numbers-scene") } : null,
     docTypeOf(doc).guide ? { label: "Writing guide", icon: "quote", on: !$("docGuide").hidden, fn: () => docShowGuide($("docGuide").hidden) } : null,
     { label: "Focus mode", icon: "focus", fn: () => docFocus(true) },
+    { label: "Teleprompter", icon: "prompter", fn: () => tpOpen() },
     "-",
     { label: "Zoom", icon: "zoom", more: "zoom" },
     { label: "Paper color", icon: "paper", more: "paper" },
@@ -4803,6 +4875,7 @@ function docCardMenu(d, collab, button) {
   };
   const line = () => menu.append(Object.assign(document.createElement("div"), { className: "lib-menu-line" }));
   item("open", "Open", () => openDoc(collab ? "collab" : "local", d.id));
+  item("pin", docsPins().includes(d.id) ? "Unpin" : "Pin to the top", () => docsPin(d.id));
   item("rename", "Rename", () => docCardRename(d, collab));
   item("copy", "Make a copy", () => docCardCopy(d, collab, collab ? "collab" : "local"));
   item("folder", "Move to folder", () => docMovePicker({ doc: d.id, name: d.title }));
@@ -4853,3 +4926,32 @@ async function docCardCopy(d, collab, where) {
 
 // The tab may already be open (the app opens on the tab used last).
 if (!$("docsTab").hidden) docsTabChanged("docs");
+
+// ---------------------------------------------------------------- (3.25) the focus editor and the dunes
+// The page sits in the middle with nothing pushing it aside. The outline and the writing guide wait behind two
+// buttons in the top bar. The formatting bar is always there. The moving dunes (dunes.js, same as Home, Convert and
+// Library) fill the window behind the Docs home, and stay, dimmed, behind the page while you write.
+
+function drawSideButtons() {
+  if (!doc) return;
+  const ob = $("docOutlineButton"), gb = $("docGuideButton");
+  ob.innerHTML = docIcon("outline");
+  ob.title = doc.kind === "script" ? "Pages and scenes" : "Pages and outline";
+  ob.classList.toggle("on", !$("docOutline").hidden);
+  const g = docTypeOf(doc).guide;
+  gb.hidden = !g;
+  gb.innerHTML = docIcon("quote");
+  gb.title = g ? g.title : "";
+  gb.classList.toggle("on", !$("docGuide").hidden);
+}
+for (const id of ["docOutlineButton", "docGuideButton"]) $(id).addEventListener("mousedown", (e) => e.preventDefault());
+$("docOutlineButton").addEventListener("click", () => docCommand("outline"));
+$("docGuideButton").addEventListener("click", () => docShowGuide($("docGuide").hidden));
+
+new MutationObserver(drawSideButtons).observe($("docGuide"), { attributes: true, attributeFilter: ["hidden"] });
+
+// The New folder button lives in the row of folders now (as "+ New folder"), not next to New document.
+$("dbxNewFolder").insertAdjacentHTML("beforeend", "<span>New folder</span>");
+$("dbxNewFolder").title = "Keep a project together";
+
+// (4.0) The dunes behind Docs are the shared scene (pagedunes.js), standing still while the page scrolls over them.

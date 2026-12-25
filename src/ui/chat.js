@@ -28,6 +28,25 @@ const chatSure = new Set(); // messages whose delete button was clicked once
 let chatSeen = loadPref("chatSeen") || {};
 
 function chatIsOpen() { return !$("chatPanel").hidden; }
+
+// (3.25.0) Muted chats and servers: no ding and no pop-up (an @mention still gets through). Keys are chat keys
+// ("" = everyone, "g:<id>", a username), lower case, or "srv:<id>" for a whole server. Kept on this PC.
+let chatMutedSet = new Set(loadPref("chatMuted") || []);
+function chatIsMuted(key) { return chatMutedSet.has(String(key == null ? "" : key).toLowerCase()); }
+// Quiet about this message? Muted, and it doesn't @mention you.
+function chatQuiet(key, text) { return chatIsMuted(key) && !mentionsMe(text); }
+// The chat that's open (a server's channels go by the whole server).
+function chatHereMuted() { return chatIsMuted(typeof srvId !== "undefined" && srvId ? "srv:" + srvId : chatWith); }
+function chatSetMuted(key, on) {
+  key = String(key || "").toLowerCase();
+  if (on) chatMutedSet.add(key); else chatMutedSet.delete(key);
+  savePref("chatMuted", [...chatMutedSet]);
+  convosDrawn = "";
+  roomDrawn = "";
+  drawUnread();
+  drawRoom();
+  if (typeof callToast === "function") callToast(on ? "Muted. You'll only hear about @mentions." : "Unmuted.");
+}
 function chatSoundOn() { return loadPref("chatSound") !== false; }
 
 // ---- "3 online"
@@ -38,9 +57,84 @@ function renderOnline(online) {
   $("chatOpen").hidden = !online && !chatIsOpen();
   if (!online) return;
   $("onlineText").textContent = `${online.online} online`;
-  $("chatOpen").title = online.online === 1 ? "Just you right now. Open the live chat" : "Open the live chat";
+  $("chatOpen").title = online.online === 1 ? "Just you right now" : "See who's online";
   if (chatIsOpen()) drawOnline();
+  if (!$("onlinePanel").hidden) drawOnlinePanel();
 }
+
+// (4.0) Clicking "3 online" shows who's online in a small pop-up (it used to open the chat).
+let onlinePanelDrawn = "";
+function drawOnlinePanel() {
+  const info = onlineInfo || { online: 0, people: [] };
+  const me = sfxUser();
+  const people = [...(info.people || [])].sort((a, b) =>
+    (me && b.username === me.username) - (me && a.username === me.username) || a.username.localeCompare(b.username));
+  const guests = Math.max(0, (info.online || 0) - people.length);
+  const sig = JSON.stringify([people.map((p) => [p.username, p.avatarUrl, p.mode, p.status]), guests, me && me.username]);
+  if (sig === onlinePanelDrawn) return;
+  onlinePanelDrawn = sig;
+  $("onlinePanelCount").textContent = String(info.online || 0);
+  const list = $("onlineList");
+  const rows = people.map((p) => {
+    const mine = me && p.username === me.username;
+    const row = document.createElement("div");
+    row.className = "online-row";
+    const who = document.createElement("button");
+    who.type = "button";
+    who.className = "online-who";
+    who.title = "See " + p.username + "'s profile";
+    const face = document.createElement("span");
+    face.className = "who-face";
+    face.append(avatarEl(p.avatarUrl, p.username));
+    if (typeof modeDot === "function") face.append(modeDot(p, "on-face"));
+    const text = document.createElement("span");
+    text.className = "online-name";
+    const name = document.createElement("b");
+    name.textContent = p.username + (mine ? " (you)" : "");
+    text.append(name);
+    const line = typeof modeText === "function" ? modeText(p) : "";
+    if (line) { const small = document.createElement("small"); small.textContent = line; text.append(small); }
+    who.append(face, text);
+    who.addEventListener("click", () => { closeOnlinePanel(); openProfile(p.username); });
+    row.append(who);
+    if (!mine && me) {
+      const msg = document.createElement("button");
+      msg.type = "button";
+      msg.className = "online-msg";
+      msg.title = "Message " + p.username;
+      msg.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>';
+      msg.addEventListener("click", () => { closeOnlinePanel(); openChat(p.username); });
+      row.append(msg);
+    }
+    return row;
+  });
+  if (guests) {
+    const g = document.createElement("p");
+    g.className = "online-guests";
+    g.textContent = `${guests} more ${guests === 1 ? "person isn't" : "people aren't"} signed in`;
+    rows.push(g);
+  }
+  if (!rows.length) {
+    const e = document.createElement("p");
+    e.className = "online-guests";
+    e.textContent = "Nobody else is online right now.";
+    rows.push(e);
+  }
+  list.replaceChildren(...rows);
+}
+function toggleOnlinePanel(open) {
+  const panel = $("onlinePanel");
+  if (open === undefined) open = panel.hidden;
+  if (open) { if (typeof noteClose === "function") noteClose(); onlinePanelDrawn = ""; drawOnlinePanel(); }
+  panel.hidden = !open;
+  $("chatOpen").classList.toggle("open", open);
+}
+function closeOnlinePanel() { if (!$("onlinePanel").hidden) toggleOnlinePanel(false); }
+if (typeof smoothHidden === "function") smoothHidden($("onlinePanel"));
+$("onlinePanel").addEventListener("click", (e) => e.stopPropagation());
+document.addEventListener("click", () => closeOnlinePanel());
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeOnlinePanel(); });
+$("onlineToChat").addEventListener("click", () => { closeOnlinePanel(); openChat(); });
 
 function personChip(person) {
   const el = document.createElement("button");
@@ -101,21 +195,21 @@ function notifyChats() {
   if (typeof notifyAdd !== "function") return;
   const looking = (key) => key === chatWith && chatIsOpen() && !document.hidden;
   for (const p of chatPrivate) {
-    if (!unreadIn(p.username) || looking(p.username)) continue;
+    if (!unreadIn(p.username) || looking(p.username) || chatQuiet(p.username, p.last_message)) continue;
     notifyAdd({ key: "chat:" + p.username.toLowerCase(), stamp: p.last_id, kind: "chat", title: p.username,
       text: p.last_message || "New message", pic: p.avatarUrl, open: { chat: p.username }, quiet: true });
   }
   for (const g of chatGroups) {
     const key = "g:" + g.id;
-    if (!unreadIn(key) || looking(key)) continue;
+    if (!unreadIn(key) || looking(key) || chatQuiet(key, g.last_message)) continue;
     notifyAdd({ key: "chat:" + key.toLowerCase(), stamp: g.last_id, kind: "chat", title: g.name,
       text: g.last_message || "New message", pic: g.pictureUrl, open: { chat: key }, quiet: true });
   }
 }
 
 function drawUnread() {
-  const count = (unreadIn("") ? 1 : 0) + chatPrivate.filter((p) => unreadIn(p.username)).length
-    + chatGroups.filter((g) => unreadIn("g:" + g.id)).length;
+  const count = (unreadIn("") && !chatIsMuted("") ? 1 : 0) + chatPrivate.filter((p) => unreadIn(p.username) && !chatIsMuted(p.username)).length
+    + chatGroups.filter((g) => unreadIn("g:" + g.id) && !chatIsMuted("g:" + g.id)).length;
   for (const badge of [$("chatUnread"), $("chatBadge")]) {
     badge.hidden = !count;
     badge.textContent = chatMention ? "@" : count > 9 ? "9+" : count;
@@ -162,7 +256,6 @@ function aboutMe(m) {
 function openChat(withUser) {
   closeMenu();
   $("chatPanel").hidden = false;
-  $("chatOpen").classList.add("open");
   $("chatButton").classList.add("open");
   document.body.classList.add("chat-page");
   if (withUser !== undefined && withUser !== chatWith) switchChat(withUser);
@@ -187,7 +280,6 @@ new ResizeObserver(([e]) => {
 function closeChat() {
   if (typeof stopVoice === "function") { stopVoice(false); closePop(); }
   $("chatPanel").hidden = true;
-  $("chatOpen").classList.remove("open");
   $("chatButton").classList.remove("open");
   document.body.classList.remove("chat-page");
   $("chatOpen").hidden = !onlineInfo;
@@ -261,7 +353,8 @@ function drawConvos() {
     const row = (key, label, pic, sub) => {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "chat-row" + (key === chatWith ? " active" : "") + (unreadIn(key) && key !== chatWith ? " unread" : "");
+      b.className = "chat-row" + (key === chatWith ? " active" : "") + (unreadIn(key) && key !== chatWith && !chatIsMuted(key) ? " unread" : "");
+      b.dataset.key = key;
       b.append(pic);
       const text = document.createElement("span");
       text.className = "chat-row-text";
@@ -518,7 +611,7 @@ function addChat(res) {
   chatPrivate = res.private || [];
   if (chatListsLoaded) {
     for (const p of chatPrivate) {
-      if (!p.last_mine && p.last_id > (before.get(p.username) || 0)
+      if (!p.last_mine && p.last_id > (before.get(p.username) || 0) && !chatQuiet(p.username, p.last_message)
           && (p.username !== chatWith || !chatIsOpen() || document.hidden)) ding = true;
     }
   }
@@ -526,7 +619,7 @@ function addChat(res) {
   chatGroups = res.groups || [];
   if (chatListsLoaded) {
     for (const g of chatGroups) {
-      if (!g.last_mine && g.last_id > (groupsBefore.get(g.id) || 0)
+      if (!g.last_mine && g.last_id > (groupsBefore.get(g.id) || 0) && !chatQuiet("g:" + g.id, g.last_message)
           && ("g:" + g.id !== chatWith || !chatIsOpen() || document.hidden)) ding = true;
     }
   }
@@ -554,7 +647,7 @@ function addChat(res) {
         if (!chatIsOpen() || document.hidden) chatMention = true;
         ding = true;
       }
-      if (theirs.length && (!chatIsOpen() || document.hidden)) ding = ding || !!chatWith || !chatIsOpen();
+      if (theirs.length && (!chatIsOpen() || document.hidden) && (!chatHereMuted() || theirs.some(aboutMe))) ding = ding || !!chatWith || !chatIsOpen();
     }
   }
   if (!chatWith && !chatLoaded) {
@@ -892,6 +985,7 @@ function drawAttach() {
   const text = document.createElement("span");
   text.className = "attach-name";
   text.textContent = (chatAttached.sound ? chatAttached.sound.name : chatAttached.name) + (chatAttached.clip ? " (clip)" : "");
+  if (chatAttached.server && typeof CN_I !== "undefined") label.innerHTML = CN_I.game;
   const x = document.createElement("button");
   x.type = "button";
   x.className = "icon-button";
@@ -903,8 +997,14 @@ function drawAttach() {
 
 $("chatForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const message = $("chatInput").value.trim();
+  let message = $("chatInput").value.trim();
   if ((!message && !chatAttached) || $("chatSend").disabled) return;
+  // (3.25.0) a game server invite: its line goes under what you typed (see chatnew.js)
+  if (chatAttached && chatAttached.server) {
+    const invite = chatInviteText(chatAttached.server);
+    if (message.length + invite.length > 499) { $("chatNote").textContent = "That's a bit long to send with a server invite. Make it shorter, or send it on its own."; return; }
+    message = (message ? message + "\n" : "") + invite;
+  }
   $("chatSend").disabled = true;
   $("chatSuggest").hidden = true;
   const attached = chatAttached;
@@ -1015,7 +1115,7 @@ function chatAccountChanged() {
   pollChat(0);
 }
 
-$("chatOpen").addEventListener("click", (e) => { e.stopPropagation(); chatIsOpen() ? closeChat() : openChat(); });
+$("chatOpen").addEventListener("click", (e) => { e.stopPropagation(); toggleOnlinePanel(); });
 $("chatButton").addEventListener("click", (e) => { e.stopPropagation(); chatIsOpen() ? closeChat() : openChat(); });
 $("chatClose").addEventListener("click", closeChat);
 $("chatLogin").addEventListener("click", (e) => { e.stopPropagation(); closeChat(); openLogin("login"); });

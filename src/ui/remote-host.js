@@ -2,18 +2,23 @@
 // It waits for notes from your other PCs, checks they're really yours (keys + allowed on this PC + PIN),
 // then sends this PC's screen and sound, and passes the mouse and keys on to remote.py.
 
-const rh = { keys: null, me: null, after: 0, nonces: new Set(), sess: null, timer: 0, slow: 0, gate: Promise.resolve() };
+const rh = { keys: null, me: null, after: 0, nonces: new Set(), sess: null, timer: 0, slow: 0, gate: Promise.resolve(), busyAt: 0 };
 
 function rhSay(text) { document.getElementById("what").textContent = text; }
 
 async function rhTick() {
   clearTimeout(rh.timer);
-  let wait = 1500; // (3.0) was 2.5 s: connecting starts sooner
+  // (3.0) 1.5 s so connecting starts sooner. (3.25.0) Only while something is going on (a note came in the last
+  // minute, or a session): the rest of the day 4 s, so a PC left on all day doesn't use up the free online plan.
+  let wait = rh.sess || Date.now() - rh.busyAt < 60000 ? 1500 : 4000;
   try {
     const info = await rdPost("/api/remote-info");
     if (info.ok) rh.me = info;
+    if (info.ok && !rh.after && info.after) rh.after = info.after; // (4.0) started from standby: the note that woke it is next
+    if (info.ok && info.help) { await rhHelpPoll(info.help); wait = 1500; }
+    else if (rh.sess && rh.sess.help) rhEnd("left"); // (4.0) the friend's help was stopped or ran out
     if (!info.ok || !(info.host || info.storage)) { // (3.23.0) also on a storage server PC (see shSignal)
-      wait = 5000;
+      wait = info.ok && info.help ? 1500 : 5000;
     } else {
       if (!rh.keys) rh.keys = await rdKeys("host");
       const res = await rdPost("/api/remote-hello", {
@@ -27,6 +32,7 @@ async function rhTick() {
         for (const s of res.signals || []) {
           if (s.id <= rh.after) continue;
           rh.after = Math.max(rh.after, s.id);
+          rh.busyAt = Date.now();
           rhSignal(s).catch(() => {});
         }
       }
@@ -34,7 +40,24 @@ async function rhTick() {
   } catch (e) {
     wait = 8000;
   }
+  if (wait === 4000 && (rh.sess || Date.now() - rh.busyAt < 60000)) wait = 1500; // (a note just came in)
   rh.timer = setTimeout(rhTick, wait);
+}
+
+// (4.0) A friend you allowed to help you (just now, on the pop-up): their notes come through the help
+// notes on the server, not your own PCs' ones. Only their key, the one whose code you checked, gets in.
+async function rhHelpPoll(help) {
+  if (!rh.keys) rh.keys = await rdKeys("host");
+  if (rh.helpId !== help.id) { rh.helpId = help.id; rh.helpAfter = 0; }
+  const res = await rdPost("/api/remote-help-poll", { id: help.id, after: rh.helpAfter });
+  if (!res.ok) return;
+  if (res.status !== "allowed") { if (rh.sess && rh.sess.help) rhEnd("left"); return; }
+  for (const s of res.signals || []) {
+    if (s.id <= rh.helpAfter) continue;
+    rh.helpAfter = Math.max(rh.helpAfter, s.id);
+    rh.busyAt = Date.now();
+    rhSignal({ ...s, from: `help:${help.id}:h`, help: help.id }).catch(() => {});
+  }
 }
 
 function rhParse(text) { try { const v = JSON.parse(text); return v && typeof v === "object" ? v : null; } catch (e) { return null; } }
@@ -42,7 +65,7 @@ function rhParse(text) { try { const v = JSON.parse(text); return v && typeof v 
 async function rhSignal(s) {
   const body = rhParse(s.body);
   if (!body) return;
-  if (body.st) return shSignal(s, body); // (3.23.0) storage through your account, not Remote
+  if (body.st) return s.help ? undefined : shSignal(s, body); // (3.23.0) storage through your account, not Remote
   if (s.kind === "bye") {
     if (rh.sess && rh.sess.from === s.from && body.nonce === rh.sess.nonce) rhEnd("left");
     return;
@@ -65,16 +88,26 @@ async function rhSignal(s) {
 }
 
 async function rhOffer(s, body, release) {
-  if (!rh.me || !rh.me.host) return; // (3.23.0) the hidden page also runs for storage only: no screen then
+  const help = s.help && rh.me && rh.me.help && rh.me.help.id === s.help ? rh.me.help : null;
+  if (!rh.me || !(rh.me.host || help)) return; // (3.23.0) the hidden page also runs for storage only: no screen then
+  if (s.help && (!help || body.key !== help.key)) return; // (4.0) only the friend you allowed
+  const myId = help ? `help:${help.id}` : rh.me.device;
   // A fresh, signed hello from one of your PCs.
   const now = Date.now() / 1000;
   if (typeof body.sdp !== "string" || typeof body.key !== "string" || typeof body.sig !== "string") return;
   if (typeof body.nonce !== "string" || body.nonce.length < 16 || rh.nonces.has(body.nonce)) return;
-  if (!(Math.abs(now - Number(body.ts)) < 120)) return;
+  if (!Number.isFinite(Number(body.ts))) return;
   const fpOffer = rdFingerprint(body.sdp);
   if (!fpOffer) return;
-  const ok = await rdVerify(body.key, `offer|${rh.me.device}|${s.from}|${fpOffer}|${body.nonce}|${body.ts}`, body.sig);
+  const ok = await rdVerify(body.key, `offer|${myId}|${s.from}|${fpOffer}|${body.nonce}|${body.ts}`, body.sig);
   if (!ok) return;
+  // (3.25) The two clocks are too far apart: it's still turned away (an old hello could be sent again
+  // otherwise), but now the other PC hears why instead of waiting for an answer that never comes.
+  const skew = Math.round(now - Number(body.ts));
+  if (!(Math.abs(skew) < 120)) {
+    await rdPost("/api/remote-signal", { to: s.from, kind: "bye", body: JSON.stringify({ nonce: body.nonce, why: "clock", skew }) });
+    return;
+  }
   rh.nonces.add(body.nonce);
   // (2.37.1) The app remembers used hellos too: after a screen switch this page starts fresh, and it
   // mustn't answer the hello from before the switch again (that blocked the new one as "busy").
@@ -86,12 +119,13 @@ async function rhOffer(s, body, release) {
     await rdPost("/api/remote-signal", { to: s.from, kind: "bye", body: JSON.stringify({ nonce: body.nonce, why: "busy" }) });
     return;
   }
-  const known = (await rdPost("/api/remote-allowed", { key: body.key })).allowed === true;
+  // (4.0) A friend was allowed on the pop-up just now (for this one time, see remote.help_allow).
+  const known = help ? true : (await rdPost("/api/remote-allowed", { key: body.key })).allowed === true;
 
   const pc = new RTCPeerConnection({ iceServers: RD_ICE });
   const sess = rh.sess = {
     pc, from: s.from, key: body.key, name: String(body.name || "PC").slice(0, 40), nonce: body.nonce,
-    approved: known, pinOk: !rh.me.pin, started: false, last: Date.now(), ctl: null, queue: [], sending: false,
+    approved: known, pinOk: help ? true : !rh.me.pin, help: help ? help.id : null, started: false, last: Date.now(), ctl: null, queue: [], sending: false,
     mode: RD_MODES[body.mode] ? body.mode : "auto", screen: Number(body.screen) || 0, stream: null,
   };
   release(); // the next hello may be looked at now (it gets "busy")
@@ -114,10 +148,10 @@ async function rhOffer(s, body, release) {
   const sdp = pc.localDescription.sdp;
   const fpAnswer = rdFingerprint(sdp);
   sess.bound = `pw|${fpOffer}|${fpAnswer}|${body.nonce}`; // (3.3) what the password stamp is made for
-  const sig = await rdSign(rh.keys.priv, `answer|${s.from}|${rh.me.device}|${fpAnswer}|${body.nonce}`);
+  const sig = await rdSign(rh.keys.priv, `answer|${s.from}|${myId}|${fpAnswer}|${body.nonce}`);
   await rdPost("/api/remote-signal", {
     to: s.from, kind: "answer",
-    body: JSON.stringify({ sdp, key: rh.keys.pub, pair: !known, pin: rh.me.pin ? (rh.me.pinSalt || true) : false, nonce: body.nonce, sig }),
+    body: JSON.stringify({ sdp, key: rh.keys.pub, pair: !known, pin: rh.me.pin && !help ? (rh.me.pinSalt || true) : false, nonce: body.nonce, sig }),
   });
   if (!known) {
     // First time: you have to allow it here, on this PC, after checking the code matches.
@@ -253,6 +287,22 @@ async function rhMessage(sess, data) {
     rdPost("/api/remote-screen", { screen: msg.screen }); // the hidden window starts again on that screen
   }
   if (msg.keys) rhKeys(sess, msg.keys);
+  // (4.0) A friend helping you points at something: a yellow dot on this screen for a moment.
+  if (sess.help && Array.isArray(msg.point) && msg.point.length === 2) rdPost("/api/remote-help-point", { x: Number(msg.point[0]), y: Number(msg.point[1]) });
+  // (4.0) A friend who may only look: no clipboard and no screen size either (keys and mouse are stopped in remote.py).
+  // (Asked fresh, not from the last tick: "Only let them look" counts right away.)
+  if (sess.help) {
+    if (!("clip" in msg || msg.clipAsk || msg.res || msg.setRes || msg.cursor)) return;
+    const now = await rdPost("/api/remote-info");
+    if (rh.sess !== sess || !(now.help && now.help.control)) return;
+  }
+  // (3.25) Copy and paste between the PCs: what was copied there goes on this clipboard, and after a
+  // Ctrl+C or Ctrl+X here, what got copied goes back.
+  if (typeof msg.clip === "string") { sess.clip = msg.clip; rdPost("/api/remote-clip-set", { text: msg.clip.slice(0, 60000) }); }
+  if (msg.clipAsk) {
+    const r = await rdPost("/api/clipboard-text", { limit: 60000 });
+    if (rh.sess === sess && r.ok && typeof r.text === "string" && r.text && r.text !== sess.clip) { sess.clip = r.text; rhSend(sess, { clip: r.text }); }
+  }
   // (3.4.1) Screen size: the sizes this screen can use, or change it for now (back at the end).
   if (msg.res === "list") { const r = await rdPost("/api/remote-resolutions"); if (r.ok) rhSend(sess, { resList: r }); }
   if (Array.isArray(msg.setRes) && msg.setRes.length === 2) {
@@ -282,10 +332,22 @@ async function rhFlush(sess) {
   sess.sending = false;
   if (r && r.stop) return rhEnd("stopped");
   rhCursor(sess, r && r.cur);
+  rhAdmin(sess, r && r.admin);
   // The app under the mouse picks its arrow a moment after the move: look again shortly after.
   clearTimeout(sess.curTimer);
-  sess.curTimer = setTimeout(async () => { if (rh.sess === sess) rhCursor(sess, (await rdPost("/api/remote-host-state")).cur); }, 60);
+  sess.curTimer = setTimeout(async () => {
+    if (rh.sess !== sess) return;
+    const st = await rdPost("/api/remote-host-state");
+    rhCursor(sess, st.cur); rhAdmin(sess, st.admin);
+  }, 60);
   if (sess.queue.length) rhFlush(sess);
+}
+
+// (3.25) Tell the other PC when the window in front runs as admin (Windows blocks clicks and keys there).
+function rhAdmin(sess, admin) {
+  if (typeof admin !== "boolean" || admin === !!sess.admin) return;
+  sess.admin = admin;
+  rhSend(sess, { admin });
 }
 
 // (3.4.1) Tell the other PC which arrow to show (the instant mouse), only when it changed.
@@ -324,6 +386,8 @@ async function rhWatch(sess) {
   }
   const st = await rdPost("/api/remote-host-state");
   if (st.ok) { sess.battery = st.battery; rhCursor(sess, st.cur); }
+  // (4.0) Tell the friend helping when "only look" was switched on or off here.
+  if (sess.help && rh.me.help && rh.me.help.control !== sess.helpCtl) { sess.helpCtl = rh.me.help.control; rhSend(sess, { helpControl: sess.helpCtl }); }
   if (st.ok && st.stop) rhEnd("stopped");
 }
 
@@ -340,6 +404,7 @@ function rhEnd(why, tell = true) {
   if (sess.soundStop) sess.soundStop();
   if (why !== "screen") rdPost("/api/remote-end", { reason: why });
   rhSay("Waiting for your other PCs.");
+  if (sess.help && why !== "screen" && why !== "again") rdPost("/api/remote-help-end", { id: sess.help });
 }
 
 // (3.0) This PC's own sound, from Windows (see loopback.py): raw samples over a local stream, made into a

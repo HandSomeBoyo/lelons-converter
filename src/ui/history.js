@@ -86,7 +86,7 @@ function cvHistDayHead(label, count) {
 
 function historyRow(item) {
   const el = document.createElement("div");
-  el.className = "job done";
+  el.className = "job done" + (item.exists ? "" : " cv-gone");
   el.innerHTML = `
     <div class="cv-time"></div>
     <div class="thumb"></div>
@@ -151,9 +151,44 @@ function againButton(item) {
   return again;
 }
 
+// A day's heading gets a background while it's held at the top (it lies over the rows then).
+const cvStuck = new IntersectionObserver((list) => {
+  for (const e of list) e.target.classList.toggle("stuck", e.isIntersecting && e.intersectionRatio < 1 && e.boundingClientRect.top < 40);
+}, { rootMargin: "-15px 0px 0px 0px", threshold: [0, .5, 1] });
+
+// (3.25) Clear missing: takes everything that's no longer on the PC off the list, with a few seconds to undo it.
+let missingGone = null, missingTimer = null; // the ids waiting to go
+function drawMissing() {
+  const n = missingGone ? missingGone.size : historyItems.filter((item) => !item.exists).length;
+  $("historyMissing").hidden = !n;
+  if (!n) return;
+  cvSay($("historyMissingText"), missingGone ? `Removed ${n} from the list` : n === 1 ? "1 file was moved or deleted" : `${n} files were moved or deleted`);
+  cvSay($("historyMissingGo"), missingGone ? "Undo" : "Clear missing");
+}
+function missingDone() {
+  if (!missingGone) return;
+  clearTimeout(missingTimer);
+  const ids = [...missingGone];
+  historyItems = historyItems.filter((item) => !missingGone.has(item.id));
+  missingGone = null;
+  drawHistory();
+  api("/api/history-remove", { ids });
+}
+$("historyMissingGo").addEventListener("click", () => {
+  clearTimeout(missingTimer);
+  if (missingGone) missingGone = null; // Undo
+  else {
+    missingGone = new Set(historyItems.filter((item) => !item.exists).map((item) => item.id));
+    missingTimer = setTimeout(missingDone, 6000);
+  }
+  drawHistory();
+});
+
 function drawHistory() {
   const words = $("historySearch").value.toLowerCase().split(/\s+/).filter(Boolean);
+  drawMissing();
   const shown = historyItems.filter((item) => {
+    if (missingGone && missingGone.has(item.id)) return false;
     if (historyKind && kindOf(item) !== historyKind) return false;
     const text = `${item.title} ${item.channel || ""} ${item.format} ${item.url || ""} ${item.file || ""}`.toLowerCase();
     return words.every((w) => text.includes(w));
@@ -169,11 +204,16 @@ function drawHistory() {
   }
   const nodes = [];
   for (const [day, items] of days) {
-    nodes.push(keptNode(historyEls, "day:" + day, String(items.length), () => cvHistDayHead(day, items.length)));
-    for (const item of items) nodes.push(keptNode(historyEls, item.id, JSON.stringify([item, whenText(item.date)]), () => historyRow(item)));
+    // (3.25) A box for each day, so its heading can stay at the top of the window while you scroll through that day.
+    const box = keptNode(historyEls, "day:" + day, "", () => { const el = document.createElement("div"); el.className = "cv-day-box"; return el; });
+    setChildren(box, [
+      keptNode(historyEls, "head:" + day, String(items.length), () => { const head = cvHistDayHead(day, items.length); cvStuck.observe(head); return head; }),
+      ...items.map((item) => keptNode(historyEls, item.id, JSON.stringify([item, whenText(item.date)]), () => historyRow(item))),
+    ]);
+    nodes.push(box);
   }
   setChildren(list, nodes);
-  forgetNodes(historyEls, [...historyItems.map((item) => item.id), ...[...days.keys()].map((d) => "day:" + d)]);
+  forgetNodes(historyEls, [...historyItems.map((item) => item.id), ...[...days.keys()].flatMap((d) => ["day:" + d, "head:" + d])]);
   $("historyMoreWrap").hidden = !historyItems.length;
   $("historyNothing").hidden = historyItems.length > 0;
   $("historyEmpty").hidden = shown.length > 0 || !historyItems.length;
@@ -190,6 +230,7 @@ $("historyKinds").querySelectorAll("button").forEach((b) => b.addEventListener("
 }));
 
 $("historySearch").addEventListener("input", drawHistory);
+smoothHidden($("historyMenu"));
 cvSeg($("historyKinds")); // (3.22) the kind picked gets a sliding pill
 
 // Clearing needs a second click, so it can't happen by accident.
@@ -205,6 +246,8 @@ $("historyClear").addEventListener("click", () => {
   clearTimer = null;
   button.textContent = "Clear history";
   historyItems = [];
+  clearTimeout(missingTimer);
+  missingGone = null;
   $("historyMenu").hidden = true;
   drawHistory();
   api("/api/history-clear", {});

@@ -1,0 +1,89 @@
+/* ================================================================ The rest of the pages on the dunes (3.25, same look as Home, Convert,
+   Library, Boards, Docs and Recording). pagedunes.js shows one shared scene behind the whole window while one of these
+   pages (or Chat or Settings) is open; dunes.js moves the sand. What you read sits on solid panels. Effects stay small. */
+.vh-dunes { display: none; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+body.dunes-on .vh-dunes { display: block; }
+.vh-dunes-view { position: absolute; inset: 0; background: url("../scene/dunes-dark.jpg") 50% 34% / cover no-repeat; }
+:root[data-theme="light"] .vh-dunes-view { background-image: url("../scene/dunes-light.jpg"); }
+.vh-dunes-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.vh-dunes-view canvas[hidden] { display: none; }
+body.dunes-on .top { z-index: 2; }
+
+/* the place switch (like Live | Soundboard | ...) and big centered titles, like Recording */
+body.dunes-on main > .tab-page > .sub-tabs { margin-left: auto; margin-right: auto; background: var(--panel); }
+:is(#myvaultTab, #channelTab, #commentsTab, #titlesTab, #copyrightTab, #liveTab, #lvboardTab, #lvalertsTab, #lvinputTab, #lvstatsTab, #lvtwitchTab,
+  #serversTab, #projectsTab, #resolveTab, #remoteTab, #storageTab, #accountTab, #appsTab) .headline {
+  margin: 30px auto 34px; text-align: center; font: 760 clamp(32px, 4.8vw, 52px)/1.06 var(--head); letter-spacing: -.04em; text-wrap: balance; }
+:is(#myvaultTab, #channelTab, #commentsTab, #titlesTab, #copyrightTab, #liveTab, #lvboardTab, #lvalertsTab, #lvinputTab, #lvstatsTab, #lvtwitchTab,
+  #serversTab, #projectsTab, #resolveTab, #remoteTab, #storageTab, #accountTab, #appsTab) .headline br { display: none; }
+:is(#myvaultTab, #channelTab, #commentsTab, #titlesTab, #copyrightTab, #liveTab, #lvboardTab, #lvalertsTab, #lvinputTab, #lvstatsTab, #lvtwitchTab,
+  #serversTab, #projectsTab, #resolveTab, #remoteTab, #storageTab, #accountTab, #appsTab) .headline em {
+  display: block; margin-top: 10px; font: 500 16px/1.4 var(--head); letter-spacing: -.01em; color: color-mix(in srgb, var(--text) 82%, transparent); }
+
+/* ---------------------------------------------------------------- Settings: the window floats on the dunes (instead of the blurred page) */
+body:has(#settingsModal:not([hidden])) .vh-dunes { z-index: 99; animation: vhd-in .3s ease both; }
+#settingsModal { background: rgba(0, 0, 0, .12); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-theme="light"] #settingsModal { background: transparent; }
+#settingsModal .settings-dialog { box-shadow: 0 40px 90px -30px rgba(0, 0, 0, .7); }
+@keyframes vhd-in { from { opacity: 0; } }
+
+/* (Chat has no dunes: it's on plain black, see pages/chat.css) */
+
+/* ---------------------------------------------------------------- (4.0) your own picture behind the pages: it takes the place of the dunes
+   (no two backgrounds on top of each other). It fills the whole window and stays put (style.css html.has-page-bg body::before);
+   the sand stops moving too, since there's nothing to see (dunes.js waits while the scene isn't shown). */
+html.has-page-bg .vh-dunes, html.has-page-bg .vh-dunes-back { display: none !important; }
+html.has-page-bg #settingsModal { background: rgba(0, 0, 0, .3); -webkit-backdrop-filter: blur(14px) saturate(130%); backdrop-filter: blur(14px) saturate(130%); }
+:root[data-theme="light"].has-page-bg #settingsModal { background: rgba(255, 255, 255, .25); }
+/* words that sit right on the picture stay readable on any picture */
+html.has-page-bg main .headline { text-shadow: 0 2px 18px color-mix(in srgb, var(--bg) 70%, transparent); }
+
+/* ---------------------------------------------------------------- page by page: bits that sat on the bare page get a solid panel */
+#myvaultTab .mv-lock-box { width: min(440px, 100%); box-sizing: border-box; padding: 30px 34px 26px; border-radius: 24px; background: var(--panel); box-shadow: 0 30px 70px -34px rgba(0, 0, 0, .7); }
+#lvboardTab .lv-grid > div > .lv-row:first-child > .lv-muted { padding: 5px 12px; border-radius: 999px; background: var(--panel); }
+#lvboardTab .lv-pad.add, #lvboardTab .lv-pad.ghost { background: var(--panel); }
+#titlesTab .tt-preview, #channelTab .ch-start { background: var(--panel); }
+#copyrightTab .copy-note { padding: 12px 16px; border-radius: var(--r-sm, 14px); background: var(--panel); }
+#resolveTab .rt-stepper { padding: 8px 14px; border-radius: 999px; background: var(--panel); }
+#resolveTab .rt-intro > div { background: var(--panel); }
+#serversTab .gsx-sec small, #serversTab .gsx-sec h3, #remoteTab .rd-sec, #storageTab .st-empty { text-shadow: 0 1px 8px rgba(0, 0, 0, .85); }
+:root[data-theme="light"] :is(#serversTab .gsx-sec :is(small, h3), #remoteTab .rd-sec, #storageTab .st-empty) { text-shadow: 0 1px 8px rgba(255, 255, 255, .9); }
+
+@media (prefers-reduced-motion: reduce) { .vh-dunes { animation: none !important; } }
+
+/* Storage on the light dunes: the white accent vanishes on white cards, so the Videos part of the space bar uses dark ink */
+:root[data-theme="light"] body.dunes-on #storageTab { --st-video: var(--text); }
+/* (3.25) YouTube: "all caught up" sits small and centered on a solid card, so the dunes fill the rest.
+   The check draws itself, then the card settles. A good title makes the score ring pop. */
+#commentsTab .cm-list:has(.cm-caught) { background: none; box-shadow: none; }
+#commentsTab .cm-empty.cm-caught { width: min(420px, 100%); margin: 40px auto 0; padding: 30px 28px 26px; border-radius: 22px;
+  background: var(--panel); box-shadow: 0 18px 50px rgba(0, 0, 0, .35); text-align: center; animation: cm-caught-in .7s var(--ease-out) backwards; }
+#commentsTab .cm-caught .cm-empty-ico { width: 64px; height: 64px; margin: 0 auto 12px; }
+#commentsTab .cm-caught .cm-empty-ico svg { width: 30px; height: 30px; }
+#commentsTab .cm-caught .cm-empty-ico circle { stroke-dasharray: 57; stroke-dashoffset: 57; animation: cm-draw .6s .15s var(--ease-out) forwards; }
+#commentsTab .cm-caught .cm-empty-ico path { stroke-dasharray: 14; stroke-dashoffset: 14; animation: cm-draw .35s .6s var(--ease-out) forwards; }
+#commentsTab .cm-caught b { font: 700 20px var(--head); }
+#commentsTab .cm-caught span { color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+@keyframes cm-caught-in { from { opacity: 0; transform: translateY(18px) scale(.97); } }
+@keyframes cm-draw { to { stroke-dashoffset: 0; } }
+
+#titlesTab .tt-ring { border-radius: 50%; }
+#titlesTab .tt-ring.tt-hit { animation: tt-hit .7s var(--ease-out); }
+#titlesTab .tt-ring.tt-hit::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--tone) 55%, transparent); animation: tt-halo .9s var(--ease-out) forwards; }
+@keyframes tt-hit { 40% { transform: scale(1.07); } }
+@keyframes tt-halo { to { box-shadow: 0 0 0 22px transparent; } }
+html.no-gpu :is(#commentsTab .cm-caught, #commentsTab .cm-caught .cm-empty-ico *, #titlesTab .tt-ring.tt-hit, #titlesTab .tt-ring.tt-hit::after) { animation: none !important; stroke-dashoffset: 0 !important; }
+@media (prefers-reduced-motion: reduce) {
+  #commentsTab .cm-caught, #commentsTab .cm-caught .cm-empty-ico *, #titlesTab .tt-ring.tt-hit, #titlesTab .tt-ring.tt-hit::after { animation: none !important; stroke-dashoffset: 0 !important; }
+}
+.vh-sand-burst { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 120; }
+
+/* (3.25) Copyright: the small print behind a "?" under the drop box */
+#copyrightTab .copy-help { display: flex; justify-content: flex-end; position: relative; margin-top: 10px; }
+#copyrightTab .copy-help-btn { width: 30px; height: 30px; border-radius: 50%; background: var(--panel); font: 700 14px var(--head); color: var(--muted); }
+#copyrightTab .copy-help-btn:hover, #copyrightTab .copy-help-btn[aria-expanded="true"] { color: var(--text); }
+#copyrightTab .copy-help .copy-note { position: absolute; right: 0; top: 38px; z-index: 5; width: min(360px, 90vw); max-width: none; margin: 0; padding: 14px 16px;
+  display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.5; color: var(--muted); background: var(--panel); }
+#copyrightTab .copy-help .copy-note p { margin: 0; }
+#copyrightTab .copy-help .copy-note b { color: var(--text); }

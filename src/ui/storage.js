@@ -154,14 +154,13 @@ function stDraw() {
   st.anim = false;
 }
 
-// ---- One calm look, like every other page: Files opens with one card (how full it is, and what fills it) and a few
-// small ones (the server PC, transfers, drives), then your files as icons or a list with a preview. Moving parts are
-// CSS on transform/opacity only, and are off for html.no-gpu.
-const ST_KCOL = { video: "var(--accent)", photo: "var(--st-vi)", other: "var(--st-cy)" };
+// ---- Open desert: every tab opens with one huge number right on the dunes (stHero), and the rest sits on blackish
+// panels (.st-pan). Files' number is filled with sand, as high as the storage is full. Motion is off for html.no-gpu.
+const ST_KCOL = { video: "var(--st-video, var(--accent))", photo: "var(--st-vi)", other: "var(--st-cy)" };
 const ST_KLAB = { video: "Videos", photo: "Photos", other: "Other" };
 function stTabs() {
-  const tabs = [["files", "Files", ST_ICONS.folder], ["console", "Console", ST_ICONS.chart], ["gs", "Game servers", ST_X.cube], ["settings", "Settings", ST_X.sliders]];
-  return `<div class="st-seg st-beamtabs" role="tablist"><span class="st-beam" aria-hidden="true"></span>${tabs.map(([id, label, ic]) => `<button type="button" role="tab" data-st-tab="${id}" aria-selected="${st.tab === id}" class="${st.tab === id ? "on" : ""}">${ic}${label}</button>`).join("")}</div>`;
+  const tabs = [["files", "Files"], ["console", "Console"], ["gs", "Game servers"], ["settings", "Settings"]];
+  return `<div class="st-otabs st-beamtabs" role="tablist"><span class="st-beam" aria-hidden="true"></span>${tabs.map(([id, label]) => `<button type="button" role="tab" data-st-tab="${id}" aria-selected="${st.tab === id}" class="${st.tab === id ? "on" : ""}">${label}</button>`).join("")}</div>`;
 }
 
 // The beam under the tabs slides from the tab you were on to the new one.
@@ -209,43 +208,47 @@ function stRing(space, kinds) {
   return `<svg class="st-ring" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="${r}" stroke="var(--panel2)" stroke-width="9"/>${arcs}</svg>`;
 }
 
-// The top of Files: how full it is, split by kind, then small cards about the server PC.
-function stSplit(i) {
-  const sp = i && i.space;
-  if (!sp || !sp.total) return `<div class="st-line"><i class="free" style="flex:1"></i></div>`;
-  const kinds = stKinds(i).filter(([, v]) => v > 0);
-  return `<div class="st-line" aria-hidden="true">${kinds.map(([k, v]) => `<i style="flex:${(v / sp.total).toFixed(4)};background:${ST_KCOL[k]}"></i>`).join("")}<i class="free" style="flex:${Math.max(0, sp.free / sp.total).toFixed(4)}"></i></div>
-    <div class="st-key">${kinds.map(([k, v]) => `<span><i style="background:${ST_KCOL[k]}"></i>${ST_KLAB[k]}<b>${stSize(v)}</b></span>`).join("")}</div>`;
+// The top of a tab: a huge number or name, what it means under it, and what you can do on the right.
+function stHero(big, sub, right, foot) {
+  return `<div class="st-dh"><div class="st-dh-l">${big}<div class="st-dh-sub">${sub}</div></div><div class="st-dh-r"><div class="st-row">${right}</div>${foot || ""}</div></div>`;
 }
+const stBig = (text, unit) => `<div class="st-big">${stEsc(text)}${unit ? `<small>${unit}</small>` : ""}</div>`;
+const stOn = (text) => `<span class="st-on"><i class="st-dot"></i>${text}</span>`;
 
-function stFact(label, value, sub, bar) {
-  return `<div class="st-fr st-fact"><span>${label}</span><b>${value}</b><small title="${stEsc(sub)}">${stEsc(sub)}</small>${bar || ""}</div>`;
-}
-
-function stSummary(target) {
+function stFilesHero(target) {
   const i = st.info || {}, sp = i.space;
   const going = (st.status.transfers || []).filter((j) => j.state === "going");
   const speed = going.reduce((a, j) => a + (j.speed || 0), 0);
-  const temp = i.temp && i.temp.length ? Math.round(i.temp[i.temp.length - 1][1]) + "°C" : "";
   const how = target.via === "account" ? "Direct, through your account" : target.direct !== false ? "Direct, at home" : "Through Tailscale";
-  const ev = (i.events || [])[0];
-  // (the drive your storage is on is the big card already, so only the other ones get their own)
-  const drives = (i.drives || []).filter((d) => !d.storage && d.total).slice(0, 2)
-    .map((d) => stFact(`${stEsc(d.label || "Local disk")} (${stEsc(d.drive)})`, `${stSize(d.total - d.used)} free`, "of " + stSize(d.total)));
-  const facts = [stFact(stEsc(i.name || target.name), `<i class="st-dot"></i>Online`, [i.uptime ? stUp(i.uptime) : "", temp].filter(Boolean).join(" · ")),
-    stFact("Transfers", speed ? stSize(speed) + "/s" : "Quiet", how), ...drives];
-  if (ev && facts.length < 4) facts.push(stFact("Latest", stEsc(stAgo(ev[0])), ev[2]));
-  const screen = typeof rdConnect === "function" ? `<button type="button" class="st-btn sm" data-st-act="screen"${st.screenBusy ? " disabled" : ""}>${ST_ICONS.mon}${st.screenBusy ? "Opening…" : "See its screen"}</button>` : "";
-  return `<div class="st-fr st-sum"><div class="st-sum-top"><div><b class="st-used-n">${sp ? stSize(sp.used) : "…"}</b><span class="st-mute">${sp ? `of ${stSize(sp.total)} used` : ""}</span></div><span class="st-mute">${sp ? stSize(sp.free) + " free" : ""}</span></div>
-      ${stSplit(i)}${screen ? `<div class="st-sum-act">${screen}</div>` : ""}</div>
-    <div class="st-facts">${facts.join("")}</div>`;
+  const full = sp && sp.total ? Math.min(1, Math.max(0, sp.used / sp.total)) : 0;
+  // (the sand carries on from where it was when the page is drawn again)
+  const free = sp ? stSize(sp.free) : "…";
+  const big = `<div class="st-big st-sand" style="--full:${full.toFixed(3)};--at:-${(performance.now() / 1000 % 3600).toFixed(2)}s" title="${sp ? Math.round(full * 100) + "% full" : ""}">${free}</div>`;
+  const key = stKinds(i).filter(([, v]) => v > 0).map(([k, v]) => `<span><i style="background:${ST_KCOL[k]}"></i>${ST_KLAB[k]}<b>${stSize(v)}</b></span>`).join("");
+  const screen = typeof rdConnect === "function" ? `<button type="button" class="st-btn" data-st-act="screen"${st.screenBusy ? " disabled" : ""}>${ST_ICONS.mon}${st.screenBusy ? "Opening…" : "See its screen"}</button>` : "";
+  return stHero(big, sp ? `free of ${stSize(sp.total)}` : "Checking how full it is…",
+    `<span title="${stEsc(how)}">${stOn(speed ? `Moving ${stSize(speed)}/s` : "Server PC online")}</span>${screen}`, `<div class="st-key">${key}</div>`);
 }
 
 function stMain(target) {
   const how = target.via === "account" ? "Linked, direct" : "Linked";
-  const head = `<div class="st-head"><div class="st-lk-anchor"><h1 class="st-title">Storage.<button type="button" class="st-linked" data-st-act="link-pop" aria-expanded="${!!st.linkPop}"><i></i>${how}</button><i class="beta-tag" title="Still being worked on">Beta</i></h1><div class="st-mute">Your files and game servers, on your server PC.</div>${st.linkPop ? stLinkPop(target) : ""}</div>${stTabs()}</div>`;
-  const view = st.tab === "console" ? stConsoleView() : st.tab === "gs" ? stGsTab() : st.tab === "settings" ? stSettings() : stFiles();
-  return head + (st.tab === "files" ? stSummary(target) : "") + `<div class="st-view">${view}</div>`;
+  const head = `<div class="st-head"><div class="st-lk-anchor"><h1 class="st-title">Storage<button type="button" class="st-linked" data-st-act="link-pop" aria-expanded="${!!st.linkPop}"><i></i>${how}</button><i class="beta-tag" title="Still being worked on">Beta</i></h1>${st.linkPop ? stLinkPop(target) : ""}</div>${stTabs()}</div>`;
+  const view = st.tab === "console" ? stConsoleView() : st.tab === "gs" ? stGsHero() + stGsTab() : st.tab === "settings" ? stSetHero(target) + stSettings() : stFilesHero(target) + stFiles();
+  return `<div class="st-od">${head}<div class="st-view">${view}</div></div>`;
+}
+
+function stGsHero() {
+  const list = st.gs.list;
+  if (!list) return "";
+  const on = list.filter((s) => s.state === "running"), playing = on.reduce((a, s) => a + (s.players || []).length, 0);
+  return stHero(stBig(on.length, `of ${list.length}`), `game server${list.length === 1 ? "" : "s"} running`,
+    `${on.length ? stOn(playing ? `${playing} playing now` : "Nobody playing") : ""}<button type="button" class="st-btn" data-st-act="gs-new">${ST_ICONS.plus}New server</button>`);
+}
+
+function stSetHero(target) {
+  if (!st.pc) return "";
+  return stHero(stBig(st.pc.name || target.name), "Changes go to it right away.",
+    `${stOn("Online")}<button type="button" class="st-btn" data-st-act="lock">${ST_X.lock}Lock it</button><button type="button" class="st-btn" data-st-act="restart">${ST_ICONS.restart}Restart</button><button type="button" class="st-btn red" data-st-act="shutdown">${ST_ICONS.power}Shut down</button>`);
 }
 
 // (3.23.0) Press "Linked": how this PC reaches the server PC, and which PCs may come in through your account.
@@ -277,24 +280,102 @@ const ST_FILTERS = [["all", "All"], ["video", "Videos"], ["photo", "Photos"], ["
 
 function stFiles() {
   const l = st.list;
-  const crumbs = ["Storage", ...(st.path ? st.path.split("/") : [])];
+  const crumbs = ["All files", ...(st.path ? st.path.split("/") : [])];
   const crumbHtml = crumbs.map((c, n) => n === crumbs.length - 1 ? `<b>${stEsc(c)}</b>` : `<button type="button" class="st-crumb" data-st-go="${stEsc(crumbs.slice(1, n + 1).join("/"))}">${stEsc(c)}</button><span class="st-mute">/</span>`).join("");
   const items = (l ? l.items : []).filter((it) => it.dir || st.filter === "all" || (st.filter === "other" ? !["video", "photo", "music"].includes(it.kind) : it.kind === st.filter));
   const files = items.filter((it) => !it.dir);
   if (!files.some((it) => (st.path ? st.path + "/" : "") + it.name === st.sel)) st.sel = files.length ? (st.path ? st.path + "/" : "") + files[0].name : "";
-  const rows = items.map(stTile).join("");
-  const making = st.making ? `<div class="st-fl st-new"><span class="st-fl-t folder">${ST_ICONS.folder}</span><div class="st-fl-n"><input class="st-name-in" id="stNewName" value="New folder" maxlength="120" aria-label="Folder name"></div><div class="st-row"><button type="button" class="st-mini y" data-st-act="mkdir-ok">Make</button><button type="button" class="st-mini" data-st-act="mkdir-no">Cancel</button></div></div>` : "";
-  const empty = !items.length && !st.making ? `<div class="st-empty">${l ? (st.filter === "all" ? "Nothing here yet. Drop files on this page, or press Upload." : "Nothing of that kind in this folder.") : "Loading…"}</div>` : "";
-  const grid = stIsGrid();
+  const grid = stIsGrid(), pins = stPinRow(), pinned = new Set(st.path ? [] : stPins());
+  const dirs = items.filter((it) => it.dir && !(grid && pinned.has(it.name)));  // (a pinned one is already on top)
+  const making = st.making ? `<div class="st-fl st-new"><span class="st-fl-t folder">${ST_FOLDER}</span><div class="st-fl-n"><input class="st-name-in" id="stNewName" value="New folder" maxlength="120" aria-label="Folder name"></div><div class="st-row"><button type="button" class="st-mini y" data-st-act="mkdir-ok">Make</button><button type="button" class="st-mini" data-st-act="mkdir-no">Cancel</button></div></div>` : "";
+  const empty = !items.length && !st.making ? `<div class="st-none">${l ? (st.filter === "all" ? "Nothing here yet. Drop files on this page, or press Upload." : "Nothing of that kind in this folder.") : "Loading…"}</div>` : "";
   const look = `<div class="st-look" role="group" aria-label="View">${[["grid", ST_X.grid, "Icons"], ["list", ST_X.rows, "List"]].map(([id, ic, l]) => `<button type="button" data-st-look="${id}" class="${grid === (id === "grid") ? "on" : ""}" aria-pressed="${grid === (id === "grid")}" title="${l}">${ic}</button>`).join("")}</div>`;
-  return `<div class="st-files${grid ? " icons" : ""}"><div class="st-fr st-flist">
-      <div class="st-tool"><div class="st-crumbs">${st.path ? `<button type="button" class="st-crumb back" data-st-go="${stEsc(st.path.split("/").slice(0, -1).join("/"))}" title="Back">${ST_ICONS.back}</button>` : ""}${crumbHtml}</div>
-        <div class="st-pills" role="group" aria-label="Show">${ST_FILTERS.map(([id, label]) => `<button type="button" class="st-chip${st.filter === id ? " on" : ""}" data-st-filter="${id}">${label}</button>`).join("")}</div>
-        <div class="st-row st-tool-r">${look}<button type="button" class="st-ico big" data-st-act="mkdir" title="New folder">${ST_X.newdir}</button><button type="button" class="st-btn sm y" data-st-act="upload">${ST_ICONS.up}Upload</button></div></div>
-      ${!grid && (items.length || st.making) ? `<div class="st-fl st-fl-hd"><span></span><span>Name</span><span>Size</span><span>Changed</span></div>` : ""}
-      <div class="st-rows">${making}${rows}</div>${empty}</div>
+  const sec = (title, cls, html) => html ? `<h4 class="st-sec">${title}</h4><div class="${cls}">${html}</div>` : "";
+  const body = grid ? sec("Pinned", "st-dirs", pins) + sec("Folders", "st-dirs", making + dirs.map(stTile).join("")) + sec("Files", "st-docs", files.map(stTile).join(""))
+    : `${items.length || st.making ? `<div class="st-fl st-fl-hd"><span></span><span>Name</span><span>Size</span><span>Changed</span></div>` : ""}<div class="st-rows">${making}${items.map(stTile).join("")}</div>`;
+  return `<div class="st-tool"><div class="st-pills" role="group" aria-label="Show">${ST_FILTERS.map(([id, label]) => `<button type="button" class="st-chip${st.filter === id ? " on" : ""}" data-st-filter="${id}">${label}</button>`).join("")}</div>
+      <div class="st-row st-tool-r">${look}<button type="button" class="st-btn" data-st-act="mkdir">${ST_ICONS.plus}New folder</button><button type="button" class="st-btn sand" data-st-act="upload">${ST_ICONS.up}Upload</button></div></div>
+    <div class="st-files${grid ? " icons" : ""}"><div class="st-pan st-flist">
+      ${st.path ? `<div class="st-crumbs"><button type="button" class="st-crumb back" data-st-go="${stEsc(st.path.split("/").slice(0, -1).join("/"))}" title="Back">${ST_ICONS.back}</button>${crumbHtml}</div>` : ""}${body}${empty}</div>
     ${grid ? "" : stInspector()}</div>
     <div class="st-drop" id="stDrop" hidden><div>${ST_ICONS.up}<b>Drop to put it on your server</b><span class="st-mute">into ${stEsc(st.path || "Storage")}</span></div></div>`;
+}
+
+// The folder itself, in its color (--fc): a darker back with a plain front.
+const ST_FOLDER = '<svg class="st-dir" viewBox="0 0 120 94" aria-hidden="true"><path class="b" d="M4 18A12 12 0 0 1 16 6H44c4 0 7 1.2 9.6 3.9L58 14.5H104A12 12 0 0 1 116 26.5V76A12 12 0 0 1 104 88H16A12 12 0 0 1 4 76Z"/><rect class="f" x="4" y="27" width="112" height="61" rx="14"/></svg>';
+
+// Folder colors: every folder is the same warm yellow, until you open its menu (⋯ or right-click) and pick
+// another. Saved on this PC by the folder's path [pref stFolderColors].
+const ST_FCOLS = [["", "Yellow", "#f5b83d"], ["orange", "Orange", "#f08a3c"], ["red", "Red", "#e5534b"], ["pink", "Pink", "#e86aa6"],
+  ["purple", "Purple", "#9a74e8"], ["blue", "Blue", "#4d94f0"], ["teal", "Teal", "#2fb8a8"], ["green", "Green", "#5cbf62"], ["gray", "Gray", "#8e9399"]];
+const stFolderCols = () => { try { return JSON.parse(loadPref("stFolderColors") || "{}") || {}; } catch { return {}; } };
+function stFolderCol(rel) {
+  const id = stFolderCols()[rel] || "";
+  return (ST_FCOLS.find((c) => c[0] === id) || ST_FCOLS[0])[2];
+}
+function stSetFolderCol(rel, id) {
+  const all = stFolderCols();
+  if (id) all[rel] = id; else delete all[rel];
+  savePref("stFolderColors", JSON.stringify(all));
+}
+// Pinned folders: they come first, over the other folders. Saved on this PC, in the order you pinned them [pref stPins].
+const stPins = () => { try { const l = JSON.parse(loadPref("stPins") || "[]"); return Array.isArray(l) ? l : []; } catch { return []; } };
+function stPinRow() {
+  if (st.path || !st.list) return "";
+  const top = new Map(st.list.items.filter((it) => it.dir).map((it) => [it.name, it]));
+  return stPins().filter((p) => top.has(p.split("/")[0])).map((p, n) => {  // (one that's gone from the server stays away)
+    if (top.has(p)) return stTile(top.get(p), n);
+    const parts = p.split("/"), name = parts.pop();
+    return `<div class="st-fl dir" data-st-go="${stEsc(p)}" style="--i:${n};--fc:${stFolderCol(p)}"><span class="st-fl-t folder">${ST_FOLDER}</span><div class="st-fl-n"><b title="${stEsc(p)}">${stEsc(name)}</b><small>in ${stEsc(parts.join(" / "))}</small></div>${stMore(p)}</div>`;
+  }).join("");
+}
+// A folder was renamed (to = its new path) or deleted (no to): its color and pin, and those of folders inside it, follow.
+function stFolderMoved(from, to) {
+  const at = (p) => p !== from && !p.startsWith(from + "/") ? p : to ? to + p.slice(from.length) : "";
+  savePref("stFolderColors", JSON.stringify(Object.fromEntries(Object.entries(stFolderCols()).map(([p, c]) => [at(p), c]).filter(([p]) => p))));
+  savePref("stPins", JSON.stringify(stPins().map(at).filter(Boolean)));
+}
+const stMore = (rel) => `<div class="st-acts"><button type="button" class="st-ico" data-st-act="folder-menu" data-p="${stEsc(rel)}" title="More" aria-label="More">${ST_X.dots}</button></div>`;
+// A folder's menu: pin, download, rename, delete and its color.
+function stFolderMenu(rel, x, y) {
+  stColorClose();
+  const now = stFolderCols()[rel] || "", pinned = stPins().includes(rel);
+  const here = rel.split("/").slice(0, -1).join("/") === st.path;  // (a pinned one from deeper down: rename and delete it where it lives)
+  const item = (act, ic, label, more = "") => `<button type="button" class="st-mi${act === "delete" ? " red" : ""}" data-m="${act}" data-p="${stEsc(rel)}" ${more}>${ic}${label}</button>`;
+  const box = document.createElement("div");
+  box.className = "st-cpop"; box.id = "stCpop"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Folder");
+  box.innerHTML = item("pin", ST_X.star, pinned ? "Unpin" : "Pin to the top") + item("download", ST_ICONS.down, "Download", 'data-dir="1"')
+    + (here ? item("rename", ST_ICONS.pen, "Rename") + item("delete", ST_ICONS.trash, "Delete") : "")
+    + `<b>Color</b><div class="st-cpop-row">${ST_FCOLS.map(([id, label, hex]) => `<button type="button" class="${id === now ? "on" : ""}" data-fc="${id}" title="${label}" aria-label="${label}" style="--fc:${hex}"></button>`).join("")}</div>`;
+  document.body.appendChild(box);
+  const w = box.offsetWidth, h = box.offsetHeight;
+  box.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + "px";
+  box.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + "px";
+  box.onclick = (e) => {
+    const m = e.target.closest("[data-m]");
+    if (m) {
+      const sure = m.dataset.m !== "delete" || m.dataset.sure;  // (delete asks once more, right on the button)
+      stAct(m.dataset.m, m);
+      if (sure) stColorClose();
+      return;
+    }
+    const b = e.target.closest("[data-fc]");
+    if (!b) return;
+    stSetFolderCol(rel, b.dataset.fc);
+    stColorClose();
+    document.querySelectorAll("#storageTab .st-fl.dir[data-st-go]").forEach((r) => { if (r.dataset.stGo === rel) r.style.setProperty("--fc", stFolderCol(rel)); });
+  };
+  box.querySelector("button").focus({ preventScroll: true });
+  setTimeout(() => document.addEventListener("pointerdown", stColorOut, true));
+  document.addEventListener("keydown", stColorKey, true);
+}
+function stColorOut(e) { if (!e.target.closest("#stCpop")) stColorClose(); }
+function stColorKey(e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); stColorClose(); } }
+function stColorClose() {
+  const box = $("stCpop");
+  if (box) box.remove();
+  document.removeEventListener("pointerdown", stColorOut, true);
+  document.removeEventListener("keydown", stColorKey, true);
 }
 
 function stTile(it, n) {
@@ -303,11 +384,11 @@ function stTile(it, n) {
   const name = renaming ? `<input class="st-name-in" id="stRenameIn" value="${stEsc(it.name)}" maxlength="120" aria-label="New name">` : `<b title="${stEsc(it.name)}">${stEsc(it.name)}</b>`;
   const sub = it.dir ? `${it.count || 0} item${it.count === 1 ? "" : "s"}` : stEsc((stExt(it.name) || "file").toUpperCase());
   const actions = renaming ? `<div class="st-row"><button type="button" class="st-mini y" data-st-act="rename-ok" data-p="${stEsc(rel)}">Save</button><button type="button" class="st-mini" data-st-act="rename-no">Cancel</button></div>`
-    : `<div class="st-acts">${it.dir ? `<button type="button" class="st-ico" data-st-act="download" data-p="${stEsc(rel)}" data-dir="1" title="Download the whole folder">${ST_ICONS.down}</button>` : `<button type="button" class="st-ico" data-st-act="download" data-p="${stEsc(rel)}" data-size="${it.size}" title="Download">${ST_ICONS.down}</button>`}<button type="button" class="st-ico" data-st-act="rename" data-p="${stEsc(rel)}" title="Rename">${ST_ICONS.pen}</button><button type="button" class="st-ico danger" data-st-act="delete" data-p="${stEsc(rel)}" title="Delete">${ST_ICONS.trash}</button></div>`;
+    : it.dir ? stMore(rel) : `<div class="st-acts"><button type="button" class="st-ico" data-st-act="download" data-p="${stEsc(rel)}" data-size="${it.size}" title="Download">${ST_ICONS.down}</button><button type="button" class="st-ico" data-st-act="rename" data-p="${stEsc(rel)}" title="Rename">${ST_ICONS.pen}</button><button type="button" class="st-ico danger" data-st-act="delete" data-p="${stEsc(rel)}" title="Delete">${ST_ICONS.trash}</button></div>`;
   const pic = stHasThumb(it) ? `<img class="st-img" src="/st-thumb?p=${encodeURIComponent(rel)}&v=${it.mtime}-${it.size}" alt="" loading="lazy" decoding="async">` : "";
-  const thumb = `<span class="st-fl-t ${it.dir ? "folder" : it.kind}">${it.dir ? ST_ICONS.folder : ST_ICONS[it.kind] || ST_ICONS.file}${pic}</span>`;
+  const thumb = `<span class="st-fl-t ${it.dir ? "folder" : it.kind}">${it.dir ? ST_FOLDER : ST_ICONS[it.kind] || ST_ICONS.file}${pic}</span>`;
   const attrs = renaming ? "" : it.dir ? `data-st-go="${stEsc(rel)}"` : `data-st-file="${stEsc(rel)}" data-size="${it.size}"`;
-  return `<div class="st-fl${it.dir ? " dir" : ""}${!it.dir && st.sel === rel ? " sel" : ""}" ${attrs} style="--i:${Math.min(n || 0, 14)}">${thumb}<div class="st-fl-n">${name}${renaming ? "" : `<small>${sub}</small>`}</div>
+  return `<div class="st-fl${it.dir ? " dir" : ""}${!it.dir && st.sel === rel ? " sel" : ""}" ${attrs} style="--i:${Math.min(n || 0, 14)}${it.dir ? ";--fc:" + stFolderCol(rel) : ""}">${thumb}<div class="st-fl-n">${name}${renaming ? "" : `<small>${sub}</small>`}</div>
     <span class="st-fl-s">${it.dir ? "" : stSize(it.size)}</span><small class="st-fl-d">${stWhen(it.mtime)}</small>${actions}</div>`;
 }
 
@@ -326,22 +407,21 @@ function stInspector() {
     <div class="st-row">${view ? `<button type="button" class="st-btn y" data-st-act="view" data-p="${stEsc(rel)}">${ST_ICONS.play}${it.kind === "photo" ? "Open" : "Play"}</button>` : ""}<button type="button" class="st-btn" data-st-act="download" data-p="${stEsc(rel)}" data-size="${it.size}">${ST_ICONS.down}Download</button></div></div>`;
 }
 
-// ---- Console: four small cards, a live graph, drives, what happened, power
-function stGauge(label, value, sub, pct, col) {
-  const p = Math.max(0, Math.min(100, pct || 0));
-  return stFact(label, value, sub, `<span class="st-bar-line"><i style="width:${p.toFixed(1)}%;background:${col}"></i></span>`);
-}
-
+// ---- Console: how busy it is, the last hour right on the dunes, four numbers, then what happened, drives and power
 function stScope(i) {
-  const lines = [[i.net, "var(--st-cy)"], [i.cpu, "var(--accent)"]].map(([s, col], n) => {
+  const lines = [[i.net, "var(--st-cy)", "a"], [i.cpu, "var(--sand)", "b"]].map(([s, col, id], n) => {
     const d = (s || []).map((p) => p[1]);
     if (d.length < 2) return "";
     const mx = n ? 100 : Math.max(1, ...d) * 1.2;
-    return `<path d="M${d.map((v, k) => `${(k * 600 / (d.length - 1)).toFixed(1)} ${(180 - Math.min(v, mx) / mx * 165).toFixed(1)}`).join(" L")}" fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+    const at = d.map((v, k) => [k * 600 / (d.length - 1), 180 - Math.min(v, mx) / mx * 165]);
+    // (soft bends between the points)
+    const line = at.map(([x, y], k) => { if (!k) return `M${x} ${y.toFixed(1)}`; const [a, b] = at[k - 1], m = ((a + x) / 2).toFixed(1); return `C${m} ${b.toFixed(1)} ${m} ${y.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`; }).join(" ");
+    return `<linearGradient id="stSc${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${col};stop-opacity:.4"/><stop offset="1" style="stop-color:${col};stop-opacity:0"/></linearGradient>
+      <path d="${line} L600 182 L0 182Z" fill="url(#stSc${id})"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
   }).join("");
   if (!lines) return `<div class="st-spark-empty">The graph fills in over the next minutes.</div>`;
-  const grid = [0, 1, 2, 3, 4].map((n) => `<line x1="0" x2="600" y1="${10 + n * 42}" y2="${10 + n * 42}"/>`).join("");
-  return `<div class="st-scope"><svg viewBox="0 0 600 190" preserveAspectRatio="none" aria-hidden="true"><g class="st-grid">${grid}</g>${lines}</svg></div>`;
+  return `<div class="st-scope"><svg viewBox="0 0 600 182" preserveAspectRatio="none" aria-hidden="true">${lines}</svg></div>
+    <div class="st-scope-x"><span>1 hour ago</span><span class="k"><i style="background:var(--sand)"></i>Processor<i style="background:var(--st-cy)"></i>Transfers</span><span>Now</span></div>`;
 }
 
 function stConsoleView() {
@@ -349,11 +429,12 @@ function stConsoleView() {
   if (!i) return `<div class="st-empty">Loading…</div>`;
   const last = (s) => s && s.length ? s[s.length - 1][1] : null;
   const cpu = last(i.cpu), net = last(i.net), temp = last(i.temp);
-  const memPct = i.mem ? i.mem.used / i.mem.total * 100 : 0;
-  const gauges = stGauge("Processor", cpu == null ? "…" : Math.round(cpu) + "%", "right now", cpu || 0, "var(--accent)")
-    + stGauge("Memory", i.mem ? stSize(i.mem.used) : "…", i.mem ? "of " + stSize(i.mem.total) : "", memPct, "var(--st-cy)")
-    + stGauge("Temperature", temp == null ? "Not shared" : Math.round(temp) + "°C", temp == null ? (i.tempKnown === false ? "Windows doesn't share it" : "Checking…") : temp > 80 ? "Hot. Check the fans." : temp > 65 ? "Warm" : "Cool", temp || 0, temp > 80 ? "var(--red)" : "var(--green)")
-    + stGauge("Transfers", net == null ? "…" : net >= 0.05 ? net.toFixed(net < 10 ? 1 : 0) + " MB/s" : "Quiet", "to and from it", Math.min(100, (net || 0) / 1.2), "var(--st-vi)");
+  const sp = i.space;
+  const num = (col, value, sub) => `<div><i style="background:${col}"></i><b>${value}</b><small>${stEsc(sub)}</small></div>`;
+  const nums = num("var(--st-vi)", i.mem ? stSize(i.mem.used) : "…", i.mem ? `of ${stSize(i.mem.total)} memory` : "memory")
+    + num(temp > 80 ? "var(--red)" : "var(--green)", temp == null ? "?" : Math.round(temp) + "°C", temp == null ? (i.tempKnown === false ? "Windows doesn't share the heat" : "Checking the heat…") : temp > 80 ? "Hot. Check the fans." : temp > 65 ? "Warm" : "Cool")
+    + num("var(--st-cy)", net == null ? "…" : net >= 0.05 ? net.toFixed(net < 10 ? 1 : 0) + " MB/s" : "Quiet", "to and from it")
+    + num("var(--sand)", sp ? stSize(sp.used) : "…", sp ? `of ${stSize(sp.total)} used` : "used");
   const unhealthy = (i.disks || []).filter((d) => d.health && d.health !== "Healthy");
   const healthLine = !(i.disks || []).length ? "" : unhealthy.length ? `<span class="st-pill bad">${stEsc(unhealthy[0].name)}: ${stEsc(unhealthy[0].health)}</span>` : `<span class="st-chip-line"><span class="st-dot"></span>All drives healthy</span>`;
   const busy = (st.status.transfers || []).some((j) => j.state === "going");
@@ -368,12 +449,14 @@ function stConsoleView() {
     const share = d.minutes / 1440;
     return `<i class="${share >= 0.98 ? "full" : share > 0 ? "part" : ""}" title="${stEsc(d.day)}: ${share >= 0.98 ? "on all day" : share > 0 ? "on for " + Math.round(d.minutes / 60) + " h" : "off"}"></i>`;
   }).join("");
-  return `<div class="st-facts">${gauges}</div>
-    <div class="st-c2"><div class="st-fr st-pad"><div class="st-h3">Live<small><i style="background:var(--accent)"></i>Processor <i style="background:var(--st-cy)"></i>Transfers · last hour</small></div>${stScope(i)}</div>
-      <div class="st-fr st-pad"><div class="st-h3">Drives${healthLine}</div><div class="st-drs">${drives || `<div class="st-mute">No drives found.</div>`}</div></div></div>
-    <div class="st-c2 b"><div class="st-fr st-pad"><div class="st-h3">What happened</div><div class="st-evs">${evs}</div></div>
-      <div class="st-fr st-pad"><div class="st-h3">Power<small>${stUp(i.uptime || 0)}</small></div><div class="st-days">${days}</div><div class="st-mute small st-days-note">The last 30 days. Green is on all day.</div>
-        <div class="st-power"><button type="button" class="st-btn" data-st-act="restart">${ST_ICONS.restart}Restart</button><button type="button" class="st-btn red" data-st-act="shutdown">${ST_ICONS.power}Shut down</button></div></div></div>`;
+  const up = i.uptime || 0, ud = Math.floor(up / 86400), uh = Math.floor(up / 3600);
+  const on = up < 3600 ? "Just started" : `On for ${ud ? `${ud} day${ud === 1 ? "" : "s"}` : `${uh} hour${uh === 1 ? "" : "s"}`}`;
+  return stHero(stBig(cpu == null ? "…" : Math.round(cpu) + "%"), "busy right now",
+    `${stOn(on)}<button type="button" class="st-btn" data-st-act="restart">${ST_ICONS.restart}Restart</button><button type="button" class="st-btn red" data-st-act="shutdown">${ST_ICONS.power}Shut down</button>`)
+    + `${stScope(i)}<div class="st-nums">${nums}</div>
+    <div class="st-c2"><div class="st-pan"><div class="st-h3">What happened</div><div class="st-evs">${evs}</div></div>
+      <div class="st-pan"><div class="st-h3">Drives${healthLine}</div><div class="st-drs">${drives || `<div class="st-mute">No drives found.</div>`}</div>
+        ${days ? `<div class="st-h3 st-h3-b">The last 30 days</div><div class="st-days">${days}</div><div class="st-mute small st-days-note">Green is on all day.</div>` : ""}</div></div>`;
 }
 
 // ---- (3.17.0) previews: real pictures in the grid, and a viewer that plays straight from the server PC
@@ -467,6 +550,8 @@ function stSpark(series, color, max) {
 // (3.17.0) The Console: Overview (the server PC right now, the last 24 hours, drives, what happened) and Settings
 // (the server PC's own settings, changed from here, in a list on the left).
 const ST_X = {
+  dots: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18.5" cy="12" r="1.9"/></svg>',
+  star: stIc('<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/>'),
   moon: stIc('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
   upd: stIc('<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>'),
   rocket: stIc('<path d="M5 15c-1.5 1.5-2 5-2 5s3.5-.5 5-2M9 11l4 4M14 4c3 0 6 3 6 6-2 4-6 7-8 8l-6-6c1-2 4-6 8-8z"/>'),
@@ -493,31 +578,56 @@ function stSettings() {
   const row = (t, sub, ctl) => `<div class="st-srow"><div class="t"><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}</div>${ctl}</div>`;
   const a = st.alerts || {};
   const pages = {
-    power: row("Sleep", "When nobody's using it. Never is best for a server.", seg("sleep", [["never", "Never"], [60, "1 h"], [180, "3 h"]]))
+    power: row("Sleep", "Never is best for a server", seg("sleep", [["never", "Never"], [60, "1 h"], [180, "3 h"]]))
       + row("Turn the screen off", "Saves power, the PC keeps running", seg("screen", [[5, "5 min"], [15, "15 min"], [0, "Never"]]))
       + row("Power plan", "", seg("plan", [["saver", "Saver"], ["balanced", "Balanced"], ["fast", "Fast"]])),
     restarts: row("Restart once a week", "Keeps Windows fresh. It waits a minute first.", sw("restartWeekly", pc.restartWeekly))
       + (pc.restartWeekly ? row("When", "", `<span class="st-row"><select class="st-sel" data-pc-input="restartDay">${ST_DAYS.map((d, n) => `<option value="${n}"${pc.restartDay === n ? " selected" : ""}>${d}</option>`).join("")}</select><input class="st-sel" type="time" value="${stEsc(pc.restartAt)}" data-pc-input="restartAt"></span>`) : "")
-      + row("Restart now", "Takes a couple of minutes", `<button type="button" class="st-btn sm" data-st-act="restart">${ST_ICONS.restart}Restart</button>`),
+      + (!st.here ? "" : row("Restart now", "Takes a couple of minutes", `<button type="button" class="st-btn sm" data-st-act="restart">${ST_ICONS.restart}Restart</button>`)),
     startup: row("Start VaultHub with Windows", "So Storage is back by itself after a restart or a power cut", sw("startup", pc.startup))
       + row("Start game servers too", "Every server on the server PC starts when VaultHub does", sw("gsAutostart", pc.gsAutostart))
       + row("Turn back on after a power cut", "That's a setting in the PC's BIOS, often called “Restore on AC power loss”. Set it to On once.", ""),
     storage: row("Storage folder", stEsc((st.info && st.info.root) || ""), "")
       + row("Deleted files", `Kept for 30 days in case you need them back. ${stSize(pc.binBytes || 0)} now.`, `<button type="button" class="st-btn sm" data-st-act="empty-bin" ${pc.binBytes ? "" : "disabled"}>Empty</button>`),
-    alerts: `<small class="st-mute st-snote">Shown on this PC, as Windows notifications.</small>`
-      + row("It gets hot", "Over 80°C", sw("hot", a.hot, "data-alert"))
+    alerts: row("It gets hot", "Over 80°C", sw("hot", a.hot, "data-alert"))
       + row("A drive has trouble", "", sw("drive", a.drive, "data-alert"))
       + row("It goes offline", "For more than 10 minutes", sw("offline", a.offline, "data-alert"))
       + row("It's almost full", "Under 20 GB left", sw("full", a.full, "data-alert")),
     pc: row("Name", "What VaultHub calls it", `<span class="st-row"><input class="st-sel" id="stPcName" maxlength="40" value="${stEsc(pc.name)}"><button type="button" class="st-btn sm" data-st-act="pc-name">Save</button></span>`)
-      + row("Lock the screen", "Anyone sitting at the server PC needs your password", `<button type="button" class="st-btn sm" data-st-act="lock">${ST_X.lock}Lock now</button>`)
+      + (!st.here ? row("Wake it up", "When it's asleep or off. Works when both PCs are at home, and its BIOS allows Wake-on-LAN.", `<button type="button" class="st-btn sm" data-st-act="wake">${ST_ICONS.power}Wake it up</button>`) : "")
+      + (!st.here ? "" : row("Lock the screen", "Anyone sitting at the server PC needs your password", `<button type="button" class="st-btn sm" data-st-act="lock">${ST_X.lock}Lock now</button>`))
       + row("Its VaultHub", `Version ${stEsc(pc.version)}`, "")
-      + row("Shut down", "You'll need to press its power button, or use Wake it up", `<button type="button" class="st-btn sm red" data-st-act="shutdown">${ST_ICONS.power}Shut down</button>`),
+      + (!st.here ? "" : row("Shut down", "You'll need to press its power button, or use Wake it up", `<button type="button" class="st-btn sm red" data-st-act="shutdown">${ST_ICONS.power}Shut down</button>`)),
   };
-  const wake = !st.here ? `<div class="st-fr st-wake"><div class="t"><b>Asleep or off?</b><small class="st-mute">This PC can wake it over your home network. Works when both are at home, and its BIOS allows Wake-on-LAN.</small></div><button type="button" class="st-btn y" data-st-act="wake">${ST_ICONS.power}Wake it up</button></div>` : "";
-  // (3.20.0) every group as its own card, all on one page
+  if (!st.here) return stSetPanel(pages);
+  // (the server PC itself: every group as its own card, all on one page)
   const cards = pagesList.map(([id, ic, l], n) => `<div class="st-fr st-scard" style="--i:${n}"><div class="st-scard-h"><span class="st-node acc">${ST_X[ic]}</span><b>${l}</b></div><div class="st-slist">${pages[id]}</div></div>`).join("");
-  return `<div class="st-shead"><span class="st-mute">${st.here ? "Changes are saved right away." : "Changes go to the server PC right away."}</span></div><div class="st-scards">${cards}</div>${wake}`;
+  return `${st.here ? `<div class="st-shead"><span class="st-mute">Changes are saved right away.</span></div>` : ""}<div class="st-scards">${cards}</div>`;
+}
+
+// From your main PC: the groups in a list on the left, each with how it's set right now, and the picked one on the right.
+const ST_SET_LOOK = {
+  power: ["#8c64dc", "What it does when nobody's using it"], restarts: ["#4384dd", "A fresh start now and then keeps Windows quick"],
+  startup: ["#e07b2e", "What starts by itself"], storage: ["#c98a12", "Where your files live"],
+  alerts: ["#d9508f", "Windows notifications on this PC"], pc: ["#2aa698", "Its name, and waking it up"],
+};
+function stSetNow(id) {
+  const pc = st.pc, a = st.alerts || {};
+  const on = ["hot", "drive", "offline", "full"].filter((k) => a[k]).length;
+  return {
+    power: pc.sleep === "never" ? "Never sleeps" : `Sleeps after ${Math.round(pc.sleep / 60)} h`,
+    restarts: pc.restartWeekly ? `${ST_DAYS[pc.restartDay] || ""}s at ${pc.restartAt}` : "Only when you say so",
+    startup: pc.startup ? (pc.gsAutostart ? "VaultHub and game servers" : "VaultHub") : "Nothing by itself",
+    storage: `${stSize(pc.binBytes || 0)} in the trash`,
+    alerts: on ? `${on} of 4 on` : "All off", pc: pc.name,
+  }[id];
+}
+function stSetPanel(pages) {
+  const id = ST_SET_LOOK[st.set] ? st.set : "power";
+  const groups = ST_SET_PAGES.map(([k, ic, l]) => [k, ic, k === "pc" ? "The server PC" : l]), label = groups.find((p) => p[0] === id)[2];
+  const list = groups.map(([k, ic, l]) => `<button type="button" role="tab" aria-selected="${k === id}" class="${k === id ? "on" : ""}" data-st-set="${k}"><span class="st-node" style="background:${ST_SET_LOOK[k][0]}">${ST_X[ic]}</span><span class="t"><b>${l}</b><small>${stEsc(stSetNow(k))}</small></span></button>`).join("");
+  return `<div class="st-pan st-set"><div class="st-set-l" role="tablist" aria-label="Settings">${list}</div>
+    <div class="st-set-r" role="tabpanel" aria-label="${label}"><h3>${label}</h3><p>${ST_SET_LOOK[id][1]}</p><div class="st-set-b">${pages[id]}</div></div></div>`;
 }
 
 async function stLoadPc() {
@@ -769,6 +879,7 @@ async function stGsOpenFull(id, tab) {
 // (3.23.0) No Tailscale needed any more: your PCs find the server PC through your VaultHub account (stlink.js).
 // Tailscale still works the same when it's there.
 const ST_USER = stIc('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>');
+const ST_HELP = stIc('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.6M12 17h.01"/>');
 const ST_LAPTOP = stIc('<rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/>');
 
 // (3.24.1) The connection dropped and is being made again: say so, instead of the setup page.
@@ -776,44 +887,48 @@ function stBackSoon() {
   return `<div class="st-head"><h1 class="st-title">Storage.</h1></div><div class="st-empty"><b>Reconnecting to ${stEsc(SL.name || "your server PC")}…</b><br>The connection dropped. It comes back by itself, usually in a few seconds.<br><br><button type="button" class="st-btn sm" data-st-act="sl-disconnect">Stop trying</button></div>`;
 }
 
+// (4.0) The start page before a server PC is connected: one calm "looking for it" screen.
+// The rings' delays come from the clock, so a redraw (PC list updates) doesn't restart them.
 function stSetup() {
   const s = st.status;
   const srv = s.server || {};
-  const me = (SL.devices || []).find((d) => d.me);
   const who = typeof sfxUser === "function" && sfxUser() ? sfxUser().username : "";
-  const step = (n, title, text) => `<div class="st-lk-pc"><span class="st-used-n">${n}</span><div class="n"><b>${title}</b><small>${text}</small></div></div>`;
   const pcs = (SL.devices || []).filter((d) => d.kind !== "phone").sort((a, b) => (SL.found.has(b.id) - SL.found.has(a.id)) || (b.me - a.me) || (b.online - a.online));
-  const row = (d) => {
+  const found = pcs.filter((d) => !d.me && SL.found.has(d.id));
+  const chip = (d) => {
     const server = SL.found.has(d.id);
-    const ic = d.me ? (d.kind === "laptop" ? ST_LAPTOP : ST_ICONS.mon) : server ? ST_ICONS.pc : d.kind === "laptop" ? ST_LAPTOP : ST_ICONS.mon;
-    const sub = d.me ? "This PC" : server ? "Online · storage server" : d.online ? "Online · not a storage server" : `Offline${d.seen ? " · seen " + stAgo(d.seen).toLowerCase() : ""}`;
-    const busy = SL.conn && SL.conn.id === d.id;
-    const btn = d.me ? `<span class="st-pill">You're here</span>`
-      : server ? `<button type="button" class="st-btn y" data-st-act="sl-connect" data-id="${stEsc(d.id)}"${busy ? " disabled" : ""}>${busy ? "Connecting…" : ST_ICONS.link + "Connect"}</button>` : "";
-    return `<div class="st-lk-pc"><span class="ic">${ic}</span><div class="n"><b>${stEsc(server ? SL.found.get(d.id).name : d.name)}</b><small><span class="st-lk-dot${d.online || d.me ? "" : " off"}"></span>${stEsc(sub)}</small></div>${btn}</div>`;
+    const name = stEsc(server ? SL.found.get(d.id).name : d.name);
+    const ic = server ? ST_ICONS.pc : d.kind === "laptop" ? ST_LAPTOP : ST_ICONS.mon;
+    const tip = d.me ? "This PC" : server ? "Storage server" : d.online ? "Online · not a storage server" : `Offline${d.seen ? " · seen " + stAgo(d.seen).toLowerCase() : ""}`;
+    if (server && !d.me) {
+      const busy = SL.conn && SL.conn.id === d.id;
+      return `<button type="button" class="st-lf-chip srv" data-st-act="sl-connect" data-id="${stEsc(d.id)}" title="${stEsc(tip)}"${busy ? " disabled" : ""}>${ic}${name}<em>${busy ? "Connecting…" : "Connect"}</em></button>`;
+    }
+    return `<span class="st-lf-chip${d.online || d.me ? "" : " off"}" title="${stEsc(tip)}">${ic}${name}${d.me ? "<em>you</em>" : ""}</span>`;
   };
-  const list = pcs.length ? pcs.map(row).join("") : `<div class="st-mute small">Looking for your PCs…</div>`;
+  const chips = pcs.length ? pcs.map(chip).join("") : `<span class="st-mute small">Looking for your PCs…</span>`;
+  const t = (Date.now() % 3600) / 1000;
+  const rings = [0, 1.2, 2.4].map((d) => `<span class="r" style="animation-delay:${(d - t).toFixed(2)}s"></span>`).join("");
+  const step = (n, title, text) => `<li><i>${n}</i><div><b>${title}</b><small>${text}</small></div></li>`;
+  const title = found.length ? (found.length === 1 ? `Found ${stEsc(SL.found.get(found[0].id).name)}` : "Found your server PCs") : "Looking for your server PC…";
+  const sub = found.length ? "Press Connect to open your files." : "It shows up here as soon as VaultHub is open on it.";
   const thisPc = srv.on
-    ? `<div class="st-card st-self"><div class="st-row">${stTower(true)}<div class="grow"><b>This PC is your storage server</b><div class="st-mute small">${srv.running ? `Sharing ${stEsc(srv.root)}. Keep VaultHub open here, it can sit in the tray.` : srv.error === "port" ? "Something else on this PC is using VaultHub's storage port. Restart the PC." : "Starting…"}</div></div>
-        <span class="st-pill ${srv.running ? "ok" : "warn"}">${srv.running ? "Running" : "Not running"}</span><button type="button" class="st-btn" data-st-act="server-off">Stop</button></div></div>`
-    : `<div class="st-card st-self"><div class="st-row">${stTower(true)}<div class="grow"><b>Is this the server PC?</b><div class="st-mute small">Make it your storage server. Your files go in this folder: <span class="st-path">${stEsc(srv.root || srv.suggest || "")}</span> <button type="button" class="st-link" data-st-act="pick-root">Change</button></div></div>
-        <button type="button" class="st-btn y" data-st-act="server-on">Use this PC as the server</button></div></div>`;
+    ? `<div class="st-lf-foot">${srv.running ? `This PC is your storage server, sharing <span class="st-path">${stEsc(srv.root)}</span>` : srv.error === "port" ? "Something else on this PC is using VaultHub's storage port. Restart the PC." : "Starting the storage server…"} <button type="button" class="st-link" data-st-act="server-off">Stop</button></div>`
+    : `<div class="st-lf-foot">Is this the server PC? <button type="button" class="st-link" data-st-act="server-on">Use this PC as the server</button></div>`;
   return `<div class="st-head"><h1 class="headline">Storage.<br><em>Turn a spare PC into your own private storage server.</em></h1></div>
-    <div class="st-hero st-how"><div class="st-how-row">
-      <div class="st-how-pc"><span class="st-node big">${me && me.kind === "laptop" ? ST_LAPTOP : ST_ICONS.mon}</span><b>This PC</b></div>
-      <div class="st-lk-mid"><div class="st-flow"><b></b><b></b><b></b></div><div class="st-how-pc"><span class="st-lk-acct">${ST_USER}</span><b>Your VaultHub account</b></div><div class="st-flow"><b></b><b></b><b></b></div></div>
-      <div class="st-how-pc">${stTower(true)}<b>Server PC</b></div></div>
-      <div class="st-mute st-how-note">No Tailscale, no router settings. Your PCs find each other through your account, then talk straight to each other, locked.</div></div>
-    ${s.canWake ? `<div class="st-card st-wake"><div class="t"><b>Is your server PC asleep or off?</b><small class="st-mute">If it's at home, this PC can try to wake it up over your home network.</small></div><button type="button" class="st-btn y" data-st-act="wake">${ST_ICONS.power}Wake it up</button></div>` : ""}
-    <div class="st-lk-two">
-      <div class="st-card"><div class="st-lk-h"><b>PCs on your account</b><span class="st-mute small">${stEsc(who)}</span></div><div>${list}</div>
-        <div class="st-lk-note">Only PCs signed in to your account show up here. The first time a PC connects, you allow it on the server PC.</div></div>
-      <div class="st-card"><div class="st-lk-h"><b>Server PC not there?</b></div>
+    <div class="st-lf${found.length ? " found" : ""}">
+      <div class="st-lf-radar" aria-hidden="true">${found.length ? "" : rings}<div class="st-lf-core">${stTower(true)}</div></div>
+      <b class="st-lf-t">${title}</b>
+      <small class="st-lf-s">${sub}</small>
+      <div class="st-lf-btns">${!found.length && s.canWake ? `<button type="button" class="st-btn y" data-st-act="wake">${ST_ICONS.power}Wake it up</button>` : ""}<button type="button" class="st-btn" data-st-act="st-how" aria-expanded="${st.how ? "true" : "false"}">${ST_HELP}How to set it up</button></div>
+      <div class="st-lf-how${st.how ? " open" : ""}"><div><ol>
         ${step(1, "Open VaultHub on the server PC", `Signed in to the same account${who ? ` (${stEsc(who)})` : ""}`)}
-        ${step(2, "Storage › Use this PC as the server", "Leave VaultHub open there, it can sit in the tray")}
-        ${step(3, "It shows up here by itself", "Works from any home, on any Wi-Fi")}
-        <div class="st-lk-note">Already use Tailscale? That still works too, nothing to change.</div></div>
-    </div>${thisPc}${stLinkModal()}`;
+        ${step(2, "Storage › Use this PC as the server", `Your files go in <span class="st-path">${stEsc(srv.root || srv.suggest || "a VaultHub Storage folder")}</span>${srv.on ? "" : ` (<button type="button" class="st-link" data-st-act="pick-root">change</button>)`}. Leave VaultHub open there, it can sit in the tray.`)}
+        ${step(3, "It shows up here by itself", "From any home, on any Wi-Fi. No Tailscale or router settings. Already use Tailscale? That still works.")}
+      </ol></div></div>
+      <div class="st-lf-chips">${chips}</div>
+      ${thisPc}
+    </div>${stLinkModal()}`;
 }
 
 // Connecting, waiting for Allow on the server PC (with the code to check), or what went wrong.
@@ -888,6 +1003,12 @@ function stDrawKeep() {
 
 // ---- clicks
 function stWire(page) {
+  page.oncontextmenu = (e) => {
+    const dir = e.target.closest(".st-fl.dir[data-st-go]");
+    if (!dir) return;
+    e.preventDefault();
+    stFolderMenu(dir.dataset.stGo, e.clientX, e.clientY);
+  };
   page.onclick = async (e) => {
     if (st.linkPop && !e.target.closest(".st-lk-pop, [data-st-act=link-pop]")) { st.linkPop = false; stDrawKeep(); }  // (3.23.0) a click outside closes it
     const htab = e.target.closest("[data-st-htab]");
@@ -916,6 +1037,8 @@ function stWire(page) {
       if (st.tab === "gs") { const had = !!st.gs.srv; await stGsLoad(); st.anim = !had; stDraw(); stRefresh(false); }
       return;
     }
+    const set = e.target.closest("[data-st-set]");
+    if (set) { if (st.set !== set.dataset.stSet) { st.set = set.dataset.stSet; stDraw(); page.querySelector(".st-set-b").classList.add("st-pop"); page.querySelector(".st-set-l .on").focus({ preventScroll: true }); } return; }
     const pcSet = e.target.closest("[data-pc-set]");
     if (pcSet) return stPcSet({ [pcSet.dataset.pcSet]: JSON.parse(pcSet.dataset.v) });
     const pcSw = e.target.closest("[data-pc-sw]");
@@ -993,6 +1116,13 @@ async function stAct(what, el) {
   // (3.23.0) through your account (stlink.js)
   if (what === "sl-connect") return slAct("connect", d.id);
   if (what === "sl-cancel") return slAct("cancel");
+  if (what === "st-how") {  // (4.0) opens in place, so the rings keep going
+    st.how = !st.how;
+    const box = document.querySelector("#storageTab .st-lf-how");
+    if (box) box.classList.toggle("open", st.how);
+    if (el) el.setAttribute("aria-expanded", st.how ? "true" : "false");
+    return;
+  }
   if (what === "sl-disconnect") { st.linkPop = false; return slAct("disconnect"); }
   if (what === "link-pop") {
     st.linkPop = !st.linkPop; stDrawKeep();
@@ -1029,10 +1159,20 @@ async function stAct(what, el) {
   }
   if (what === "rename") { st.renaming = d.p; st.making = false; return stDraw(); }
   if (what === "rename-no") { st.renaming = ""; return stDraw(); }
+  if (what === "pin") {
+    const pins = stPins();
+    savePref("stPins", JSON.stringify(pins.includes(d.p) ? pins.filter((p) => p !== d.p) : [...pins, d.p]));
+    return stDrawKeep();
+  }
+  if (what === "folder-menu") {
+    const r = el.getBoundingClientRect();
+    return stFolderMenu(d.p, r.left, r.bottom + 6);
+  }
   if (what === "rename-ok") {
     const name = ($("stRenameIn") || {}).value || "";
     const res = await stPost("do", { what: "rename", p: d.p, name });
     if (!res.ok) return callToast(stErr(res.error));
+    stFolderMoved(d.p, d.p.split("/").slice(0, -1).concat(name.trim()).join("/"));
     st.renaming = "";
     await stLoadList(st.path);
     return stDraw();
@@ -1041,6 +1181,7 @@ async function stAct(what, el) {
     return recSure(el, "Delete?", async () => {
       const res = await stPost("do", { what: "delete", p: d.p });
       if (!res.ok) return callToast(stErr(res.error));
+      stFolderMoved(d.p);
       callToast("Moved to the server's trash. It's emptied after 30 days.");
       await stLoadList(st.path);
       stDraw();

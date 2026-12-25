@@ -1,4 +1,6 @@
-"""(3.7.0) The Audio page: a volume for every app (like Windows' own volume mixer, or EarTrumpet), your
+"""(3.7.0) The sound engine of the Audio page (the page itself moved to apps/audio/ in Dec 2026: it's becoming
+its own app; VaultHub still uses this for the phone's Mixer and mic button, and "Start VaultHub with Windows").
+A volume for every app (like Windows' own volume mixer, or EarTrumpet), your
 sound devices and your presets. (3.8.0) One board, like Voicemeeter: your mics (inputs), your apps, and your
 speakers/headphones (outputs), each with a volume and mute; an app can be moved to another output (A/B).
 
@@ -769,7 +771,8 @@ def set_prefs(changes):
     settings.save(audio=p)
     if "startup" in (changes or {}):
         set_startup(p["startup"])
-    rules.wake()
+    # (Dec 2026) The Audio page left VaultHub (it's becoming its own app), so the Devices tab's two switches
+    # (rules) don't run here any more: the Audio app calls rules.wake() itself.
     return p
 
 

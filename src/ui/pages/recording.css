@@ -1,0 +1,165 @@
+/* ================================================================ Recording on the dunes (3.25, same as Home, Convert, Library, Boards, Docs)
+   Games, POVs and Clips have the shared picture behind the whole window (pagedunes.js, 4.0); dunes.js moves the
+   sand. Everything you read sits on solid panels. Effects stay small. */
+.rec-page { position: relative; }
+
+/* one centered column, a big centered title */
+.rec-page > :not(.rec-scene, .sub-tabs) { width: 100%; max-width: 1080px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
+.rec-page .headline { margin: 34px auto 40px; text-align: center; font: 760 clamp(32px, 4.8vw, 52px)/1.06 var(--head); letter-spacing: -.04em; text-wrap: balance; }
+.rec-page .headline em { display: block; margin-top: 10px; font: 500 16px var(--head); letter-spacing: -.01em; color: color-mix(in srgb, var(--text) 82%, transparent); }
+#clipsTab .cl-top { max-width: none; }
+.rec-page > .sub-tabs { margin-left: auto; margin-right: auto; background: var(--panel); }  /* the Games | POVs | Clips switch, centered over the title */
+#clipsTab .cl-top .headline em { max-width: 520px; margin-left: auto; margin-right: auto; }
+
+/* Games: the add box and the tools on one panel each */
+#gamesTab .gm-add .input { background: var(--panel); }
+#gamesTab .gm-add-msg:empty { display: none; }
+#gamesTab .gm-bar { margin-top: 18px; }
+#gamesTab .gm-tools .fx-search, #gamesTab .gm-tools .fx-sort select, #gamesTab .gm-filter-btn { background: var(--panel); }
+#gamesTab .gm-card:hover { transform: translateY(-3px); box-shadow: 0 18px 36px -16px rgba(0, 0, 0, .6); }
+:root[data-theme="light"] #gamesTab .gm-card:hover { box-shadow: 0 16px 30px -16px rgba(60, 45, 20, .35); }
+#gamesTab .gm-by-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#gamesTab .gm-by :is(.gm-yt-pill, .gm-count) { flex: none; }
+#gamesTab .gm-empty { background: var(--panel); border-style: solid; border-color: transparent; }
+
+/* POVs: each video on its own panel (they were on the bare page) */
+#povsTab .pv-top { padding: 12px 12px 12px 18px; border-radius: var(--r); background: var(--panel); }
+#povsTab .pv-card, #povsTab .pv-card.mine { padding: 8px 8px 12px; border-radius: var(--r); background: var(--panel);
+  transition: transform .4s var(--spring), box-shadow .35s var(--ease); }
+#povsTab .pv-card:hover { transform: translateY(-3px); box-shadow: 0 18px 36px -16px rgba(0, 0, 0, .6); }
+:root[data-theme="light"] #povsTab .pv-card:hover { box-shadow: 0 16px 30px -16px rgba(60, 45, 20, .35); }
+#povsTab .pv-card:hover .pv-pic { transform: none; box-shadow: none; }
+#povsTab .pv-body, #povsTab .pv-act { padding-left: 8px; padding-right: 8px; }
+#povsTab .pv-empty { background: var(--panel); }
+
+/* Clips: the key bar, the game chips and every clip on panels */
+#clipsTab .cl-bar { border-color: transparent; }
+#clipsTab .cl-chips button:not(.on) { background: var(--panel); }
+#clipsTab .cl-card { padding: 8px 8px 10px; border-radius: var(--r); background: var(--panel); transition: transform .4s var(--spring), box-shadow .35s var(--ease); }
+#clipsTab .cl-card:hover { transform: translateY(-3px); box-shadow: 0 18px 36px -16px rgba(0, 0, 0, .6); }
+:root[data-theme="light"] #clipsTab .cl-card:hover { box-shadow: 0 16px 30px -16px rgba(60, 45, 20, .35); }
+#clipsTab .cl-info { padding: 10px 4px 0 6px; }
+#clipsTab .cl-setup { background: var(--panel); }
+
+/* logged out / nothing yet: the shared empty card, solid */
+.rec-page .nothing { background: var(--panel); }
+
+@media (prefers-reduced-motion: reduce) {
+  #gamesTab .gm-card:hover, #povsTab .pv-card:hover, #clipsTab .cl-card:hover { transform: none; }
+}
+
+/* ---------------------------------------------------------------- (3.25) trimming a clip, under the video */
+.cl-trim-btn { display: inline-flex; align-items: center; gap: 7px; height: 32px; margin-right: 6px; padding: 0 12px; border: 0; border-radius: 999px;
+  background: var(--panel2); color: var(--text); font: 600 13px var(--head); cursor: pointer; transition: background-color .2s, transform .3s var(--spring); }
+.cl-trim-btn svg { width: 15px; height: 15px; }
+.cl-trim-btn:hover { background: color-mix(in srgb, var(--text) 12%, var(--panel2)); }
+.cl-trim-btn:active { transform: scale(.96); }
+.cl-trim-btn.on { background: var(--accent); color: var(--ink); }
+.cl-trim { padding: 14px 18px 14px; }
+.cl-trim[hidden], .cl-view-foot[hidden] { display: none; }
+.cl-trim-track { position: relative; height: 54px; border-radius: 10px; background: var(--panel2); cursor: pointer; touch-action: none; user-select: none; }
+.cl-trim-pics { position: absolute; inset: 0; display: flex; overflow: hidden; border-radius: inherit; }
+.cl-trim-pics canvas { flex: 1; min-width: 0; height: 100%; object-fit: cover; animation: rr-fade .3s var(--ease) both; }
+.cl-trim-dims { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.cl-trim-dims i { position: absolute; inset: 0; background: rgba(0, 0, 0, .62); }
+.cl-trim-sel { position: absolute; inset: -2px 0; border: solid var(--accent); border-width: 2px 0; pointer-events: none; }
+.cl-trim-at { position: absolute; inset: 0; pointer-events: none; will-change: transform; }
+.cl-trim-h { position: absolute; top: -2px; bottom: -2px; width: 14px; background: var(--accent); pointer-events: auto; cursor: ew-resize; }
+.cl-trim-h.l { left: -12px; border-radius: 8px 0 0 8px; }
+.cl-trim-h.r { left: -2px; border-radius: 0 8px 8px 0; }
+.cl-trim-h::after { content: ""; position: absolute; left: 5px; right: 5px; top: 50%; height: 16px; margin-top: -8px; border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 55%, transparent); }
+.cl-trim-head { position: absolute; left: 0; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); pointer-events: none; }
+.cl-trim-track.dragging .cl-trim-head { opacity: 0; }
+.cl-trim-row { position: relative; display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.cl-trim-row .sp { flex: 1; }
+.cl-trim-times { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cl-trim-times b { color: var(--text); font-weight: 600; }
+.cl-trim-row .small-button { height: 34px; }
+.cl-trim-row .small-button.sure { background: var(--red); color: #fff; }
+
+/* (3.25) vertical clips: Normal | Vertical, Crop | Fit, and the 9:16 frame on the video */
+.cl-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--panel2); }
+.cl-seg[hidden] { display: none; }
+.cl-seg button { height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: 600 12.5px var(--head); cursor: pointer;
+  transition: background-color .2s var(--ease), color .2s; }
+.cl-seg button:hover { color: var(--text); }
+.cl-seg button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .25); }
+.cl-seg.small button { height: 26px; padding: 0 10px; }
+.cl-vframe { position: absolute; overflow: hidden; pointer-events: none; }
+.cl-vbox { position: absolute; left: 0; top: 0; bottom: 0; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 6px;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, .6); pointer-events: auto; cursor: grab; touch-action: none; transition: box-shadow .25s var(--ease); }
+.cl-vbox:active { cursor: grabbing; }
+.cl-vbox span { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); padding: 5px 10px; border-radius: 999px; white-space: nowrap;
+  background: rgba(0, 0, 0, .6); color: #fff; font: 600 12px var(--head); }
+.cl-vframe.fit .cl-vbox { transform: none !important; width: 100% !important; border: 0; box-shadow: none; cursor: default; }
+.cl-trim-row { flex-wrap: wrap; row-gap: 10px; }
+.cl-vbox span { top: 12px; bottom: auto; }  /* (the player's own buttons are at the bottom) */
+.cl-view-card:has(.cl-trim:not([hidden])) .cl-nav { display: none; }
+
+/* ---------------------------------------------------------------- (3.25) smooth motion everywhere (recmotion.js)
+   Only movement and fades. Cards that glide, windows that go back into their card, pills that slide. */
+#gmMain, #gmAdd, #gmGrid, #pvGrid, #clMain, .gm-talk, .gm-comments, .cl-view-card { position: relative; }
+.rec-ghost { position: absolute !important; z-index: 0; margin: 0 !important; box-sizing: border-box !important; max-width: none !important; pointer-events: none !important; }
+
+/* the sliding pill in the switches */
+.gm-pills, #gmDialog .gm-seg, .cl-seg { position: relative; isolation: isolate; }
+.rec-pill { position: absolute; left: 0; top: 0; z-index: -1; transform-origin: 0 0; border-radius: 999px; background: var(--text); pointer-events: none; }
+.gm-pills:has(> .rec-pill) .gm-pill.active { background: none; }
+.gm-seg > .rec-pill { border-radius: 7px; background: var(--panel); }
+.cl-seg > .rec-pill { background: var(--panel); }
+#gmDialog .gm-seg:has(> .rec-pill) button.on, .cl-seg:has(> .rec-pill) button.on { background: none; box-shadow: none; }
+
+/* hover: the shadow fades in on its own layer (a shadow that grows is drawn again every frame); one lift, not two */
+:is(#gamesTab .gm-card, #povsTab .pv-card, #clipsTab .cl-card) { position: relative; isolation: isolate; }
+#gamesTab .gm-card { overflow: visible; }
+:is(#gamesTab .gm-card, #povsTab .pv-card, #povsTab .pv-card.mine, #clipsTab .cl-card) { transition: transform .4s var(--spring); }
+:is(#gamesTab .gm-card, #povsTab .pv-card, #clipsTab .cl-card)::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+  box-shadow: 0 18px 36px -16px rgba(0, 0, 0, .6); opacity: 0; transition: opacity .35s var(--ease); pointer-events: none; }
+:root[data-theme="light"] :is(#gamesTab .gm-card, #povsTab .pv-card, #clipsTab .cl-card)::before { box-shadow: 0 16px 30px -16px rgba(60, 45, 20, .35); }
+:is(#gamesTab .gm-card, #povsTab .pv-card, #clipsTab .cl-card):hover::before { opacity: 1; }
+:is(#gamesTab .gm-card, #povsTab .pv-card, #clipsTab .cl-card):hover { box-shadow: none !important; }
+#clipsTab .cl-thumb:hover { transform: none; box-shadow: none; }
+#clipsTab .cl-card:active { transform: scale(.985); transition-duration: .12s; }
+
+/* small things that just appeared */
+.gm-filter-pop, .cl-pop { transform-origin: top right; }
+.gm-filter-pop.leaving { animation: rec-out .2s ease-out both !important; pointer-events: none; }
+@keyframes rec-out { to { opacity: 0; translate: 0 -4px; scale: .97; } }
+#gmFilterCount:not([hidden]) { animation: rr-pop .36s var(--spring) both; }
+.gm-filter-row { transition: background-color .15s; }
+.gm-check { transition: background-color .2s, border-color .2s; }
+.gm-filter-row .gm-check::after { content: ""; width: 7px; height: 4px; border: solid var(--ink); border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg) scale(.3); opacity: 0;
+  transition: transform .3s var(--spring), opacity .15s; }
+.gm-filter-row.on .gm-check::after { border-color: var(--ink); transform: translateY(-1px) rotate(-45deg); opacity: 1; }
+#gamesTab .gm-vote.on svg { animation: none; } /* (it popped again each time the list was drawn; games.js pops the one you click) */
+#gamesTab .gm-empty:not([hidden]), #povsTab .pv-empty:not([hidden]), .rec-page > .nothing:not([hidden]), .rec-page > .fx-status:not([hidden]) { animation: rr-rise .42s var(--ease-out) both; }
+#gmModal.leaving { animation-duration: .3s; }
+#gmDialog .gm-hero-img.over { position: absolute; inset: 0; opacity: 0; }
+
+/* progress bars move instead of getting wider */
+#povsTab .pv-bar span, .pv-sends .pv-bar span { position: relative; width: 100%; transform: translateX(-100%); transition: transform .5s linear; }
+.sub-tabs #povsTabBar span { width: 100%; transform: translateX(-100%); transition: transform .5s linear; }
+#povsTab .pv-bar.live span { background-image: none; animation: none; overflow: hidden; }
+#povsTab .pv-bar.live span::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 35%, color-mix(in srgb, var(--ink) 30%, transparent) 50%, transparent 65%);
+  animation: rec-shine 1.8s linear infinite; }
+@keyframes rec-shine { from { transform: translateX(-60%); } to { transform: translateX(60%); } }
+#pvSends { transition: none; }
+#pvSends:not([hidden]) { animation: rr-rise .42s var(--ease-out) both; }
+#pvSends.leaving { animation: rec-down .22s ease-in both; pointer-events: none; }
+@keyframes rec-down { to { opacity: 0; transform: translateY(12px); } }
+.pv-send { animation: rr-rise .36s var(--ease-out) both; }
+
+/* the clip window */
+.cl-view { transition: opacity .28s var(--ease); }
+.cl-nav { transition: opacity .2s, background-color .15s, transform .3s var(--spring); }
+.cl-nav:active { transform: scale(.9); }
+.cl-view .cl-icon-btn { transition: background-color .15s, color .2s, transform .3s var(--spring); }
+.cl-view .cl-icon-btn:active { transform: scale(.88); }
+
+/* the calm look and "reduce motion": none of it */
+html.no-gpu :is(.cl-pop, .cl-pop *, #pvSends, #pvSends *, #pvVideoModal *, .cl-view, #povsTabBar span) { animation: none !important; transition: none !important; }
+html.no-gpu :is(#gmChips, #pvSends).leaving { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  :is(.cl-pop, .cl-pop *, #pvSends, #pvSends *, #pvVideoModal *, .cl-view, #povsTabBar span) { animation: none !important; transition: none !important; }
+}

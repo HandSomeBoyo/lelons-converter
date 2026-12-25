@@ -228,7 +228,14 @@ function ttDraw() {
   $("ttCount").textContent = `${s.len} / 100`;
   $("ttCount").className = "tt-count" + (s.len > 70 ? " bad" : s.len > 60 ? " okay" : "");
   const tone = s.len ? ttTone(s.score) : "";
+  // (3.25) Going from not-good to good: the ring pops and the wind blows a little sand off it.
+  const wasGood = $("ttScore").classList.contains("good");
   $("ttScore").className = "tt-score " + tone;
+  if (tone === "good" && !wasGood && !$("titlesTab").hidden) {
+    const ring = $("ttScore").querySelector(".tt-ring");
+    ring.classList.remove("tt-hit"); void ring.offsetWidth; ring.classList.add("tt-hit");
+    if (typeof dunesCheer === "function") dunesCheer(ring);
+  }
   // (3.22) The score counts to its new value while the ring fills; the verdict cross-fades when it changes.
   const num = $("ttNum");
   if (s.len && window.VHM) VHM.countUp(num, s.score, { dur: 520 });
@@ -246,13 +253,17 @@ function ttDraw() {
   const fixes = s.checks.filter((c) => c.ok !== true && c.max).length;
   $("ttSummary").textContent = !s.len ? "You'll see a score and tips right away."
     : fixes ? `${fixes} thing${fixes > 1 ? "s" : ""} could make it better.` : "Nothing to fix. Go upload it!";
-  setChildren($("ttChecks"), s.len ? s.checks.map((c) => {
-    const li = document.createElement("li");
+  // (3.25) The tips stay the same rows and just change, so their colors fade over instead of blinking.
+  const tips = $("ttChecks"), shownTips = s.len ? s.checks : [];
+  while (tips.children.length > shownTips.length) tips.lastElementChild.remove();
+  shownTips.forEach((c, i) => {
+    let li = tips.children[i];
+    if (!li) { li = document.createElement("li"); li.append(document.createElement("i"), document.createElement("span")); li.firstChild.setAttribute("aria-hidden", "true"); tips.append(li); }
     li.className = c.ok === true ? "ok" : c.ok === "half" ? "half" : c.max ? "bad" : "skip";
-    li.innerHTML = `<i aria-hidden="true">${c.ok === true ? "✓" : c.max ? "!" : "·"}</i>`;
-    li.append(c.text);
-    return li;
-  }) : []);
+    const mark = c.ok === true ? "✓" : c.max ? "!" : "·";
+    if (li.firstChild.textContent !== mark) li.firstChild.textContent = mark;
+    if (li.lastChild.textContent !== c.text) li.lastChild.textContent = c.text;
+  });
 
   // Preview
   const shown = title.trim() || "Your title shows up here";
@@ -269,7 +280,9 @@ function ttDraw() {
     .map((idea) => ({ ...idea, score: ttScore(idea.text, topic, f && f.searches).score }));
   $("ttIdeasNote").hidden = pick.length > 0;
   $("ttMore").hidden = made.ideas.length <= per;
-  setChildren($("ttIdeas"), pick.map((idea) => {
+  // (3.25) Ideas that are still there stay put (only new ones rise in), and the rest glide to their new places.
+  const ideaRows = () => [...$("ttIdeas").children];
+  const ideasNow = pick.map((idea) => keptNode(ttIdeaNodes, idea.text, JSON.stringify([idea.score, !!idea.yours]), () => {
     const row = document.createElement("div");
     row.className = "tt-idea";
     const n = Object.assign(document.createElement("b"), { className: "tt-pill " + ttTone(idea.score), textContent: idea.score });
@@ -283,36 +296,26 @@ function ttDraw() {
     row.append(n, text, use, copy);
     return row;
   }));
+  forgetNodes(ttIdeaNodes, pick.map((idea) => idea.text));
+  ttGlide(ideaRows(), () => setChildren($("ttIdeas"), ideasNow));
 
   // Tags
   const list = ttTagList(title, topic);
   const chosen = new Set(ttChosen(list).map((t) => t.key));
   const length = ttTagLength(list.filter((t) => chosen.has(t.key)));
   $("ttMeterText").textContent = `${length} / 500`;
-  $("ttMeterFill").style.width = Math.min(100, length / 5) + "%";
+  $("ttMeterFill").style.transform = `scaleX(${Math.min(1, length / 500)})`; // (3.25) slides, no relayout
   $("ttMeter").className = "tt-meter" + (length > 450 ? " full" : "");
-  setChildren($("ttTags"), list.map((t) => {
-    const b = document.createElement("button");
-    b.type = "button";
+  // (3.25) A tag stays the same button when it turns on or off (its color fades), new ones pop in, the rest glide.
+  ttChosenNow = chosen;
+  const tagsNow = list.map((t) => {
+    const b = keptNode(ttTagNodes, t.key, JSON.stringify([t.tag, t.from, t.count]), () => ttTagButton(t));
     b.className = "tt-tag" + (chosen.has(t.key) ? " on" : "") + (t.from === "own" ? " own" : "");
     b.title = chosen.has(t.key) ? "Click to leave it out" : tt.off.has(t.key) ? "Click to use it" : "Doesn't fit in 500 letters";
-    b.append(t.tag);
-    const hint = { search: "searched", video: `${t.count} top video${t.count > 1 ? "s" : ""}` }[t.from];
-    if (hint) b.append(Object.assign(document.createElement("small"), { textContent: hint }));
-    b.onclick = () => {
-      if (tt.off.has(t.key)) tt.off.delete(t.key);
-      else if (chosen.has(t.key)) tt.off.add(t.key);
-      else return;
-      ttSave();
-      ttDraw();
-    };
-    if (t.from === "own") {
-      const x = Object.assign(document.createElement("span"), { className: "tt-tag-x", title: "Remove", textContent: "×" });
-      x.onclick = (e) => { e.stopPropagation(); tt.own = tt.own.filter((o) => o.toLowerCase() !== t.key); ttSave(); ttDraw(); };
-      b.append(x);
-    }
     return b;
-  }));
+  });
+  forgetNodes(ttTagNodes, list.map((t) => t.key));
+  ttGlide([...$("ttTags").children], () => setChildren($("ttTags"), tagsNow));
   $("ttCopyTags").disabled = !chosen.size;
   const hashes = ttHashtags(list, topic);
   $("ttHash").textContent = hashes.join(" ");
@@ -328,6 +331,34 @@ function ttDraw() {
     : k.length < 2 ? "Type what the video is about, then find the tags the top videos use."
     : `Find the tags the top videos for "${k}" use, and what people search for.`;
   ttDrawFound(f);
+}
+
+
+// (3.25) Smooth list changes in Titles & tags.
+const ttIdeaNodes = new Map(), ttTagNodes = new Map();
+let ttChosenNow = new Set();
+function ttGlide(rows, change) {
+  if (window.VHM && !$("titlesTab").hidden) VHM.flip(rows, change, { dur: 360 }); else change();
+}
+function ttTagButton(t) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.append(t.tag);
+  const hint = { search: "searched", video: `${t.count} top video${t.count > 1 ? "s" : ""}` }[t.from];
+  if (hint) b.append(Object.assign(document.createElement("small"), { textContent: hint }));
+  b.onclick = () => {
+    if (tt.off.has(t.key)) tt.off.delete(t.key);
+    else if (ttChosenNow.has(t.key)) tt.off.add(t.key);
+    else return;
+    ttSave();
+    ttDraw();
+  };
+  if (t.from === "own") {
+    const x = Object.assign(document.createElement("span"), { className: "tt-tag-x", title: "Remove", textContent: "×" });
+    x.onclick = (e) => { e.stopPropagation(); tt.own = tt.own.filter((o) => o.toLowerCase() !== t.key); ttSave(); ttDraw(); };
+    b.append(x);
+  }
+  return b;
 }
 
 function ttDrawFound(f) {
@@ -422,7 +453,36 @@ async function ttCopy(text, note) {
 }
 
 function titlesTabChanged(tab) {
-  if (tab === "titles") ttDraw();
+  if (tab === "titles") { ttDraw(); ttLoadMe(); }
+}
+
+// (3.25) The previews show your own channel: its name and picture, what your videos usually get, and how
+// long they usually are. It comes from Channel stats (the same numbers, asked again only when there are none yet).
+let ttMe = null;
+async function ttLoadMe() {
+  const have = (d) => d && d.channel && (d.newest || []).length;
+  if (typeof chData !== "undefined" && have(chData)) ttMe = chData;
+  else if (!have(ttMe)) {
+    try { const r = await api("/api/ch-page", { days: 28 }); if (r.ok && r.channel) ttMe = r; } catch (e) { /* closing */ }
+  }
+  ttDrawMe();
+}
+function ttMiddle(list) {
+  const s = list.filter((n) => n > 0).sort((a, b) => a - b);
+  return s.length ? s[Math.floor(s.length / 2)] : 0;
+}
+function ttDrawMe() {
+  const c = ttMe && ttMe.channel;
+  const vids = ((ttMe && ttMe.newest) || []).filter((v) => !v.short);
+  const views = ttMiddle(vids.map((v) => v.views || 0)), secs = ttMiddle(vids.map((v) => v.seconds || 0));
+  const name = (c && c.name) || "Your channel";
+  const seen = views ? shortNumber(views) + " views" : "";
+  $("ttPhoneMeta").textContent = [name, seen].filter(Boolean).join(" · ");
+  $("ttSearchMeta").textContent = seen || name;
+  setChildren($("ttDot"), c && (c.avatar || c.name) ? [avatarEl(c.avatar, name.replace(/^@/, ""))] : []);
+  $("ttLen1").hidden = !secs;
+  if (secs) $("ttLen1").textContent = secs >= 3600 ? `${Math.floor(secs / 3600)}:${String(Math.floor(secs / 60) % 60).padStart(2, "0")}:${String(secs % 60).padStart(2, "0")}`
+    : `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
 }
 
 $("ttTitle").value = loadPref("ttTitle") || "";

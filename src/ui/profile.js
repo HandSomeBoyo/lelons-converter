@@ -380,7 +380,9 @@ $("profileAll").addEventListener("click", () => {
 // ---------------------------------------------------------------- your own profile (Account page)
 
 // (2.33.0) Ready-made banners (used when there's no banner picture) and rings around your picture.
-const PF_BANNERS = [["", "None"], ["galaxy", "Galaxy"], ["sunset", "Sunset"], ["ocean", "Ocean"], ["grass", "Grass"], ["plain", "Plain"]];
+// (3.25) Real photos (ui/banners/, from Unsplash, see SOURCES.txt). The old keys stay, so banners people already picked get the new picture.
+const PF_BANNERS = [["", "Your color"], ["dunes", "Dunes"], ["sunset", "Sunset"], ["galaxy", "Night sky"], ["aurora", "Northern lights"],
+  ["ocean", "Ocean"], ["beach", "Beach"], ["peaks", "Mountains"], ["grass", "Hills"], ["forest", "Forest"], ["plain", "Plain"]];
 const PF_RINGS = [["", "No ring"], ["color", "Colored"], ["glow", "Glowing"], ["rainbow", "Rainbow"]];
 
 // Puts a ready-made banner and a ring on a profile (the viewer or the editor).
@@ -493,6 +495,51 @@ function peSwatch(cls, title, on, paint, onclick) {
   return b;
 }
 
+// (3.25) The card on the left shows what you typed as plain text, like friends see it.
+function peDrawPreviewText() {
+  const status = $("peStatus").value.trim(), bio = $("peBio").value.trim();
+  $("peStatusView").hidden = !status;
+  $("peStatusView").textContent = status;
+  $("peBioView").textContent = bio || "Nothing about you yet.";
+  $("peBioView").classList.toggle("empty", !bio);
+  $("peBioView").hidden = false;
+  const yt = $("peYoutube").value.trim().replace(/^(https?:\/\/)?(www\.)?(youtube\.com\/)?/i, "");
+  const tw = $("peTwitch").value.trim().replace(/^(https?:\/\/)?(www\.)?(twitch\.tv\/)?@?/i, "").replace(/\/$/, "");
+  const hideVideos = peHide.includes("videos");
+  // (Kept chips just get their new text, so typing doesn't replay their pop-in on every key.)
+  setChildren($("peLinksView"), [[yt, "youtube"], [tw, "twitch"]].filter(([name]) => name).map(([name, key]) => {
+    let chip = peChips[key];
+    if (!chip) {
+      chip = peChips[key] = pfEl("span", "ap-link-chip");
+      chip.innerHTML = key === "youtube"
+        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4" fill="#ff3d3d"/><path d="M10 9v6l5-3z" fill="#fff"/></svg>'
+        : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3 3.5 6.5V19h4v2.5h2.5l2.5-2.5h3.5l5-5V3z" fill="#a970ff"/><path d="M11 7.5v5M15.5 7.5v5" stroke="#fff" stroke-width="2"/></svg>';
+      chip.append(pfEl("span"));
+    }
+    chip.lastChild.textContent = name;
+    chip.classList.toggle("off", hideVideos);
+    return chip;
+  }));
+  for (const key of ["youtube", "twitch"]) if (peChips[key] && !peChips[key].isConnected) delete peChips[key];
+  const showKey = (peLookNow.show || []).map((x) => x.kind + ":" + x.id).join();
+  if (showKey !== peShowKey) {
+    peShowKey = showKey;
+    $("peShowView").replaceChildren(...(peLookNow.show || []).map((item) => pfShowTile(item)));
+    for (const b of $("peShowView").querySelectorAll("button")) b.tabIndex = -1;
+  }
+  // The ring changed: the picture gives a little bounce.
+  const ring = peLookNow.ring || "";
+  if (peRingWas !== null && ring !== peRingWas) peBounce($("acctPicture"));
+  peRingWas = ring;
+}
+const peChips = {};
+let peShowKey = null, peRingWas = null;
+function peBounce(el) {
+  el.classList.remove("ap-bounce");
+  void el.offsetWidth;
+  el.classList.add("ap-bounce");
+}
+
 function drawProfileEditor() {
   const user = sfxUser();
   if (!user || !peSaved) return;
@@ -512,6 +559,7 @@ function drawProfileEditor() {
   $("peColors").replaceChildren(...colors, any);
   // Ring (shown in your color)
   pfPaint($("peRings"), peAccent);
+  pfPaint($("peBannerMenu"), peAccent); // (3.25) the banners in Look, in your color too
   $("peRings").replaceChildren(...PF_RINGS.map(([key, label]) => {
     const b = peSwatch("ap-ring-pick", label, (peLookNow.ring || "") === key, null, () => { peLookNow.ring = key; drawProfileEditor(); });
     const face = pfEl("span", "pf-face" + (key ? " ring-" + key : ""));
@@ -581,6 +629,7 @@ function drawProfileEditor() {
     return box;
   }));
   $("peStats").classList.toggle("hidden-stats", peHide.includes("stats"));
+  peDrawPreviewText();
   $("peStats").title = peHide.includes("stats") ? "Friends don't see your numbers (you hid them below)" : "";
   // Save bar: only when something changed
   const changed = peChanged();
@@ -668,6 +717,7 @@ $("profileEditor").addEventListener("submit", async (e) => {
   }
   peFill(res.profile);
   note("peNote", "Saved! Your friends see it now.", true);
+  if (typeof dunesCheer === "function") dunesCheer($("pePreview")); // (3.25) a breath of sand off your card
   drawProfileEditor();
   setTimeout(() => { if ($("peNote").classList.contains("good")) { note("peNote", ""); drawProfileEditor(); } }, 2500);
 });
@@ -690,15 +740,15 @@ async function sendBanner(promise) {
   if (!res.ok) note("peNote", res.error);
 }
 
-// Click the banner: a little menu with the ready-made ones and "use my own picture".
-$("peBannerView").addEventListener("click", (e) => {
-  e.stopPropagation();
-  $("peBannerMenu").hidden = !$("peBannerMenu").hidden;
+// (3.25) Click the banner on the card: jump to the banner picker in Look.
+$("peBannerView").addEventListener("click", () => {
+  const pick = $("peBannerMenu");
+  pick.scrollIntoView({ behavior: "smooth", block: "center" });
+  pick.classList.remove("flash");
+  void pick.offsetWidth;
+  pick.classList.add("flash");
 });
-$("peBannerMenu").addEventListener("click", (e) => e.stopPropagation());
-document.addEventListener("click", () => { $("peBannerMenu").hidden = true; });
 $("peBannerOwn").addEventListener("click", async () => {
-  $("peBannerMenu").hidden = true;
   const res = await api("/api/sfx-banner-pick", {}).catch(() => ({ ok: false, fallback: true }));
   if (res.fallback) return $("peBannerInput").click(); // not on Windows: the browser's own picker
   sendBanner(Promise.resolve(res));
@@ -708,5 +758,5 @@ $("peBannerInput").addEventListener("change", () => {
   $("peBannerInput").value = "";
   if (file) sendBanner(fetch("/api/sfx-banner", { method: "POST", body: file }).then((r) => r.json()));
 });
-$("peBannerRemove").addEventListener("click", () => { $("peBannerMenu").hidden = true; sendBanner(api("/api/sfx-banner-remove", {})); });
+$("peBannerRemove").addEventListener("click", () => sendBanner(api("/api/sfx-banner-remove", {})));
 $("acctSeeProfile").addEventListener("click", () => sfxUser() && openProfile(sfxUser().username));

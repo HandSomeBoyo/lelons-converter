@@ -79,6 +79,8 @@ remote.cursor_restore_on_start()  # (3.4.1) arrows back if the app closed during
 atexit.register(lambda: remote.cursor_hide(False))
 import project  # noqa: E402
 import resolvetools  # noqa: E402
+import textstyles  # noqa: E402
+import fixes  # noqa: E402
 import subtitles  # noqa: E402
 import resolve  # noqa: E402
 import history  # noqa: E402
@@ -840,9 +842,15 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.startswith("/media/"):
             path = waveform.file_path(self.path[len("/media/"):])
             return self.send_media(path) if path and os.path.isfile(path) else self.send_error(404)
+        if self.path.startswith("/rt-thumb/"):  # (3.0) /rt-thumb/<id>/<n>/<count>: the picture strip over the sound wave
+            bits = self.path[len("/rt-thumb/"):].split("/")
+            if len(bits) != 3 or not bits[1].isdigit() or not bits[2].isdigit():
+                return self.send_error(404)
+            path = resolvetools.get().thumb(bits[0], int(bits[1]), int(bits[2]))
+            return self.send_file(path) if path else self.send_error(404)
         if self.path.startswith("/rt-video/"):  # a video on the Resolve tab, played right from where it is
             file_id, _, copy = self.path[len("/rt-video/"):].partition("/")
-            path = resolvetools.get().video_path(file_id, copy if copy in ("copy", "mix") else "")
+            path = resolvetools.get().video_path(file_id, copy if copy == "copy" or re.fullmatch(r"t\d{1,2}", copy) else "")
             if not path:
                 return self.send_error(404)
             ext = os.path.splitext(path)[1].lower()
@@ -1010,6 +1018,15 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json({"ok": False, "error": str(e)})
             elif action == "tw-clip":
                 return self.send_json({"ok": True, "clip": streamlive.clip()})
+            elif action == "tw-raid":  # (3.25) raid a friend who's live
+                return self.send_json({"ok": True, "raid": streamtwitch.raid(streamlive.twitch(), str(data.get("login") or ""))})
+            elif action == "tw-shoutout":  # (3.25) thank whoever raided you
+                return self.send_json({"ok": True, "shoutout": streamtwitch.shoutout(streamlive.twitch(), str(data.get("login") or ""))})
+            elif action == "tw-points":  # (3.25) channel points sounds: what's set up
+                return self.send_json({"ok": True, "points": streamtwitch.points_settings()})
+            elif action == "tw-points-set":
+                pads = data.get("pads") if isinstance(data.get("pads"), list) else []
+                return self.send_json({"ok": True, "points": streamtwitch.points_sync(streamlive.twitch(), bool(data.get("on")), pads[:24])})
             elif action == "tw-modes":
                 return self.send_json({"ok": True, "modes": streamlive.twitch().chat_modes()})
             elif action == "tw-modes-set":
@@ -1307,7 +1324,8 @@ class Handler(BaseHTTPRequestHandler):
                 tools.convert(data.get("items") or [], data.get("options") or {}, save_folder(data, kind))
                 return self.send_json({"ok": True})
             if path == "/api/rt-options":
-                return self.send_json({"ok": True, "options": resolvetools.load_options(), "nvidia": subtitles.has_nvidia()})
+                return self.send_json({"ok": True, "options": resolvetools.load_options(), "nvidia": subtitles.has_nvidia(),
+                                       "learned": len(fixes.all_fixes())})
             if path == "/api/rt-remove":
                 tools.remove(data.get("id"))
             elif path == "/api/rt-cancel":
@@ -1322,18 +1340,56 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/rt-cues":
                 item = tools.cues(data.get("id"))
                 trim = (item.get("job") or {}).get("trim")
-                return self.send_json({"ok": True, "cues": [{"start": a, "end": b, "text": t} for a, b, t in item["cues"]],
-                                       "offset": trim[0] if trim else 0, "name": item["name"], "sent": item.get("sent")})
+                return self.send_json({"ok": True, "cues": [{"start": c[0], "end": c[1], "text": c[2], "who": c[3] if len(c) > 3 else 0,
+                                                             "words": subtitles.word_offsets(c[0], c[1], c[2], item.get("heard"), c[3] if len(c) > 3 else 0)}
+                                                            for c in item["cues"]],
+                                       "offset": trim[0] if trim else 0, "name": item["name"], "sent": item.get("sent"),
+                                       "perScreen": (item.get("job") or {}).get("perScreen", "0")})
             elif path == "/api/rt-preview":
                 return self.send_json({"ok": True, **tools.preview(data.get("id"))})
-            elif path == "/api/rt-mix":
-                return self.send_json({"ok": True, **tools.mix(data.get("id"))})
+            elif path == "/api/rt-tracks":
+                return self.send_json({"ok": True, **tools.sound_tracks(data.get("id"))})
+            elif path == "/api/rt-regroup":
+                cues = tools.regroup(data.get("id"), data.get("perScreen"), data.get("style"))
+                heard = tools.cues(data.get("id")).get("heard")
+                return self.send_json({"ok": True, "cues": [{"start": c[0], "end": c[1], "text": c[2], "who": c[3] if len(c) > 3 else 0,
+                                                             "words": subtitles.word_offsets(c[0], c[1], c[2], heard, c[3] if len(c) > 3 else 0)}
+                                                            for c in cues]})
             elif path == "/api/rt-wave":
                 return self.send_json({"ok": True, "peaks": tools.peaks(data.get("id"))})
+            elif path == "/api/rt-sofar":
+                item = tools.find(data.get("id"))
+                trim = ((item or {}).get("job") or {}).get("trim")
+                return self.send_json({"ok": True, "cues": [{"start": c[0], "end": c[1], "text": c[2], "who": c[3] if len(c) > 3 else 0}
+                                                            for c in tools.heard_so_far(data.get("id"))],
+                                       "offset": trim[0] if trim else 0})
+            elif path == "/api/rt-learn":
+                pairs = [(str(p.get("heard", "")), str(p.get("text", ""))) for p in (data.get("pairs") or [])[:5000] if isinstance(p, dict)]
+                return self.send_json({"ok": True, "learned": fixes.learn(pairs, bool(data.get("direct")))})
+            elif path == "/api/rt-forget":
+                fixes.forget()
+                return self.send_json({"ok": True, "learned": 0})
             elif path == "/api/rt-cues-save":
                 tools.save_cues(data.get("id"), data.get("cues") or [])
             elif path == "/api/rt-send":
-                return self.send_json({"ok": True, **tools.send(data.get("id"), "fcpxml" if data.get("old") else "drt")})
+                words = {}
+                for pair in (data.get("words") or [])[:20000]:  # (3.0) [line start, when each word is said]
+                    if isinstance(pair, list) and len(pair) == 2 and isinstance(pair[1], list):
+                        try:
+                            words[round(float(pair[0]), 3)] = [float(x) for x in pair[1][:200]]
+                        except (TypeError, ValueError):
+                            pass
+                return self.send_json({"ok": True, **tools.send(data.get("id"), "fcpxml" if data.get("old") else "drt",
+                                                                {k: str(data[k]) for k in ("textStyle", "fadeOut", "fadeLen", "fadeGap", "punct", "case", "position", "reveal",
+                                                                                                "swears", "loud", "friendColor", "loudColor")
+                                                                 if k in data}, words)})
+            elif path == "/api/rt-styles":
+                return self.send_json({"ok": True, "styles": textstyles.all_styles()})
+            elif path == "/api/rt-style-preview":
+                return self.send_json({"ok": True, "look": textstyles.preview(data.get("id"))})
+            elif path == "/api/rt-style-remove":
+                textstyles.remove(data.get("id"))
+                return self.send_json({"ok": True, "styles": textstyles.all_styles()})
             # ---- project folders
             elif path == "/api/project-make":
                 parent = pick_folder(state.folder, "Where should the project folder go?")
@@ -1461,6 +1517,9 @@ class Handler(BaseHTTPRequestHandler):
                 result = {}
             elif action == "chat-link":
                 result = {"card": linkpreview.preview(data.get("url"))}
+            elif action == "chat-server-ping":  # (3.25.0) is the game server in an invite card online?
+                import serverping
+                result = {"status": serverping.ping(data.get("address"))}
             elif action == "chat-group":
                 result = library.chat_group(data.get("what"), data.get("group"), data.get("name"), data.get("usernames"))
             elif action == "group-picture-pick":
@@ -1630,6 +1689,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json({"ok": False, "error": str(e), "loggedOut": True})
             elif action == "list":
                 result = {"boards": boards.list_all()}
+            elif action == "link":  # what a link on a card is called
+                result = {"card": linkpreview.preview(data.get("url"))}
             elif action == "due":  # the Home widget: cards due soon
                 result = {"cards": boards.due_cards()}
             elif action == "create":
@@ -1670,8 +1731,6 @@ class Handler(BaseHTTPRequestHandler):
                 result = p.open(pid)
             elif action == "people":
                 result = {"people": p.people()}
-            elif action == "setup":
-                result = p.setup(data.get("keyId"), data.get("key"))
             elif action == "create":
                 result = p.create(data)
             elif action == "edit":
@@ -1692,7 +1751,7 @@ class Handler(BaseHTTPRequestHandler):
                 p.delete(pid)
                 result = {}
             elif action in ("note", "note_done", "note_delete", "ask_turn", "shot_add", "shot_edit", "shot_done", "shot_delete"):
-                keep = {"note": ("cut", "at", "body"), "note_done": ("id", "done"), "note_delete": ("id",),
+                keep = {"note": ("cut", "at", "body", "drawing"), "note_done": ("id", "done"), "note_delete": ("id",),
                         "ask_turn": (), "shot_add": ("title", "about", "who"),
                         "shot_edit": ("id", "title", "about", "who"), "shot_done": ("id", "done"), "shot_delete": ("id",)}[action]
                 if action == "shot_edit":
@@ -1831,93 +1890,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": False, "error": "Something about that wasn't right. Try again."})
         self.send_json({"ok": True, **result})
 
-    def handle_audio(self, action, data):
-        """(3.7.0) The Audio page (ui/audio.js) and the volume pop-up by the clock (ui/audio-popup.js), see audiomix.py."""
-        import audiomix
-        try:
-            if action == "page":
-                result = audiomix.page()
-            elif action == "levels":  # the meters (mics: the ones shown, kept open so Windows measures them)
-                lv = audiomix.backend.levels([str(m) for m in (data.get("mics") or [])][:8])
-                result = {k: {a: round(v, 3) for a, v in d.items()} for k, d in lv.items()}
-            elif action == "levels-stop":
-                audiomix.backend.capture_levels([])
-                result = {}
-            elif action == "app":
-                audiomix.backend.set_app(str(data.get("key") or ""), data.get("volume"), data.get("muted"))
-                result = {}
-            elif action == "dev":  # (3.8.0) a speaker's, headphone's or mic's own volume and mute
-                audiomix.backend.set_device(str(data.get("id") or ""), data.get("volume"), data.get("muted"))
-                result = {}
-            elif action == "route":  # (3.8.0) play an app on another output (A, B...)
-                audiomix.backend.set_app_device(str(data.get("key") or ""), str(data.get("id") or ""))
-                result = {}
-            elif action == "media":  # (3.8.0) the music strip's play/pause, next and previous
-                audiomix.media(str(data.get("key") or ""))
-                result = {}
-            elif action == "toggle":  # (3.8.0) a shortcut: mute / unmute one strip
-                name, muted = audiomix.toggle(str(data.get("target") or ""))
-                result = {"name": name, "muted": muted}
-            elif action == "master":
-                audiomix.backend.set_master(data.get("volume"), data.get("muted"))
-                result = {}
-            elif action == "devices":
-                result = {"devices": audiomix.backend.devices(), "prefs": audiomix.prefs()}
-            elif action == "use-device":
-                audiomix.backend.set_default(str(data.get("id") or ""))
-                if data.get("mic"):  # (the mic you picked is the one "Keep my mic picked" keeps)
-                    audiomix.set_prefs({"mic": str(data.get("id") or "")})
-                result = {"devices": audiomix.backend.devices()}
-            elif action == "swap":  # the swap key: the next of your two picked devices
-                result = {"device": audio_swap()}
-            elif action == "prefs":
-                p = audiomix.set_prefs(data)
-                appwindow.set_tray_keep(p["popup"])
-                result = {"prefs": p}
-            elif action == "preset-new":  # (3.8.0) your own presets
-                result = {"prefs": audiomix.new_preset(str(data.get("name") or ""), str(data.get("icon") or ""))}
-            elif action == "preset-edit":
-                result = {"prefs": audiomix.edit_preset(str(data.get("id") or ""), data.get("name"), data.get("icon"),
-                                                        bool(data.get("delete")), bool(data.get("save")))}
-            elif action == "preset-use":
-                result = {"prefs": audiomix.use_preset(str(data.get("id") or ""))}
-            elif action == "obs":  # Audio > OBS: only OBS's own sound sources
-                result = {"obs": obsctl.audio_state()}
-            elif action == "obs-set":
-                result = {"obs": obsctl.audio_set(data)}
-            elif action == "popup":  # the volume pop-up by the clock: just the volumes
-                m = audiomix.backend.mixer()
-                p = audiomix.prefs()
-                order = {k: i for i, k in enumerate(p["order"])}  # (3.8.0) the Mixer's own order and names
-                m["apps"] = sorted((a for a in m["apps"] if a["key"] not in p["hidden"]), key=lambda a: order.get(a["key"], 1e6))
-                m["names"] = p["names"]
-                result = m
-            elif action == "popup-size":
-                appwindow.volume_popup_height(int(data.get("height") or 300))
-                result = {}
-            elif action == "popup-hide":
-                appwindow.volume_popup(None, None, None, False)
-                result = {}
-            elif action == "open":  # the pop-up's "open the Audio page"
-                appwindow.volume_popup(None, None, None, False)
-                if appwindow._window and appwindow._window.alive:
-                    appwindow._window.show()
-                result = {}
-            else:
-                return self.send_json({"ok": False, "error": "Unknown action."})
-        except (audiomix.Error, obsctl.Error) as e:
-            return self.send_json({"ok": False, "error": str(e)})
-        except (TypeError, ValueError):
-            return self.send_json({"ok": False, "error": "Something about that wasn't right. Try again."})
-        self.send_json({"ok": True, **result})
-
     def handle_snip(self, action, data):
         """(3.13.0) Screenshots: the cover over your screens (ui/snip-cover.js), the editor (ui/snip-edit.js)
         and Settings > Screenshots (ui/snip-set.js). See snip.py."""
         try:
             if action == "info":  # the cover: how big the picture is and where the windows are on it
                 accent = state.accent
-                result = {**snip.frozen_info(), "accent": accent if accent.startswith("#") else CLIP_ACCENTS.get(accent, "#ffcf3f")}
+                result = {**snip.frozen_info(), "accent": accent if accent.startswith("#") else CLIP_ACCENTS.get(accent, "#f1f1ee")}
             elif action == "ready":  # the cover has the new picture: show it
                 appwindow.snip_reveal()
                 result = {}
@@ -1930,7 +1909,7 @@ class Handler(BaseHTTPRequestHandler):
                 result = {"started": snip.start(appwindow.own_windows())}
             elif action == "last":
                 accent = state.accent
-                result = {"last": {**snip.last(), "accent": accent if accent.startswith("#") else CLIP_ACCENTS.get(accent, "#ffcf3f"),
+                result = {"last": {**snip.last(), "accent": accent if accent.startswith("#") else CLIP_ACCENTS.get(accent, "#f1f1ee"),
                                    "theme": state.theme}}
             elif action == "popup-hide":
                 appwindow.snip_popup(None, None, None, False)
@@ -2195,7 +2174,7 @@ class Handler(BaseHTTPRequestHandler):
                 result = {}
             elif action == "last":
                 accent = state.accent
-                result = {"last": {**replays.last(), "accent": accent if accent.startswith("#") else CLIP_ACCENTS.get(accent, "#ffcf3f")}}
+                result = {"last": {**replays.last(), "accent": accent if accent.startswith("#") else CLIP_ACCENTS.get(accent, "#f1f1ee")}}
             elif action == "popup-hide":
                 appwindow.clip_popup(None, None, None, False)
                 result = {}
@@ -2226,9 +2205,13 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "delete":
                 replays.delete(cid)
                 result = {}
+            elif action == "trim":  # (3.25) keep only a part of a clip
+                v = data.get("vertical")
+                result = replays.trim(cid, data.get("start") or 0, data.get("end") or 0, bool(data.get("replace")),
+                                      v if isinstance(v, dict) else None)
             else:
                 return self.send_error(404)
-        except (replays.Error, OSError, ValueError) as e:
+        except (replays.Error, OSError, ValueError, TypeError) as e:
             return self.send_json({"ok": False, "error": str(e)})
         self.send_json({"ok": True, **result})
 
@@ -2485,27 +2468,83 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": False, "error": "Couldn't do that. Try again."})
         self.send_json({"ok": True, **result})
 
+    def remote_help(self, what, data):
+        """(4.0) Remote: help a friend (see lelons_remote_help in setup.sql and ui/remotehelp.js)."""
+        token = sfx.library._token()
+        hid = str(data.get("id") or "")[:40]
+        if what == "friends":  # who is online now (the people list the app already keeps)
+            people = (sfx.presence.get() or {}).get("people") or []
+            return {"friends": [{"username": p.get("username"), "avatarUrl": p.get("avatarUrl") or ""}
+                                for p in people if p.get("username")]}
+        if what == "check":
+            result = sfx._rpc("lelons_remote_help", token=token, what="check") or {}
+            asks = [a for a in result.get("asks") or [] if a.get("status") == "asked"]
+            seen = REMOTE_HELP_SEEN
+            if any(a.get("id") not in seen for a in asks):
+                seen.update(a.get("id") for a in asks)
+                show_window()  # a friend wants to help: bring the app up so you see it
+            h = remote.help_now()
+            if h and not any(a.get("id") == h["id"] for a in result.get("asks") or []) and result.get("ok"):
+                remote.help_drop()  # they stopped, or it ran out
+                threading.Thread(target=start_remote_engine, daemon=True).start()
+            for a in result.get("asks") or []:
+                a["avatarUrl"] = sfx.public_url(a["avatar"]) if a.get("avatar") else ""
+            return {**result, "here": remote.help_public()}
+        if what == "ask":
+            return sfx._rpc("lelons_remote_help", token=token, what="ask",
+                            data={"friend": str(data.get("friend") or "")[:40], "key": str(data.get("key") or "")[:400],
+                                  "pc": remote.info()["name"], "control": bool(data.get("control"))}) or {}
+        if what == "answer":
+            yes = bool(data.get("yes"))
+            key = str(data.get("key") or "")[:400]
+            result = sfx._rpc("lelons_remote_help", token=token, what="answer",
+                              data={"id": hid, "yes": yes, "control": bool(data.get("control")), "key": key}) or {}
+            if yes and result.get("ok"):
+                remote.help_allow(hid, data.get("peer"), str(data.get("helperKey") or ""), bool(data.get("control")))
+                threading.Thread(target=start_remote_engine, daemon=True).start()  # the hidden sender, this time
+            return result
+        if what == "poll":
+            return sfx._rpc("lelons_remote_help", token=token, what="poll", data={"id": hid},
+                            after=int(data.get("after") or 0)) or {}
+        if what == "point":  # (4.0) the friend helping you points at something (a yellow dot, see remote.help_point)
+            remote.help_point(data.get("x"), data.get("y"))
+            return {}
+        if what == "control":  # "Only let them look" while being helped
+            remote.help_control(bool(data.get("on")))
+            return {"here": remote.help_public()}
+        if what == "end":
+            h = remote.help_now()
+            if h and h["id"] == hid:
+                remote.help_drop()
+            threading.Thread(target=start_remote_engine, daemon=True).start()  # (closes it again if it was only for this)
+            return sfx._rpc("lelons_remote_help", token=token, what="end", data={"id": hid}) or {}
+        raise remote.Error("That didn't work.")
+
     def handle_remote(self, action, data):
         """(2.37.0) The Remote desktop: the Remote page, and the hidden sender page (ui/remote-host.html)."""
         try:
             if action == "info":
                 result = {**remote.info(), "startup": remote_startup_on(),
-                          "storage": storage.SERVER.settings()["on"] and storage.is_owner()}  # (3.23.0) this PC is a storage server
+                          "storage": storage.SERVER.settings()["on"] and storage.is_owner(),  # (3.23.0) this PC is a storage server
+                          "after": remote._state["start_after"]}  # (4.0) a sender started from standby picks up from here
             elif action == "set":
-                if "startup" in data:  # (3.16) "Start VaultHub with Windows", the same switch as on the Audio page
+                if "startup" in data:  # (3.16) "Start VaultHub with Windows" (kept in audiomix.py's prefs)
                     import audiomix
                     audiomix.set_prefs({"startup": bool(data.pop("startup"))})
                 result = {**remote.set_options(data), "startup": remote_startup_on()}
                 if any(k in data for k in ("host",)):
+                    remote.need()  # (4.0) the sender makes its key and says how big the screen is first
                     start_remote_engine()
             elif action == "wake":  # (3.16) one of your PCs couldn't reach this one: start the hidden sender fresh
                 if remote.info()["host"] and not remote._state["session"] and time.time() - REMOTE_WOKE[0] > 20:
                     REMOTE_WOKE[0] = time.time()
+                    remote.need()
                     threading.Thread(target=start_remote_engine, kwargs={"fresh": True}, daemon=True).start()
                 result = {}
             elif action == "hello":  # every few seconds: this PC is here; the others and notes for it
                 if data.get("sender"):
                     remote._state["sender_seen"] = time.time()
+                    remote.remember_size(data.get("width"), data.get("height"))  # (4.0, for standby)
                 me = remote.info()
                 args = {"token": sfx.library._token(), "what": "hello", "device": me["device"], "after": int(data.get("after") or 0),
                         "data": {"name": me["name"], "kind": me["kind"], "host": me["host"] and bool(data.get("sender")),
@@ -2513,9 +2552,31 @@ class Handler(BaseHTTPRequestHandler):
                                  "width": data.get("width"), "height": data.get("height"), "busy": bool(me["session"])}}
                 if not data.get("sender"):
                     args["data"]["host"] = me["host"] and remote.sender_alive()
+                # (3.25.0) Less to send back (Supabase's free plan): no list at all ("lite"), or none when it's the
+                # same as last time ("devs" = what the last answer said).
+                if data.get("lite"):
+                    args["data"]["lite"] = True
+                elif data.get("devs"):
+                    args["data"]["devs"] = str(data.get("devs"))[:64]
                 result = sfx._rpc("lelons_remote", **args) or {}
                 if not result.get("ok"):
                     return self.send_json({"ok": False, "error": result.get("error") or "no"})
+                if data.get("sender"):  # (4.0) notes keep the sender running for a while (see remote.need)
+                    after = int(data.get("after") or 0)
+                    remote._state["after"] = max(remote._state["after"], after)
+                    if any(int(sig.get("id") or 0) > after for sig in result.get("signals") or []):
+                        remote.need()
+            elif action == "signal" and str(data.get("to") or "").startswith("help:"):
+                # (4.0) To a friend's PC (or back to the friend helping you): through the help notes instead.
+                result = sfx._rpc("lelons_remote_help", token=sfx.library._token(), what="signal",
+                                  data={"id": str(data["to"]).split(":")[1], "kind": str(data.get("kind") or ""),
+                                        "body": str(data.get("body") or "")[:60000]}) or {}
+                if not result.get("ok"):
+                    return self.send_json({"ok": False, "error": result.get("error") or "no"})
+            elif action.startswith("help-"):
+                result = self.remote_help(action[5:], data)
+                if result.get("ok") is False:
+                    return self.send_json(result)
             elif action == "signal":
                 me = remote.info()
                 result = sfx._rpc("lelons_remote", token=sfx.library._token(), what="signal", device=me["device"],
@@ -2563,6 +2624,16 @@ class Handler(BaseHTTPRequestHandler):
                 result = {}
             elif action == "host-state":
                 result = remote.host_state()
+            elif action == "clip-set":  # (3.25) copy and paste between your PCs (only while one controls the other)
+                text = str(data.get("text") or "")[:200000]
+                if text and text != windows.clipboard_text(200000):
+                    if windows.IS_MAC:  # (myvault's one is Windows only)
+                        subprocess.run(["pbcopy"], input=text.encode("utf-8"), timeout=3, check=False)
+                    else:
+                        myvault.set_clipboard(text)
+                result = {}
+            elif action == "power":  # (3.25) lock, sleep or restart, asked by one of your PCs (checked in remote.js)
+                result = remote.power(str(data.get("what") or ""))
             elif action == "resolutions":  # (3.4.1) sizes the controlled screen can use
                 result = remote.resolutions()
             elif action == "resolution":
@@ -2621,6 +2692,8 @@ class Handler(BaseHTTPRequestHandler):
                         result.update(collab=None)
                     except (docs.Error, sfx.Error) as e:
                         result.update(collab=None, collabError=str(e))
+            elif action == "find":  # words inside the local documents
+                result = {"hits": docs.local_find(data.get("q"))}
             elif action == "folders":  # your folders (and what's in them) changed
                 result = {"folders": docs.folders_set(data.get("folders"))}
             elif action == "create":
@@ -2797,6 +2870,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": False, "error": str(e)})
             except OSError:
                 return self.send_json({"ok": False, "error": "Couldn't save that file."})
+        if self.path == "/api/rt-style-add":  # (3.0) a .drt with your own Text+ in it; the body is the file
+            if length > 50_000_000:
+                return self.send_json({"ok": False, "error": "That file is too big for a timeline."})
+            try:
+                added = textstyles.add(self.rfile.read(length), urllib.parse.unquote(self.headers.get("X-File-Name") or ""))
+                return self.send_json({"ok": True, "added": added, "styles": textstyles.all_styles()})
+            except ValueError as e:
+                return self.send_json({"ok": False, "error": str(e)})
         if self.path == "/api/rt-add":  # a file dropped on the Resolve tab; the body is the file itself
             name = urllib.parse.unquote(self.headers.get("X-File-Name") or "file")
             try:
@@ -2902,7 +2983,7 @@ class Handler(BaseHTTPRequestHandler):
             if length > 40 * 1024 * 1024:
                 return self.send_json({"ok": False, "error": "That picture is too big."})
             try:
-                bg = boards.background(self.rfile.read(length), self.headers.get("X-Team") == "1")
+                bg = boards.background(self.rfile.read(length), self.headers.get("X-Team") == "1", self.headers.get("X-Card") == "1")
             except sfx.LoggedOut as e:
                 return self.send_json({"ok": False, "error": str(e), "loggedOut": True})
             except boards.Error as e:
@@ -2941,7 +3022,8 @@ class Handler(BaseHTTPRequestHandler):
             if not windows.NATIVE_PICK:
                 return self.send_json({"ok": False, "fallback": True})
             try:
-                self.send_json({"ok": True, "text": windows.clipboard_text()})
+                limit = data.get("limit") if isinstance(data.get("limit"), int) else 4000
+                self.send_json({"ok": True, "text": windows.clipboard_text(max(1, min(60000, limit)))})
             except OSError:
                 self.send_json({"ok": False, "fallback": True})
         elif self.path == "/api/info":
@@ -3075,7 +3157,8 @@ class Handler(BaseHTTPRequestHandler):
                 show_in_folder(item.get("file") or "")
             self.send_json({"ok": True})
         elif self.path == "/api/history-remove":
-            history.remove(str(data.get("id")))
+            ids = data.get("ids")  # (3.25) several at once: Clear missing
+            history.remove(*[str(i) for i in (ids if isinstance(ids, list) else [data.get("id")])])
             self.send_json({"ok": True})
         elif self.path in ("/api/find-search", "/api/find-add", "/api/find-save"):  # Find sounds in the Library
             try:
@@ -3178,8 +3261,6 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_modpacks(self.path[len("/api/mp-"):], data)
         elif self.path.startswith("/api/clips-"):
             self.handle_clips(self.path[len("/api/clips-"):], data)
-        elif self.path.startswith("/api/audio-"):
-            self.handle_audio(self.path[len("/api/audio-"):], data)
         elif self.path == "/api/cancel":
             queue.cancel(data.get("id"))
             self.send_json({"ok": True})
@@ -3254,16 +3335,24 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": False, "fallback": True})
             import folder_picker
             try:
-                paths = folder_picker.pick_files("Pick videos or songs", files.PICK_KINDS)
+                # (3.25) The one Convert page picks pictures too (they go to its Pictures list).
+                kinds = files.PICK_ALL_KINDS if data.get("all") else files.PICK_KINDS
+                paths = folder_picker.pick_files("Pick videos, songs or pictures" if data.get("all") else "Pick videos or songs", kinds)
             except OSError:
                 return self.send_json({"ok": False, "fallback": True})
-            added, errors = [], []
+            added, pictures, errors = [], [], []
             for path in paths:
                 try:
+                    if data.get("all") and os.path.splitext(path)[1].lower() in files.PICTURE_EXTS:
+                        if os.path.getsize(path) > images.MAX_BYTES:
+                            raise ValueError(f"{os.path.basename(path)} is too big.")
+                        with open(path, "rb") as f:
+                            pictures.append(images.add(os.path.basename(path), f.read()))
+                        continue
                     added.append(local_files.add_path(path))
                 except (ValueError, OSError) as e:
                     errors.append(str(e) if isinstance(e, ValueError) else f"Couldn't open {os.path.basename(path)}.")
-            self.send_json({"ok": True, "files": added, "errors": errors})
+            self.send_json({"ok": True, "files": added, "images": pictures, "errors": errors})
         elif self.path == "/api/files-pick-folder":
             # A whole folder: everything in it (and its subfolders) is added where it is, nothing copied.
             folder = data.get("path") if isinstance(data.get("path"), str) and not windows.NATIVE_PICK else ""
@@ -3526,6 +3615,7 @@ def phone_link(url, fmt):
 
 
 REMOTE_WOKE = [0.0]
+REMOTE_HELP_SEEN = set()  # (4.0) friends' asks already shown
 
 
 def remote_startup_on():
@@ -3555,6 +3645,34 @@ def remote_engine_watch():
         time.sleep(30)
 
 
+def remote_standby():
+    """(4.0) While the hidden sender is closed (remote.run_engine, standby), say hello for it, the way it
+    would: your other PCs still see this PC as ready. When a note comes in for it, start the sender, which
+    picks up the notes from there. Saves a whole second browser (about 150 MB) while nobody uses Remote."""
+    quiet = 0.0
+    while True:
+        time.sleep(1.5 if time.time() - quiet < 60 else 4)  # (like the sender: quicker right after a note)
+        if not remote._state["standby"]:
+            continue
+        try:
+            me = remote.info()
+            hello = remote.standby_hello_data()
+            after = remote._state["after"]
+            result = sfx._rpc("lelons_remote", token=sfx.library._token(), what="hello", device=me["device"], after=after,
+                              data={"name": me["name"], "kind": me["kind"], "host": me["host"], "ctrlKey": "",
+                                    "hostKey": hello["hostKey"], "width": hello["width"], "height": hello["height"],
+                                    "busy": bool(me["session"])}) or {}
+            if not result.get("ok") or not remote._state["standby"]:
+                continue
+            remote._state["sender_seen"] = time.time()
+            if any(int(sig.get("id") or 0) > after for sig in result.get("signals") or []):
+                quiet = time.time()
+                remote.need()
+                start_remote_engine()  # (it starts from remote._state["after"], so it sees this note too)
+        except Exception:  # noqa: BLE001 (offline: try again; the watch starts it fresh if it's needed)
+            pass
+
+
 def show_window():
     """Bring the app's window to the front (a PC wants in and you need to answer)."""
     if windows.IS_MAC:
@@ -3567,7 +3685,7 @@ def show_window():
         pass
 
 
-CLIP_ACCENTS = {"yellow": "#ffcf3f", "orange": "#ff9a4d", "red": "#ff6b5e", "pink": "#ff7ab8", "purple": "#b495ff",
+CLIP_ACCENTS = {"white": "#f1f1ee", "yellow": "#ffcf3f", "orange": "#ff9a4d", "red": "#ff6b5e", "pink": "#ff7ab8", "purple": "#b495ff",
                 "blue": "#62adff", "teal": "#45dccb", "green": "#8fdc6a"}  # (the same as ui/theme.js)
 
 
@@ -3600,21 +3718,6 @@ def start_snip(port):
     appwindow.key_actions[500] = lambda: snip.start(appwindow.own_windows())
 
 
-def audio_swap():
-    """(3.7.0) The Audio page's swap key: switch between your two picked speakers/headphones."""
-    import audiomix
-    p = audiomix.prefs()
-    outs = audiomix.backend.devices()["out"]
-    ids = [d["id"] for d in outs]
-    pair = [i for i in (p["swapA"], p["swapB"]) if i in ids] or ids[:2]
-    if len(pair) < 2:
-        raise audiomix.Error("Pick two devices to swap between.")
-    now = next((d["id"] for d in outs if d["default"]), "")
-    nxt = pair[1] if now == pair[0] else pair[0]
-    audiomix.backend.set_default(nxt)
-    return next((d for d in outs if d["id"] == nxt), {})
-
-
 _obs_live = [0.0, False]
 
 
@@ -3627,19 +3730,6 @@ def obs_live():
         except Exception:  # noqa: BLE001 (OBS closed, or off in Set up)
             _obs_live[1] = False
     return _obs_live[1]
-
-
-def start_audio(port):
-    """(3.7.0) The Audio page: its volume pop-up by the clock, and the Devices tab's two switches."""
-    import audiomix
-    url = f"http://127.0.0.1:{port}/audio-popup.html"
-    folder = os.path.join(settings.DATA_DIR, "webview")
-    appwindow.tray_click = lambda: bool(audiomix.prefs()["popup"] and appwindow.volume_popup(url, folder, WINDOW_ICON))
-    appwindow.tray_quit = lambda: state.set(quit=True)
-    rules = audiomix.rules
-    rules.toast = lambda title, text: appwindow.toast(title, text, key="audio")
-    rules.live_now = obs_live
-    rules.wake()
 
 
 def start_live_ping():
@@ -3805,6 +3895,7 @@ def main():
         f.write(f"{server.server_port} {TOKEN}")
     PORT[0] = server.server_port
     threading.Thread(target=remote_engine_watch, daemon=True).start()
+    threading.Thread(target=remote_standby, daemon=True, name="remote-standby").start()  # (4.0)
 
     media.use_gpu(state.hardware)
     import srvwatch
@@ -3822,11 +3913,6 @@ def main():
     appwindow.set_dark(state.theme != "light")
     # (2.36.0) While VaultHub passes your stream on to other sites, closing the window asks first.
     appwindow.set_close_guard(lambda: "multistream" if multistream.live() else "")
-    try:  # (3.7.0) the volume pop-up by the clock: VaultHub can start with Windows, hidden by the clock
-        import audiomix
-        appwindow.set_tray_keep(audiomix.prefs()["popup"], hidden="--tray" in sys.argv)
-    except Exception:  # noqa: BLE001
-        pass
     url = f"http://127.0.0.1:{server.server_port}/?t={TOKEN}"
     if windows.IS_MAC:
         # (Mac version) The Mac wants its window on this, the main thread, until it's closed:
@@ -3854,10 +3940,10 @@ def run_app(server, started):
     start_myvault_watch(server.server_port)
     start_clip_popup(server.server_port)
     start_snip(server.server_port)
-    start_audio(server.server_port)
     start_live_ping()
     sfx.presence.start()
     home.on_update = sfx.library.log_channel
+    home.warm()  # (3.25) the channel numbers are fresh before Home is opened
     state.set(last_ping=time.time())  # the window has 3 minutes to start checking in
     # Chores that can wait until the window is up (so it opens sooner).
     def after_start():

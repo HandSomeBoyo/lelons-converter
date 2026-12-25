@@ -16,6 +16,7 @@ import json
 import os
 import re
 import shutil
+import sys
 import threading
 import time
 
@@ -189,7 +190,8 @@ def clips():
     """Every video in the clips folder, newest first."""
     where = folder()
     try:
-        names = [n for n in os.listdir(where) if os.path.splitext(n)[1].lower() in VIDEO]
+        names = [n for n in os.listdir(where) if os.path.splitext(n)[1].lower() in VIDEO
+                 and ".part." not in n]  # (a clip being trimmed right now)
     except OSError:
         names = []
     index = _index()
@@ -300,7 +302,85 @@ def delete(cid):
         pass
 
 
+def trim(cid, start, end, replace=False, vertical=None):
+    """(3.25) Keep only start..end (seconds) of a clip. Made again (not cut on keyframes), so it starts on
+    the exact frame. replace: the trimmed one takes the clip's place and the old one goes to the Recycle Bin;
+    else it's saved next to it as "<name> (trimmed)".
+    vertical: {"mode": "crop", "x": 0..1} keeps a 9:16 part of the picture (x = where, left to right), or
+    {"mode": "fit"}: the whole picture in the middle over a blurred copy of itself. 1080x1920, for Shorts/TikTok."""
+    path = path_of(cid)
+    if not path:
+        raise Error("That clip isn't there anymore.")
+    meta = dict(_index().get(cid) or {})
+    whole = float(meta.get("seconds") or media.probe(path).get("duration") or 0)
+    start, end = max(0.0, float(start)), float(end)
+    if whole:
+        end = min(end, whole)
+    if end - start < 0.5:
+        raise Error("Keep at least half a second.")
+    base, ext = os.path.splitext(path)
+    ext = ext.lower() if ext.lower() in (".mp4", ".mov", ".mkv") else ".mp4"
+    word = "vertical" if vertical else "trimmed"
+    if vertical:
+        replace = False  # (a vertical one is always a new clip)
+    target = f"{base} ({word}){ext}"
+    n = 2
+    while os.path.exists(target):
+        target = f"{base} ({word} {n}){ext}"
+        n += 1
+    if not vertical:
+        picture = ["-map", "0:v:0"]
+    elif vertical.get("mode") == "fit":
+        picture = ["-filter_complex", "[0:v:0]split[a][b];[a]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"
+                   "boxblur=24:2,eq=brightness=-0.08[bg];[b]scale=1080:-2[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1[v]", "-map", "[v]"]
+    else:
+        x = min(1.0, max(0.0, float(vertical.get("x", 0.5))))
+        picture = ["-filter_complex", f"[0:v:0]crop=trunc(ih*9/16/2)*2:ih:(iw-trunc(ih*9/16/2)*2)*{x:.4f}:0,"
+                   "scale=1080:1920,setsar=1[v]", "-map", "[v]"]
+    temp = target + ".part" + ext
+    try:
+        media.run_video(["-ss", f"{start:.3f}", "-i", path, "-t", f"{end - start:.3f}", *picture, "-map", "0:a?"],
+                        ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"], temp, end - start, None)
+    except OSError:
+        try:
+            os.remove(temp)
+        except OSError:
+            pass
+        raise Error("Couldn't trim it. Try again, or check the clip still plays.")
+    if replace:
+        if not _recycle(path):
+            os.remove(temp)
+            raise Error("Couldn't swap it in. Is the clip open in another program?")
+        target = os.path.splitext(path)[0] + ext
+        os.replace(temp, target)
+        try:
+            os.remove(os.path.join(THUMBS, cid + ".jpg"))
+        except OSError:
+            pass
+    else:
+        os.replace(temp, target)
+    info = media.probe(target)
+    new = {**meta, "size": os.path.getsize(target), "seconds": round(info.get("duration") or 0, 1),
+           "w": info.get("width") or meta.get("w") or 0, "h": info.get("height") or meta.get("h") or 0,
+           "at": (meta.get("at") or time.time()) + (0 if replace else 0.001)}  # (a copy sits right before the original)
+    nid = _id(target)
+    with _lock:
+        index = _index()
+        if replace and nid != cid:
+            index.pop(cid, None)
+        index[nid] = new
+        _save_index(index)
+    return {"id": nid}
+
+
 def _recycle(path):
+    if sys.platform == "darwin":  # (3.25) into the Mac's Trash (it was deleted for good)
+        name, ext = os.path.splitext(os.path.basename(path))
+        try:
+            shutil.move(path, os.path.join(os.path.expanduser("~/.Trash"), f"{name} {int(time.time() * 1000)}{ext}"))
+            return True
+        except OSError:
+            return False
     if os.name != "nt":
         try:
             os.remove(path)

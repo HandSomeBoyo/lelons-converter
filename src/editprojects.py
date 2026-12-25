@@ -419,7 +419,7 @@ class Projects:
         for p in projects:
             _faces(p.get("people"))
         return {"projects": projects, "invites": _faces(result.get("invites")), "store": self.files(),
-                "ready": True, "canSetup": bool(result.get("can_setup"))}
+                "ready": True}
 
     def open(self, project_id):
         result = _rpc("open", project_id)
@@ -441,35 +441,6 @@ class Projects:
         return _faces(_rpc("people"))
 
     # ---- the owner sets up the storage once (its own bucket, so Film assets stay apart)
-
-    def setup(self, key_id, key):
-        key_id, key = str(key_id or "").strip(), str(key or "").strip()
-        if not key_id or not key:
-            raise Error("Paste both the keyID and the applicationKey.")
-        master = B2(key_id, key)
-        try:
-            info = master.login()
-        except B2Error as e:
-            if e.status in (400, 401):
-                raise Error("Backblaze didn't accept that key. Check that you copied both parts.") from None
-            raise
-        allowed = info.get("allowed") or {}
-        if allowed.get("bucketId") or not {"writeKeys", "writeBuckets"} <= set(allowed.get("capabilities") or []):
-            raise Error("That key can't make buckets. Use the master application key (Generate New Master Application Key).")
-        account = info["accountId"]
-        bucket = "vaulthub-projects-" + uuid.uuid4().hex[:12]
-        made = master.call("b2_create_bucket", {"accountId": account, "bucketName": bucket, "bucketType": "allPrivate"})
-        bucket_id = made["bucketId"]
-        read = master.call("b2_create_key", {"accountId": account, "keyName": "vaulthub-projects-download", "bucketId": bucket_id,
-                                             "capabilities": ["listBuckets", "readFiles"]})
-        write = master.call("b2_create_key", {"accountId": account, "keyName": "vaulthub-projects-upload", "bucketId": bucket_id,
-                                              "capabilities": ["listBuckets", "listFiles", "readFiles", "writeFiles", "deleteFiles"]})
-        _rpc("setup", data={"bucket": bucket, "bucket_id": bucket_id, "read_id": read["applicationKeyId"],
-                            "read_key": read["applicationKey"], "write_id": write["applicationKeyId"],
-                            "write_key": write["applicationKey"]})
-        with self.lock:
-            self.writer = None
-        return self.list()
 
     # ---- projects and the crew
 
@@ -655,7 +626,7 @@ class Projects:
             self.jobs = [j for j in self.jobs if j["status"] in ("waiting", "working")]
 
     def snapshot(self):
-        keep = ("id", "project", "kind", "name", "status", "step", "done", "total", "message", "result")
+        keep = ("id", "project", "kind", "name", "folder", "status", "step", "done", "total", "message", "result")
         with self.lock:
             return {"jobs": [{k: j.get(k) for k in keep} for j in self.jobs]}
 

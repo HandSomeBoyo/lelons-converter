@@ -61,7 +61,7 @@ function smoothHidden(el) {
       timer = setTimeout(() => {
         el.classList.remove("leaving");
         if (hidden) el.setAttribute("hidden", "");
-      }, LEAVE_MS);
+      }, el._leaveMs || LEAVE_MS);
     },
   });
 }
@@ -76,8 +76,10 @@ document.getElementById("tabs").append(tabLine);
 let tabLineReady = false;
 
 function moveTabLine(instant) {
-  const active = document.getElementById("tabs").querySelector("button.active");
-  if (!active || document.querySelector("#accountTab:not([hidden])")) {
+  // (a page in a closed group, icons only, or the top bar: the highlight sits on the group)
+  const active = document.querySelector("html:not(.side-small) #tabs .tab-group.here, html:is(.side-small, .side-top) #tabs .tab-group.has-page") || document.querySelector("#tabs button.active");
+  // (and on a pinned tile, the tile has it)
+  if (!active || !active.offsetHeight || document.querySelector("html.side-on-pin:not(.side-small)") || document.querySelector("#accountTab:not([hidden])")) {
     tabLine.style.opacity = "0";
     return;
   }
@@ -104,9 +106,16 @@ function moveTabLine(instant) {
 }
 
 // (its own class changes don't count: those are just the slide starting and ending)
-new MutationObserver((changes) => { if (changes.some((c) => c.target !== tabLine)) moveTabLine(); })
+// (4.0) Moved once the new page is drawn: reading the tab's spot right after the page changed made the window lay the
+// whole new page out there and then (10-40 ms on a big page), and again for every other change in the same click.
+let tabLineSoon = 0;
+function moveTabLineSoon() {
+  if (tabLineSoon) return;
+  tabLineSoon = requestAnimationFrame(() => setTimeout(() => { tabLineSoon = 0; moveTabLine(); }, 0));
+}
+new MutationObserver((changes) => { if (changes.some((c) => c.target !== tabLine)) moveTabLineSoon(); })
   .observe(document.getElementById("tabs"), { subtree: true, attributes: true, attributeFilter: ["class"] });
-new MutationObserver(moveTabLine).observe(document.getElementById("accountTab"), { attributes: true, attributeFilter: ["hidden"] });
+new MutationObserver(moveTabLineSoon).observe(document.getElementById("accountTab"), { attributes: true, attributeFilter: ["hidden"] });
 // Resizing the window: the glass follows at once (no slide, no stretch).
 // (Snapped without the slide: putting the slide back on only after the new spot is drawn.)
 function snapTabLine() {
@@ -122,13 +131,22 @@ window.addEventListener("resize", () => {
 document.fonts && document.fonts.ready.then(() => { snapTabLine(); if (!following) requestAnimationFrame(() => tabLine.classList.add("ready")); });
 moveTabLine();
 
+// (nothing in the side bar moves while the app is still starting)
+let sideStarted = false;
+const sideMotionOk = () => sideStarted && !reduceMotion.matches && !document.documentElement.classList.contains("no-gpu");
+
 // ---- the side bar: fold it in (icons only) and out again; remembered. A narrow window always shows it small.
 function drawSideFold() {
-  const small = sideSmallNow();
-  document.documentElement.classList.toggle("side-small", small);
-  const fold = document.getElementById("sideFold");
-  fold.title = small ? "Show the side bar" : "Make the side bar smaller";
-  fold.classList.toggle("folded", small);
+  const small = sideSmallNow(), html = document.documentElement;
+  const set = () => {
+    html.classList.toggle("side-small", small);
+    const fold = document.getElementById("sideFold");
+    fold.title = small ? "Show the side bar" : "Make the side bar smaller";
+    fold.classList.toggle("folded", small);
+  };
+  // (switching to or from the top bar has its own fade)
+  const glide = html.classList.contains("side-small") !== small && !html.matches(".side-top, .side-moving") && sideMotionOk();
+  if (glide) glideSideFold(small, set); else set(); // (glideSideFold is in sidebar.js)
 }
 // While the side bar changes size, the glass under the open page is moved along every frame,
 // until the side bar is done (or a moment later, if that never comes).
@@ -137,12 +155,19 @@ function followTabLine() {
   followGiveUp = performance.now() + 1500;
   if (following) return;
   following = true;
-  (function frame() {
+  // (4.0) Each look is taken after a frame is drawn (reading it mid-change cost a whole-page layout every frame for
+  // 1.5 s), and it stops as soon as the tab has stood still for a few frames.
+  let still = 0, spot = "";
+  const frame = () => setTimeout(() => {
+    if (!following) return;
     snapTabLine();
-    if (following && performance.now() < followGiveUp) return void requestAnimationFrame(frame);
+    const now = tabLine.style.transform + tabLine.style.width + tabLine.style.height + tabLine.style.opacity;
+    still = now === spot ? still + 1 : 0; spot = now;
+    if (performance.now() < followGiveUp && still < 4) return void requestAnimationFrame(frame);
     following = false;
     tabLine.classList.add("ready");
-  })();
+  }, 0);
+  requestAnimationFrame(frame);
 }
 document.getElementById("sideFold").addEventListener("click", () => {
   savePref("sideSmall", !document.documentElement.classList.contains("side-small"));
@@ -150,54 +175,88 @@ document.getElementById("sideFold").addEventListener("click", () => {
   followTabLine();
 });
 window.addEventListener("resize", drawSideFold);
-// The glass under the open page follows once the side bar has changed size.
-document.getElementById("sidebar").addEventListener("transitionend", (e) => {
-  if (e.target.id === "sidebar" && e.propertyName === "width") { following = false; window.dispatchEvent(new Event("resize")); }
+// The glass under the open page follows once the page has moved over.
+document.body.addEventListener("transitionend", (e) => {
+  if (e.target === document.body && e.propertyName === "padding-left") { following = false; window.dispatchEvent(new Event("resize")); }
 });
 drawSideFold();
 
-// ---- side bar groups (Convert, Create, Tools): click a group's name to fold its pages away, and again to bring
-// them back. Remembered. The open page always stays in view, and a folded group shows a dot when a page in it has news.
-const sideGroupsShut = new Set(Array.isArray(loadPref("sideGroupsShut")) ? loadPref("sideGroupsShut") : []);
+// ---- side bar groups (Create, Plan, Stream, Your PCs): click one to open it, and the one that was open closes.
+// Remembered. Going to a page opens its group. When the open page's own group is closed, the group's name gets the
+// highlight instead. A closed group shows a dot when a page in it has news.
+let sideGroupOpen = loadPref("sideGroupOpen") || "", sideGroupPage = null;
 function groupButtons(head) {
   const out = [];
-  for (let el = head.nextElementSibling; el && !el.classList.contains("tab-group"); el = el.nextElementSibling) if (el.matches("button[data-tab]")) out.push(el);
+  for (let el = head.nextElementSibling; el && !el.classList.contains("tab-group") && el.id !== "appsSideBtn" && el.id !== "mvSideBtn"; el = el.nextElementSibling) if (el.matches("button[data-tab]")) out.push(el);
   return out;
 }
+// Pinned pages: up to 4 small tiles above the list (drawn in sidebar.js). A place goes by its section, because
+// data-tab changes to the last page used inside it.
+const sideKey = (b) => b.dataset.section || b.dataset.tab;
+// Nothing is pinned to begin with: the row shows its empty places, each with a plus.
+let sidePins = Array.isArray(loadPref("sidePins")) ? loadPref("sidePins") : [];
+const sidePageNews = (b) => !b.hidden && !!b.querySelector(":is(.tab-badge, .tab-dot):not([hidden])");
+// (icons only, or the bar across the top: a group's pages are in a list that slides out, see sidebar.js)
+const sideHasLists = () => document.documentElement.matches(".side-small, .side-top");
+// (the top bar only has room for the pinned pages in a wide window, same width as in sidebar.css)
+const sidePinsRoom = matchMedia("(min-width: 1181px)");
+const sideGroupHeads = () => [...document.querySelectorAll("#tabs .tab-group[data-group]")];
 function drawSideGroups() {
-  for (const head of document.querySelectorAll("#tabs .tab-group[data-group]")) {
-    const shut = sideGroupsShut.has(head.dataset.group);
+  const page = document.querySelector("#tabs button.active"), lists = sideHasLists();
+  const onPin = !!page && !page.hidden && sidePins.includes(sideKey(page)) && (!document.documentElement.classList.contains("side-top") || sidePinsRoom.matches);
+  const wasOnPin = document.documentElement.classList.contains("side-on-pin");
+  document.documentElement.classList.toggle("side-on-pin", onPin);
+  // (the highlight comes or goes with it: it was left where it stood, and hid the page's name)
+  if (wasOnPin !== onPin) moveTabLineSoon();
+  if (page !== sideGroupPage) { // went to another page (a pinned one shows on its tile, so the list stays as it is)
+    sideGroupPage = page;
+    const home = page && sideGroupHeads().find((h) => groupButtons(h).includes(page));
+    if (home && !(onPin && !sideHasLists()) && home.dataset.group !== sideGroupOpen) openSideGroup(home.dataset.group);
+  }
+  for (const head of sideGroupHeads()) {
+    const shut = head.dataset.group !== sideGroupOpen, pages = groupButtons(head);
     head.classList.toggle("shut", shut);
-    head.setAttribute("aria-expanded", String(!shut));
-    let news = false;
-    for (const b of groupButtons(head)) {
-      const hide = shut && !b.classList.contains("active");
-      b.classList.toggle("group-shut", hide);
-      if (hide) b.tabIndex = -1; else b.removeAttribute("tabindex");
-      const badge = b.querySelector(".tab-badge");
-      if (hide && badge && !badge.hidden) news = true;
+    head.classList.toggle("has-page", pages.includes(page));
+    head.classList.toggle("here", shut && pages.includes(page));
+    head.setAttribute("aria-expanded", String(lists ? head.classList.contains("fly-open") : !shut));
+    for (const b of pages) {
+      b.classList.toggle("in-group", true);
+      b.classList.toggle("group-shut", shut);
+      if (shut) b.tabIndex = -1; else b.removeAttribute("tabindex");
     }
-    head.classList.toggle("news", news);
+    const news = pages.some(sidePageNews);
+    head.classList.toggle("has-news", news);
+    head.classList.toggle("news", shut && news);
   }
 }
-function toggleSideGroup(head) {
-  const g = head.dataset.group;
-  sideGroupsShut.has(g) ? sideGroupsShut.delete(g) : sideGroupsShut.add(g);
-  savePref("sideGroupsShut", [...sideGroupsShut]);
+function openSideGroup(group) {
+  const other = group !== sideGroupOpen;
+  sideGroupOpen = group;
+  savePref("sideGroupOpen", group);
   drawSideGroups();
-  followTabLine();
+  if (!sideHasLists()) followTabLine(); // (icons only, or the top bar: nothing folds out, so the highlight just slides over)
+  if (other) rollInSideGroup(group);
+}
+// The pages of the group you open come in softly, one right after the other.
+function rollInSideGroup(group) {
+  const head = sideGroupHeads().find((h) => h.dataset.group === group);
+  if (!head || sideHasLists() || !sideMotionOk()) return;
+  groupButtons(head).filter((b) => !b.hidden && !b.classList.contains("side-hidden")).forEach((b, i) => b.animate(
+    [{ opacity: 0, transform: "translateY(-7px)" }, { opacity: 1, transform: "none" }],
+    { duration: 260, delay: 30 + i * 35, easing: "cubic-bezier(.2, .8, .2, 1)", fill: "backwards" }));
 }
 document.getElementById("tabs").addEventListener("click", (e) => {
   const head = e.target.closest(".tab-group[data-group]");
-  if (head && !document.documentElement.classList.contains("side-small")) toggleSideGroup(head);
+  if (head && !sideHasLists()) openSideGroup(head.classList.contains("shut") ? head.dataset.group : "");
 });
 document.getElementById("tabs").addEventListener("keydown", (e) => {
   const head = e.target.closest(".tab-group[data-group]");
-  if (head && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggleSideGroup(head); }
+  if (head && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); head.click(); }
 });
-// A page opened (or a badge changed) while its group is folded: keep things right.
+// A page opened (or a badge changed) while its group is closed: keep things right.
 new MutationObserver(() => drawSideGroups()).observe(document.getElementById("tabs"), { subtree: true, attributes: true, attributeFilter: ["class", "hidden"] });
 drawSideGroups();
+sideStarted = true;
 
 /* ---- scrolling stays inside the open panel
    When the mouse is over a popup, Settings, a menu or a side panel, the wheel

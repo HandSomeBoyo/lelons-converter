@@ -30,7 +30,6 @@ function saveFileOptions() {
 
 // list: File objects, or {file, folder} for files from a dropped folder ("Holiday/day 2"), which
 // keep that folder inside the save folder.
-const cvFilesSwapped = new Set();
 async function addMediaFiles(list) {
   showTab("files");
   for (const entry of list) {
@@ -58,7 +57,6 @@ async function addMediaFiles(list) {
     if (res.ok) {
       uploads.splice(index, 1);
       serverFiles.push(res.file);
-      cvFilesSwapped.add(res.file.id); // (3.22) its row is already on screen: don't slide it in again
     } else {
       Object.assign(upload, { status: "error", message: res.error });
     }
@@ -74,10 +72,15 @@ $("fileDrop").addEventListener("click", async (e) => {
   e.preventDefault();
   if (picking) return;
   picking = true;
-  const res = await api("/api/files-pick", {}).catch(() => ({ ok: false, fallback: true }));
+  // (3.25) Pictures can be picked here too: they go to the Pictures list.
+  const res = await api("/api/files-pick", { all: true }).catch(() => ({ ok: false, fallback: true }));
   picking = false;
   if (!res.ok) return res.fallback && $("mediaFiles").click();
   for (const file of res.files) serverFiles.push(file);
+  if (res.images && res.images.length) {
+    for (const image of res.images) imageItems.push({ ...image, status: "ready", message: "" });
+    renderImages();
+  }
   for (const error of res.errors) uploads.push({ key: "u" + Math.random(), name: "", status: "error", message: error });
   drawFiles();
 });
@@ -124,7 +127,7 @@ function droppedFolders(dataTransfer) {
 }
 
 $("mediaFiles").addEventListener("change", (e) => {
-  addMediaFiles([...e.target.files]);
+  addAnyFiles([...e.target.files]);
   e.target.value = "";
 });
 
@@ -262,7 +265,7 @@ function fileRow(el, file) {
       <span class="cv-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>`;
   }
   // (3.22) Just finished converting: the check mark pops in.
-  if (file.status === "done" && el.dataset.status && el.dataset.status !== "done") VHM.pop(el.querySelector(".cv-check"), { from: .3, dur: 520 });
+  if (file.status === "done" && el.dataset.status && el.dataset.status !== "done") { VHM.pop(el.querySelector(".cv-check"), { from: .3, dur: 520 }); cvGlow(el); }
   el.dataset.status = file.status;
   // Finished, but the choices changed since: it looks ready to convert again (not "Saved as" the old one).
   const madeOther = file.status === "done" && !file.watch && !madeAlready(file);
@@ -339,7 +342,9 @@ function fileRow(el, file) {
   bar.hidden = file.status !== "active";
   bar.classList.toggle("indeterminate", !file.progress);
   bar.firstElementChild.style.width = file.progress ? file.progress + "%" : "";
-  el.querySelector(".pct").textContent = file.status === "active" && file.progress ? Math.floor(file.progress) + "%" : "";
+  const pct = el.querySelector(".pct");
+  if (file.status === "active" && file.progress) cvPercent(pct, Math.floor(file.progress), (n) => Math.floor(n) + "%");
+  else { cancelAnimationFrame(pct._vhmRaf); pct.textContent = ""; delete pct.dataset.vhmN; }
 
   const actions = el.querySelector(".actions");
   const wanted = file.status === "active" ? (file.cancel ? [] : ["stop"]) : file.status === "queued" && file.id ? ["stop"] : file.canShow && file.status === "done" ? ["folder", "remove"] : ["remove"];
@@ -385,25 +390,18 @@ function drawFiles() {
   const all = [...serverFiles, ...uploads];
   const list = $("fileList");
   const rows = new Map([...list.children].map((el) => [el.dataset.key, el]));
-  const animate = !!list.offsetParent && !VHM.calm();
-  let fresh = 0;
   all.forEach((file, i) => {
     const key = file.id ? "f" + file.id : file.key;
-    const isNew = !rows.has(key) && !cvFilesSwapped.delete(file.id);
     const el = fileRow(rows.get(key), file);
     el.dataset.key = key;
     rows.delete(key);
     if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null);
-    // (3.22) Files that were just added slide in one after another.
-    if (isNew && animate) el.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }],
-      { duration: 420, delay: Math.min(fresh++, 8) * 40, easing: VHM.EASE, fill: "backwards" });
   });
   for (const el of rows.values()) el.remove();
 
   const o = fileOptions, fmt = o.format;
   const any = all.length > 0;
-  $("fileDrop").classList.toggle("compact", any);
-  $("filesTab").classList.toggle("has-images", any);
+  $("filesWork").classList.toggle("has-images", any);
   $("fileOptions").hidden = !serverFiles.length;
 
   $("fileFormat").querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.value === fmt));

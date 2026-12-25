@@ -12,7 +12,9 @@
 <link rel="stylesheet" href="pages/convert.css">
 <link rel="stylesheet" href="pages/library.css">
 <link rel="stylesheet" href="pages/docs-boards.css">
+<link rel="stylesheet" href="pages/docs.css">
 <link rel="stylesheet" href="pages/recording-resolve.css">
+<link rel="stylesheet" href="pages/recording.css">
 <link rel="stylesheet" href="pages/youtube.css">
 <link rel="stylesheet" href="pages/live.css">
 <link rel="stylesheet" href="pages/audio-servers.css">
@@ -20,6 +22,16 @@
 <link rel="stylesheet" href="pages/storage.css">
 <link rel="stylesheet" href="pages/shared.css">
 <link rel="stylesheet" href="pages/settings-chat.css">
+<link rel="stylesheet" href="pages/dunes-pages.css">
+<link rel="stylesheet" href="pages/projects.css">
+<link rel="stylesheet" href="pages/live-325.css">
+<link rel="stylesheet" href="pages/chat.css">
+<link rel="stylesheet" href="pages/settings-c.css">
+<link rel="stylesheet" href="pages/sidebar.css">
+<link rel="stylesheet" href="pages/apps.css">
+<link rel="stylesheet" href="pages/myvault.css">
+<link rel="stylesheet" href="pages/editpanel.css">
+<link rel="stylesheet" href="pages/popups.css">
 <!--SAVED-->
 <script src="theme.js"></script>
 </head>
@@ -69,12 +81,103 @@
       <button type="button" class="icon-button head-button" id="refreshButton" title="Refresh (F5)" hidden>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5"/><path d="M20 3.5v5h-5"/></svg>
       </button>
-      <button type="button" class="online-pill" id="chatOpen" hidden title="Live chat">
-        <i class="online-dot"></i><span id="onlineText"></span><b class="chat-unread" id="chatUnread" hidden></b>
+      <div class="online-menu">
+        <button type="button" class="online-pill" id="chatOpen" hidden title="See who's online" aria-haspopup="dialog">
+          <i class="online-dot"></i><span id="onlineText"></span><b class="chat-unread" id="chatUnread" hidden></b>
+        </button>
+        <div class="online-panel" id="onlinePanel" hidden role="dialog" aria-labelledby="onlineHeading">
+          <div class="online-panel-head"><h3 id="onlineHeading">Online now</h3><span id="onlinePanelCount"></span></div>
+          <div class="online-list" id="onlineList"></div>
+          <div class="online-panel-foot"><button type="button" class="link" id="onlineToChat">Open chat</button></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="side-fade" aria-hidden="true"></div>
+  <aside class="sidebar" id="sidebar">
+    <div class="brand side-brand">
+      <div class="mark" aria-hidden="true"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M16 18h10l6 15 6-15h10L36.5 46h-9z"/></svg></div>
+      <div class="side-name"><div class="word">Vault<span>Hub</span></div><small id="sideVersion"></small></div>
+      <button type="button" class="side-fold" id="sideFold" title="Make the side bar smaller">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.5 4.5v15"/><path d="M15.5 10l-2 2 2 2"/></svg>
       </button>
-      <div class="account" id="libMe" hidden>
+    </div>
+    <button type="button" class="side-link side-search" id="quickOpen" title="Search everything (Ctrl+K)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+      <span>Search</span><kbd>Ctrl K</kbd>
+    </button>
+    <nav class="tabs" id="tabs">
+      <button data-tab="home" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/></svg><span>Home</span></button>
+      <div class="tab-group" data-group="create" role="button" tabindex="0" aria-label="Create"><svg class="tab-group-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Create</span><svg class="tab-group-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div>
+      <button data-section="convert" data-tab="video" title="Convert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5h13l-3.5-3.5"/><path d="M20 15.5H7l3.5 3.5"/></svg><span>Convert</span><b class="tab-dot" hidden></b></button>
+      <button data-section="library" data-tab="sfx" title="Library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg><span>Library</span><b class="tab-dot" hidden></b></button>
+      <button data-tab="resolve" title="Resolve"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 6.8 6.5v6L12 15.5l5.2-3v-6z"/><path d="M6.8 12.5 3.5 14.4v3.8L6.8 20l3.3-1.9"/><path d="M17.2 12.5l3.3 1.9v3.8L17.2 20l-3.3-1.9"/></svg><span>Resolve</span><b class="tab-badge" id="resolveTabBadge" hidden></b></button>
+      <button data-section="youtube" data-tab="channel" title="YouTube"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10.5 9.5v5l4-2.5z"/></svg><span>YouTube</span><b class="tab-dot" hidden></b></button>
+      <div class="tab-group" data-group="plan" role="button" tabindex="0" aria-label="Plan"><svg class="tab-group-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="m8.5 12.2 2.5 2.5 4.6-5"/></svg><span>Plan</span><svg class="tab-group-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div>
+      <button data-tab="projects" title="Projects: edit videos together"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M10.5 11.2v4.6l4-2.3z"/></svg><span>Projects</span><b class="tab-badge" id="projectsTabBadge" hidden></b></button>
+      <button data-tab="docs" title="Docs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/><path d="M9 12.5h6M9 16h4"/></svg><span>Docs</span><b class="tab-badge" id="docsTabBadge" hidden></b></button>
+      <button data-tab="boards" title="Boards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M8 8v7M12 8v4M16 8v9"/></svg><span>Boards</span><b class="tab-badge" id="boardsTabBadge" hidden></b></button>
+      <div class="tab-group" data-group="stream" role="button" tabindex="0" aria-label="Stream"><svg class="tab-group-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="12.5" height="12" rx="3"/><path d="m15.5 11 5-3v8l-5-3"/></svg><span>Stream</span><svg class="tab-group-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div>
+      <button data-section="live" data-tab="live" title="Live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.3 5.3a9.5 9.5 0 0 0 0 13.4M18.7 5.3a9.5 9.5 0 0 1 0 13.4"/></svg><span>Live</span><i class="lv-onair" id="lvOnAir" hidden>LIVE</i><b class="tab-dot" hidden></b></button>
+      <button data-section="recording" data-tab="games" title="Recording"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/></svg><span>Recording</span><b class="tab-dot" hidden></b></button>
+      <div class="tab-group" data-group="pcs" role="button" tabindex="0" aria-label="Your PCs"><svg class="tab-group-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M8.5 20h7M12 16v4"/></svg><span>Your PCs</span><svg class="tab-group-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div>
+      <button data-tab="servers" title="Servers/Mods: your own Minecraft server, and mods for your games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/></svg><span>Servers/Mods</span></button>
+      <button data-tab="storage" id="storageSideBtn" title="Storage: your server PC as your own storage server" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span>Storage</span></button>
+      <button data-tab="remote" id="remoteSideBtn" title="Remote" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M8.5 20h7M12 16v4"/><path d="m10 8.5 4 1.5-1.7.7-.7 1.7z" fill="currentColor"/></svg><span>Remote</span></button>
+      <button data-tab="apps" id="appsSideBtn" title="Apps: more apps from VaultHub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><path d="M16.75 13.5v6.5M13.5 16.75H20"/></svg><span>Apps</span></button>
+      <button data-tab="myvault" id="mvSideBtn" class="mv-side-btn" title="MyVault: your passwords, locked"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg><span>MyVault</span><i class="mv-side-state" id="mvSideState"></i></button>
+    </nav>
+    <div id="subTabsHome" hidden>
+<div class="sub-tabs" data-section="convert" role="tablist">
+      <button type="button" role="tab" data-tab="video" title="Convert a link, a file or a picture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="3"/><path d="M10.5 9.5v5l4-2.5z"/></svg><span>Convert</span></button>
+      <button type="button" role="tab" data-tab="history" title="History"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>History</span></button>
+</div>
+<div class="sub-tabs" data-section="recording" role="tablist">
+      <button type="button" role="tab" data-tab="games" title="Games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 7h9a4.5 4.5 0 0 1 4.4 5.4l-.9 4.4a2.4 2.4 0 0 1-4.1 1.1L13.6 15.5h-3.2l-2.3 2.4a2.4 2.4 0 0 1-4.1-1.1l-.9-4.4A4.5 4.5 0 0 1 7.5 7z"/><path d="M8 10v3M6.5 11.5h3"/><circle cx="15.5" cy="10.6" r=".6" fill="currentColor"/><circle cx="17" cy="12.6" r=".6" fill="currentColor"/></svg><span>Games</span><b class="tab-badge" id="gamesTabBadge" hidden></b></button>
+      <button type="button" role="tab" data-tab="povs" title="POVs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg><span>POVs</span><b class="tab-badge" id="povsTabBadge" hidden></b><i class="tab-bar" id="povsTabBar" hidden><span></span></i></button>
+      <button type="button" role="tab" data-tab="clips" title="Clips"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></svg><span>Clips</span></button>
+</div>
+<div class="sub-tabs" data-section="youtube" role="tablist">
+      <button type="button" role="tab" data-tab="channel" title="Channel stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5h16"/><path d="M7 16v-4M11.5 16V8.5M16 16v-6"/><path d="M5.5 8.5 10 5l3 2.5 5.5-4"/></svg><span>Channel stats</span></button>
+      <button type="button" role="tab" data-tab="comments" title="Comments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-11.2 6.5L4 19.5l1.5-4.3A7.5 7.5 0 1 1 20 11.5z"/><path d="M9 10h6M9 13.5h3.5"/></svg><span>Comments</span><b class="tab-badge" id="commentsTabBadge" hidden></b></button>
+      <button type="button" role="tab" data-tab="titles" title="Titles &amp; tags"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5h11M4 11h7"/><path d="M13.5 20.5 12 21l.5-1.5 6.2-6.2a1.06 1.06 0 0 1 1.5 1.5z"/><path d="M4.5 15.5h3"/></svg><span>Titles &amp; tags</span></button>
+      <button type="button" role="tab" data-tab="copyright" title="Copyright"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.4-3 8.2-7 9.5-4-1.3-7-5.1-7-9.5V6z"/><path d="M14.4 9.8a3.2 3.2 0 1 0 0 4.4"/></svg><span>Copyright</span></button>
+</div>
+<div class="sub-tabs" data-section="live" role="tablist">
+      <button type="button" role="tab" data-tab="live" title="Console"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.3 5.3a9.5 9.5 0 0 0 0 13.4M18.7 5.3a9.5 9.5 0 0 1 0 13.4"/></svg><span>Console</span></button>
+      <button type="button" role="tab" data-tab="lvboard" title="Sounds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg><span>Sounds</span></button>
+      <button type="button" role="tab" data-tab="lvalerts" title="Overlays"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="13" rx="2.5"/><path d="M8 20.5h8"/><path d="M7 13l3-3 2.5 2.5L17 8"/></svg><span>Overlays</span></button>
+      <button type="button" role="tab" data-tab="lvinput" title="Input overlay" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="3"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/></svg><span>Input overlay</span></button>
+      <button type="button" role="tab" data-tab="lvstats" title="Stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5h16"/><path d="M7 16v-4M11.5 16V8.5M16 16v-6"/></svg><span>Stats</span></button>
+      <button type="button" role="tab" data-tab="lvtwitch" title="Twitch stats" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5h15v10l-4 4h-4l-3 3v-3H5z"/><path d="M11 8v4M15.5 8v4"/></svg><span>Twitch stats</span></button>
+</div>
+    </div>
+    <!-- (3.1) The call you're in sits here, at the bottom of the side bar (it used to float at the top) -->
+    <div class="call" id="callBox" hidden>
+      <div class="call-card">
+        <span class="call-face" id="callFace"></span>
+        <div class="call-text"><b id="callName"></b><small id="callStatus"></small></div>
+        <div class="call-people" id="callPeople"></div>
+        <div class="call-buttons" id="callButtons"></div>
+      </div>
+      <div class="call-sharing" id="callSharing" hidden>
+        <i></i><span>You're sharing your screen</span>
+        <button type="button" class="link" id="callStopShare">Stop</button>
+      </div>
+      <div class="call-sharing call-rec-note" id="callRecNote" hidden><i></i><span></span></div>
+    </div>
+    <div class="side-foot">
+      <button type="button" class="side-link chat-button" id="chatButton" title="Chat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h11a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1H9l-3.5 3v-3H4a1 1 0 0 1-1-1V6.5a1 1 0 0 1 1-1z"/><path d="M16 9h4a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1h-1.5v3L15 17.5h-3.5a1 1 0 0 1-1-1V15"/></svg><span>Chat</span>
+        <b class="chat-badge" id="chatBadge" hidden></b>
+      </button>
+      <button type="button" class="side-link" id="settingsOpen" title="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.54V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.54-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.54V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.54 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.54 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.54 1z"/></svg><span>Settings</span>
+      </button>
+      <div class="account side-me" id="libMe" hidden>
         <button type="button" class="account-button" id="libMeButton" aria-haspopup="menu" title="Your account">
-          <span class="avatar account-empty" id="libMeAvatar"></span>
+          <span class="avatar account-empty" id="libMeAvatar"></span><span class="side-me-text"><b id="libMeSideName">Log in</b><small id="libMeSideNote">or create an account</small></span>
         </button>
         <div class="account-panel" id="libMenu" hidden>
           <div class="account-card" id="libMeCard" hidden>
@@ -106,96 +209,6 @@
         </div>
       </div>
     </div>
-  </header>
-
-  <aside class="sidebar" id="sidebar">
-    <div class="brand side-brand">
-      <div class="mark" aria-hidden="true"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M16 18h10l6 15 6-15h10L36.5 46h-9z"/></svg></div>
-      <div class="side-name"><div class="word">Vault<span>Hub</span></div><small id="sideVersion"></small></div>
-      <button type="button" class="side-fold" id="sideFold" title="Make the side bar smaller">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.5 4.5v15"/><path d="M15.5 10l-2 2 2 2"/></svg>
-      </button>
-    </div>
-    <button type="button" class="side-link side-search" id="quickOpen" title="Search everything (Ctrl+K)">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
-      <span>Search</span><kbd>Ctrl K</kbd>
-    </button>
-    <nav class="tabs" id="tabs">
-      <button data-tab="myvault" id="mvSideBtn" class="mv-side-btn" title="MyVault: your passwords, locked"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg><span>MyVault</span><i class="mv-side-state" id="mvSideState"></i></button>
-      <i class="mv-side-line" aria-hidden="true"></i>
-      <button data-tab="home" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/></svg><span>Home</span></button>
-      <div class="tab-group"><span>Create</span></div>
-      <button data-section="convert" data-tab="video" title="Convert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5h13l-3.5-3.5"/><path d="M20 15.5H7l3.5 3.5"/></svg><span>Convert</span><b class="tab-dot" hidden></b></button>
-      <button data-section="library" data-tab="sfx" title="Library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg><span>Library</span><b class="tab-dot" hidden></b></button>
-      <button data-tab="projects" title="Projects: edit videos together"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M10.5 11.2v4.6l4-2.3z"/></svg><span>Projects</span><b class="tab-badge" id="projectsTabBadge" hidden></b></button>
-      <button data-tab="docs" title="Docs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/><path d="M9 12.5h6M9 16h4"/></svg><span>Docs</span><b class="tab-badge" id="docsTabBadge" hidden></b></button>
-      <button data-tab="boards" title="Boards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M8 8v7M12 8v4M16 8v9"/></svg><span>Boards</span><b class="tab-badge" id="boardsTabBadge" hidden></b></button>
-      <button data-tab="resolve" title="Resolve"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 6.8 6.5v6L12 15.5l5.2-3v-6z"/><path d="M6.8 12.5 3.5 14.4v3.8L6.8 20l3.3-1.9"/><path d="M17.2 12.5l3.3 1.9v3.8L17.2 20l-3.3-1.9"/></svg><span>Resolve</span><b class="tab-badge" id="resolveTabBadge" hidden></b></button>
-      <div class="tab-group"><span>Stream</span></div>
-      <button data-section="recording" data-tab="games" title="Recording"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/></svg><span>Recording</span><b class="tab-dot" hidden></b></button>
-      <button data-section="youtube" data-tab="channel" title="YouTube"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10.5 9.5v5l4-2.5z"/></svg><span>YouTube</span><b class="tab-dot" hidden></b></button>
-      <button data-section="live" data-tab="live" title="Live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.3 5.3a9.5 9.5 0 0 0 0 13.4M18.7 5.3a9.5 9.5 0 0 1 0 13.4"/></svg><span>Live</span><i class="lv-onair" id="lvOnAir" hidden>LIVE</i><b class="tab-dot" hidden></b></button>
-      <button data-section="audio" data-tab="audio" data-mac-off title="Audio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9.5v5M9.5 6v12M14 9v6M18.5 7.5v9"/></svg><span>Audio</span></button>
-      <div class="tab-group"><span>Your PCs</span></div>
-      <button data-tab="servers" title="Servers/Mods: your own Minecraft server, and mods for your games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/></svg><span>Servers/Mods</span></button>
-      <button data-tab="storage" id="storageSideBtn" title="Storage: your server PC as your own storage server" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span>Storage</span></button>
-      <button data-tab="remote" id="remoteSideBtn" title="Remote" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M8.5 20h7M12 16v4"/><path d="m10 8.5 4 1.5-1.7.7-.7 1.7z" fill="currentColor"/></svg><span>Remote</span></button>
-    </nav>
-    <div id="subTabsHome" hidden>
-<div class="sub-tabs" data-section="convert" role="tablist">
-      <button type="button" role="tab" data-tab="video" title="Video"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="3"/><path d="M10.5 9.5v5l4-2.5z"/></svg><span>Link</span></button>
-      <button type="button" role="tab" data-tab="files" title="Files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg><span>Files</span></button>
-      <button type="button" role="tab" data-tab="images" title="Images"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m20.5 15.5-4.5-4.5-8.5 8.5"/></svg><span>Images</span></button>
-      <button type="button" role="tab" data-tab="history" title="History"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>History</span></button>
-</div>
-<div class="sub-tabs" data-section="recording" role="tablist">
-      <button type="button" role="tab" data-tab="games" title="Games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 7h9a4.5 4.5 0 0 1 4.4 5.4l-.9 4.4a2.4 2.4 0 0 1-4.1 1.1L13.6 15.5h-3.2l-2.3 2.4a2.4 2.4 0 0 1-4.1-1.1l-.9-4.4A4.5 4.5 0 0 1 7.5 7z"/><path d="M8 10v3M6.5 11.5h3"/><circle cx="15.5" cy="10.6" r=".6" fill="currentColor"/><circle cx="17" cy="12.6" r=".6" fill="currentColor"/></svg><span>Games</span><b class="tab-badge" id="gamesTabBadge" hidden></b></button>
-      <button type="button" role="tab" data-tab="povs" title="POVs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg><span>POVs</span><b class="tab-badge" id="povsTabBadge" hidden></b><i class="tab-bar" id="povsTabBar" hidden><span></span></i></button>
-      <button type="button" role="tab" data-tab="clips" title="Clips"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></svg><span>Clips</span></button>
-</div>
-<div class="sub-tabs" data-section="youtube" role="tablist">
-      <button type="button" role="tab" data-tab="channel" title="Channel stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5h16"/><path d="M7 16v-4M11.5 16V8.5M16 16v-6"/><path d="M5.5 8.5 10 5l3 2.5 5.5-4"/></svg><span>Channel stats</span></button>
-      <button type="button" role="tab" data-tab="comments" title="Comments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-11.2 6.5L4 19.5l1.5-4.3A7.5 7.5 0 1 1 20 11.5z"/><path d="M9 10h6M9 13.5h3.5"/></svg><span>Comments</span><b class="tab-badge" id="commentsTabBadge" hidden></b></button>
-      <button type="button" role="tab" data-tab="titles" title="Titles &amp; tags"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5h11M4 11h7"/><path d="M13.5 20.5 12 21l.5-1.5 6.2-6.2a1.06 1.06 0 0 1 1.5 1.5z"/><path d="M4.5 15.5h3"/></svg><span>Titles &amp; tags</span></button>
-      <button type="button" role="tab" data-tab="copyright" title="Copyright"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.4-3 8.2-7 9.5-4-1.3-7-5.1-7-9.5V6z"/><path d="M14.4 9.8a3.2 3.2 0 1 0 0 4.4"/></svg><span>Copyright</span></button>
-</div>
-<div class="sub-tabs" data-section="live" role="tablist">
-      <button type="button" role="tab" data-tab="live" title="Console"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.3 5.3a9.5 9.5 0 0 0 0 13.4M18.7 5.3a9.5 9.5 0 0 1 0 13.4"/></svg><span>Console</span></button>
-      <button type="button" role="tab" data-tab="lvboard" title="Soundboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg><span>Soundboard</span></button>
-      <button type="button" role="tab" data-tab="lvalerts" title="Alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg><span>Alerts</span></button>
-      <button type="button" role="tab" data-tab="lvinput" title="Input overlay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="3"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/></svg><span>Input overlay</span></button>
-      <button type="button" role="tab" data-tab="lvstats" title="Stream stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5h16"/><path d="M7 16v-4M11.5 16V8.5M16 16v-6"/></svg><span>Stream stats</span></button>
-      <button type="button" role="tab" data-tab="lvtwitch" title="Twitch stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5h15v10l-4 4h-4l-3 3v-3H5z"/><path d="M11 8v4M15.5 8v4"/></svg><span>Twitch stats</span></button>
-</div>
-<div class="sub-tabs" data-section="audio" role="tablist">
-      <button type="button" role="tab" data-tab="audio" title="Mixer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4v16M12 4v16M18 4v16"/><circle cx="6" cy="14" r="2" fill="currentColor"/><circle cx="12" cy="8" r="2" fill="currentColor"/><circle cx="18" cy="12" r="2" fill="currentColor"/></svg><span>Mixer</span></button>
-      <button type="button" role="tab" data-tab="auobs" title="OBS"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="8" r="2"/><circle cx="8.6" cy="14" r="2"/><circle cx="15.4" cy="14" r="2"/></svg><span>OBS</span></button>
-      <button type="button" role="tab" data-tab="audev" title="Devices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3.5" y="13.5" width="4" height="6" rx="1.5"/><rect x="16.5" y="13.5" width="4" height="6" rx="1.5"/></svg><span>Devices</span></button>
-</div>
-    </div>
-    <!-- (3.1) The call you're in sits here, at the bottom of the side bar (it used to float at the top) -->
-    <div class="call" id="callBox" hidden>
-      <div class="call-card">
-        <span class="call-face" id="callFace"></span>
-        <div class="call-text"><b id="callName"></b><small id="callStatus"></small></div>
-        <div class="call-people" id="callPeople"></div>
-        <div class="call-buttons" id="callButtons"></div>
-      </div>
-      <div class="call-sharing" id="callSharing" hidden>
-        <i></i><span>You're sharing your screen</span>
-        <button type="button" class="link" id="callStopShare">Stop</button>
-      </div>
-      <div class="call-sharing call-rec-note" id="callRecNote" hidden><i></i><span></span></div>
-    </div>
-    <div class="side-foot">
-      <button type="button" class="side-link chat-button" id="chatButton" title="Chat">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h11a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1H9l-3.5 3v-3H4a1 1 0 0 1-1-1V6.5a1 1 0 0 1 1-1z"/><path d="M16 9h4a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1h-1.5v3L15 17.5h-3.5a1 1 0 0 1-1-1V15"/></svg><span>Chat</span>
-        <b class="chat-badge" id="chatBadge" hidden></b>
-      </button>
-      <button type="button" class="side-link" id="settingsOpen" title="Settings">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.54V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.54-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.54V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.54 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.54 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.54 1z"/></svg><span>Settings</span>
-      </button>
-    </div>
   </aside>
 
   <section class="tab-page" id="homeTab">
@@ -206,16 +219,6 @@
         <span>Customize</span>
       </button>
     </div>
-
-    <div class="hw-bar" id="hwBar" hidden>
-      <p><b>Customize Home.</b> Drag a widget anywhere and it snaps into place. Pick S, M or L for its size, or take it off with the X.</p>
-      <span class="hw-presets" id="hwPresets"><span class="hw-presets-label">Layout</span></span>
-      <span class="hw-bar-buttons">
-        <button type="button" class="link" id="hwReset">Start over</button>
-        <button type="button" class="convert" id="hwDone">Done</button>
-      </span>
-    </div>
-
 
     <div class="hw-grid" id="homeWidgets">
       <div class="hw home-card hw-now-card" data-w="now">
@@ -240,6 +243,13 @@
           <label class="input">
             <input id="homeUrl" placeholder="Paste a link to convert, or search for anything" autocomplete="off" spellcheck="false">
           </label>
+          <div class="hm-offer" id="homeOffer" hidden>
+            <div class="thumb" id="homeOfferThumb"></div>
+            <div class="hm-offer-text"><b id="homeOfferTitle"></b><span>You just copied this link</span></div>
+            <button type="button" class="icon-button" id="homeOfferNo" title="No thanks" aria-label="No thanks">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+          </div>
           <button class="convert" type="submit">
             <span id="homeGoText">Convert</span>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
@@ -260,7 +270,10 @@
           <span class="home-total-note" id="homeTotalNote">Looking at the channels...</span>
         </div>
         <div class="channel-grid" id="homeChannels"></div>
-        <h3 class="home-sub" id="homeUploadsHead" hidden>Newest uploads</h3>
+      </div>
+
+      <div class="hw home-card" data-w="uploads">
+        <div class="home-card-head"><h3>Newest uploads</h3></div>
         <div class="upload-grid" id="homeUploads"></div>
       </div>
 
@@ -312,11 +325,6 @@
       <div class="hw home-card" data-w="docs">
         <div class="home-card-head"><h3>Recent docs</h3><button type="button" class="link" id="hwDocsOpen">Docs</button></div>
         <div class="hw-list" id="hwDocs"></div>
-      </div>
-
-      <div class="hw home-card" data-w="due">
-        <div class="home-card-head"><h3>Due on your boards</h3><button type="button" class="link" id="hwDueOpen">Boards</button></div>
-        <div class="hw-list" id="hwDue"></div>
       </div>
 
       <div class="hw home-card" data-w="notes">
@@ -371,11 +379,6 @@
       <span><b>Add widgets</b><small>Make Home yours: friends, chat, your Twitch, docs, game sales and more.</small></span>
     </button>
 
-    <div class="hw-tray" id="hwTray" hidden>
-      <h3 class="home-sub">Add a widget</h3>
-      <p class="home-muted" id="hwTrayEmpty" hidden>Every widget is on Home already.</p>
-      <div class="hw-tray-list" id="hwTrayList"></div>
-    </div>
   </section>
 
   <section class="tab-page" id="statsTab" hidden>
@@ -487,25 +490,29 @@
   </section>
 
   <section class="tab-page lv-page" id="lvboardTab" hidden>
-    <div class="lv-head"><h1 class="headline">Soundboard.<br><em>Press a key, chat hears it.</em></h1></div>
+    <div class="lv-head"><h1 class="headline">Sounds.<br><em>Press a key, chat hears it.</em></h1></div>
     <div id="lvBoard"></div>
   </section>
 
   <section class="tab-page lv-page" id="lvalertsTab" hidden>
-    <div class="lv-head"><h1 class="headline">Alerts.<br><em>On your stream, when something happens.</em></h1></div>
-    <div id="lvAlerts"></div>
+    <div class="lv-head"><h1 class="headline">Overlays.<br><em>Alerts and extras on your stream.</em></h1></div>
+    <div class="lvo-split"><nav class="lvo-nav" aria-label="Overlays"></nav><div id="lvAlerts" class="lvo-pane"></div></div>
   </section>
 
   <section class="tab-page lv-page" id="lvinputTab" hidden>
-    <div class="lv-head"><h1 class="headline">Input overlay.<br><em>Show your keys, mouse or controller on stream.</em></h1></div>
-    <div id="lvInput"></div>
+    <div class="lv-head"><h1 class="headline">Overlays.<br><em>Alerts and extras on your stream.</em></h1></div>
+    <div class="lvo-split"><nav class="lvo-nav" aria-label="Overlays"></nav><div id="lvInput" class="lvo-pane"></div></div>
   </section>
 
-  <section class="tab-page lv-page" id="lvstatsTab" hidden>
+  <section class="tab-page lv-page lv-statspage" id="lvstatsTab" hidden>
+    <div class="lv-head"><h1 class="headline">Stats.<br><em>How your streams went.</em></h1></div>
+    <div class="lst-switch"></div>
     <div id="lvStats"></div>
   </section>
 
-  <section class="tab-page lv-page" id="lvtwitchTab" hidden>
+  <section class="tab-page lv-page lv-statspage" id="lvtwitchTab" hidden>
+    <div class="lv-head"><h1 class="headline">Stats.<br><em>How your channel is doing.</em></h1></div>
+    <div class="lst-switch"></div>
     <div id="lvTwitch"></div>
   </section>
 
@@ -687,13 +694,13 @@
           <div class="home-card-head"><h3>How it looks on YouTube</h3></div>
           <p class="tt-where">On a phone</p>
           <div class="tt-phone">
-            <div class="tt-thumb"><span>Your thumbnail</span><i id="ttLen1">10:24</i></div>
-            <div class="tt-meta"><span class="tt-dot"></span><div><b id="ttPhoneTitle"></b><small>Your channel · 12K views · 2 days ago</small></div></div>
+            <div class="tt-thumb"><span>Your thumbnail</span><i id="ttLen1" hidden></i></div>
+            <div class="tt-meta"><span class="tt-dot" id="ttDot"></span><div><b id="ttPhoneTitle"></b><small id="ttPhoneMeta">Your channel</small></div></div>
           </div>
           <p class="tt-where">In search on a computer</p>
           <div class="tt-search">
             <div class="tt-thumb small"><span>Your thumbnail</span></div>
-            <div><b id="ttSearchTitle"></b><small>12K views · 2 days ago</small></div>
+            <div><b id="ttSearchTitle"></b><small id="ttSearchMeta">Your channel</small></div>
           </div>
           <p class="tt-cut" id="ttCut"></p>
         </div>
@@ -748,11 +755,11 @@
   </section>
 
   <section class="tab-page" id="videoTab" hidden>
-  <h1 class="headline">Paste a link.<br><em>Get the file.</em></h1>
+  <h1 class="headline">Paste a link or drop a file.<br><em>Get what you need.</em></h1>
 
   <form class="row" id="form">
     <label class="input">
-      <input id="url" placeholder="Paste a link (or a bunch at once) from YouTube, TikTok and more" autocomplete="off" spellcheck="false" autofocus>
+      <input id="url" placeholder="Paste a link from YouTube, TikTok and more" autocomplete="off" spellcheck="false" autofocus>
       <button type="button" class="url-tool" id="urlPaste" title="Paste the link you copied">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg>
         <span id="urlPasteText">Paste</span>
@@ -760,6 +767,18 @@
       <button type="button" class="url-tool url-clear" id="urlClear" title="Clear the box" hidden>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
+      <!-- (3.0) A link you just copied: one click to use it. (3.25) It waits right in the box, where a link goes. -->
+      <span class="copied-offer" id="copiedOffer" hidden>
+        <span class="thumb" id="copiedThumb"></span>
+        <span class="copied-text">
+          <span>You copied this link</span>
+          <b id="copiedTitle"></b>
+        </span>
+        <button type="button" class="small-button" id="copiedUse">Use it</button>
+        <button type="button" class="icon-button" id="copiedNo" title="No thanks">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </span>
     </label>
     <!-- (3.22) The format, quality and volume are chips under the box now; this summary stays for the code that names it -->
     <div class="fmt-wrap" hidden>
@@ -769,6 +788,7 @@
     </div>
     <button class="convert" id="convert" type="submit">
       <span id="convertText">Convert</span>
+      <span id="convertState" hidden></span>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
     </button>
   </form>
@@ -803,22 +823,30 @@
     <div class="fmt-section fmt-kind cv-q">
       <span class="fmt-label">Quality</span>
       <label class="quality cv-qsel" hidden><select id="quality" aria-label="Quality" tabindex="-1"></select></label>
-      <div class="chips" id="cvQuality" role="group" aria-label="Quality"></div>
+      <!-- (3.25) Quality (and Even out volume) tucked into one small button next to the formats -->
+      <button type="button" class="cv-qbtn" id="cvQBtn" aria-haspopup="true" aria-expanded="false">
+        <span id="cvQBtnText">320 kbps</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div class="cv-qpop" id="cvQPop" hidden>
+        <div class="chips" id="cvQuality" role="group" aria-label="Quality"></div>
+        <label class="check volume-check" id="normalizeBox" title="Makes quiet and loud songs about as loud as each other"><input type="checkbox" id="normalize"> Even out volume</label>
+      </div>
     </div>
-    <label class="check volume-check" id="normalizeBox" title="Makes quiet and loud songs about as loud as each other"><input type="checkbox" id="normalize"> Even out volume</label>
   </div>
 
-  <!-- (3.0) A link you just copied: one click to use it -->
-  <div class="copied-offer" id="copiedOffer" hidden>
-    <div class="thumb" id="copiedThumb"></div>
-    <div class="copied-text">
-      <span>Use the link you copied?</span>
-      <b id="copiedTitle"></b>
-    </div>
-    <button type="button" class="small-button" id="copiedUse">Use it</button>
-    <button type="button" class="icon-button" id="copiedNo" title="No thanks">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-    </button>
+
+  <!-- (3.25) One box: links go in the box above, files, songs, pictures and folders are dropped here (or anywhere) -->
+  <div class="cv-drop" id="cvDrop">
+    <input type="file" id="mediaFiles" accept="video/*,audio/*,image/*,.mkv,.avi,.mov,.wmv,.flv,.webm,.m4a,.flac,.wav,.ogg,.opus,.wma,.aac,.ico,.tif,.tiff,.bmp,.webp" multiple hidden>
+    <input type="file" id="imageFiles" accept="image/*,.ico,.tif,.tiff,.bmp,.webp" multiple hidden>
+    <span class="cv-drop-links">
+      <button type="button" class="link" id="fileDrop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>Choose files</button>
+      <button type="button" class="link" id="fileFolderPick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Choose a folder</button>
+      <button type="button" class="link" id="watchAddSmall" title="Every new video or song you put in that folder gets converted by itself"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>Watch a folder</button>
+    </span>
+    <span class="cv-drop-text">or drop videos, songs, pictures or a folder anywhere here</span>
+    <strong class="cv-drop-let">Let go to add it</strong>
   </div>
 
   <div class="preview" id="preview">
@@ -857,258 +885,9 @@
 
   <div class="notice" id="notice"></div>
 
-  <section class="queue" id="queue">
-    <div class="queue-head">
-      <h2>Downloads</h2>
-      <span class="drag-tip" id="dragTip" hidden>Tip: drag a finished one straight into your video editor</span>
-      <button class="link" id="clear">Clear finished</button>
-    </div>
-    <div class="jobs" id="jobs"></div>
-  </section>
-
-  <!-- The last things you made, until something new is converting (then Downloads takes this place) -->
-  <section class="cv-latest" id="cvLatest" hidden>
-    <div class="queue-head"><h2>Your latest files</h2><button type="button" class="link" id="cvLatestAll">See all</button></div>
-    <div class="jobs" id="cvLatestList"></div>
-  </section>
-  </section>
-
-  <!-- (2.37.0) Remote desktop: your own PCs (only the owner). Drawn by remote.js. -->
-  <section class="tab-page" id="remoteTab" hidden></section>
-
-  <section class="tab-page" id="storageTab" hidden></section>
-
-  <section class="tab-page mv-page" id="myvaultTab" hidden></section>
-
-  <section class="tab-page" id="resolveTab" hidden>
-    
-    <h1 class="headline">Edit faster. <i class="beta-tag" title="Still being worked on">Beta</i><br><em>In DaVinci Resolve. Tell us what to fix.</em></h1>
-    <ol class="rt-stepper" id="rtStepper" aria-label="Steps">
-      <li data-step="1"><i>1</i><span>Add a video</span></li>
-      <li data-step="2"><i>2</i><span>Pick a tool</span></li>
-      <li data-step="3"><i>3</i><span>Set up and run</span></li>
-      <li data-step="4"><i>4</i><span>Check and finish</span></li>
-    </ol>
-
-    <label class="dropzone rt-start" id="rtDrop">
-      <input type="file" id="rtFiles" accept="video/*,audio/*,.mkv,.avi,.mov,.wmv,.flv,.webm,.m4a,.flac,.wav" hidden>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.5v5l4.2-2.5z"/></svg>
-      <span class="convert rt-add-button">Add a video</span>
-      <span class="drop-hint">or drop it here. MP4, MKV, MOV, recordings from OBS, phones and more</span>
-    </label>
-
-    <div class="rt-work" id="rtWork" hidden>
-      <div class="rt-stage">
-        <div class="subs-screen rt-screen" id="rtScreen">
-          <video id="rtVideo" playsinline preload="auto"></video>
-          <div class="subs-caption" id="rtCaption"></div>
-          <div class="rt-loading" id="rtLoading" hidden><span class="spinner"></span><span id="rtLoadingText">Opening the video...</span></div>
-        </div>
-        <div class="subs-wave" id="rtWave"><canvas id="rtCanvas"></canvas><div class="subs-marks" id="rtMarks"></div><div class="playhead" id="rtHead"></div></div>
-        <div class="subs-transport">
-          <button type="button" class="subs-play" id="rtPlay" title="Play or pause (Space)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></button>
-          <span class="subs-time" id="rtTime">0:00.0</span>
-          <span class="rt-file" id="rtFileName"></span>
-          <span class="spacer"></span>
-          <button type="button" class="ghost-button small-button" id="rtChange">Change video</button>
-        </div>
-        <p class="rt-file-info" id="rtFileInfo"></p>
-      </div>
-
-      <div class="rt-side">
-        <!-- 1: pick what to do -->
-        <div class="rt-panel" id="rtPick">
-          <h3 class="rt-panel-title">What should VaultHub do?</h3>
-          <div class="rt-tools" id="rtTools">
-            <button type="button" class="rt-tool" data-tool="subtitles">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 11h4M13 11h4M7 15h7M16 15h1"/></svg>
-              <span class="rt-tool-text"><strong>Subtitles</strong><span>Writes down what's said. You check it here, then it goes into Resolve as Text+.</span></span>
-            </button>
-            <button type="button" class="rt-tool" data-tool="silence">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h2l2-5 2 10 2-5h2"/><path d="M15 12h6" stroke-dasharray="1.5 2.5"/></svg>
-              <span class="rt-tool-text"><strong>Cut the silence</strong><span>Takes out the quiet parts between what's said.</span></span>
-            </button>
-            <button type="button" class="rt-tool" data-tool="fix">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L4 17l3 3 5.2-5.2a4 4 0 0 0 5.3-5.3l-2.5 2.5-2.5-.5-.5-2.5z"/></svg>
-              <span class="rt-tool-text"><strong>Fix for Resolve</strong><span>Laggy or out-of-sync videos from OBS, games and phones play smoothly.</span></span>
-            </button>
-          </div>
-        </div>
-
-        <!-- 2: a few choices, then go -->
-        <div class="rt-panel" id="rtSetup" hidden>
-          <button type="button" class="link rt-back" id="rtBack">‹ Back</button>
-          <h3 class="rt-panel-title" id="rtSetupTitle"></h3>
-          <div class="image-options" id="rtOptions">
-            <div class="opt-row" id="rtLangRow">
-              <span class="opt-label">Language</span>
-              <div class="chips" data-key="language">
-                <button data-value="">Find it by itself</button>
-                <button data-value="en">English</button>
-                <button data-value="no">Norwegian</button>
-                <button data-value="sv">Swedish</button>
-                <button data-value="da">Danish</button>
-                <button data-value="de">German</button>
-                <button data-value="es">Spanish</button>
-                <button data-value="fr">French</button>
-              </div>
-            </div>
-            <div class="opt-row" id="rtTrackRow" hidden>
-              <span class="opt-label">Listen to</span>
-              <div class="chips" id="rtTrackChips"></div>
-            </div>
-            <div class="opt-row" id="rtModelRow">
-              <span class="opt-label">Listening</span>
-              <div class="chips" data-key="model">
-                <button data-value="best">Best (most accurate)</button>
-                <button data-value="quick">Quick</button>
-              </div>
-            </div>
-            <div class="opt-row" id="rtStyleRow">
-              <span class="opt-label">Lines</span>
-              <div class="chips" data-key="style">
-                <button data-value="normal">Normal lines</button>
-                <button data-value="short">Short (Shorts and TikTok)</button>
-              </div>
-            </div>
-            <div class="opt-row" id="rtWordsRow">
-              <span class="opt-label">Names</span>
-              <label class="input rt-words"><input id="rtWords" placeholder="Names or words it should know, like Minecraft, VaultHub" autocomplete="off" spellcheck="false"></label>
-            </div>
-            <div class="opt-row" id="rtDeviceRow" hidden>
-              <span class="opt-label">Uses</span>
-              <div class="chips" data-key="device">
-                <button data-value="gpu">Graphics card (fastest)</button>
-                <button data-value="cpu">Processor</button>
-              </div>
-            </div>
-            <div class="opt-row" id="rtFixRow">
-              <span class="opt-label">Size</span>
-              <div class="chips" data-key="fix">
-                <button data-value="">Normal size</button>
-                <button data-value="smooth">Smoothest editing (big files)</button>
-              </div>
-            </div>
-            <div class="opt-row" id="rtLevelRow">
-              <span class="opt-label">Background</span>
-              <div class="chips" data-key="level">
-                <button data-value="quiet">Quiet room</button>
-                <button data-value="normal">Normal</button>
-                <button data-value="noisy">Noisy (game, music)</button>
-              </div>
-            </div>
-            <div class="opt-row" id="rtPauseRow">
-              <span class="opt-label">Cut pauses</span>
-              <div class="chips" data-key="pause">
-                <button data-value="0.3">Over 0.3 s (punchy)</button>
-                <button data-value="0.5">Over 0.5 s</button>
-                <button data-value="1">Over 1 s (relaxed)</button>
-              </div>
-            </div>
-            <div class="opt-row" id="rtCutAsRow">
-              <span class="opt-label">Make</span>
-              <div class="chips" data-key="cutAs">
-                <button data-value="timeline">A Resolve timeline (change any cut)</button>
-                <button data-value="video">A new video</button>
-              </div>
-            </div>
-          </div>
-          <div class="rt-part" id="rtPart"></div>
-          <p class="opt-note" id="rtNote"></p>
-          <div class="rt-progress" id="rtProgress" hidden>
-            <div class="bar"><div></div></div>
-            <div class="rt-progress-line"><span id="rtProgressText"></span><button type="button" class="link" id="rtStop">Stop</button></div>
-          </div>
-          <button class="convert rt-go" id="rtGo" type="button">
-            <span id="rtGoText">Start</span>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-          </button>
-        </div>
-
-        <!-- 3a: check and fix the subtitles -->
-        <div class="rt-panel rt-subs" id="rtSubs" hidden>
-          <div class="rt-subs-head">
-            <button type="button" class="link rt-back" id="rtSubsBack">‹ Back</button>
-            <h3 class="rt-panel-title">Check the subtitles <span class="rt-count" id="rtSubsCount"></span></h3>
-            <p class="subs-tip">Play the video and read along. Click a line to jump to it, and type to fix words. Too early or late? <b>◀ ▶</b> nudges it, or <b>Start here</b> starts it where the video is.</p>
-            <span class="subs-shift">Move all
-              <button type="button" class="nudge" data-all="-0.1" title="All subtitles 0.1 second earlier">&minus;0.1s</button>
-              <button type="button" class="nudge" data-all="0.1" title="All subtitles 0.1 second later">+0.1s</button>
-            </span>
-          </div>
-          <div class="subs-list" id="subsList"></div>
-          <div class="rt-subs-foot">
-            <span class="subs-saved" id="subsSaved"></span>
-            <button type="button" class="convert rt-go" id="subsSend"><span>Put in Resolve</span></button>
-            <button type="button" class="link rt-old" id="subsOld" title="A timeline with a subtitle track (Resolve's own subtitles) instead of Text+">Or make it the old way, as a subtitle track</button>
-          </div>
-        </div>
-
-        <!-- 3b: done -->
-        <div class="rt-panel" id="rtDone" hidden>
-          <button type="button" class="link rt-back" id="rtDoneBack">‹ Do something else</button>
-          <div class="rt-done-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
-          <h3 class="rt-panel-title" id="rtDoneTitle">Done!</h3>
-          <p class="rt-text" id="rtDoneText"></p>
-          <div class="rt-done-file" id="rtDoneFile"></div>
-          <div class="rt-project-buttons">
-            <button type="button" class="convert small-button" id="rtDoneShow">Show the file</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="rt-cards">
-      <div class="home-card rt-card" id="rtProject">
-        <div class="home-card-head"><h3>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>
-          Project folder</h3>
-          <span class="rt-on" id="rtProjectOn" hidden>On</span>
-        </div>
-        <div id="rtProjectNone">
-          <p class="rt-text">One tidy folder for each video. VaultHub makes the folders, and while it's on, everything you make in VaultHub is saved into the right one.</p>
-          <div class="rt-project-new">
-            <label class="input"><input id="rtProjectName" placeholder="Name of the video, like Minecraft hardcore ep 3" autocomplete="off" spellcheck="false"></label>
-            <button type="button" class="convert" id="rtProjectMake"><span>Make project folder</span></button>
-          </div>
-        </div>
-        <div id="rtProjectSome" hidden>
-          <div class="rt-project-name" id="rtProjectTitle"></div>
-          <div class="rt-project-path" id="rtProjectPath"></div>
-          <div class="rt-folders" id="rtFolders"></div>
-          <div class="rt-project-buttons">
-            <button type="button" class="outline-button" id="rtProjectOpen">Open folder</button>
-            <button type="button" class="ghost-button" id="rtProjectOff">Turn off</button>
-            <button type="button" class="link" id="rtProjectAnother">New project</button>
-          </div>
-        </div>
-        <div class="rt-recent" id="rtRecent"></div>
-        <p class="error-text" id="rtProjectError" hidden></p>
-      </div>
-
-      <div class="home-card rt-card" id="rtInResolve">
-        <div class="home-card-head"><h3>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 6.8 6.5v6L12 15.5l5.2-3v-6z"/><path d="M6.8 12.5 3.5 14.4v3.8L6.8 20l3.3-1.9"/><path d="M17.2 12.5l3.3 1.9v3.8L17.2 20l-3.3-1.9"/></svg>
-          Into Resolve</h3>
-        </div>
-        <ul class="rt-steps">
-          <li><b>Subtitles</b> and <b>Cut the silence</b>: in Resolve, use <b>File › Import › Timeline</b> and pick the file VaultHub made. Subtitles come in as Text+ you can style and animate.</li>
-          <li><b>Fix for Resolve</b> videos: drag them straight into the Media Pool.</li>
-          <li><b>Project folder</b>: drag the whole folder into the Media Pool, and Resolve makes a bin for each folder.</li>
-        </ul>
-      </div>
-    </div>
-  </section>
-
-  <section class="tab-page" id="filesTab" hidden>
-    <h1 class="headline">Drop a video or song.<br><em>Make it what you need.</em></h1>
-
-    <label class="dropzone" id="fileDrop">
-      <input type="file" id="mediaFiles" accept="video/*,audio/*,.mkv,.avi,.mov,.wmv,.flv,.webm,.m4a,.flac,.wav,.ogg,.opus,.wma,.aac" multiple hidden>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
-      <span class="drop-text"><strong>Drop videos, songs or a folder here</strong> or <span class="link">choose files</span> · <button type="button" class="link" id="fileFolderPick">choose a folder</button></span>
-      <span class="drop-hint">MP4, MOV, MKV, WEBM, MP3, WAV, FLAC and more</span>
-    </label>
+  <!-- (3.25) Files and pictures you dropped or picked: their own list and options, right on this page -->
+  <section class="cv-work" id="filesWork">
+    <div class="queue-head cv-work-head"><h2>Videos and songs</h2></div>
 
     <div class="file-scans" id="fileScans"></div>
     <div class="image-list file-list" id="fileList"></div>
@@ -1159,11 +938,6 @@
       </div>
     </div>
 
-    <button type="button" class="link files-watch-link" id="watchAddSmall" hidden title="Every new video or song you put in that folder gets converted by itself">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
-      Watch a folder
-    </button>
-
     <div class="watch-box" id="watchBox">
       <div class="watch-head">
         <div>
@@ -1179,10 +953,488 @@
       <div class="watch-list" id="watchList"></div>
     </div>
   </section>
+  <section class="cv-work" id="imagesWork">
+    <div class="queue-head cv-work-head"><h2>Pictures</h2></div>
+
+    <div class="image-list" id="imageList"></div>
+
+    <div class="image-options" id="imageOptions" hidden>
+      <div class="opt-row">
+        <span class="opt-label">Format</span>
+        <div class="chips" id="imgFormat">
+          <button data-value="png" class="active">PNG</button>
+          <button data-value="jpg">JPG</button>
+          <button data-value="webp">WEBP</button>
+          <button data-value="gif">GIF</button>
+          <button data-value="bmp">BMP</button>
+          <button data-value="ico">ICO</button>
+          <button data-value="pdf">PDF</button>
+        </div>
+      </div>
+      <div class="opt-row">
+        <span class="opt-label">Size</span>
+        <div class="chips" id="imgSize">
+          <button data-value="original" class="active">Original</button>
+          <button data-value="75">75%</button>
+          <button data-value="50">50%</button>
+          <button data-value="25">25%</button>
+          <button data-value="custom">Custom</button>
+        </div>
+        <div class="custom-size" id="customSize" hidden>
+          <input id="imgWidth" inputmode="numeric" placeholder="Width" autocomplete="off">
+          <span>×</span>
+          <input id="imgHeight" inputmode="numeric" placeholder="Height" autocomplete="off">
+          <span>px</span>
+        </div>
+      </div>
+      <button type="button" class="link img-more-toggle" id="imgMoreToggle" aria-expanded="false">
+        <span id="imgMoreText">More options</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div class="img-more" id="imgMore" hidden>
+      <div class="opt-row" id="qualityRow">
+        <span class="opt-label">Quality</span>
+        <input type="range" id="imgQuality" min="10" max="100" step="5" value="90">
+        <span class="range-value" id="imgQualityValue">90</span>
+        <span class="opt-hint">Lower makes smaller files</span>
+      </div>
+      <div class="opt-row">
+        <span class="opt-label">Turn</span>
+        <div class="chips">
+          <button class="icon-chip" id="rotateLeft" title="Turn left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+          <button class="icon-chip" id="rotateRight" title="Turn right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
+          <button class="icon-chip" id="flipH" title="Mirror left to right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="M8 7l-5 5 5 5z"/><path d="M16 7l5 5-5 5z"/></svg></button>
+          <button class="icon-chip" id="flipV" title="Flip upside down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18"/><path d="M7 8l5-5 5 5z"/><path d="M7 16l5 5 5-5z"/></svg></button>
+        </div>
+      </div>
+      <div class="opt-row">
+        <span class="opt-label">Extras</span>
+        <div class="chips">
+          <button class="toggle-chip" id="imgSquare">Square crop</button>
+          <button class="toggle-chip" id="imgGray">Black &amp; white</button>
+        </div>
+        <button class="link opt-reset" id="imgReset">Reset</button>
+      </div>
+      </div>
+      <div class="image-go">
+        <button class="link" id="imgClear">Remove all</button>
+        <button class="convert" id="imgConvert">
+          <span id="imgConvertText">Convert</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <section class="queue" id="queue">
+    <div class="queue-head">
+      <h2>Downloads</h2>
+      <span class="drag-tip" id="dragTip" hidden>Tip: drag a finished one straight into your video editor</span>
+      <button class="link" id="clear">Clear finished</button>
+    </div>
+    <div class="jobs" id="jobs"></div>
+  </section>
+
+  <!-- The last things you made, until something new is converting (then Downloads takes this place) -->
+  <section class="cv-latest" id="cvLatest" hidden>
+    <div class="queue-head"><h2>Your latest files</h2><button type="button" class="link" id="cvLatestAll">See all</button></div>
+    <div class="jobs" id="cvLatestList"></div>
+  </section>
+  </section>
+
+  <!-- (2.37.0) Remote desktop: your own PCs (only the owner). Drawn by remote.js. -->
+  <section class="tab-page" id="remoteTab" hidden></section>
+
+  <section class="tab-page" id="storageTab" hidden></section>
+
+  <section class="tab-page mv-page" id="myvaultTab" hidden></section>
+
+  <section class="tab-page" id="resolveTab" hidden>
+    <div class="rt-head">
+      <h1 class="headline">Resolve<br><em>Subtitles, silence cuts and smooth videos for DaVinci Resolve.</em></h1>
+      <div class="rt-proj-wrap">
+        <button type="button" class="rt-proj-pill" id="rtProjectPill" aria-expanded="false" aria-controls="rtProject">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>
+          <span id="rtProjectPillText">Project folder</span><i class="rt-proj-dot" aria-hidden="true"></i>
+          <svg class="rt-proj-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+      <div class="rt-project" id="rtProject" hidden>
+        <div class="rt-project-row">
+          <span class="rt-project-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></span>
+          <div class="rt-project-text" id="rtProjectNone">
+            <b>Project folder</b>
+            <span>One tidy folder for each video. While it's on, what you make in VaultHub is saved into it.</span>
+          </div>
+          <div class="rt-project-text" id="rtProjectSome" hidden>
+            <b><span id="rtProjectTitle"></span> <span class="rt-on" id="rtProjectOn" hidden>On</span></b>
+            <span class="rt-project-path" id="rtProjectPath"></span>
+          </div>
+          <div class="rt-project-buttons" id="rtProjectNoneButtons">
+            <button type="button" class="ghost-button small-button" id="rtProjectNew">New project folder</button>
+          </div>
+          <div class="rt-project-buttons" id="rtProjectSomeButtons" hidden>
+            <button type="button" class="ghost-button small-button" id="rtProjectOpen">Open</button>
+            <button type="button" class="ghost-button small-button" id="rtProjectOff">Turn off</button>
+            <button type="button" class="ghost-button small-button" id="rtProjectAnother">New</button>
+          </div>
+        </div>
+        <div class="rt-project-new" id="rtProjectForm" hidden>
+          <label class="input"><input id="rtProjectName" placeholder="Name of the video, like Minecraft hardcore ep 3" autocomplete="off" spellcheck="false"></label>
+          <button type="button" class="convert small-button" id="rtProjectMake"><span>Make it</span></button>
+          <button type="button" class="link rt-project-cancel" id="rtProjectCancel">Cancel</button>
+        </div>
+        <div class="rt-folders" id="rtFolders"></div>
+        <div class="rt-recent" id="rtRecent"></div>
+        <p class="error-text" id="rtProjectError" hidden></p>
+      </div>
+      </div>
+    </div>
+
+    <label class="dropzone rt-start" id="rtDrop">
+      <input type="file" id="rtFiles" accept="video/*,audio/*,.mkv,.avi,.mov,.wmv,.flv,.webm,.m4a,.flac,.wav" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.5v5l4.2-2.5z"/></svg>
+      <span class="convert rt-add-button">Add a video</span>
+      <span class="drop-hint">or drop it here. Recordings from OBS, phones and more.</span>
+    </label>
+    <div class="rt-intro" aria-hidden="true">
+      <div><b>Subtitles</b><span>Word by word, a color for each person, loud words pop. Goes into Resolve as Text+.</span></div>
+      <div><b>Cut the silence</b><span>Takes out the quiet bits and gives you a Resolve timeline you can still change.</span></div>
+      <div><b>Fix for Resolve</b><span>Laggy or out-of-sync videos from OBS, games and phones play smoothly.</span></div>
+    </div>
+
+    <div class="rt-work" id="rtWork" hidden>
+      <div class="rt-stage">
+        <div class="subs-screen rt-screen" id="rtScreen">
+          <video id="rtVideo" playsinline preload="auto"></video>
+          <div class="subs-caption" id="rtCaption"></div>
+          <div class="rt-loading" id="rtLoading" hidden><span class="spinner"></span><span id="rtLoadingText">Opening the video...</span></div>
+        </div>
+        <div class="rt-file-row">
+          <p class="rt-file-info"><span class="rt-file" id="rtFileName"></span><span id="rtFileInfo"></span></p>
+          <button type="button" class="ghost-button small-button" id="rtChange">Change video</button>
+          <button type="button" class="ghost-button small-button rt-close" id="rtClose" title="Close the video and go back">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>Close
+          </button>
+        </div>
+      </div>
+
+      <div class="rt-side">
+        <!-- 1: pick what to do -->
+        <div class="rt-panel" id="rtPick">
+          <h3 class="rt-panel-title">What should VaultHub do?</h3>
+          <div class="rt-tools" id="rtTools">
+            <button type="button" class="rt-tool" data-tool="subtitles">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 11h4M13 11h4M7 15h7M16 15h1"/></svg>
+              <span class="rt-tool-text"><strong>Subtitles</strong><span>Writes down what's said. You check it here, then it goes into Resolve as Text+.</span></span>
+            </button>
+            <button type="button" class="rt-tool" data-tool="silence">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h2l2-5 2 10 2-5h2"/><path d="M15 12h6" stroke-dasharray="1.5 2.5"/></svg>
+              <span class="rt-tool-text"><strong>Cut the silence</strong><span>Takes out the quiet parts between what's said.</span></span>
+            </button>
+            <button type="button" class="rt-tool" data-tool="fix">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L4 17l3 3 5.2-5.2a4 4 0 0 0 5.3-5.3l-2.5 2.5-2.5-.5-.5-2.5z"/></svg>
+              <span class="rt-tool-text"><strong>Fix for Resolve</strong><span>Laggy or out-of-sync videos from OBS, games and phones play smoothly.</span></span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2: a few choices, then go -->
+        <div class="rt-panel" id="rtSetup" hidden>
+          <button type="button" class="link rt-back" id="rtBack">‹ Back</button>
+          <h3 class="rt-panel-title" id="rtSetupTitle"></h3>
+          <div class="rt-options" id="rtOptions">
+            <div class="opt-row" id="rtLangRow">
+              <span class="opt-label">Language</span>
+              <label class="quality rt-select"><select id="rtLang">
+                <option value="">Find it by itself</option>
+                <option value="en">English</option>
+                <option value="no">Norwegian</option>
+                <option value="sv">Swedish</option>
+                <option value="da">Danish</option>
+                <option value="de">German</option>
+                <option value="es">Spanish</option>
+                <option value="fr">French</option>
+              </select></label>
+            </div>
+            <div class="opt-row" id="rtModelRow">
+              <span class="opt-label">Listening</span>
+              <div class="chips" data-key="model">
+                <button data-value="best">Best</button>
+                <button data-value="quick">Quick</button>
+              </div>
+            </div>
+            <div class="opt-row" id="rtStyleRow">
+              <span class="opt-label">Lines</span>
+              <div class="chips" data-key="style">
+                <button data-value="normal">Two lines</button>
+                <button data-value="short">One short line (Shorts, TikTok)</button>
+              </div>
+            </div>
+            <div class="opt-row" id="rtPerRow">
+              <span class="opt-label">Words on screen</span>
+              <div class="chips" data-key="perScreen">
+                <button data-value="1">One</button>
+                <button data-value="3">Up to 3</button>
+                <button data-value="6">Up to 6</button>
+                <button data-value="0">As many as fit</button>
+              </div>
+            </div>
+            <div class="opt-row" id="rtTrackRow" hidden>
+              <span class="opt-label">Make subtitles from</span>
+              <div class="chips" id="rtTrackChips"></div>
+            </div>
+            <div class="opt-row" id="rtFixRow">
+              <span class="opt-label">Size</span>
+              <div class="chips" data-key="fix">
+                <button data-value="">Normal</button>
+                <button data-value="smooth">Smoothest editing (big files)</button>
+              </div>
+            </div>
+            <div class="opt-row" id="rtLevelRow">
+              <span class="opt-label">Background</span>
+              <div class="chips" data-key="level">
+                <button data-value="quiet">Quiet room</button>
+                <button data-value="normal">Normal</button>
+                <button data-value="noisy">Noisy</button>
+              </div>
+            </div>
+            <div class="opt-row" id="rtPauseRow">
+              <span class="opt-label">Cut pauses longer than</span>
+              <div class="chips" data-key="pause">
+                <button data-value="0.3">0.3 s</button>
+                <button data-value="0.5">0.5 s</button>
+                <button data-value="1">1 s</button>
+              </div>
+            </div>
+            <div class="opt-row" id="rtCutAsRow">
+              <span class="opt-label">Make</span>
+              <div class="chips" data-key="cutAs">
+                <button data-value="timeline">A Resolve timeline</button>
+                <button data-value="video">A new video</button>
+              </div>
+            </div>
+            <button type="button" class="set-more rt-more" id="rtMore" aria-expanded="false"><span>More options</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+            <div class="rt-more-box" id="rtMoreBox" hidden>
+              <div class="opt-row" id="rtWordsRow">
+                <span class="opt-label">Names it should know</span>
+                <label class="input rt-words"><input id="rtWords" placeholder="Like Minecraft, VaultHub" autocomplete="off" spellcheck="false"></label>
+              </div>
+              <div class="rt-learned" id="rtLearnedRow" hidden>
+                <span id="rtLearnedText"></span>
+                <button type="button" class="link" id="rtForget">Forget them</button>
+              </div>
+              <div class="opt-row" id="rtExactRow">
+                <span class="opt-label">Exact word timing (English)</span>
+                <div class="chips" data-key="exact">
+                  <button data-value="on" title="Lines every word up with your voice. A one-time download of about 95 MB.">On</button>
+                  <button data-value="off" title="Whisper's own times (a bit rougher)">Off</button>
+                </div>
+              </div>
+              <div class="opt-row" id="rtDeviceRow" hidden>
+                <span class="opt-label">Listen with</span>
+                <div class="chips" data-key="device">
+                  <button data-value="gpu">Graphics card (fastest)</button>
+                  <button data-value="cpu">Processor</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="rt-part" id="rtPart"></div>
+          <p class="opt-note" id="rtNote"></p>
+          <div class="rt-progress" id="rtProgress" hidden>
+            <div class="bar"><div></div></div>
+            <div class="rt-progress-line"><span id="rtProgressText"></span><button type="button" class="link" id="rtStop">Stop</button></div>
+            <p class="rt-live-note" id="rtLiveNote" hidden></p>
+          </div>
+          <button class="convert rt-go" id="rtGo" type="button">
+            <span id="rtGoText">Start</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
+        </div>
+
+        <!-- 3a: check and fix the subtitles -->
+        <div class="rt-panel rt-subs" id="rtSubs" data-pane="lines" hidden>
+          <div class="rt-subs-head">
+            <button type="button" class="link rt-back" id="rtSubsBack">‹ Back</button>
+            <h3 class="rt-panel-title">Check the subtitles <span class="rt-count" id="rtSubsCount"></span></h3>
+            <div class="rt-pane-row">
+              <div class="rt-pane-switch" id="rtPaneSwitch" role="tablist">
+                <button type="button" data-pane="lines" role="tab" aria-selected="true">Lines</button>
+                <button type="button" data-pane="look" role="tab" aria-selected="false">Look</button>
+              </div>
+              <span class="subs-shift">Move all
+                <button type="button" class="nudge" data-all="-0.1" title="All subtitles 0.1 second earlier">&minus;0.1s</button>
+                <button type="button" class="nudge" data-all="0.1" title="All subtitles 0.1 second later">+0.1s</button>
+              </span>
+            </div>
+            <p class="subs-tip">Type to fix a word. Click a line on the track below to jump to it. A line in <b>*stars*</b> is a loud word.</p>
+          </div>
+          <div class="rt-fix-all" id="subsFixAll" hidden></div>
+          <div class="subs-list" id="subsList"></div>
+          <div class="rt-look" id="rtLook">
+            <div class="rt-subs-per rt-look-row"><span class="rt-look-label">Words on screen</span>
+              <div class="chips" id="rtSubsPer">
+                <button data-value="1">One</button>
+                <button data-value="3">Up to 3</button>
+                <button data-value="6">Up to 6</button>
+                <button data-value="0">As many as fit</button>
+              </div>
+            </div>
+            <div class="rt-look-row">
+              <span class="rt-look-label">Text style</span>
+              <div class="chips" id="rtStyles"></div>
+              <input type="file" id="rtStyleFile" accept=".drt" hidden>
+            </div>
+            <p class="rt-look-help" id="rtStyleHelp" hidden>Make a Text+ the way you like it in Resolve, with its animation. Put it on a timeline, then <b>File › Export › Timeline</b> and save it as <b>.drt</b>. Pick that file here.</p>
+            <div class="rt-look-row">
+              <span class="rt-look-label">Words show up</span>
+              <div class="chips" data-look="reveal">
+                <button data-value="word" title="A line builds up word by word, each word when you say it">As you say them</button>
+                <button data-value="line" title="The whole line at once">The whole line at once</button>
+              </div>
+            </div>
+            <div class="rt-look-row">
+              <span class="rt-look-label">Where on screen</span>
+              <div class="chips" data-look="position">
+                <button data-value="bottom">Bottom</button>
+                <button data-value="middle">Middle</button>
+                <button data-value="top">Top</button>
+                <button data-value="style" hidden>Where my Text+ is</button>
+              </div>
+            </div>
+            <div class="rt-look-row">
+              <span class="rt-look-label">Letters</span>
+              <div class="rt-look-pair">
+                <div class="chips" data-look="case">
+                  <button data-value="as">As said</button>
+                  <button data-value="upper">CAPITALS</button>
+                  <button data-value="lower">small</button>
+                </div>
+                <div class="chips" data-look="punct">
+                  <button data-value="keep" title="Keep . , ! ? and such">With . , ! ?</button>
+                  <button data-value="remove" title="Only the words, no . , - ! ? and such">Only the words</button>
+                </div>
+              </div>
+            </div>
+            <div class="rt-look-row">
+              <span class="rt-look-label">Loud words</span>
+              <div class="rt-look-pair">
+                <div class="chips" data-look="loud">
+                  <button data-value="pop" title="Words you yell get a line of their own, bigger and in a color">Pop bigger</button>
+                  <button data-value="off">Like the rest</button>
+                </div>
+                <div class="chips rt-swatches" data-look="loudColor" id="rtLoudColors">
+                <button data-value="yellow" title="Yellow"><i class="rt-swatch" style="--c:#ffd61a"></i></button>
+                <button data-value="blue" title="Blue"><i class="rt-swatch" style="--c:#73ccff"></i></button>
+                <button data-value="green" title="Green"><i class="rt-swatch" style="--c:#73f273"></i></button>
+                <button data-value="pink" title="Pink"><i class="rt-swatch" style="--c:#ff80d1"></i></button>
+                <button data-value="orange" title="Orange"><i class="rt-swatch" style="--c:#ff8f26"></i></button>
+                <button data-value="red" title="Red"><i class="rt-swatch" style="--c:#ff524d"></i></button>
+                <button data-value="white" title="White"><i class="rt-swatch" style="--c:#ffffff"></i></button>
+                </div>
+              </div>
+            </div>
+            <div class="rt-look-row" id="rtFriendRow" hidden>
+              <span class="rt-look-label">The others talking</span>
+              <div class="chips rt-swatches" data-look="friendColor">
+                <button data-value="yellow" title="Yellow"><i class="rt-swatch" style="--c:#ffd61a"></i></button>
+                <button data-value="blue" title="Blue"><i class="rt-swatch" style="--c:#73ccff"></i></button>
+                <button data-value="green" title="Green"><i class="rt-swatch" style="--c:#73f273"></i></button>
+                <button data-value="pink" title="Pink"><i class="rt-swatch" style="--c:#ff80d1"></i></button>
+                <button data-value="orange" title="Orange"><i class="rt-swatch" style="--c:#ff8f26"></i></button>
+                <button data-value="red" title="Red"><i class="rt-swatch" style="--c:#ff524d"></i></button>
+                <button data-value="white" title="White"><i class="rt-swatch" style="--c:#ffffff"></i></button>
+              </div>
+            </div>
+            <div class="rt-look-row">
+              <span class="rt-look-label">Swear words</span>
+              <div class="chips" data-look="swears">
+                <button data-value="keep">As said</button>
+                <button data-value="bleep" title="Written as F***">F***</button>
+              </div>
+            </div>
+            <div class="rt-look-row">
+              <span class="rt-look-label">Fade out</span>
+              <div class="chips" data-look="fadeOut">
+                <button data-value="off">Off</button>
+                <button data-value="pause">Before a pause</button>
+                <button data-value="all">Every line</button>
+              </div>
+            </div>
+            <div class="rt-look-row" id="rtFadeLenRow">
+              <span class="rt-look-label">Fade length</span>
+              <div class="chips" data-look="fadeLen">
+                <button data-value="0.15">0.15 s</button>
+                <button data-value="0.3">0.3 s</button>
+                <button data-value="0.5">0.5 s</button>
+                <button data-value="1">1 s</button>
+              </div>
+            </div>
+            <div class="rt-look-row" id="rtFadeGapRow">
+              <span class="rt-look-label">A pause is</span>
+              <div class="chips" data-look="fadeGap">
+                <button data-value="0.3">Over 0.3 s</button>
+                <button data-value="0.5">Over 0.5 s</button>
+                <button data-value="1">Over 1 s</button>
+              </div>
+            </div>
+          </div>
+          <div class="rt-subs-foot">
+            <span class="subs-saved" id="subsSaved"></span>
+            <button type="button" class="convert rt-go" id="subsSend"><span>Put in Resolve</span></button>
+            <button type="button" class="link rt-old" id="subsOld" title="A timeline with a subtitle track (Resolve's own subtitles) instead of Text+">Or make it the old way, as a subtitle track</button>
+          </div>
+        </div>
+
+        <!-- 3b: done -->
+        <div class="rt-panel" id="rtDone" hidden>
+          <button type="button" class="link rt-back" id="rtDoneBack">‹ Back</button>
+          <div class="rt-done-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+          <h3 class="rt-panel-title" id="rtDoneTitle">Done!</h3>
+          <p class="rt-text" id="rtDoneText"></p>
+          <div class="rt-done-file" id="rtDoneFile"></div>
+          <div class="rt-project-buttons">
+            <button type="button" class="convert small-button" id="rtDoneShow">Show the file</button>
+          </div>
+        </div>
+      </div>
+      <div class="rt-desk">
+        <div class="subs-transport">
+          <button type="button" class="subs-play" id="rtPlay" title="Play or pause (Space)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></button>
+          <span class="subs-time" id="rtTime">0:00.0</span>
+          <div class="rt-zoom" id="rtZoom">
+            <button type="button" class="rt-icon-button" id="rtZoomOut" title="Zoom out (or scroll down on the timeline)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2M8 11h6"/></svg></button>
+            <button type="button" class="rt-icon-button" id="rtZoomIn" title="Zoom in (or scroll up on the timeline)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2M8 11h6M11 8v6"/></svg></button>
+            <button type="button" class="rt-zoom-fit" id="rtZoomFit" title="Show the whole video" hidden>Show all</button>
+          </div>
+          <div class="rt-vol">
+            <button type="button" class="rt-icon-button" id="rtVolButton" title="Sound on or off (only here, not in the file)">
+              <svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+              <svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/></svg>
+            </button>
+            <input type="range" id="rtVol" min="0" max="1" step="0.01" value="1" aria-label="Volume">
+          </div>
+          <div class="rt-hear" id="rtHear"></div>
+        </div>
+        <div class="subs-wave rt-timeline" id="rtWave"><div class="rt-strip" id="rtStrip"></div><canvas id="rtCanvas"></canvas><div class="subs-marks" id="rtMarks"></div><div class="playhead" id="rtHead"></div></div>
+        <div class="rt-scroll" id="rtScroll" hidden><div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="tab-page" id="filesTab" hidden></section>
 
   <section class="tab-page" id="sfxTab" hidden>
     <div class="lib-head">
       <h1 class="headline">Sounds from the crew.<br><em>Play it. Grab it.</em></h1>
+      <div class="lib-search" id="libSearchWrap" hidden>
+        <div class="lib-drop-hint" aria-hidden="true">Let go to upload it</div>
+        <label class="input history-search lib-search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+            <input id="sfxSearch" placeholder="Search sounds" autocomplete="off" spellcheck="false">
+          </label>
+      </div>
     </div>
 
     <div class="nothing" id="libLoggedOut" hidden>
@@ -1205,19 +1457,15 @@
       </aside>
       <div class="lib-main">
         <div class="lib-tools">
-          <label class="input history-search">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-            <input id="sfxSearch" placeholder="Search sounds" autocomplete="off" spellcheck="false">
-          </label>
           <div class="lib-people">
-            <button type="button" class="lib-people-button" id="sfxPeopleButton" title="Only sounds from one person" aria-haspopup="menu">
-              <span class="lib-faces" id="sfxPeopleFaces"></span><span id="sfxPeopleText">Everyone</span>
+            <button type="button" class="lib-people-button" id="sfxPeopleButton" title="Sort the sounds, or only show one person's" aria-haspopup="menu">
+              <svg class="lib-filter-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg><span class="lib-faces" id="sfxPeopleFaces"></span><span id="sfxPeopleText">Filter</span>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
             </button>
-            <div class="lib-menu people-pop" id="sfxPeoplePop" hidden><div class="side-people" id="sfxPeople"></div></div>
-          </div>
+            <div class="lib-menu people-pop lib-filter-pop" id="sfxPeoplePop" hidden>
+            <p class="lib-filter-head">Sort by</p>
           <label class="quality lib-sort" title="Sort by">
-            <span>Sort</span>
+            <span>Sort by</span>
             <select id="sfxSort">
               <option value="favorites">Favorites first</option>
               <option value="newest">Newest</option>
@@ -1229,8 +1477,12 @@
             </select>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
           </label>
+            <p class="lib-filter-head">Uploaded by</p>
+            <div class="side-people" id="sfxPeople"></div>
+          </div>
+          </div>
           <button type="button" class="outline-button find-open" id="findOpen" title="Search free sound effects, copyright-free music and meme sounds online">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.2 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.2-3.6-8.5s1.2-6.2 3.6-8.5z"/></svg><span class="find-text">Find sounds &amp; music</span></button>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.2 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.2-3.6-8.5s1.2-6.2 3.6-8.5z"/></svg><span class="find-text">Find online</span></button>
           <button type="button" class="small-button sfx-upload-button" id="sfxUploadOpen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Upload</button>
         </div>
         <div class="pl-bar" id="sfxPlaylistBar" hidden>
@@ -1250,7 +1502,7 @@
   </section>
 
   <section class="tab-page" id="accountTab" hidden>
-    <h1 class="headline">Your account.<br><em>Make it yours.</em></h1>
+    <h1 class="headline">Your account.<br><em>How friends see you, and how you log in.</em></h1>
 
     <div class="acct-out" id="acctLoggedOut" hidden>
       <p>You're not logged in.</p>
@@ -1264,6 +1516,7 @@
       <div class="acct-tabs" id="acctTabs" role="tablist">
         <button type="button" data-pane="profile" class="active">Profile</button>
         <button type="button" data-pane="account">Account</button>
+        <span class="acct-tab-sep" id="acctTabSep" hidden aria-hidden="true"></span>
         <button type="button" data-pane="invites" id="acctTabInvites" hidden>Invites</button>
         <button type="button" data-pane="people" id="acctTabPeople" hidden>People</button>
         <button type="button" data-pane="inbox" id="acctTabInbox" hidden>Inbox<b class="acct-tab-count" id="acctInboxCount" hidden></b></button>
@@ -1271,77 +1524,99 @@
 
       <div class="acct-pane" data-pane="profile">
       <form class="pe" id="profileEditor" autocomplete="off">
-        <div class="ap-hero pe-preview" id="pePreview">
-          <button type="button" class="pf-banner ap-banner" id="peBannerView" title="Change your banner">
-            <span class="ap-edit" id="peBanner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/></svg><span>Change banner</span></span>
-          </button>
-          <div class="ap-banner-menu" id="peBannerMenu" hidden>
-            <div class="ap-presets" id="pePresets"></div>
-            <div class="ap-banner-own">
-              <button type="button" class="small-button" id="peBannerOwn">Use my own picture</button>
-              <button type="button" class="link" id="peBannerRemove" hidden>Remove picture</button>
-            </div>
-          </div>
-          <input type="file" id="peBannerInput" accept="image/*" hidden>
-          <button type="button" class="pf-face ap-face" id="acctPicture" title="Change your picture"><span id="peFace"></span><span class="ap-cam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/></svg></span><i class="pf-dot"></i></button>
-          <input type="file" id="acctPictureInput" accept="image/*" hidden>
-          <div class="ap-body">
-            <div class="ap-main">
-              <div class="ap-name"><b id="peName"></b><span class="role" id="acctRole"></span>
-                <button type="button" class="link" id="acctPictureRemove" hidden>Remove picture</button></div>
-              <label class="ap-status"><i class="ap-online"></i><input id="peStatus" maxlength="60" placeholder="Set a status, like: Editing my next video" spellcheck="false"></label>
-              <label class="ap-bio"><textarea id="peBio" maxlength="300" rows="2" placeholder="Write a few words about you"></textarea><small id="peBioCount"></small></label>
-              <div class="ap-links">
-                <label class="ap-link"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4" fill="#ff3d3d"/><path d="M10 9v6l5-3z" fill="#fff"/></svg><input id="peYoutube" maxlength="200" placeholder="youtube.com/@yourname" spellcheck="false"></label>
-                <label class="ap-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3 3.5 6.5V19h4v2.5h2.5l2.5-2.5h3.5l5-5V3z" fill="#a970ff"/><path d="M11 7.5v5M15.5 7.5v5" stroke="#fff" stroke-width="2"/></svg><input id="peTwitch" maxlength="60" placeholder="twitch.tv/yourname" spellcheck="false"></label>
+        <!-- (3.25) Left: your profile card as friends see it, live. Right: what you change. -->
+        <aside class="ap-previewcol">
+          <div class="ap-caprow"><p class="ap-cap">What friends see</p>
+            <button type="button" class="outline-button" id="acctSeeProfile">Open my full profile</button></div>
+          <div class="ap-hero pe-preview" id="pePreview">
+            <button type="button" class="pf-banner ap-banner" id="peBannerView" title="Change your banner">
+              <span class="ap-edit" id="peBanner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/></svg><span>Change banner</span></span>
+            </button>
+            <input type="file" id="peBannerInput" accept="image/*" hidden>
+            <button type="button" class="pf-face ap-face" id="acctPicture" title="Change your picture"><span id="peFace"></span><span class="ap-cam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/></svg></span><i class="pf-dot"></i></button>
+            <input type="file" id="acctPictureInput" accept="image/*" hidden>
+            <div class="ap-body">
+              <div class="ap-who">
+                <div class="ap-name"><b id="peName"></b><span class="role" id="acctRole"></span></div>
+                <p class="pf-status" id="peStatusView" hidden></p>
+                <p class="pf-bio" id="peBioView" hidden></p>
+                <div class="ap-links-view" id="peLinksView"></div>
               </div>
-              <p class="pe-hint">Friends get a ping when you go live on one of these.</p>
-            </div>
-            <div class="ap-side">
-              <div class="ap-stats" id="peStats"></div>
-              <button type="button" class="outline-button" id="acctSeeProfile">See how friends see it</button>
+              <div class="ap-what">
+                <div class="ap-stats" id="peStats"></div>
+                <div class="ap-show-view" id="peShowView"></div>
+              </div>
             </div>
           </div>
-          <p class="pf-status" id="peStatusView" hidden></p><p class="pf-bio" id="peBioView" hidden></p>
-        </div>
+        </aside>
 
-        <div class="acct-card ap-card ap-look">
-          <h2>Look</h2>
-          <p class="acct-help">Your color and the ring around your picture.</p>
-          <div class="ap-look-row">
-            <div><h3 class="ap-sub">Color</h3><div class="pe-colors" id="peColors"></div></div>
-            <div><h3 class="ap-sub">Ring</h3><div class="ap-rings" id="peRings"></div></div>
+        <div class="ap-editcol">
+          <div class="acct-card ap-card ap-about">
+            <h2>About you</h2>
+            <p class="acct-help">Shows on your card as you type.</p>
+            <h3 class="ap-sub">Status</h3>
+            <label class="ap-status"><input id="peStatus" maxlength="60" placeholder="Like: Editing my next video" spellcheck="false" aria-label="Status"></label>
+            <h3 class="ap-sub">About me <small id="peBioCount"></small></h3>
+            <label class="ap-bio"><textarea id="peBio" maxlength="300" rows="3" placeholder="Write a few words about you" aria-label="About me"></textarea></label>
+            <h3 class="ap-sub">Channels</h3>
+            <div class="ap-links">
+              <label class="ap-link"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4" fill="#ff3d3d"/><path d="M10 9v6l5-3z" fill="#fff"/></svg><input id="peYoutube" maxlength="200" placeholder="youtube.com/@yourname" spellcheck="false" aria-label="YouTube channel"></label>
+              <label class="ap-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3 3.5 6.5V19h4v2.5h2.5l2.5-2.5h3.5l5-5V3z" fill="#a970ff"/><path d="M11 7.5v5M15.5 7.5v5" stroke="#fff" stroke-width="2"/></svg><input id="peTwitch" maxlength="60" placeholder="twitch.tv/yourname" spellcheck="false" aria-label="Twitch channel"></label>
+            </div>
+            <p class="pe-hint">Friends get a ping when you go live on one of these.</p>
           </div>
-        </div>
 
-        <div class="acct-card ap-card">
-          <h2>Showcase</h2>
-          <p class="acct-help">Pin up to 3 videos, sounds or games to the top.</p>
-          <div class="ap-show" id="peShowcase"></div>
-          <div class="ap-pick" id="pePick" hidden></div>
-        </div>
+          <div class="acct-card ap-card ap-look">
+            <h2>Look</h2>
+            <p class="acct-help">Your picture, banner, color and the ring around your picture.</p>
+            <h3 class="ap-sub">Picture</h3>
+            <div class="ap-pic-row">
+              <button type="button" class="small-button acct-quiet" id="acctPictureChange">Change picture</button>
+              <button type="button" class="link" id="acctPictureRemove" hidden>Remove picture</button>
+            </div>
+            <h3 class="ap-sub">Banner</h3>
+            <div class="ap-banner-pick" id="peBannerMenu">
+              <div class="ap-presets" id="pePresets"></div>
+              <div class="ap-banner-own">
+                <button type="button" class="small-button acct-quiet" id="peBannerOwn">Use my own picture</button>
+                <button type="button" class="link" id="peBannerRemove" hidden>Remove picture</button>
+              </div>
+            </div>
+            <h3 class="ap-sub">Color</h3>
+            <div class="pe-colors" id="peColors"></div>
+            <h3 class="ap-sub">Ring</h3>
+            <div class="ap-rings" id="peRings"></div>
+          </div>
 
-        <div class="acct-card ap-card">
-          <h2>Show on my profile</h2>
-          <p class="acct-help">Pick what friends see.</p>
-          <div class="pe-show" id="peShow"></div>
-        </div>
+          <div class="acct-card ap-card">
+            <h2>Showcase</h2>
+            <p class="acct-help">Pin up to 3 videos, sounds or games to the top.</p>
+            <div class="ap-show" id="peShowcase"></div>
+            <div class="ap-pick" id="pePick" hidden></div>
+          </div>
 
-        <div class="ap-savebar" id="peSaveBar">
-          <span class="acct-note" id="peNote"></span>
-          <span class="ap-save-buttons"><button type="button" class="link" id="peUndo" hidden>Undo</button>
-          <button type="submit" class="convert" id="peSave" disabled>Save</button></span>
+          <div class="acct-card ap-card">
+            <h2>Show on my profile</h2>
+            <p class="acct-help">Pick what friends see.</p>
+            <div class="pe-show" id="peShow"></div>
+          </div>
+
+          <div class="ap-savebar" id="peSaveBar">
+            <span class="acct-note" id="peNote"></span>
+            <span class="ap-save-buttons"><button type="button" class="link" id="peUndo" hidden>Undo</button>
+            <button type="submit" class="convert" id="peSave" disabled>Save</button></span>
+          </div>
         </div>
       </form>
       </div>
 
       <div class="acct-pane" data-pane="account" hidden>
       <form class="acct-card" id="acctNameForm">
-        <h2>Username</h2>
-        <p class="acct-help">Everyone sees this name. 3 to 20 letters, numbers, dots, dashes or _.</p>
+        <h2>Your name</h2>
+        <p class="acct-help">Everyone sees it. 3 to 20 letters, numbers, dots, dashes or _.</p>
         <div class="acct-row">
           <label class="lib-field"><input id="acctUsername" maxlength="20" autocomplete="username" spellcheck="false" aria-label="Username"></label>
-          <button type="submit" class="small-button" id="acctNameSave">Save</button>
+          <button type="submit" class="small-button" id="acctNameSave" disabled>Save</button>
         </div>
         <p class="acct-note" id="acctNameNote"></p>
       </form>
@@ -1359,10 +1634,10 @@
       </div>
       <div class="acct-card" id="acctDevices">
         <h2>Your devices</h2>
-        <p class="acct-help">Log out any computer you don't know, then change your password.</p>
+        <p class="acct-help">Log out any device you don't know, then change your password.</p>
         <div id="devList"></div>
         <p class="acct-note" id="devNote"></p>
-        <button type="button" class="small-button acct-danger" id="devOutOthers" hidden>Log out everywhere else</button>
+        <button type="button" class="small-button acct-quiet acct-out-all" id="devOutOthers" hidden>Log out everywhere else</button>
       </div>
       <div class="acct-card" id="acctLinks">
         <h2>Connected accounts</h2>
@@ -1413,7 +1688,7 @@
       <div class="acct-pane" data-pane="people" hidden>
       <div class="acct-card" id="libPeople" hidden>
         <h2>People and roles</h2>
-        <p class="acct-help"><b>Admins</b> can upload and delete sounds. <b>Viewers</b> can listen. New accounts start as viewers.</p>
+        <p class="acct-help"><b>Admins</b> can upload and delete sounds. <b>Viewers</b> can listen. Click someone to change their role.</p>
         <p class="sfx-error" id="libPeopleError"></p>
         <div id="libPeopleList"></div>
       </div>
@@ -1424,7 +1699,11 @@
         <h2>Feedback inbox</h2>
         <p class="acct-help">Bugs and wishes from friends. Mark them done when handled.</p>
         <p class="sfx-error" id="inboxError"></p>
-        <div id="inboxList"></div>
+        <p class="ibx-empty" id="inboxEmpty" hidden>Nothing yet. When friends use "Send feedback", it shows up here.</p>
+        <div class="ibx" id="inboxBox" hidden>
+          <div class="ibx-list" id="inboxList"></div>
+          <div class="ibx-message" id="inboxMessage"></div>
+        </div>
       </div>
       </div>
     </div>
@@ -1434,20 +1713,16 @@
     <div id="docsHome">
       <h1 class="headline">Write it down.<br><em>Scripts, notes and plans.</em></h1>
       <div class="dbx-docs">
-        <aside class="dbx-side">
+        <div class="dbx-bar">
           <div class="docs-switch" id="docsSwitch">
           <button type="button" data-where="local" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>Local</button>
           <button type="button" data-where="collab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3 2.8-4.8 5.5-4.8s4.9 1.8 5.5 4.8"/><path d="M15.5 5.6a3.2 3.2 0 0 1 0 5.8M17.5 14.9c1.6.7 2.7 2.2 3 4.6"/></svg>Collab<b class="tab-badge" id="docsCollabBadge" hidden></b></button>
           <span class="docs-switch-pill" aria-hidden="true"></span>
           </div>
-          <p class="docs-where" id="docsWhere"></p>
-          <div class="dbx-side-group">
-            <div class="dbx-side-head"><h3 class="docs-label">Folders</h3><button type="button" class="dbx-side-add" id="dbxNewFolder" title="New folder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button></div>
-            <div class="docs-folders" id="docsFolders"></div>
-            <p class="dbx-side-empty">No folders yet. Make one to keep a project together.</p>
-          </div>
-          <button type="button" class="docs-sort" id="docsTrash" title="Deleted documents wait here for 30 days"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/></svg><span>Trash</span></button>
-        </aside>
+          <span class="spacer"></span>
+          <div class="docs-new-row" id="docsTemplates"></div>
+        </div>
+        <p class="docs-where" id="docsWhere"></p>
         <div class="dbx-main">
           <div class="docs-invites" id="docsInvites" hidden></div>
           <div class="nothing docs-out" id="docsLoggedOut" hidden>
@@ -1461,7 +1736,6 @@
           </div>
           <div id="docsMain">
             <nav class="docs-crumbs" id="docsCrumbs" hidden></nav>
-            <div class="docs-new-row" id="docsTemplates"></div>
             <div class="docs-recent" id="docsRecent" hidden>
             <h3 class="docs-label">Jump back in</h3>
             <div class="docs-recent-list" id="docsRecentList"></div>
@@ -1470,9 +1744,10 @@
               <h3 class="docs-label" id="docsListTitle">Your documents</h3>
               <span class="spacer"></span>
               <button type="button" class="docs-sort" id="docsSort" title="Sort"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M14 6h7M14 12h5M14 18h3"/></svg><span>Newest first</span></button>
-              <label class="input docs-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="docsSearch" placeholder="Search" autocomplete="off" spellcheck="false"></label>
+              <label class="input docs-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="docsSearch" placeholder="Search names and text" autocomplete="off" spellcheck="false"></label>
             </div>
-            <div class="docs-grid" id="docsGrid"></div>
+            <div class="dbx-folders" id="dbxFolders"><div class="docs-folders" id="docsFolders"></div><button type="button" class="dbx-side-add dbx-folder-add" id="dbxNewFolder" title="New folder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button></div>
+            <div class="docs-grid docs-rows" id="docsGrid"></div>
             <div class="nothing" id="docsNothing" hidden>
               <span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5M9 12.5h6M9 16h4"/></svg></span>
               <h2>No documents yet</h2>
@@ -1480,6 +1755,7 @@
             </div>
             <p class="docs-empty" id="docsEmpty" hidden></p>
           </div>
+          <button type="button" class="docs-sort" id="docsTrash" title="Deleted documents wait here for 30 days"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/></svg><span>Trash</span></button>
         </div>
       </div>
       <div class="lib-menu docs-card-menu" id="docsCardMenu" hidden></div>
@@ -1497,6 +1773,9 @@
           <nav class="doc-menubar" id="docMenubar"></nav>
         </div>
         <div class="doc-here" id="docHere"></div>
+        <button type="button" class="icon-button doc-notes-button doc-side-button" id="docOutlineButton" title="Outline"></button>
+        <button type="button" class="icon-button doc-notes-button doc-side-button" id="docGuideButton" title="How to write it" hidden></button>
+        <button type="button" class="icon-button doc-notes-button" id="docPromptButton" title="Teleprompter: read it in big letters while you record" aria-label="Teleprompter"></button>
         <button type="button" class="icon-button doc-notes-button doc-dark-button" id="docDarkButton" title="Dark page"></button>
         <button type="button" class="icon-button doc-notes-button" id="docNotesButton" title="Comments" hidden></button>
         <button type="button" class="outline-button doc-save" id="docSave"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 12.5l4 4 9-9"/></svg><span>Saved</span></button>
@@ -1571,11 +1850,32 @@
 
   <section class="tab-page" id="boardsTab" hidden>
     <div class="bd-home" id="bdHome">
-      <h1 class="headline">Plan it out.<br><em>Boards for anything.</em></h1>
+      <h1 class="headline">Plan it out. <em>Boards for anything.</em></h1>
       <div id="bdHomeLists"></div>
       <button type="button" class="trash-link" id="bdTrash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/></svg>Deleted a board? It waits in the Trash for 30 days</button>
     </div>
     <div class="bd-board" id="bdBoard" hidden></div>
+  </section>
+
+  <!-- (3.25) Apps: our own apps that will install from here. Not made yet, so each one only says "Coming soon". -->
+  <section class="tab-page" id="appsTab" hidden>
+    <h1 class="headline">Apps. <em>More from VaultHub, in their own windows.</em></h1>
+    <ul class="app-cards">
+      <li class="app-card">
+        <span class="app-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16M12 4v16M18 4v16"/><circle cx="6" cy="14" r="2" fill="currentColor"/><circle cx="12" cy="8" r="2" fill="currentColor"/><circle cx="18" cy="12" r="2" fill="currentColor"/></svg></span>
+        <h2>VaultAudio</h2>
+        <small>Mixer for every app and mic</small>
+        <p>A volume for every app and mic, plus a volume pop-up by the clock.</p>
+        <span class="app-soon">Coming soon</span>
+      </li>
+      <li class="app-card">
+        <span class="app-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="7" rx="2.5"/><rect x="4" y="13" width="16" height="7" rx="2.5"/><path d="M8 7.5h.01M8 16.5h.01M12 7.5h4M12 16.5h4"/></svg></span>
+        <h2>VaultServer</h2>
+        <small>For your Server PC</small>
+        <p>Keeps your game servers and shared files running on the Server PC.</p>
+        <span class="app-soon">Coming soon</span>
+      </li>
+    </ul>
   </section>
 
   <section class="tab-page" id="projectsTab" hidden>
@@ -1593,22 +1893,6 @@
         <p>Log in to see your projects and the ones friends invited you to.</p>
         <button type="button" class="small-button" id="pjLogin">Log in</button>
       </div>
-      <div class="fx-setup" id="pjSetup" hidden>
-        <h2>Set up the storage (once)</h2>
-        <p>Footage is big, so it goes in your own free Backblaze storage: 10 GB free, no card needed. Projects get a folder of their own there.</p>
-        <ol>
-          <li>Make a free account on <button type="button" class="link" id="pjB2Site">backblaze.com</button> (pick <b>B2 Cloud Storage</b>).</li>
-          <li>On the left click <b>Application Keys</b>, then <b>Generate New Master Application Key</b>.</li>
-          <li>Copy the <b>keyID</b> and the <b>applicationKey</b> into the boxes here and click Set up.</li>
-        </ol>
-        <div class="fx-setup-keys">
-          <label class="input"><input id="pjKeyId" placeholder="keyID" autocomplete="off" spellcheck="false"></label>
-          <label class="input"><input id="pjKey" type="password" placeholder="applicationKey" autocomplete="off" spellcheck="false"></label>
-          <button type="button" class="convert small-button" id="pjSetupGo">Set up</button>
-        </div>
-        <p class="fx-setup-note" id="pjSetupNote">The app makes a private folder there and two keys only for it. Your master key isn't saved anywhere.</p>
-      </div>
-      <p class="fx-wait" id="pjWait" hidden>The owner is setting up the storage for Projects. You can still join projects friends invite you to.</p>
       <div class="pj-invites" id="pjInvites"></div>
       <div class="pj-bar" id="pjBar" hidden>
         <div class="pj-seg" id="pjFilter" role="tablist"><span class="pj-seg-pill" aria-hidden="true"></span><button type="button" data-f="all" class="on">All</button><button type="button" data-f="mine">Mine</button><button type="button" data-f="shared">Shared with me</button><button type="button" data-f="done">Done</button></div>
@@ -1617,11 +1901,10 @@
       <div class="pj-grid" id="pjGrid"></div>
     </div>
     <div class="pj-page" id="pjPage" hidden></div>
-    <div class="fx-jobs pj-jobs" id="pjJobs" hidden></div>
   </section>
 
-  <section class="tab-page" id="gamesTab" hidden>
-    <h1 class="headline">Games to record.<br><em>Pick the next video.</em></h1>
+  <section class="tab-page rec-page" id="gamesTab" hidden>
+    <h1 class="headline">Games to record. <em>Pick the next video.</em></h1>
     <p class="fx-status" id="gmStatus" hidden></p>
     <div class="nothing" id="gmOut" hidden>
       <span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r=".6" fill="currentColor"/><circle cx="17.5" cy="13.5" r=".6" fill="currentColor"/></svg></span>
@@ -1649,7 +1932,7 @@
         <div class="fx-tools gm-tools">
           <label class="input fx-search">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-            <input id="gmSearch" placeholder="Search games, genres, who posted..." spellcheck="false">
+            <input id="gmSearch" placeholder="Search games or who posted" spellcheck="false">
           </label>
           <label class="quality fx-sort">
             <select id="gmSort"><option value="new">Newest</option><option value="votes">Most wanted</option><option value="cheap">Cheapest</option><option value="reviews">Best reviews</option><option value="youtube">Biggest on YouTube</option></select>
@@ -1666,14 +1949,12 @@
     </div>
   </section>
 
-  <section class="tab-page cl-page" id="clipsTab" hidden></section>
+  <section class="tab-page cl-page rec-page" id="clipsTab" hidden>
+  </section>
   <section class="tab-page gs-page" id="serversTab" hidden></section>
-  <section class="tab-page au-page" id="audioTab" hidden></section>
-  <section class="tab-page au-page" id="auobsTab" hidden></section>
-  <section class="tab-page au-page" id="audevTab" hidden></section>
 
-  <section class="tab-page" id="povsTab" hidden>
-    <h1 class="headline">Everyone's POV.<br><em>Straight from their PC.</em></h1>
+  <section class="tab-page rec-page" id="povsTab" hidden>
+    <h1 class="headline">Everyone's POV. <em>Straight from their PC.</em></h1>
     <p class="fx-status" id="pvStatus" hidden></p>
     <div class="nothing" id="pvOut" hidden>
       <span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.2-2.5z"/></svg></span>
@@ -1698,6 +1979,8 @@
     </div>
   </section>
   <div class="fx-jobs pv-sends" id="pvSends" hidden></div>
+  <div class="fx-jobs pj-jobs" id="pjJobs" hidden></div>
+  <div class="pj-dropall" id="pjDropAll" aria-hidden="true"><div><b>Drop to add</b><span>Goes into <em id="pjDropFolder">Footage</em></span></div></div>
   <button type="button" class="ps-pillbtn" id="psPill" hidden title="Projects: files going PC to PC"><i></i><b>Transfers</b></button>
   <div class="ps-panel" id="psPanel" hidden></div>
 
@@ -1709,14 +1992,21 @@
       <span class="drop-text"><strong>Drop a song, sound or video here</strong> or <span class="link">choose files</span></span>
       <span class="drop-hint">It listens and looks it up in a database of millions of songs</span>
     </label>
+    <!-- (3.25) the small print sits behind a "?" -->
+    <div class="help-menu copy-help">
+      <button type="button" class="icon-button copy-help-btn" id="copyHelp" title="How sure is this?" aria-haspopup="dialog" aria-expanded="false">?</button>
+      <div class="lib-menu help-pop copy-note" id="copyHelpPop" hidden>
+        <p><b>A match</b> means it's a released song, so a video using it will probably get a copyright claim.</p>
+        <p><b>No match</b> is a good sign, but not a promise: sound effects, memes and short bits of songs usually aren't in the database.</p>
+        <p>You can also check any Library sound with its shield button.</p>
+      </div>
+    </div>
     <div class="copy-head" id="copyHead" hidden>
       <h3>Checked</h3>
       <button type="button" class="link" id="copyClear">Clear</button>
     </div>
     <div class="copy-list" id="copyList"></div>
-    <p class="copy-note">A match means it's a released song, so a video using it will probably get a copyright claim.
-      No match is a good sign, but not a promise: sound effects, memes and short bits of songs usually
-      aren't in the database. You can also check any Library sound with its shield button.</p>
+
   </section>
 
   <section class="tab-page" id="historyTab" hidden>
@@ -1744,91 +2034,15 @@
     <div class="nothing" id="historyNothing" hidden>
       <span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>
       <h2>Nothing here yet</h2>
-      <p>Everything you make in Link, Files and Images shows up here.</p>
+      <p>Everything you convert shows up here.</p>
     </div>
-    <p class="history-empty" id="historyEmpty">Nothing here yet. Everything you make in Link, Files and Images shows up here.</p>
+    <p class="history-empty" id="historyEmpty">Nothing here yet. Everything you convert shows up here.</p>
+    <!-- (3.25) Files that aren't on the PC any more: one button takes them all off the list -->
+    <div class="cv-missing" id="historyMissing" hidden><span id="historyMissingText"></span><button type="button" class="link" id="historyMissingGo"></button></div>
     <div class="jobs history-list" id="historyList"></div>
   </section>
 
-  <section class="tab-page" id="imagesTab" hidden>
-    <h1 class="headline">Drop a picture.<br><em>Pick what you need.</em></h1>
-
-    <label class="dropzone" id="dropzone">
-      <input type="file" id="imageFiles" accept="image/*,.ico,.tif,.tiff,.bmp,.webp" multiple hidden>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
-      <span class="drop-text"><strong>Drop images here</strong> or <span class="link">choose files</span></span>
-      <span class="drop-hint">PNG, JPG, WEBP, GIF, BMP, TIFF or ICO</span>
-    </label>
-
-    <div class="image-list" id="imageList"></div>
-
-    <div class="image-options" id="imageOptions" hidden>
-      <div class="opt-row">
-        <span class="opt-label">Format</span>
-        <div class="chips" id="imgFormat">
-          <button data-value="png" class="active">PNG</button>
-          <button data-value="jpg">JPG</button>
-          <button data-value="webp">WEBP</button>
-          <button data-value="gif">GIF</button>
-          <button data-value="bmp">BMP</button>
-          <button data-value="ico">ICO</button>
-          <button data-value="pdf">PDF</button>
-        </div>
-      </div>
-      <div class="opt-row">
-        <span class="opt-label">Size</span>
-        <div class="chips" id="imgSize">
-          <button data-value="original" class="active">Original</button>
-          <button data-value="75">75%</button>
-          <button data-value="50">50%</button>
-          <button data-value="25">25%</button>
-          <button data-value="custom">Custom</button>
-        </div>
-        <div class="custom-size" id="customSize" hidden>
-          <input id="imgWidth" inputmode="numeric" placeholder="Width" autocomplete="off">
-          <span>×</span>
-          <input id="imgHeight" inputmode="numeric" placeholder="Height" autocomplete="off">
-          <span>px</span>
-        </div>
-      </div>
-      <button type="button" class="link img-more-toggle" id="imgMoreToggle" aria-expanded="false">
-        <span id="imgMoreText">More options</span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-      </button>
-      <div class="img-more" id="imgMore" hidden>
-      <div class="opt-row" id="qualityRow">
-        <span class="opt-label">Quality</span>
-        <input type="range" id="imgQuality" min="10" max="100" step="5" value="90">
-        <span class="range-value" id="imgQualityValue">90</span>
-        <span class="opt-hint">Lower makes smaller files</span>
-      </div>
-      <div class="opt-row">
-        <span class="opt-label">Turn</span>
-        <div class="chips">
-          <button class="icon-chip" id="rotateLeft" title="Turn left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
-          <button class="icon-chip" id="rotateRight" title="Turn right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
-          <button class="icon-chip" id="flipH" title="Mirror left to right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="M8 7l-5 5 5 5z"/><path d="M16 7l5 5-5 5z"/></svg></button>
-          <button class="icon-chip" id="flipV" title="Flip upside down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18"/><path d="M7 8l5-5 5 5z"/><path d="M7 16l5 5 5-5z"/></svg></button>
-        </div>
-      </div>
-      <div class="opt-row">
-        <span class="opt-label">Extras</span>
-        <div class="chips">
-          <button class="toggle-chip" id="imgSquare">Square crop</button>
-          <button class="toggle-chip" id="imgGray">Black &amp; white</button>
-        </div>
-        <button class="link opt-reset" id="imgReset">Reset</button>
-      </div>
-      </div>
-      <div class="image-go">
-        <button class="link" id="imgClear">Remove all</button>
-        <button class="convert" id="imgConvert">
-          <span id="imgConvertText">Convert</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-        </button>
-      </div>
-    </div>
-  </section>
+  <section class="tab-page" id="imagesTab" hidden></section>
 
 </main>
 
@@ -2587,7 +2801,7 @@
     <div class="doc-types" id="docTypes"></div>
     <div class="dialog-actions">
       <span class="spacer"></span>
-      <button type="button" class="small-button" id="docTypeCancel">Cancel</button>
+      <button type="button" class="ghost-button" id="docTypeCancel">Cancel</button>
     </div>
   </div>
 </div>
@@ -2599,7 +2813,7 @@
     <div class="doc-import-track"><i id="docImportBar"></i></div>
     <div class="dialog-actions">
       <span class="spacer"></span>
-      <button type="button" class="small-button" id="docImportCancel">Cancel</button>
+      <button type="button" class="ghost-button" id="docImportCancel">Cancel</button>
     </div>
   </div>
 </div>
@@ -2612,7 +2826,7 @@
     <div class="dialog-actions">
       <button type="button" class="outline-button" id="docMoveNew">New folder</button>
       <span class="spacer"></span>
-      <button type="button" class="small-button" id="docMoveCancel">Cancel</button>
+      <button type="button" class="ghost-button" id="docMoveCancel">Cancel</button>
     </div>
   </div>
 </div>
@@ -2642,15 +2856,19 @@
 </div>
 
 <div class="modal" id="settingsModal" hidden>
-  <div class="dialog settings-dialog set2" role="dialog" aria-labelledby="settingsHeading">
+  <div class="dialog settings-dialog set2 set3" role="dialog" aria-labelledby="settingsHeading" id="settingsDialog" data-page="general">
     <nav class="set-nav" id="setNav">
       <h2 id="settingsHeading">Settings</h2>
+      <label class="set-find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+        <input type="text" id="setFind" placeholder="Find a setting" autocomplete="off" spellcheck="false" aria-label="Find a setting" aria-controls="setFindList"></label>
+      <div class="set-find-list" id="setFindList" role="listbox" hidden></div>
       <button type="button" data-set="general" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>General</span></button>
       <button type="button" data-set="look"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor"/></svg><span>Appearance</span></button>
       <button type="button" data-set="sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg><span>Sound</span></button>
       <button type="button" data-set="voice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/></svg><span>Voice &amp; calls</span></button>
       <button type="button" data-set="snip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><circle cx="12" cy="12" r="3"/></svg><span>Screenshots</span></button>
       <button type="button" data-set="trash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/></svg><span>Trash</span></button>
+      <button type="button" data-set="about"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><path d="M12 7.6v.1"/></svg><span>About</span></button>
       <div class="set-about"><b>VaultHub</b><span id="version"></span></div>
     </nav>
     <div class="set-main">
@@ -2663,156 +2881,148 @@
         <div class="set-label">Where to save</div>
         <div class="set-group" id="setSaveBlock">
           <label class="set-row set-choice"><input type="radio" name="saveMode" value="ask" id="setAsk">
-            <span class="set-text"><b>Ask me every time</b><small>You pick a folder for each download.</small></span></label>
+            <span class="set-text"><b>Ask me every time</b></span></label>
           <div class="set-row set-choice">
             <label class="set-choice-label"><input type="radio" name="saveMode" value="folder" id="setAlways">
-              <span class="set-text"><b>Always save to <span class="set-folder" id="setFolderName"></span></b><small>Everything goes straight into this folder.</small></span></label>
+              <span class="set-text"><b>Always save to <span class="set-folder" id="setFolderName"></span></b></span></label>
             <button type="button" class="ghost-button set-button" id="setFolderChange">Change</button>
           </div>
         </div>
-        <div class="set-label">Updates</div>
+        <div class="set-label">App</div>
         <div class="set-group">
-          <label class="check set-row"><span class="set-text"><b>Update automatically</b><small>Looks for a new version every time the app opens.</small></span><input type="checkbox" id="autoUpdate"></label>
-          <div class="set-row"><span class="set-text"><b>Check for updates</b><small id="setVersionLine">See if there's something new right now.</small></span>
-            <button type="button" class="ghost-button set-button" id="checkNow">Check now</button></div>
-        </div>
-        <div class="set-label">Notifications</div>
-        <div class="set-group">
-          <label class="check set-row"><span class="set-text"><b>Desktop notifications</b><small>A pop-up in the corner of your screen for messages, calls and invites when VaultHub is in the background. Quiet while you're live or recording.</small></span><input type="checkbox" id="setNoteWindows"></label>
-        </div>
-        <div class="set-label">Performance</div>
-        <div class="set-group">
-          <label class="check set-row"><span class="set-text"><b>Use my graphics card</b><small>Makes videos faster and the window smoother. Turn it off if videos come out broken or the app looks glitchy (the window changes next time you open the app).</small></span><input type="checkbox" id="setHardware"></label>
+          <label class="check set-row"><span class="set-text"><b>Desktop notifications</b><small>Quiet while you're live.</small></span><input type="checkbox" id="setNoteWindows"></label>
+          <label class="check set-row"><span class="set-text"><b>Use my graphics card</b><small>Turn it off if things look glitchy. Needs a restart.</small></span><input type="checkbox" id="setHardware"></label>
         </div>
       </section>
 
       <section class="set-page" data-set="look" hidden>
         <h3 class="set-title">Appearance</h3>
         <div class="set-label">Theme</div>
-          <div class="theme-picks" id="themePicks">
-            <button type="button" data-theme="dark"><span class="theme-sample dark"><i></i><b></b></span>Dark</button>
-            <button type="button" data-theme="black"><span class="theme-sample black"><i></i><b></b></span>Black</button>
-            <button type="button" data-theme="dim"><span class="theme-sample dim"><i></i><b></b></span>Dim</button>
-            <button type="button" data-theme="warm"><span class="theme-sample warm"><i></i><b></b></span>Warm</button>
-            <button type="button" data-theme="light"><span class="theme-sample light"><i></i><b></b></span>Light</button>
-          </div>
-        <div class="set-label">Color</div>
-        <div class="set-group set-pad"><div class="accent-picks" id="accentPicks"></div></div>
-        <div class="set-label">Background</div>
+        <div class="set-group">
+          <div class="set-row"><span class="set-text"><b>Theme</b></span>
+            <div class="set-seg theme-picks" id="themePicks">
+              <button type="button" data-theme="dark">Dark</button>
+              <button type="button" data-theme="light">Light</button>
+            </div></div>
+          <div class="set-row"><span class="set-text"><b>Color</b></span><div class="accent-picks" id="accentPicks"></div></div>
+        </div>
+        <div class="set-label">Menu</div>
         <div class="set-group set-pad">
-          <div class="page-bg-row">
+          <div class="menu-place" id="menuPlace">
+            <button type="button" data-place="side"><span class="menu-sample at-side" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><b></b></span>On the side</button>
+            <button type="button" data-place="top"><span class="menu-sample at-top" aria-hidden="true"><i></i><i class="on"></i><i></i><i></i><b></b></span>On top</button>
+          </div>
+        </div>
+        <div class="set-label">Pages in the menu</div>
+        <div class="set-group set-pad">
+          <div class="side-picks" id="sidePicks"></div>
+          <p class="side-picks-note">Click a page to hide it or show it again. Hidden pages still come up in Search. To pin a page, drag it up to the icons.</p>
+        </div>
+        <div class="set-label">Background</div>
+        <div class="set-group">
+          <label class="check set-row"><span class="set-text"><b>Moving sand</b></span><input type="checkbox" id="setDunesMove"></label>
+          <div class="set-row page-bg-row">
             <span class="page-bg-sample" id="pageBgSample"></span>
-            <div class="page-bg-text"><b id="pageBgTitle">The normal background</b><small>Shown behind every page.</small></div>
-            <button type="button" class="outline-button" id="pageBgPick">Choose picture</button>
-            <button type="button" class="outline-button" id="pageBgClear" hidden>Remove</button>
+            <span class="set-text page-bg-text"><b id="pageBgTitle">The normal background</b></span>
+            <button type="button" class="ghost-button set-button" id="pageBgPick">Choose picture</button>
+            <button type="button" class="ghost-button set-button" id="pageBgClear" hidden>Remove</button>
             <input type="file" id="pageBgFile" accept="image/*" hidden>
           </div>
           <p class="page-bg-error" id="pageBgError" hidden></p>
         </div>
         <div class="set-label">Size</div>
-        <div class="set-group set-pad">
-            <div class="size-row">
+        <div class="set-group">
+          <div class="set-row"><span class="set-text"><b>Text and buttons</b><small>Ctrl and scroll works too.</small></span>
+            <div class="set-seg size-seg">
               <button type="button" class="size-step" id="sizeDown" title="Smaller (Ctrl and -)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg>
               </button>
-              <div class="size-track" id="sizeTrack"></div>
+              <span class="size-value active" id="sizeValue">100%</span>
               <button type="button" class="size-step" id="sizeUp" title="Bigger (Ctrl and +)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg>
               </button>
-              <span class="size-value" id="sizeValue">100%</span>
             </div>
+            <div class="size-track" id="sizeTrack" hidden></div>
+          </div>
         </div>
-        <p class="set-help">Tip: hold Ctrl and scroll, or press Ctrl and + or -. Ctrl and 0 goes back to normal.</p>
       </section>
 
       <section class="set-page" data-set="sound" hidden>
         <h3 class="set-title">Sound</h3>
-        <p class="set-sub">For every sound in the app: the Library, the chat, Home and the trim editor.</p>
-        <div class="set-label">Volume</div>
-        <div class="set-group set-pad">
+        <div class="set-label">Output</div>
+        <div class="set-group">
+          <div class="set-row"><span class="set-text"><b>Volume</b><small>The Library, chat, Home and the trim editor.</small></span>
             <div class="volume-row">
               <input type="range" class="volume-slider" min="0" max="100" step="1" aria-label="Volume">
               <span class="volume-value"></span>
-            </div>
+            </div></div>
+          <div class="set-row"><span class="set-text"><b>Speakers or headphones</b></span>
+            <div class="set-device-row">
+              <select class="call-select set-device" id="setSpeaker" aria-label="Speakers or headphones"></select>
+              <button type="button" class="ghost-button set-button" id="setSpeakerTest">Test</button>
+            </div></div>
         </div>
-        <div class="set-label">Speakers or headphones</div>
-        <div class="set-group set-pad">
-          <div class="set-device-row">
-            <select class="call-select set-device" id="setSpeaker" aria-label="Speakers or headphones"></select>
-            <button type="button" class="ghost-button" id="setSpeakerTest">Play a test sound</button>
-          </div>
-        </div>
-        <div class="set-label">Chat sound</div>
+        <div class="set-label">Sounds</div>
         <div class="set-group">
-          <label class="check set-row"><span class="set-text"><b>Play a sound for new messages</b><small>A soft ding when someone writes to you.</small></span><input type="checkbox" id="setChatSound"></label>
-        </div>
-        <div class="set-label">Call sounds</div>
-        <div class="set-group">
-          <label class="check set-row"><span class="set-text"><b>Play call sounds</b><small>When people join or leave, and when someone mutes, deafens or shares a screen.</small></span><input type="checkbox" id="setCallSounds"></label>
+          <label class="check set-row"><span class="set-text"><b>New messages</b></span><input type="checkbox" id="setChatSound"></label>
+          <label class="check set-row"><span class="set-text"><b>Calls</b><small>When people join, leave, mute or share a screen.</small></span><input type="checkbox" id="setCallSounds"></label>
         </div>
       </section>
 
       <section class="set-page" data-set="voice" hidden>
         <h3 class="set-title">Voice &amp; calls</h3>
-        <p class="set-sub">Calls use these too. If you change them during a call, they change here as well.</p>
         <div class="set-label">Microphone</div>
-        <div class="set-group set-pad">
-          <div class="set-device-row">
-            <select class="call-select set-device" id="setMic" aria-label="Microphone"></select>
-            <button type="button" class="ghost-button" id="setMicTest">Test it</button>
-          </div>
-          <div class="set-mic-meter" id="setMicMeter" hidden><span id="setMicLevel"></span></div>
-          <p class="set-mic-note" id="setMicNote" hidden>Say something. You'll hear yourself the way friends hear you.</p>
-        </div>
         <div class="set-group">
-          <label class="check set-row"><span class="set-text"><b>Hear my own microphone</b><small>In calls, your voice plays back to you, so you can tell if it sounds bad. Use headphones.</small></span><input type="checkbox" id="setMicHear"></label>
+          <div class="set-row"><span class="set-text"><b>Microphone</b></span>
+            <div class="set-device-row">
+              <select class="call-select set-device" id="setMic" aria-label="Microphone"></select>
+              <button type="button" class="ghost-button set-button" id="setMicTest">Test it</button>
+            </div></div>
+          <div class="set-row set-mic-test" id="setMicMeter" hidden>
+            <div class="set-mic-bar"><span id="setMicLevel"></span></div>
+            <p class="set-mic-note" id="setMicNote" hidden>Say something. You'll hear yourself the way friends hear you.</p>
+          </div>
+          <label class="check set-row"><span class="set-text"><b>Hear myself during calls</b><small>Use headphones, or it may echo.</small></span><input type="checkbox" id="setMicHear"></label>
+          <div class="set-row"><span class="set-text"><b>Push to talk</b><small id="setPttNote"></small></span>
+            <span class="set-ptt" id="setPtt"></span><label class="check set-switch"><input type="checkbox" id="setPttOn" aria-label="Push to talk"></label></div>
         </div>
-        <div class="set-label">Push to talk</div>
-        <div class="set-group set-pad">
-          <div id="setPtt"></div>
-          <p class="set-mic-note" id="setPttNote"></p>
-        </div>
-        <div class="set-label">Noise suppression</div>
-        <div class="set-group set-pad">
-          <div class="set-chips" id="setNoise"></div>
-          <p class="set-mic-note" id="setNoiseNote"></p>
+        <div class="set-label">Background noise</div>
+        <div class="set-group">
+          <div class="set-row set-stack"><span class="set-text"><b>Noise suppression</b><small id="setNoiseNote"></small></span>
+            <div class="set-seg" id="setNoise"></div></div>
         </div>
         <button type="button" class="set-more" id="setMore" aria-expanded="false"><span>More call options</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
         <div class="set-more-box" id="setMoreBox" hidden>
-        <div class="set-label">Call sound quality</div>
-        <div class="set-group set-pad">
-          <div class="set-chips" id="setAudio"></div>
-          <p class="set-mic-note" id="setAudioNote"></p>
-        </div>
-        <div class="set-label">Music mode</div>
-        <div class="set-group set-pad">
-          <div class="set-chips" id="setMusic"></div>
-          <p class="set-mic-note" id="setMusicNote"></p>
-        </div>
+          <div class="set-group">
+            <div class="set-row set-stack"><span class="set-text"><b>Call sound quality (kbps)</b><small id="setAudioNote"></small></span>
+              <div class="set-seg" id="setAudio"></div></div>
+            <div class="set-row set-stack"><span class="set-text"><b>Music mode</b><small id="setMusicNote"></small></span>
+              <div class="set-seg" id="setMusic"></div></div>
+            <div class="set-row set-stack"><span class="set-text"><b>Extra noise suppression</b><small>Max is for loud places. DeepFilter sounds best, but uses more of your computer.</small></span>
+              <div class="set-seg" id="setNoiseMore"></div></div>
+          </div>
         </div>
       </section>
 
-
       <section class="set-page" data-set="snip" hidden>
         <h3 class="set-title">Screenshots</h3>
-        <p class="set-sub">Press your key anywhere, even in a game. Drag a box, click a window, or press Enter for the whole screen.</p>
         <div class="set-label">Key</div>
         <div class="set-group">
           <div class="set-row"><span class="set-text"><b>Screenshot key</b><small id="snipKeyNote">Click, then press the keys you want. Backspace turns it off.</small></span>
-            <button type="button" class="ghost-button set-button snip-key" id="snipKey"></button></div>
-          <div class="set-row"><span class="set-text"><b>Try it</b><small>Takes a screenshot right now.</small></span>
+            <button type="button" class="ghost-button set-button snip-key" id="snipKey">Ctrl + Shift + S</button></div>
+          <div class="set-row"><span class="set-text"><b>Try it</b><small>Works anywhere, even in a game.</small></span>
             <button type="button" class="ghost-button set-button" id="snipNow">Take a screenshot</button></div>
         </div>
         <div class="set-label">After a screenshot</div>
         <div class="set-group">
-          <label class="set-row set-choice"><input type="radio" name="snipAfter" value="popup">
-            <span class="set-text"><b>Show a preview</b><small>A small pop-up in the corner shows your screenshot. Click it to edit.</small></span></label>
+          <label class="set-row set-choice"><input type="radio" name="snipAfter" value="popup" checked>
+            <span class="set-text"><b>Show a preview</b><small>A small pop-up in the corner. Click it to edit.</small></span></label>
           <label class="set-row set-choice"><input type="radio" name="snipAfter" value="edit">
-            <span class="set-text"><b>Open the editor right away</b><small>Draw, add text, shapes and arrows, crop or blur. Then copy or save it.</small></span></label>
+            <span class="set-text"><b>Open the editor right away</b></span></label>
         </div>
         <div class="set-label">Saving</div>
         <div class="set-group">
-          <label class="check set-row"><span class="set-text"><b>Save every screenshot</b><small>It's always copied, so you can paste it right away. Turn this off to keep your PC tidy.</small></span><input type="checkbox" id="snipSave"></label>
+          <label class="check set-row"><span class="set-text"><b>Save every screenshot</b><small>It's always copied, so you can paste it right away.</small></span><input type="checkbox" id="snipSave"></label>
           <div class="set-row"><span class="set-text"><b>Folder</b><small id="snipFolder"></small></span>
             <button type="button" class="ghost-button set-button" id="snipOpen">Open</button>
             <button type="button" class="ghost-button set-button" id="snipPick">Change</button></div>
@@ -2821,24 +3031,71 @@
 
       <section class="set-page" data-set="trash" hidden>
         <h3 class="set-title">Trash</h3>
-        <p class="set-help trash-intro">Deleted documents, boards and sounds wait here for 30 days. Put them back any time before that, then they're gone for good.</p>
         <div class="trash-bar">
-          <div class="trash-filters" id="trashFilters">
+          <div class="set-seg trash-filters" id="trashFilters">
             <button type="button" data-kind="" class="active">All</button>
             <button type="button" data-kind="doc">Documents</button>
             <button type="button" data-kind="board">Boards</button>
             <button type="button" data-kind="sound" id="trashSoundsFilter" hidden>Sounds</button>
           </div>
-          <button type="button" class="small-button trash-empty" id="trashEmpty" disabled hidden>Empty Trash</button>
+          <button type="button" class="ghost-button set-button trash-empty" id="trashEmpty" disabled hidden>Empty Trash</button>
         </div>
         <div class="set-group trash-list" id="trashList"></div>
         <p class="set-help" id="trashNote" hidden></p>
+        <p class="set-help trash-intro">Deleted documents, boards and sounds stay here for 30 days, then they're gone for good.</p>
       </section>
 
+      <section class="set-page" data-set="about" hidden>
+        <h3 class="set-title">About</h3>
+        <div class="set-hero">
+          <div class="mark" aria-hidden="true"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M16 18h10l6 15 6-15h10L36.5 46h-9z"/></svg></div>
+          <div class="set-hero-text"><b>VaultHub</b><span id="setAboutVersion"></span><small id="setAboutState" hidden></small></div>
+        </div>
+        <div class="set-label">Updates</div>
+        <div class="set-group">
+          <div class="set-row"><span class="set-text"><b id="setVersionName">Check for updates</b><small id="setVersionLine"></small></span>
+            <button type="button" class="ghost-button set-button" id="checkNow">Check now</button></div>
+          <label class="check set-row"><span class="set-text"><b>Update automatically</b><small>When the app opens.</small></span><input type="checkbox" id="autoUpdate"></label>
+        </div>
+        <div class="set-label" id="setNewsLabel">New in this version</div>
+        <div class="set-group set-news">
+          <ul id="setNews"></ul>
+          <div class="set-row"><span class="set-text"><b>What's new</b></span>
+            <button type="button" class="ghost-button set-button" id="setNewsAll">See all</button></div>
+        </div>
+        <div class="set-label">More</div>
+        <div class="set-group">
+          <div class="set-row"><span class="set-text"><b>Get the phone app</b></span>
+            <button type="button" class="ghost-button set-button" id="setPhoneApp">Show</button></div>
+          <div class="set-row"><span class="set-text"><b>Take the tour again</b></span>
+            <button type="button" class="ghost-button set-button" id="setTourAgain">Start</button></div>
+        </div>
+      </section>
     </div>
+
+    <aside class="set-side" id="setSide" aria-label="Preview">
+      <div class="set-side-mic">
+        <div class="set-side-cap">Your microphone</div>
+        <div class="set-meter" id="setMeter" aria-hidden="true"></div>
+        <p class="set-side-note" id="setMeterNote">Say something. The bars move when your mic hears you.</p>
+        <button type="button" class="ghost-button set-undo" id="setHearBtn">Hear myself</button>
+        <p class="set-side-note set-side-small">Only VaultHub sees this. The mic turns off when you leave this page.</p>
+      </div>
+      <div class="set-side-look">
+      <div class="set-side-cap">Preview</div>
+      <div class="set-mini" id="setMini" aria-hidden="true">
+        <div class="set-mini-sky"></div>
+        <div class="set-mini-bar"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="set-mini-hi">Good evening.</div>
+        <div class="set-mini-box"><i></i><b></b></div>
+        <div class="set-mini-cards"><i></i><i></i></div>
+      </div>
+      <p class="set-side-note" id="setSideNote">Changes show right away. Undo puts back how it looked when you opened Settings.</p>
+      <button type="button" class="ghost-button set-undo" id="setUndo" disabled>Undo</button>
+      </div>
+    </aside>
   </div>
 </div>
-
 <div class="modal" id="whatsNewModal" hidden>
   <div class="dialog whats-new-dialog" role="dialog" aria-labelledby="whatsNewHeading">
     <img src="/icon.png" alt="" class="update-icon">
@@ -2901,7 +3158,7 @@
 // (and Home's page showed) for a moment, until the scripts below had loaded.
 (function () {
   var t = loadPref("tab"), home = document.querySelector('#tabs button[data-tab="home"]');
-  var pages = ["video", "files", "images", "resolve", "remote", "myvault", "sfx", "projects", "docs", "boards", "games", "povs", "clips", "channel", "comments", "titles", "copyright", "history", "live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch", "audio", "auobs", "audev", "servers"];
+  var pages = ["video", "files", "images", "resolve", "remote", "myvault", "sfx", "projects", "docs", "boards", "games", "povs", "clips", "channel", "comments", "titles", "copyright", "history", "live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch", "servers", "apps"];
   if (pages.indexOf(t) < 0 || !loadPref("homeSeen")) return home.classList.add("active");  // (the same list as images.js)
   var page = document.getElementById(t + "Tab"), sub = document.querySelector('.sub-tabs button[data-tab="' + t + '"]');
   var side = sub ? document.querySelector('#tabs button[data-section="' + sub.closest(".sub-tabs").dataset.section + '"]') : document.querySelector('#tabs button[data-tab="' + t + '"]');
@@ -2913,15 +3170,21 @@
 </script>
 <script src="macos.js"></script>
 <script src="motion.js"></script>
+<script src="sidebar.js"></script>
 <script src="vhmotion.js"></script>
+<script src="recmotion.js"></script>
 <script src="volume.js"></script>
 <script src="player.js"></script>
+<script src="dunes.js"></script>
 <script src="app.js"></script>
 <script src="notify.js"></script>
 <script src="clip.js"></script>
 <script src="images.js"></script>
 <script src="files.js"></script>
 <script src="history.js"></script>
+<script src="cvmotion.js"></script>
+<script src="sfxart.js"></script>
+<script src="libmotion.js"></script>
 <script src="sfx.js"></script>
 <script src="tolibrary.js"></script>
 <script src="playlists.js"></script>
@@ -2937,6 +3200,7 @@
 <script src="micmonitor.js"></script>
 <script src="callshare.js"></script>
 <script src="servers.js"></script>
+<script src="chatnew.js"></script>
 <script src="profile.js"></script>
 <script src="live.js"></script>
 <script src="find.js"></script>
@@ -2948,8 +3212,11 @@
 <script src="titles.js"></script>
 <script src="copyright.js"></script>
 <script src="docs.js"></script>
+<script src="teleprompter.js"></script>
+<script src="docsmotion.js"></script>
 <script src="pdfimport.js"></script>
   <script src="pdfedit.js"></script>
+<script src="boardsmotion.js"></script>
 <script src="boards.js"></script>
 <script src="projects.js"></script>
 <script src="projectsync.js"></script>
@@ -2959,14 +3226,18 @@
 <script src="resolve.js"></script>
 <script src="remote-common.js"></script>
 <script src="remote.js"></script>
+<script src="remotehelp.js"></script>
 <script src="watch.js"></script>
 <script src="settings.js"></script>
 <script src="trash.js"></script>
 <script src="tutorial.js"></script>
 <script src="quick.js"></script>
+<script src="editpanel.js"></script>
 <script src="homewidgets.js"></script>
 <script src="liveui.js"></script>
 <script src="livecon.js"></script>
+<script src="lvraid.js"></script>
+<script src="livemotion.js"></script>
 <script src="vendor/hls.light.min.js"></script>
 <script src="lvpreview.js"></script>
 <script src="lvinfo.js"></script>
@@ -2986,13 +3257,15 @@
 <script src="lvprecheck.js"></script>
 <script src="myvault.js"></script>
 <script src="clips.js"></script>
-<script src="audio.js"></script>
+<script src="pagedunes.js"></script>
+<script src="recording.js"></script>
 <script src="gameservers.js"></script>
 <script src="gs-ark.js"></script>
 <script src="storage.js"></script>
 <script src="stlanes.js"></script>
 <script src="stlink.js"></script>
 <script src="mods.js"></script>
+<script src="gsmotion.js"></script>
 <script src="snip-set.js"></script>
 <script src="pagemotion.js"></script>
 </body>

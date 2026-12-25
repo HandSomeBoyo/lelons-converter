@@ -2,6 +2,7 @@
 // Uses $, api(), clock(), openTrim(), ICONS from app.js, showTab() and sizeText() from images.js.
 
 const SFX_ICONS = {
+  more: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg>',
   play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>',
   pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="4" height="14" rx="1"/><rect x="13.5" y="5" width="4" height="14" rx="1"/></svg>',
   download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 17v1a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1"/></svg>',
@@ -82,7 +83,7 @@ function avatarEl(url, name, cls = "") {
 
 const sfxUser = () => sfxAccount && sfxAccount.user;
 
-// Who's logged in. Loaded when the app opens, so the account button at the top right shows your picture.
+// Who's logged in. Loaded when the app opens, so the account button in the side bar shows your picture.
 async function loadAccount() {
   const res = await api("/api/sfx-account", {}).catch(() => null);
   if (!res || !res.ok) {
@@ -152,6 +153,7 @@ function drawSfxAccount() {
   $("libMeCard").hidden = $("libMenuItems").hidden = !user;
   $("libLoggedOut").hidden = !a.configured || !!user;
   $("sfxMain").hidden = !a.configured || !user;
+  $("libSearchWrap").hidden = $("sfxMain").hidden;
   $("libMeButton").title = user ? `${user.username} (${user.roleName})` : "Log in or create an account";
   if (!$("sfxCategory").children.length) {
     for (const [value, label] of Object.entries(a.categories)) {
@@ -164,16 +166,21 @@ function drawSfxAccount() {
     }
   }
   if (!user) {
+    $("sfxTab").classList.remove("can-upload");
     $("libMeButton").classList.remove("has-news");
     $("libMeAvatar").replaceWith(Object.assign(document.createElement("span"), {
       id: "libMeAvatar", className: "avatar account-empty",
       innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.4 7.5-5.4s6.3 1.8 7.5 5.4"/></svg>',
     }));
+    $("libMeSideName").textContent = "Log in";
+    $("libMeSideNote").textContent = "or create an account";
     return;
   }
   $("libMeAvatar").replaceWith(Object.assign(avatarEl(user.avatarUrl, user.username), { id: "libMeAvatar" }));
   $("libMeCardAvatar").replaceWith(Object.assign(avatarEl(user.avatarUrl, user.username, "big"), { id: "libMeCardAvatar" }));
   $("libMeName").textContent = user.username;
+  $("libMeSideName").textContent = user.username; // (the side bar's own line with your name)
+  $("libMeSideNote").textContent = user.roleName;
   $("libMeRole").textContent = user.roleName;
   $("libMeRole").className = "role role-" + user.role;
   $("libPeopleOpen").hidden = !user.isOwner;
@@ -182,6 +189,7 @@ function drawSfxAccount() {
   $("libInboxCount").textContent = user.open_feedback || "";
   $("libMeButton").classList.toggle("has-news", !!(user.isOwner && user.open_feedback));
   $("sfxUploadOpen").hidden = !user.canUpload;
+  $("sfxTab").classList.toggle("can-upload", !!user.canUpload); // (the sand lights up when a file is dragged over)
 }
 
 // ---- log in / create account
@@ -326,7 +334,7 @@ function sideButton(label, count, active, onclick, extraClass = "", key = extraC
   b.className = "side-item " + extraClass + (active ? " active" : "");
   b.querySelector(".side-label").textContent = label;
   b.querySelector(".count").textContent = count;
-  b.onclick = () => { onclick(); sfxLimit = 200; drawSfx(); sfxListIn(); };
+  b.onclick = () => { onclick(); sfxLimit = 200; drawSfx(); };
   return b;
 }
 
@@ -385,14 +393,17 @@ function drawSfxSide() {
       return b;
     })]);
   // The people button shows who's picked (or the first few faces).
-  const faces = sfxUploader ? [sfxUploader] : names.slice(0, 3);
+  const faces = sfxUploader ? [sfxUploader] : [];
   const sig = faces.map((n) => n + (people.get(n) || {}).avatar).join("|");
   if ($("sfxPeopleFaces").dataset.sig !== sig) {
     $("sfxPeopleFaces").dataset.sig = sig;
     $("sfxPeopleFaces").replaceChildren(...faces.map((n) => avatarEl((people.get(n) || {}).avatar, n, "tiny")));
   }
-  $("sfxPeopleText").textContent = sfxUploader || "Everyone";
-  $("sfxPeopleButton").classList.toggle("picked", !!sfxUploader);
+  if ($("sfxPeopleText").textContent !== (sfxUploader || "Filter")) {
+    $("sfxPeopleText").textContent = sfxUploader || "Filter";
+    if (window.VHM) VHM.swap($("sfxPeopleText"), () => {}, { dist: 0, dur: 260 });
+  }
+  $("sfxPeopleButton").classList.toggle("picked", !!sfxUploader || sfxSort !== "favorites");
 }
 
 // Music, SFX and Ambience have genres: they show on the left side when you pick one of them.
@@ -422,16 +433,26 @@ function drawGenres() {
   const head = box._head || (box._head = document.createElement("h3"));
   head.className = "lib-genres-head";
   head.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${GENRE_ICONS[sfxCategory] || ""}</svg>`;
-  head.append(label);
+  head.append("Genres");
   const pick = (value, text, count) => sideButton(text, count, sfxGenre === value, () => { sfxGenre = value; },
     "lib-genre", "genre|" + sfxCategory + "|" + value);
   setChildren(box, [head, pick("", "All " + label.toLowerCase().replace("sfx", "SFX"), all),
     ...genres.map((g) => pick(g, g, counts[g] || 0))]);
-  if (box.hidden) { box.hidden = false; box.classList.remove("genres-in"); void box.offsetWidth; box.classList.add("genres-in"); }
+  const other = box.dataset.kind !== sfxCategory; // (from SFX to Music: the new genres rise in too)
+  box.dataset.kind = sfxCategory;
+  if (box.hidden || other) { box.hidden = false; box.classList.remove("genres-in"); void box.offsetWidth; box.classList.add("genres-in"); }
 }
 
 // The highlight slides to the picked category.
+// (4.0) Placed once the page is laid out, just before it's painted (a one-time ResizeObserver): reading the sizes
+// right after the list was drawn laid the whole page out in the middle of opening it.
+let catsPillSoon = null;
 function moveCatsPill() {
+  if (catsPillSoon) return;
+  catsPillSoon = new ResizeObserver(() => { catsPillSoon.disconnect(); catsPillSoon = null; placeCatsPill(); });
+  catsPillSoon.observe($("sfxCats"));
+}
+function placeCatsPill() {
   const active = $("sfxCats").querySelector(".lib-cat.active");
   const pill = $("sfxCatsPill");
   if (!active || !active.offsetWidth) { pill.style.opacity = 0; return; }
@@ -482,9 +503,7 @@ const SORTS = {
 $("sfxSort").addEventListener("change", () => {
   sfxSort = $("sfxSort").value;
   savePref("sfxSort", sfxSort);
-  // (3.22) the rows on screen glide to their new places
-  const rows = [...$("sfxList").children].slice(0, 30);
-  if (window.VHM) VHM.flip(rows, drawSfx); else drawSfx();
+  drawSfx(); // (the rows glide to their new places)
 });
 
 // Rows are kept and only made again when something on them changed, so typing in the search stays quick.
@@ -501,7 +520,12 @@ function rowFor(sound) {
   // A row being dragged right now keeps its node (a new one would lose the drag and the animation).
   if (kept && kept.el.classList.contains("drag-lift")) return kept.el;
   const el = sfxRow(sound);
-  sfxRows.set(sound.id, { el, sig, sound });
+  if (kept && window.VHM) {
+    // What changed on the row moves a little; the rest of it stays still.
+    if (kept.favorite !== !!sound.favorite) VHM.pop(el.querySelector(".star svg"), { from: .5 });
+    if (kept.text !== (note && note.text)) VHM.swap(el.querySelector(".meta"), () => {}, { dir: 1, dist: 6, dur: 320 });
+  }
+  sfxRows.set(sound.id, { el, sig, sound, favorite: !!sound.favorite, text: note && note.text });
   return el;
 }
 
@@ -514,7 +538,9 @@ function markSfxPlaying(el, sound) {
   el.classList.toggle("playing", current);
   el.classList.toggle("paused", current && !playing);
   const play = el.querySelector(".play");
-  play.innerHTML = playing ? SFX_PLAYING_ICON : SFX_ICONS.play;
+  const ico = play.querySelector(".play-ico") || play;
+  ico.innerHTML = playing ? SFX_PLAYING_ICON : SFX_ICONS.play;
+  if (window.VHM && el.isConnected) VHM.pop(ico.firstElementChild, { from: .5, dur: 340 });
   play.title = playing ? "Pause" : "Play";
   if (!current) {
     el.querySelectorAll(".bars i.on").forEach((bar) => bar.classList.remove("on"));
@@ -531,8 +557,11 @@ function showUploader(name) {
   drawSfx();
 }
 
+// (3.25: every change to the list glides, see libmotion.js)
 function drawSfx() {
-  if (!sfxAccount) return;
+  if (sfxAccount) libGlide(drawSfxNow);
+}
+function drawSfxNow() {
   drawSfxSide();
   const words = $("sfxSearch").value.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = sfxSounds.filter((s) => (sfxCategory === "all" || s.category === sfxCategory ||
@@ -555,23 +584,23 @@ function drawSfx() {
     rows.push(more);
   }
   setChildren($("sfxList"), rows);
+  // (every row's buttons get the same room, so the waveforms and lengths line up down the list)
+  $("sfxList").style.setProperty("--acts", Math.max(3, ...rows.map((r) => (r.querySelector(".actions") || {}).childElementCount || 0)));
   const ids = new Set(sfxSounds.map((s) => s.id));
   for (const id of sfxRows.keys()) if (!ids.has(id)) sfxRows.delete(id);
   if (typeof drawPlaylistBar === "function") drawPlaylistBar();
   const what = sfxCategory === "all" ? "All sounds" : sfxCategory === "favorites" ? "Favorites"
     : sfxCategory === "playlists" ? (plCurrent() ? plCurrent().name : "Playlists")
     : sfxGenre || sfxAccount.categories[sfxCategory] || "Sounds";
-  // (3.22) a title and its count; a new title cross-fades in
+  // (3.22) a title and its count (a new title cross-fades in, libmotion.js)
   const showing = $("sfxShowing");
   const title = what + (sfxUploader ? " from " + sfxUploader : "");
   const count = `${shown.length} sound${shown.length === 1 ? "" : "s"}`;
   if (showing.dataset.title !== title || showing.dataset.count !== count) {
-    const fresh = showing.dataset.title !== undefined && showing.dataset.title !== title;
     showing.dataset.title = title;
     showing.dataset.count = count;
-    const put = () => showing.replaceChildren(Object.assign(document.createElement("b"), { textContent: title }),
+    showing.replaceChildren(Object.assign(document.createElement("b"), { textContent: title }),
       Object.assign(document.createElement("span"), { textContent: count }));
-    if (fresh && window.VHM && !showing.hidden) VHM.swap(showing, put, { dir: 0, dur: 260 }); else put();
   }
   $("sfxEmpty").hidden = shown.length > 0;
   $("sfxEmpty").textContent = sfxError ||
@@ -582,17 +611,6 @@ function drawSfx() {
       : sfxUploader ? `${sfxUploader} hasn't uploaded anything here.`
       : sfxGenre ? `No ${sfxGenre} sounds yet. Click the pencil on a sound to put it in ${sfxGenre}, or upload one.`
       : "No sounds in this category yet.");
-}
-
-// (3.0) The list fades in, row after row, when you switch what's shown (not while typing in the search).
-function sfxListIn() {
-  const list = $("sfxList");
-  [...list.children].slice(0, 14).forEach((row, i) => row.style.setProperty("--in", i));
-  list.classList.remove("list-in");
-  void list.offsetWidth;
-  list.classList.add("list-in");
-  clearTimeout(list._in);
-  list._in = setTimeout(() => list.classList.remove("list-in"), 900);
 }
 
 function sfxSep() {
@@ -632,7 +650,8 @@ function sfxRow(sound) {
     <div class="sound-wave" title="Click to play from here"><div class="bars"></div><span class="time"></span></div>
     <div class="actions"></div>`;
   const play = el.querySelector(".play");
-  play.innerHTML = sfxPlaying === sound.id && !sfxAudio.paused ? SFX_PLAYING_ICON : SFX_ICONS.play;
+  // (3.25) the genre's picture, with the play sign over it
+  play.innerHTML = SFX_ART(sound) + `<span class="play-ico">${sfxPlaying === sound.id && !sfxAudio.paused ? SFX_PLAYING_ICON : SFX_ICONS.play}</span>`;
   play.onclick = () => playSfx(sound);
   el.querySelector(".title").textContent = el.querySelector(".title").title = sound.name;
   const song = sfxSongMatch(sound);
@@ -673,7 +692,9 @@ function sfxRow(sound) {
     const when = document.createElement("span");
     when.className = "when";
     when.textContent = sfxAgo(sound.created_at);
-    meta.append(sfxSep(), when);
+    const whenSep = sfxSep();
+    whenSep.classList.add("when-sep");
+    meta.append(whenSep, when);
   }
   const wave = el.querySelector(".sound-wave");
   drawSoundWave(wave, sound);
@@ -751,8 +772,45 @@ function sfxRow(sound) {
     bin.classList.add("extra");
     if (sfxSure.has(sound.id)) { bin.style.color = "var(--red)"; bin.classList.add("sure"); }
   }
+  // (3.25) The less used buttons sit behind one ⋯ button, so a row shows 4 buttons, never 7.
+  const extras = [...actions.querySelectorAll(":scope > .extra")];
+  if (extras.length) {
+    extras.forEach((b) => b.remove());
+    const more = add(SFX_ICONS.more, "More", (b) => openSfxRowMenu(b, extras));
+    more.classList.add("lib-more-btn");
+    if (extras.some((b) => b.classList.contains("sure"))) more.classList.add("sure");
+  }
   return el;
 }
+
+// The ⋯ menu of a row: its less used buttons, with their names written out.
+const sfxRowPop = Object.assign(document.createElement("div"), { className: "lib-menu lib-row-pop", hidden: true });
+document.body.append(sfxRowPop);
+smoothHidden(sfxRowPop);
+let sfxRowPopFor = null;
+function openSfxRowMenu(button, extras) {
+  if (!sfxRowPop.hidden && sfxRowPopFor === button) { sfxRowPop.hidden = true; return; }
+  sfxRowPopFor = button;
+  sfxRowPop.replaceChildren(...extras.map((x) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.innerHTML = x.innerHTML + "<span></span>";
+    b.querySelector("span").textContent = x.classList.contains("sure") ? "Click again to delete it" : x.title;
+    if (x.classList.contains("sure") || x.style.color) b.classList.add("bad");
+    b.onclick = (e) => { e.stopPropagation(); sfxRowPop.hidden = true; x.onclick(); };
+    return b;
+  }));
+  sfxRowPop.hidden = false;
+  const box = button.getBoundingClientRect(), w = sfxRowPop.offsetWidth, h = sfxRowPop.offsetHeight;
+  sfxRowPop.style.left = Math.max(8, Math.min(innerWidth - w - 8, box.right - w)) + "px";
+  const up = box.bottom + 6 + h > innerHeight - 8;
+  sfxRowPop.style.top = (up ? Math.max(8, box.top - h - 6) : box.bottom + 6) + "px";
+  sfxRowPop.style.transformOrigin = up ? "bottom right" : "top right"; // (it grows out of the button)
+  sfxRowPop.getAnimations().forEach((a) => { a.cancel(); a.play(); });
+}
+document.addEventListener("click", (e) => { if (!sfxRowPop.hidden && !sfxRowPop.contains(e.target) && !e.target.closest(".lib-more-btn")) sfxRowPop.hidden = true; });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !sfxRowPop.hidden) sfxRowPop.hidden = true; });
+addEventListener("scroll", () => { sfxRowPop.hidden = true; }, { passive: true });
 
 async function toggleSfxFavorite(sound) {
   const on = !sound.favorite;
@@ -938,6 +996,9 @@ async function fetchPeaks() {
           const wave = row.querySelector(".sound-wave");
           wave.querySelector(".bars").replaceChildren();
           drawSoundWave(wave, sound);
+          // the wave grows out of the flat line
+          if (window.VHM && !VHM.calm()) wave.querySelector(".bars").animate([{ transform: "scaleY(.15)", opacity: .4 }, { transform: "none", opacity: 1 }],
+            { duration: 480, easing: VHM.EASE });
         }
         playerRefresh();
       }
@@ -965,10 +1026,12 @@ function pickUploadCategory(value, genre = "") {
 function drawGenreChips(box, category, picked, onPick) {
   const genres = (sfxAccount.genres || {})[category] || [];
   box.closest(".genre-row").hidden = !genres.length;
+  // (the same chips stay, so the picked one fades over instead of being swapped)
+  const old = new Map([...box.children].map((b) => [b.textContent, b]));
   setChildren(box, genres.map((g) => {
-    const b = document.createElement("button");
+    const b = old.get(g) || document.createElement("button");
     b.type = "button";
-    b.textContent = g;
+    if (b.textContent !== g) b.textContent = g;
     b.className = g === picked ? "active" : "";
     b.onclick = () => onPick(g === picked ? "" : g);
     return b;
@@ -1195,10 +1258,11 @@ function openEditSound(sound) {
 }
 function drawEditCats() {
   const cats = (sfxAccount && sfxAccount.categories) || {};
+  const old = new Map([...$("editSoundCats").children].map((b) => [b.textContent, b]));
   setChildren($("editSoundCats"), Object.entries(cats).map(([value, label]) => {
-    const b = document.createElement("button");
+    const b = old.get(label) || document.createElement("button");
     b.type = "button";
-    b.textContent = label;
+    if (b.textContent !== label) b.textContent = label;
     b.className = value === editingSound.category ? "active" : "";
     b.onclick = () => {
       if (editingSound.category !== value) editingSound.genre = "";
@@ -1228,3 +1292,5 @@ $("editSoundName").addEventListener("keydown", (e) => { if (e.key === "Enter") s
 $("editSoundCancel").addEventListener("click", closeEditSound);
 $("editSoundModal").addEventListener("click", (e) => { if (e.target === $("editSoundModal")) closeEditSound(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("editSoundModal").hidden) closeEditSound(); });
+
+// (4.0) The dunes behind the Library are the shared scene (pagedunes.js); the wind picks up while a sound plays.

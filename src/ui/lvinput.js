@@ -28,6 +28,8 @@ function lvDrawInput() {
     lvisLoad().then(() => { if (LVIS.st) lvDrawInput(); });
     return;
   }
+  // (3.25) The same list as the Overlays page sits on the left
+  if (typeof lvoDrawNav === "function") { if (!LVAS.ov) lvaLoad().then(lvoDrawNav); lvoDrawNav(); }
   const st = LVIS.st, p = st.prefs;
   const frame = $("lviFrame");
   const keepFrame = frame && frame.dataset.url === st.url;  // (moving it reloads it, which is quick)
@@ -87,7 +89,7 @@ function lvDrawInput() {
   if (keepFrame) stage.append(frame);
   else stage.innerHTML = `<iframe id="lviFrame" title="Input overlay preview" data-url="${lvEsc(st.url)}" src="${lvEsc(st.url)}?preview=1"></iframe>`;
   const fit = () => { if ($("lviFrame")) $("lviFrame").style.transform = `scale(${stage.clientWidth / 1920})`; };
-  fit();
+  // (4.0) fitted by the ResizeObserver below once the page is laid out, not right here (that forced a layout)
   if (LVIS.fitter) LVIS.fitter.disconnect();
   LVIS.fitter = new ResizeObserver(fit);
   LVIS.fitter.observe(stage);

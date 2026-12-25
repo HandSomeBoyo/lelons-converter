@@ -1,0 +1,191 @@
+/* ================================================================ (3.25) MyVault: the calm list on the dunes.
+   Big title + one status line, a search bar with the buttons, then one panel: folders | accounts | the open one.
+   Loaded last, so it wins over the older MyVault rules in style.css and pcs.css. Motion is off with html.no-gpu / reduced motion. */
+#myvaultTab:has(.mv-shell, .mv-empty) { max-width: 1160px; margin-left: auto; margin-right: auto; }
+#myvaultTab .mv-top { display: block; text-align: center; margin: 22px 0 20px; }
+#myvaultTab .mv-top .headline { margin: 0; }
+#myvaultTab .mv-status { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin-top: 14px; padding: 5px; border-radius: 999px; background: var(--panel); }
+#myvaultTab .mv-status .mv-bwpill { margin: 0; min-height: 30px; background: none; padding: 0 8px 0 3px; }
+#myvaultTab .mv-status .mv-bwpill.local { gap: 8px; padding-left: 10px; color: var(--muted); font-size: 12.5px; display: inline-flex; align-items: center; }
+#myvaultTab .mv-status .mv-bwpill.local svg { width: 14px; height: 14px; }
+#myvaultTab .mv-status .mv-bwpill button { margin-left: 4px; height: 26px; padding: 0 11px; border-radius: 999px; background: var(--panel2); color: var(--text); font-weight: 600; transition: background .2s; }
+#myvaultTab .mv-status .mv-bwpill button:hover { background: var(--line2); }
+#myvaultTab .mv-look { height: 30px; padding: 0 12px 0 10px; border: 0; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+  font: 600 12.5px Inter, sans-serif; color: var(--text); background: color-mix(in srgb, var(--accent) 12%, transparent); transition: background .2s, transform .35s var(--spring); }
+#myvaultTab .mv-look svg { width: 14px; height: 14px; }
+#myvaultTab .mv-look.red { color: #ff9d93; background: color-mix(in srgb, var(--red) 16%, transparent); }
+:root[data-theme="light"] #myvaultTab .mv-look.red { color: #b42318; }
+#myvaultTab .mv-look:active { transform: scale(.95); }
+
+#myvaultTab .mv-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+#myvaultTab .mv-bar > span { flex: 1; }
+#myvaultTab .mv-bar .mv-search { flex: 1; height: 46px; margin: 0; padding: 0 12px 0 16px; border-radius: 16px; border: 1px solid transparent; background: var(--panel); box-shadow: 0 18px 40px -26px rgba(0, 0, 0, .8); }
+#myvaultTab .mv-bar .mv-search:focus-within { border-color: var(--line2); }
+#myvaultTab .mv-bar .mv-search kbd { font: 600 11px var(--head); padding: 3px 7px; border-radius: 7px; background: var(--panel2); color: var(--muted); transition: opacity .2s; }
+#myvaultTab .mv-bar .mv-search:focus-within kbd { opacity: 0; }
+#myvaultTab .mv-bar .mv-icon-btn { width: 46px; height: 46px; border-radius: 16px; background: var(--panel); }
+#myvaultTab .mv-bar .mv-icon-btn:hover { background: var(--panel2); }
+#myvaultTab .mv-bar .convert { height: 46px; padding: 0 20px; border-radius: 16px; display: inline-flex; align-items: center; gap: 8px; }
+#myvaultTab .mv-bar .convert svg { width: 17px; height: 17px; }
+
+/* one panel, three columns */
+#myvaultTab .mv-shell { position: relative; display: grid; grid-template-columns: 214px minmax(0, 1fr) 330px; min-height: 520px; border-radius: 24px; background: var(--panel);
+  box-shadow: 0 30px 70px -34px rgba(0, 0, 0, .75); overflow: hidden; }
+#myvaultTab .mv-folders { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 12px 10px; border-right: 1px solid var(--line); margin: 0; }
+#myvaultTab .mv-folders > small { padding: 8px 12px 6px; color: var(--muted); font-size: 12px; }
+#myvaultTab .mv-folders .mv-chip { position: relative; z-index: 1; width: 100%; height: 38px; padding: 0 10px 0 12px; border: 0; border-radius: 12px; background: none; gap: 10px; justify-content: flex-start; font-size: 14px; color: var(--text); }
+#myvaultTab .mv-folders .mv-chip > svg { width: 16px; height: 16px; flex: none; color: var(--muted); transition: color .2s; }
+#myvaultTab .mv-folders .mv-chip .mv-fname { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#myvaultTab .mv-folders .mv-chip small { color: var(--muted); font-size: 12.5px; }
+#myvaultTab .mv-folders .mv-chip:hover:not(.on) { background: color-mix(in srgb, var(--text) 4%, transparent); }
+#myvaultTab .mv-folders .mv-chip.on { font-weight: 600; }
+#myvaultTab .mv-folders .mv-chip.on > svg { color: var(--text); }
+#myvaultTab .mv-folders .mv-chip .mv-chip-more { display: none; width: 22px; height: 22px; margin-right: -4px; border-radius: 7px; place-items: center; color: var(--muted); }
+#myvaultTab .mv-folders .mv-chip .mv-chip-more svg { width: 15px; height: 15px; }
+#myvaultTab .mv-folders .mv-chip:is(:hover, .on) .mv-chip-more { display: grid; }
+#myvaultTab .mv-folders .mv-chip:is(:hover, .on):has(.mv-chip-more) small { display: none; }
+#myvaultTab .mv-folders .mv-chip .mv-chip-more:hover { background: var(--line2); color: var(--text); }
+#myvaultTab .mv-folders .mv-chip.add { color: var(--muted); }
+#myvaultTab .mv-folders .mv-chip.look { margin-top: auto; color: var(--text); }
+#myvaultTab .mv-folders .mv-chip.look small { padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--text); }
+#myvaultTab .mv-folders .mv-chip.look.red, #myvaultTab .mv-folders .mv-chip.look.red > svg { color: #ff9d93; }
+#myvaultTab .mv-folders .mv-chip.look.red small { background: color-mix(in srgb, var(--red) 18%, transparent); color: #ff9d93; }
+:root[data-theme="light"] #myvaultTab .mv-folders .mv-chip.look.red, :root[data-theme="light"] #myvaultTab .mv-folders .mv-chip.look.red > svg,
+:root[data-theme="light"] #myvaultTab .mv-folders .mv-chip.look.red small { color: #b42318; }
+/* the sliding pill behind the open folder */
+#myvaultTab .mv-fpill { position: absolute; left: 0; top: 0; border-radius: 12px; background: var(--panel2); pointer-events: none; }
+
+/* the list */
+#myvaultTab .mv-listcol { min-width: 0; padding: 8px 10px 12px; max-height: calc(100vh - 290px); min-height: 0; overflow: auto; }
+#myvaultTab .mv-label { margin: 10px 12px 6px; font-size: 12px; }
+#myvaultTab .mv-group { background: none; border: 0; border-radius: 0; overflow: visible; margin: 0; }
+#myvaultTab .mv-sec.gone { display: none; }
+#myvaultTab .mv-row { border-top: 0; border-radius: 14px; padding: 9px 10px 9px 12px; overflow: hidden; }
+#myvaultTab .mv-row + .mv-row { margin-top: 1px; }
+#myvaultTab .mv-row:hover { background: color-mix(in srgb, var(--text) 3.5%, transparent); }
+#myvaultTab .mv-row.sel { background: var(--panel2); }
+#myvaultTab .mv-row .mv-txt b { min-width: 0; }
+#myvaultTab .mv-row .mv-nm { margin: 0; color: var(--text); font-size: inherit; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#myvaultTab .mv-row .mv-tag, #myvaultTab .mv-row .mv-star { flex: none; }
+#myvaultTab .mv-row mark { background: color-mix(in srgb, var(--accent) 22%, transparent); color: inherit; border-radius: 4px; padding: 0 1px; }
+/* copy buttons always show (they're the main thing a row does); the open row's code lives only in the pane */
+#myvaultTab .mv-row .mv-btns, #myvaultTab .mv-row:not(.sel) .mv-btns:not(:has(.done)) { display: flex; opacity: 1; transform: none; gap: 4px; }
+#myvaultTab .mv-row .mv-btns [data-act="user"] { display: inline-flex; }
+#myvaultTab .mv-row .mv-btns button:not(.wide) { width: 32px; height: 32px; min-width: 0; padding: 0; border-radius: 10px; background: color-mix(in srgb, var(--panel2) 60%, transparent); color: var(--muted); }
+#myvaultTab .mv-row .mv-btns button:not(.wide):hover { background: var(--line2); color: var(--text); }
+#myvaultTab .mv-row.sel .mv-btns button:not(.wide) { background: var(--panel); color: var(--text); }
+#myvaultTab .mv-row .mv-btns button svg { width: 15px; height: 15px; }
+#myvaultTab .mv-row .mv-otp { height: 30px; background: color-mix(in srgb, var(--panel2) 60%, transparent); }
+#myvaultTab .mv-row .mv-otp b { font-size: 13.5px; }
+#myvaultTab .mv-row.sel .mv-otp { display: none; }
+#myvaultTab .mv-row .mv-btns button.done, #myvaultTab .mv-row .mv-otp.done { color: var(--text) !important; background: color-mix(in srgb, var(--accent) 18%, transparent) !important; }
+#myvaultTab .mv-row .mv-btns button.done svg { animation: mv-check .45s var(--spring) both; }
+@keyframes mv-check { from { transform: scale(.4) rotate(-20deg); opacity: 0; } }
+/* the clipboard clears in a moment: a thin line runs out along the row */
+#myvaultTab .mv-clr { position: absolute; left: 14px; right: 14px; bottom: 3px; height: 2px; border-radius: 2px; background: color-mix(in srgb, var(--accent) 55%, transparent);
+  transform-origin: left; animation: mv-clr linear both; pointer-events: none; }
+@keyframes mv-clr { from { transform: scaleX(1); } to { transform: scaleX(0); opacity: .3; } }
+/* search: rows that don't match fold away */
+#myvaultTab .mv-row.gone { display: none; }
+#myvaultTab .mv-row.fold:not(.gone) { animation: mv-unfold .32s var(--ease-out) both; }
+@keyframes mv-unfold { from { opacity: 0; max-height: 0; padding-top: 0; padding-bottom: 0; } to { max-height: 70px; } }
+#myvaultTab .mv-none { margin: 30px 12px; text-align: center; color: var(--muted); font-size: 13.5px; }
+
+/* the open one */
+#myvaultTab .mv-shell .mv-detail { position: relative; top: 0; max-height: none; border: 0; border-left: 1px solid var(--line); border-radius: 0; padding: 20px 18px; background: none; display: flex; flex-direction: column; }
+#myvaultTab .mv-shell .mv-d-foot { margin-top: auto; padding-top: 16px; }
+#myvaultTab .mv-d-card { background: none; display: flex; flex-direction: column; gap: 10px; overflow: visible; }
+#myvaultTab .mv-d-field, #myvaultTab .mv-d-otp { border: 0; border-radius: 14px; background: var(--panel2); }
+#myvaultTab .mv-d-code b { display: flex; }
+#myvaultTab .mv-d-code b i { display: inline-block; font-style: normal; }
+#myvaultTab .mv-d-code b i.sp { width: .55em; }
+#myvaultTab .mv-d-close { display: none; width: 32px; height: 32px; margin: 0 -2px 0 -6px; border: 0; border-radius: 10px; background: var(--panel2); color: var(--text); place-items: center; cursor: pointer; flex: none; }
+#myvaultTab .mv-d-close svg { width: 16px; height: 16px; }
+#myvaultTab .mv-d-btn[data-act="show"]:active { background: var(--line2); }
+#myvaultTab .mv-foot { margin: 14px 6px 24px; text-shadow: 0 1px 8px rgba(0, 0, 0, .85); }
+:root[data-theme="light"] #myvaultTab .mv-foot { text-shadow: 0 1px 8px rgba(255, 255, 255, .9); }
+#myvaultTab > .mv-health { margin-bottom: 14px; }
+
+/* a smaller window: the pane gets narrower */
+@container page (max-width: 1100px) {
+  #myvaultTab .mv-shell { grid-template-columns: 196px minmax(0, 1fr) 290px; }
+}
+/* narrow: folders turn into a row of chips, the pane slides over the list when you open one */
+@container page (max-width: 860px) {
+  #myvaultTab .mv-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  #myvaultTab .mv-folders { flex-direction: row; gap: 6px; padding: 10px; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+  #myvaultTab .mv-folders > small, #myvaultTab .mv-folders .mv-fpill { display: none; }
+  #myvaultTab .mv-folders .mv-chip { width: auto; flex: none; height: 34px; border-radius: 999px; background: color-mix(in srgb, var(--panel2) 50%, transparent); }
+  #myvaultTab .mv-folders .mv-chip.on { background: var(--panel2); }
+  #myvaultTab .mv-folders .mv-chip.look { margin-top: 0; }
+  #myvaultTab .mv-folders .mv-chip .mv-fname { flex: none; }
+  #myvaultTab .mv-listcol { max-height: none; }
+  #myvaultTab .mv-shell .mv-detail { position: absolute; inset: 0; z-index: 3; border: 0; background: var(--panel); transform: translateX(104%); visibility: hidden;
+    transition: transform .42s var(--ease-out), visibility 0s .42s; }
+  #myvaultTab .mv-shell.peek .mv-detail { transform: none; visibility: visible; transition: transform .42s var(--ease-out); }
+  #myvaultTab .mv-d-close { display: grid; }
+  #myvaultTab .mv-row.sel .mv-otp { display: inline-flex; }
+}
+@container page (max-width: 560px) {
+  #myvaultTab .mv-bar .convert { padding: 0 14px; }
+  #myvaultTab .mv-row .mv-otp { display: none !important; }
+}
+
+html.no-gpu #myvaultTab :is(.mv-clr, .mv-row.fold, .mv-row .mv-btns button.done svg) { animation: none !important; }
+html.no-gpu #myvaultTab .mv-shell .mv-detail { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  #myvaultTab :is(.mv-clr, .mv-row.fold, .mv-row .mv-btns button.done svg) { animation: none !important; }
+  #myvaultTab .mv-shell .mv-detail { transition: none; }
+}
+#myvaultTab .mv-d-row .v.hid { letter-spacing: 1px; }
+#myvaultTab .mv-row .mv-txt b { color: var(--text); }
+#myvaultTab .mv-star { color: #f1c84b; }
+:root[data-theme="light"] #myvaultTab .mv-star { color: #d9a400; }
+:root[data-theme="light"] #myvaultTab :is(.mv-ring .fg, .mv-d-ring .fg) { stroke: var(--text); }
+
+/* (3.25) "Used a lot" cards over the list */
+#myvaultTab .mv-recent .mv-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 2px 4px; }
+#myvaultTab .mv-card.mv-row { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 12px; margin: 0; border-radius: 16px; background: color-mix(in srgb, var(--panel2) 70%, transparent);
+  transition: background .2s, transform .35s var(--spring); }
+#myvaultTab .mv-card.mv-row:hover { background: var(--panel2); transform: translateY(-1px); }
+#myvaultTab .mv-card.mv-row::before { display: none; }
+#myvaultTab .mv-card .mv-ic { width: 32px; height: 32px; border-radius: 10px; font-size: 14px; }
+#myvaultTab .mv-card .mv-ic.img img { width: 21px; height: 21px; }
+#myvaultTab .mv-card-nm { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#myvaultTab .mv-card-btns { display: flex; gap: 4px; flex: none; }
+#myvaultTab .mv-card-btns button { width: 30px; height: 30px; border: 0; border-radius: 9px; display: grid; place-items: center; background: var(--panel); color: var(--text); cursor: pointer;
+  transition: background .2s, transform .35s var(--spring); }
+#myvaultTab .mv-card-btns button:hover { background: var(--line2); }
+#myvaultTab .mv-card-btns button:active { transform: scale(.92); transition-duration: .08s; }
+#myvaultTab .mv-card-btns button svg { width: 14px; height: 14px; }
+#myvaultTab .mv-card-btns button.done { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+#myvaultTab .mv-card-btns button.done svg { animation: mv-check .45s var(--spring) both; }
+#myvaultTab .mv-recent.gone { display: none; }
+@container page (max-width: 1100px) { #myvaultTab .mv-recent .mv-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } #myvaultTab .mv-recent .mv-card:nth-child(3) { display: none; } }
+@container page (max-width: 560px) { #myvaultTab .mv-recent .mv-cards { grid-template-columns: minmax(0, 1fr); } #myvaultTab .mv-recent .mv-card:nth-child(n+2) { display: none; } }
+
+/* row codes roll like the big one */
+#myvaultTab .mv-otp b { display: inline-flex; }
+#myvaultTab .mv-otp b i { display: inline-block; font-style: normal; }
+#myvaultTab .mv-otp b i.sp { width: .5em; }
+/* a row leaving (deleted / moved out of this folder) */
+#myvaultTab .mv-ghost { box-sizing: border-box; background: var(--panel); }
+/* Sync now: the arrows turn while it syncs */
+#myvaultTab .mv-spin { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 2px; color: var(--muted); animation: mv-spin 1s linear infinite; }
+#myvaultTab .mv-spin svg { width: 14px; height: 14px; }
+@keyframes mv-spin { to { transform: rotate(360deg); } }
+/* locking: the shackle drops back down and the keyhole comes back */
+#myvaultTab .mv-lock.shut .mv-shackle { animation: mv-shut .42s .18s var(--spring) both; }
+#myvaultTab .mv-lock.shut .mv-keyhole { animation: pcs-fade .3s .45s both; }
+#myvaultTab .mv-lock.shut .mv-lock-ic { animation: mv-thunk .4s .4s var(--ease-out) both; }
+@keyframes mv-shut { from { transform: translateY(-3.2px); } }
+@keyframes mv-thunk { 40% { transform: scale(.94); } }
+#myvaultTab .mv-foot kbd { font: 600 11px var(--head); padding: 1px 5px; border-radius: 5px; background: var(--panel); color: var(--text); text-shadow: none; }
+html.no-gpu #myvaultTab :is(.mv-card-btns button.done svg, .mv-lock.shut .mv-shackle, .mv-lock.shut .mv-keyhole, .mv-lock.shut .mv-lock-ic) { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  #myvaultTab :is(.mv-card-btns button.done svg, .mv-lock.shut .mv-shackle, .mv-lock.shut .mv-keyhole, .mv-lock.shut .mv-lock-ic, .mv-spin) { animation: none !important; }
+}
+/* the lock screen: a clear way in without the PIN */
+#myvaultTab .mv-usemaster { display: block; width: min(260px, 100%); height: 44px; margin: 18px auto 0; border: 1px solid var(--line2); border-radius: 14px; background: none; color: var(--text); font: 600 14px Inter, sans-serif; cursor: pointer; transition: background .2s, transform .35s var(--spring); }
+#myvaultTab .mv-usemaster:hover { background: var(--panel2); }
+#myvaultTab .mv-usemaster:active { transform: scale(.97); transition-duration: .08s; }

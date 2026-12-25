@@ -10,6 +10,7 @@ text that sorts the blocks, so people can add blocks at the same time without mi
 """
 
 import base64
+import html as htmltext
 import json
 import os
 import re
@@ -127,6 +128,48 @@ def local_list():
                 pass
     docs.sort(key=lambda d: d["updated_at"], reverse=True)
     return docs
+
+
+_texts = {}  # id -> ((mtime, size), [(page, text)]): the words of each document, kept for the search
+
+
+def _words(doc):
+    """[(page id, "" = the first page; the text)], without the pictures, PDF data and page names (<!-- blocks)."""
+    pages = {}
+    for block in sorted(doc.get("blocks") or [], key=lambda b: (b["pos"], b["id"])):
+        if block["html"].startswith("<!--"):
+            continue
+        page = block["id"].split("~", 1)[0] if "~" in block["id"] else ""
+        text = re.sub(r"<(?:br|/p|/div|/li|/td|/h\d)\b[^>]*>", " ", block["html"], flags=re.I)
+        pages.setdefault(page, []).append(htmltext.unescape(re.sub(r"<[^>]*>", "", text)))
+    return [(page, re.sub(r"\s+", " ", " ".join(parts)).strip()) for page, parts in sorted(pages.items())]
+
+
+def local_find(query):
+    """The local documents with these words in the text: {id: {"page", "text"}}, text being the bit around them."""
+    query = re.sub(r"\s+", " ", str(query or "")).strip()[:200]
+    if len(query) < 2:
+        return {}
+    look, hits = re.compile(re.escape(query), re.I), {}
+    for summary in local_list():
+        doc_id = summary["id"]
+        try:
+            stamp = _summaries[doc_id][0]
+            kept = _texts.get(doc_id)
+            if not kept or kept[0] != stamp:
+                kept = _texts[doc_id] = (stamp, _words(_read(doc_id)))
+        except (Error, KeyError, TypeError):
+            continue
+        for page, text in kept[1]:
+            m = look.search(text)
+            if m:
+                start = max(0, m.start() - 40)
+                if start:  # begin at a whole word
+                    start = text.find(" ", start, m.start()) + 1 or start
+                end = m.end() + 120
+                hits[doc_id] = {"page": page, "text": ("…" if start else "") + text[start:end] + ("…" if end < len(text) else "")}
+                break
+    return hits
 
 
 def local_create(title, kind, blocks, settings_=None):

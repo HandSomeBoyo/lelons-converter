@@ -97,7 +97,9 @@ function drawPlaylistSide(box) {
   setChildren(box, [head, make,
     ...(mine.length && shared.length ? [label("plMine", "Yours")] : []), ...mine.map(item),
     ...(shared.length ? [label("plShared", "Shared with you"), ...shared.map(item)] : [])]);
-  if (box.hidden) { box.hidden = false; box.classList.remove("genres-in"); void box.offsetWidth; box.classList.add("genres-in"); }
+  const other = box.dataset.kind !== "playlists";
+  box.dataset.kind = "playlists";
+  if (box.hidden || other) { box.hidden = false; box.classList.remove("genres-in"); void box.offsetWidth; box.classList.add("genres-in"); }
 }
 
 // ---- the playlist's own bar above its sounds: name, who's in it, play, invite, settings
@@ -152,7 +154,9 @@ function openPlaylistPop(button, sound) {
   const box = button.getBoundingClientRect();
   const w = plPop.offsetWidth, h = plPop.offsetHeight;
   plPop.style.left = Math.max(8, Math.min(innerWidth - w - 8, box.right - w)) + "px";
-  plPop.style.top = (box.bottom + 6 + h > innerHeight - 8 ? Math.max(8, box.top - h - 6) : box.bottom + 6) + "px";
+  const up = box.bottom + 6 + h > innerHeight - 8;
+  plPop.style.top = (up ? Math.max(8, box.top - h - 6) : box.bottom + 6) + "px";
+  plPop.style.transformOrigin = up ? "bottom right" : "top right";
 }
 
 function drawPlaylistPop() {
@@ -176,6 +180,7 @@ function togglePlaylistSound(p, sound) {
   p.sounds = on ? [sound.id, ...p.sounds] : p.sounds.filter((id) => id !== sound.id); // show it right away
   plAnyCache = null;
   drawPlaylistPop();
+  if (on && window.VHM) VHM.pop($("plPopList").children[plLists.indexOf(p)]?.querySelector(".pl-check svg"), { from: .4 });
   drawSfx();
   playlistAction({ what: on ? "add" : "take_out", playlist: p.id, sound: sound.id }).then((res) => {
     if (!res) { sfxBadNote(sound.id, "Couldn't change the playlist. Try again."); drawSfx(); }

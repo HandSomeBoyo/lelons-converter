@@ -79,7 +79,12 @@ def _clean(board):
 def _summary(board):
     cards = [c for l in board.get("lists") or [] if isinstance(l, dict) and not l.get("archived")
              for c in l.get("cards") or [] if isinstance(c, dict) and not c.get("archived")]
-    return {"id": board["id"], "title": _title(board.get("title")), "bg": str(board.get("bg") or "blue")[:400],
+    # what's on it, small, for the picture on its tile: per list how many cards, and each card's first label
+    colors = {l.get("id"): str(l.get("color") or "") for l in board.get("labels") or [] if isinstance(l, dict)}
+    shape = [[colors.get(str((c.get("labels") or [""])[0]), "") for c in l.get("cards") or []
+              if isinstance(c, dict) and not c.get("archived")][:6]
+             for l in board.get("lists") or [] if isinstance(l, dict) and not l.get("archived")][:5]
+    return {"shape": shape, "id": board["id"], "title": _title(board.get("title")), "bg": str(board.get("bg") or "blue")[:400],
             "starred": bool(board.get("starred")), "opened": board.get("opened", 0), "updated": board.get("updated", 0),
             "created": board.get("created", 0), "cards": len(cards)}
 
@@ -165,10 +170,11 @@ BACKGROUNDS = os.path.join(FOLDER, "Backgrounds")
 _PICTURE = re.compile(r"[0-9a-f]{32}\.jpg$")
 
 
-def background(data, team):
+def background(data, team, card=False):
     """Your own picture as a board's background: made a sensible size, then kept on this computer
     (just-me boards) or put online with the accounts (team boards, so everyone on it sees it).
-    Returns the board's new "bg" value: "pic:" and where the picture is."""
+    A card's cover (card) is kept a lot smaller.
+    Returns the new "bg" (or cover) value: "pic:" and where the picture is."""
     import io
 
     from PIL import Image, ImageOps
@@ -176,9 +182,9 @@ def background(data, team):
     try:
         with Image.open(io.BytesIO(data)) as im:
             im = ImageOps.exif_transpose(im).convert("RGB")
-            im.thumbnail((2560, 1600), Image.LANCZOS)
+            im.thumbnail((720, 720) if card else (2560, 1600), Image.LANCZOS)
             out = io.BytesIO()
-            im.save(out, "JPEG", quality=86, optimize=True)
+            im.save(out, "JPEG", quality=82 if card else 86, optimize=True)
     except (OSError, ValueError, Image.DecompressionBombError):
         raise Error("That isn't a picture the app can open.") from None
     if team:

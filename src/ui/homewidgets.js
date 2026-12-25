@@ -15,13 +15,14 @@
 // size: the size it gets when added. sizes: the ones you may pick (s, m, l). login: only when logged in.
 const HW_ALL = ["s", "m", "l"];
 const HW_WIDGETS = [
-  { id: "now", name: "Right now", desc: "Who's live, who's online, unread chats and what's due, in one row.", size: "l", sizes: ["m", "l"], login: true },
+  { id: "now", name: "Right now", desc: "Who's live, who's online, unread chats and calls, in one row.", size: "l", sizes: ["m", "l"], login: true },
   { id: "start", name: "Shortcuts", desc: "Buttons for the things you do most. You pick which.", size: "l", sizes: ["m", "l"] },
   { id: "live", name: "Live now", desc: "Friends streaming right now.", size: "l", sizes: ["m", "l"], login: true },
   { id: "paste", name: "Convert or search", desc: "Paste a link to convert it, or type to find anything.", size: "l", sizes: ["m", "l"] },
-  { id: "jump", name: "Pick up where you left off", desc: "The files, documents, boards and projects you used last.", size: "m", sizes: HW_ALL },
+  { id: "jump", name: "Pick up where you left off", desc: "The files, documents, boards and projects you used last.", size: "l", sizes: HW_ALL },
   { id: "servers", name: "Game servers", desc: "Your servers: who's playing, start one, copy the address.", size: "s", sizes: HW_ALL },
-  { id: "channels", name: "Our channels", desc: "The crew's subscriber counters and newest uploads.", size: "l", sizes: ["m", "l"] },
+  { id: "channels", name: "Our channels", desc: "The crew's subscriber counters.", size: "l", sizes: HW_ALL },
+  { id: "uploads", name: "Newest uploads", desc: "The newest videos from our channels.", size: "l", sizes: ["m", "l"] },
   { id: "online", name: "Who's online", desc: "Friends in the app right now.", size: "s", sizes: HW_ALL, login: true },
   { id: "activity", name: "Activity", desc: "New sounds, new people and new videos.", size: "m", sizes: HW_ALL, login: true },
   { id: "chat", name: "Live chat", desc: "The newest messages in the crew chat.", size: "s", sizes: HW_ALL, login: true },
@@ -33,7 +34,6 @@ const HW_WIDGETS = [
   { id: "sales", name: "Game sales", desc: "Games on the Games list that are on sale.", size: "s", sizes: HW_ALL, login: true },
   { id: "mychannel", name: "Your channel", desc: "Subscribers, views and watch time of your own channel.", size: "m", sizes: HW_ALL },
   { id: "docs", name: "Recent docs", desc: "The documents you worked on last.", size: "s", sizes: HW_ALL },
-  { id: "due", name: "Due on your boards", desc: "Cards with a due date coming up.", size: "s", sizes: HW_ALL },
   { id: "notes", name: "Notifications", desc: "The newest from the bell.", size: "s", sizes: HW_ALL },
   { id: "stats", name: "Your stats", desc: "Files converted, hours and your favorite format.", size: "s", sizes: HW_ALL },
   { id: "recent", name: "Recent downloads", desc: "The last things you converted.", size: "s", sizes: HW_ALL },
@@ -45,27 +45,28 @@ const HW_GAP = 12;
 // The ready-made layouts: [widget, size, column (0-2, left out: wherever it fits best)]
 const HW_PRESETS = [
   { id: "everyday", name: "Everyday", items: [["paste", "l"], ["start", "l"], ["now", "l"], ["since", "l"], ["live", "l"],
-    ["jump", "m", 0], ["servers", "s", 2], ["online", "s", 2], ["channels", "m", 0], ["due", "s", 2]] },
-  { id: "clean", name: "Clean", items: [["now", "l"], ["since", "l"], ["live", "l"], ["paste", "l"], ["channels", "l"]] },
+    ["servers", "s", 0], ["channels", "m", 1], ["uploads", "l"]] },
+  { id: "clean", name: "Clean", items: [["now", "l"], ["since", "l"], ["live", "l"], ["paste", "l"], ["channels", "l"], ["uploads", "l"]] },
   { id: "classic", name: "Classic", items: [["start", "l"], ["live", "l"], ["paste", "l"], ["channels", "l"],
     ["activity", "m", 0], ["online", "s", 2], ["chat", "s", 2], ["crew", "s", 2], ["projects", "m", 0], ["sales", "s", 2],
-    ["docs", "s", 0], ["stats", "s", 1], ["recent", "s", 2]] },
+    ["docs", "s", 0], ["stats", "s", 1], ["recent", "s", 2], ["uploads", "l"]] },
   { id: "now", name: "Right now", items: [["now", "l"], ["since", "l"], ["live", "l"], ["paste", "l"], ["channels", "l"],
     ["activity", "m", 0], ["online", "s", 2], ["chat", "s", 2], ["crew", "s", 2], ["projects", "m", 0], ["sales", "s", 2],
-    ["docs", "s", 0], ["due", "s", 1], ["recent", "s", 2]] },
+    ["docs", "s", 0], ["recent", "s", 2], ["uploads", "l"]] },
   { id: "columns", name: "Two columns", items: [["now", "l"], ["since", "l"], ["live", "l"], ["paste", "m", 0], ["online", "s", 2], ["twitch", "s", 2],
     ["channels", "m", 0], ["chat", "s", 2], ["notes", "s", 2], ["calls", "s", 2], ["crew", "s", 2], ["activity", "m", 0],
-    ["sales", "s", 2], ["projects", "m", 0], ["docs", "s", 2], ["due", "s", 2], ["recent", "m", 0], ["stats", "s", 2]] },
+    ["sales", "s", 2], ["projects", "m", 0], ["docs", "s", 2], ["recent", "m", 0], ["stats", "s", 2], ["uploads", "l"]] },
   { id: "me", name: "You first", items: [["since", "l"], ["mychannel", "m", 0], ["twitch", "s", 2], ["paste", "l"], ["channels", "m", 0], ["crew", "s", 2],
     ["online", "s", 2], ["activity", "m", 0], ["chat", "s", 2], ["projects", "m", 0], ["docs", "s", 2], ["stats", "s", 2],
-    ["recent", "s", 0], ["sales", "s", 1]] },
+    ["recent", "s", 0], ["sales", "s", 1], ["uploads", "l"]] },
 ];
 const hwPresetItems = (p) => p.items.map(([id, size, x]) => ({ id, size, x: x == null ? null : x }));
 const HW_DEFAULT = HW_PRESETS[0];
 // The Home everyone had before: whoever never changed it gets the new one (Your Twitch put itself on it, so that may be there too).
 const HW_OLD_DEFAULT = "now,since,live,paste,channels";
+const HW_OLD_EVERYDAY = "paste:l,start:l,now:l,since:l,live:l,jump:m,servers:s,online:s,channels:m,due:s"; // (the same for 3.24's)
 // Widgets that came with an update are added to layouts made before it only if they're here (the rest wait in the tray).
-const HW_ADD_NEW = ["now", "since", "jump", "servers"];
+const HW_ADD_NEW = ["now", "since", "servers"];
 const HW_ICONS = {
   grip: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>',
   x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
@@ -90,8 +91,9 @@ function hwFix(it) {
 function hwLayout() {
   const saved = (loadPref("homeWidgets") || {})[hwKey()];
   let items;
-  if (saved && Array.isArray(saved.items) && !(saved.known || []).includes("jump")
-      && saved.items.map((it) => it.id).filter((id) => id !== "twitch").join() === HW_OLD_DEFAULT) {
+  const kept = saved && Array.isArray(saved.items) ? saved.items.filter((it) => it.id !== "twitch") : null, known = (saved && saved.known) || [];
+  if (kept && ((!known.includes("jump") && kept.map((it) => it.id).join() === HW_OLD_DEFAULT)
+      || (!known.includes("uploads") && kept.map((it) => it.id + ":" + it.size).join() === HW_OLD_EVERYDAY))) {
     const tw = saved.items.some((it) => it.id === "twitch") ? [{ id: "twitch", size: "m", x: 0 }] : [];
     return { items: [...hwPresetItems(HW_DEFAULT), ...tw].map(hwFix), preset: tw.length ? "" : HW_DEFAULT.id };
   }
@@ -105,6 +107,12 @@ function hwLayout() {
     HW_ADD_NEW.forEach((id, i) => {
       if (!saved.known.includes(id) && !items.some((it) => it.id === id)) items.splice(Math.min(i, items.length), 0, hwFix({ id, x: null }));
     });
+  }
+  // (3.25) Pick up where you left off put itself on Home in 3.24. It's off again; it waits in the tray.
+  if (saved && !(saved.known || []).includes("uploads")) items = items.filter((it) => it.id !== "jump");
+  // (3.25) Newest uploads used to be part of Our channels: whoever has that gets them as their own row, last.
+  if (saved && !(saved.known || []).includes("uploads") && items.some((it) => it.id === "channels") && !items.some((it) => it.id === "uploads")) {
+    items.push(hwFix({ id: "uploads", x: null }));
   }
   return { items, preset: saved ? saved.preset || "" : HW_DEFAULT.id };
 }
@@ -151,6 +159,51 @@ function hwPack(list, cols, heightOf) {
   return out;
 }
 
+// The list with one widget a column wider, where that column is empty all the way beside it. null: nothing to widen.
+function hwWiden(list) {
+  for (const it of list) {
+    const p = hwPos.get(it.id);
+    const free = (c) => c >= 0 && c < hwCols && !list.some((o) => { const q = hwPos.get(o.id); return q.x <= c && c < q.x + q.span && q.top < p.top + p.h && p.top < q.top + q.h; });
+    const right = free(p.x + p.span);
+    if (p.span >= hwCols || !(right || free(p.x - 1))) continue;
+    const wide = { ...it, size: p.span === 1 ? "m" : "l", x: right ? p.x : p.x - 1 };
+    const rest = list.filter((o) => o !== it);
+    let at = list.indexOf(it);
+    // A whole row now: the narrower ones after it go first, so they still fit in beside the ones above.
+    if (p.span + 1 === hwCols) while (at < rest.length && HW_SPAN[rest[at].size] < hwCols) at++;
+    rest.splice(at, 0, wide);
+    return rest;
+  }
+  return null;
+}
+// Where a column ends sooner than the one next to it, its widgets share the room that's left, so the bottoms line up.
+function hwFill(list) {
+  const all = list.map((it) => hwPos.get(it.id));
+  const over = (a, b) => a.x < b.x + b.span && b.x < a.x + a.span;
+  for (const p of all) {
+    const below = all.filter((o) => o.top > p.top && over(o, p));
+    const room = (below.length ? Math.min(...below.map((o) => o.top)) - HW_GAP : hwPos.height) - p.top - p.h;
+    if (room < 1) continue;
+    const stack = [p]; // it, and the ones right above it of the same width
+    for (let up; (up = all.find((o) => o.x === p.x && o.span === p.span && Math.abs(o.top + o.h + HW_GAP - stack[0].top) < 1)); ) stack.unshift(up);
+    stack.forEach((o, i) => { o.top += room * i / stack.length; o.h += room / stack.length; });
+  }
+}
+
+// (3.25) The dunes: with Convert or search first, Home opens on a big picture. The box and the shortcuts are
+// centered on it, then there's some room to see it, and the other widgets start below.
+const HW_ON_SCENE = ["paste", "start"];
+const hwHasScene = (list) => list.length > 0 && list[0].id === "paste" && list[0].size === "l";
+// (4.0) Only a little room under the big box now: the dunes are behind the whole window, so no empty strip is needed to show them.
+const hwSceneRoom = () => 28;
+// (4.0) The picture itself is the one shared scene behind the whole window (pagedunes.js): it stands still while
+// the page scrolls, the side bar folds or the widgets move, and fills the window all the way down.
+addEventListener("resize", () => hwRelayout());
+// A little dust blows off a shortcut when the mouse gets there.
+const hwPuff = (el) => { if (typeof pageDunes !== "undefined" && pageDunes) pageDunes.puff(el); };
+$("homeStart").addEventListener("pointerover", (e) => hwPuff(e.pointerType === "mouse" ? e.target.closest(".hm-key") : null));
+$("homeStart").addEventListener("pointerleave", () => hwPuff(null));
+
 let hwPos = new Map(), hwCols = 3, hwColW = 0, hwList = [];
 function hwRender(list = hwShown()) {
   const grid = $("homeWidgets");
@@ -159,15 +212,41 @@ function hwRender(list = hwShown()) {
   if (!width || $("homeTab").hidden) return;
   hwCols = width >= 760 ? 3 : width >= 460 ? 2 : 1;
   hwColW = (width - HW_GAP * (hwCols - 1)) / hwCols;
-  const visible = list.filter((it) => { const el = hwSlot(it.id); return el && !el.hidden && getComputedStyle(el).display !== "none"; });
-  for (const it of visible) {
-    const el = hwSlot(it.id), span = Math.min(hwCols, HW_SPAN[it.size]);
-    el.style.width = span * hwColW + (span - 1) * HW_GAP + "px";
-    el.dataset.size = it.size;
+  const scene = hwHasScene(list);
+  $("homeTab").classList.toggle("hm-hero", scene); // (first: it changes how tall things are)
+  let visible = list.filter((it) => { const el = hwSlot(it.id); return el && !el.hidden && getComputedStyle(el).display !== "none"; });
+  const place = () => {
+    for (const it of visible) {
+      const el = hwSlot(it.id), span = Math.min(hwCols, HW_SPAN[it.size]);
+      el.style.width = span * hwColW + (span - 1) * HW_GAP + "px";
+      el.style.minHeight = ""; // (measured as tall as it wants to be; hwFill makes it taller)
+      el.dataset.size = it.size;
+    }
+    const heights = new Map(visible.map((it) => [it.id, hwSlot(it.id).offsetHeight]));
+    hwPos = hwPack(visible, hwCols, (id) => heights.get(id));
+  };
+  // The ones on the picture have a place of their own, above the rest.
+  const top = [];
+  if (scene && !hwEditing) while (visible.length && HW_ON_SCENE.includes(visible[0].id) && visible[0].size === "l") top.push(visible.shift());
+  const all = visible;
+  visible = top;
+  place();
+  const topPos = hwPos, room = top.length ? hwPos.height + hwSceneRoom() : 0;
+  visible = all;
+  place();
+  // (3.25) No empty space, except while you're arranging things yourself (or dragging one).
+  if (!hwEditing && !hwDrag) {
+    for (let wider; (wider = hwWiden(visible)); ) { visible = wider; place(); }
+    hwFill(visible);
+    for (const it of visible) hwSlot(it.id).style.minHeight = hwPos.get(it.id).h + "px";
   }
-  const heights = new Map(visible.map((it) => [it.id, hwSlot(it.id).offsetHeight]));
-  hwPos = hwPack(visible, hwCols, (id) => heights.get(id));
-  for (const it of visible) {
+  if (top.length) {
+    const height = room + hwPos.height;
+    for (const p of hwPos.values()) p.top += room;
+    for (const [id, p] of topPos) hwPos.set(id, p);
+    hwPos.height = height;
+  }
+  for (const it of [...top, ...visible]) {
     const el = hwSlot(it.id), p = hwPos.get(it.id);
     // (3.22) placed with transform, so moving glides on the GPU (home.css springs it)
     el.style.transform = `translate3d(${p.x * (hwColW + HW_GAP)}px, ${p.top}px, 0)`;
@@ -184,6 +263,8 @@ function hwRelayout() {
 const hwSizeWatch = new ResizeObserver(hwRelayout);
 hwSizeWatch.observe($("homeWidgets"));
 for (const el of $("homeWidgets").children) hwSizeWatch.observe(el);
+// (a widget that was made taller doesn't change size when a row in it goes away)
+new MutationObserver(hwRelayout).observe($("homeWidgets"), { childList: true, subtree: true });
 
 // Show the widgets you picked (and that may show now), and place them.
 function hwApply() {
@@ -198,8 +279,8 @@ function hwApply() {
   }
   const list = hwShown(layout);
   $("homeCrewOut").hidden = !list.some((it) => it.id === "login");
-  if (hwEditing) hwDrawEdit(layout);
   hwRender(list);
+  if (hwSess && typeof VHEdit !== "undefined") VHEdit.draw();
 }
 
 // (3.0) A widget with nothing to show hides (except in Customize), and comes back when it has something.
@@ -213,80 +294,151 @@ const hwBlankIf = (id, blank) => { hwMarkBlank(id, blank); return blank; };
 
 // ---------------------------------------------------------------- Customize
 
-function hwSetEditing(on) {
-  hwEditing = on;
-  $("homeWidgets").classList.toggle("hw-editing", on);
-  $("hwBar").hidden = !on;
-  $("hwTray").hidden = !on;
-  $("homeCustomize").hidden = on;
-  $("hwAddHint").hidden = on;
-  if (on) $("hwTrayList").replaceChildren(); // (3.22) so the tray's cards rise in each time it opens
-  if (!on) document.querySelectorAll("#homeWidgets .hw-tools").forEach((t) => t.remove());
-  hwApply();
-  if (on) $("hwBar").scrollIntoView({ block: "nearest", behavior: "smooth" });
+// (4.0) Customize is one calm panel on the right (editpanel.js), the same as the Live console's. Home stays
+// exactly as it will look and makes room for it; "+ Add a box" opens a gallery with a picture of each box.
+// hwSess is the panel's list: the boxes on Home when it opened, plus the ones added since. A box you
+// switch off keeps its row (dimmed), so switching it on again puts it back where it was.
+let hwSess = null;
+const HW_SIZE_NAMES = { s: ["S", "Small"], m: ["M", "Medium"], l: ["L", "Large"] };
+const HW_CAT = { now: "Friends", live: "Friends", online: "Friends", activity: "Friends", chat: "Friends", calls: "Friends", projects: "Friends",
+  channels: "Channels", uploads: "Channels", twitch: "Channels", crew: "Channels", mychannel: "Channels",
+  servers: "Games", sales: "Games" };
+const HW_KIND = { now: "people", start: "chips", live: "video", paste: "input", channels: "number", uploads: "thumbs", online: "people",
+  chat: "chat", calls: "people", twitch: "number", crew: "graph", mychannel: "graph", stats: "number", sales: "thumbs" };
+const hwSessFrom = (layout = hwLayout()) => layout.items.filter((it) => hwThere(it.id)).map((it) => it.id);
+// (4.0 smooth pass) The page makes room at once now, so the boxes just glide to their new spots by themselves.
+const hwSqueeze = () => {};
+
+// Each box's own settings, behind the arrow on its row.
+const HW_OPTS = {
+  start: {
+    has: () => true,
+    draw(box) {
+      const all = hwKeysAll();
+      const chips = () => {
+        const picked = hwKeysPicked();
+        row.replaceChildren(...all.map((k) => {
+          const on = picked.includes(k.id), b = hwEl("button", "vhe-chip" + (on ? " on" : ""));
+          b.type = "button";
+          b.innerHTML = k.icon;
+          b.append(hwEl("span", "", k.label));
+          b.setAttribute("aria-pressed", String(on));
+          b.disabled = !on && picked.length >= HW_KEYS_MAX;
+          b.onclick = () => { savePref("homeKeys", on ? picked.filter((id) => id !== k.id) : [...picked, k.id]); hwDrawKeys(); chips(); };
+          return b;
+        }));
+      };
+      const row = hwEl("div", "vhe-chiprow");
+      box.append(hwEl("p", "", `Pick up to ${HW_KEYS_MAX} buttons.`), row);
+      chips();
+    },
+  },
+  channels: {
+    has: () => !$("homeEditChannels").hidden,
+    draw(box) {
+      const b = hwEl("button", "vhe-btn", "Change channels");
+      b.type = "button";
+      b.onclick = () => $("homeEditChannels").click();
+      box.append(hwEl("p", "", "Which YouTube channels the counters show, for everyone."), b);
+    },
+  },
+};
+
+const HW_EDIT = {
+  page: $("homeTab"),
+  title: "Customize Home", sub: "Switch boxes on or off, pick a size, and drag to change the order.", noun: "box", listTitle: "On your Home",
+  cats: ["Friends", "Channels", "Tools", "Games"],
+  presets: () => { const l = hwLayout(); return HW_PRESETS.map((p) => ({ id: p.id, name: p.name, on: l.preset === p.id })); },
+  usePreset: (id) => { hwUsePreset(id); hwSess = hwSessFrom(); },
+  rows() {
+    const l = hwLayout(), loggedIn = hwLoggedIn();
+    return hwSess.filter(hwThere).map((id) => {
+      const w = HW_BY_ID[id], it = l.items.find((x) => x.id === id), slot = hwSlot(id);
+      const note = !it ? "" : w.login && !loggedIn ? "Shows when you're logged in" : slot && slot.classList.contains("hw-blank") ? "Hidden until it has something to show" : "";
+      return { id, name: w.name, desc: w.desc, on: !!it, size: it ? it.size : w.size, note,
+        sizes: hwSizes(w).map((k) => [k, ...HW_SIZE_NAMES[k]]), opts: !!(HW_OPTS[id] && HW_OPTS[id].has()) };
+    });
+  },
+  toggle(id, on) {
+    hwChange((l) => {
+      l.preset = "";
+      if (!on) { l.items = l.items.filter((it) => it.id !== id); return; }
+      if (l.items.some((it) => it.id === id)) return;
+      const before = hwSess.slice(0, hwSess.indexOf(id));
+      let at = 0;
+      l.items.forEach((it, i) => { if (before.includes(it.id)) at = i + 1; });
+      l.items.splice(at, 0, { id, size: HW_BY_ID[id].size, x: null });
+    });
+  },
+  size: (id, k) => hwSetSize(id, k),
+  // The new order (the one that moved goes where it fits best); boxes that aren't here keep their place at the end.
+  hwOrdered(l, ids, moved) {
+    const by = new Map(l.items.map((it) => [it.id, it]));
+    return [...ids.filter((id) => by.has(id)).map((id) => (id === moved ? { ...by.get(id), x: null } : by.get(id))), ...l.items.filter((it) => !ids.includes(it.id))];
+  },
+  order(ids, moved) { hwSess = ids; hwChange((l) => { l.items = HW_EDIT.hwOrdered(l, ids, moved); l.preset = ""; }); },
+  preview(ids, moved) { const l = hwLayout(); hwRender(hwShown({ ...l, items: HW_EDIT.hwOrdered(l, ids, moved) })); },
+  add(id) { if (hwSess.includes(id)) return HW_EDIT.toggle(id, true); hwSess.push(id); hwAdd(id); }, // (a box switched off here comes back in its own spot)
+  catalog() {
+    const on = new Set(hwLayout().items.map((it) => it.id));
+    return HW_WIDGETS.filter((w) => hwThere(w.id)).map((w) => ({ id: w.id, name: w.name, desc: w.desc, cat: HW_CAT[w.id] || "Tools", kind: HW_KIND[w.id] || "list", on: on.has(w.id) }));
+  },
+  hover(id) {
+    document.querySelectorAll("#homeWidgets > .vhe-hl").forEach((el) => el.classList.remove("vhe-hl"));
+    const slot = id && hwSlot(id);
+    if (slot) slot.classList.add("vhe-hl");
+  },
+  land: (id) => hwLand(id),
+  opts: (id, box) => HW_OPTS[id].draw(box),
+  snap: () => ({ l: JSON.parse(JSON.stringify(hwLayout())), s: [...hwSess] }),
+  restore(s) { hwSess = [...s.s]; hwSave(s.l); hwApply(); hwDrawAll(); },
+  reset() { hwUsePreset(HW_DEFAULT.id); hwSess = hwSessFrom(); },
+  done() {
+    hwSess = null;
+    hwLand(null);
+    hwSqueeze();
+    $("homeWidgets").classList.remove("hw-panel");
+    hwApply();
+  },
+};
+
+function hwSetEditing(on, gallery) {
+  if (!on) { if (hwSess) VHEdit.close(); return; }
+  if (!hwSess) {
+    hwSess = hwSessFrom();
+    hwSqueeze();
+    $("homeWidgets").classList.add("hw-panel");
+    VHEdit.open(HW_EDIT);
+  }
+  if (gallery) VHEdit.openGallery();
 }
 
-function hwDrawEdit(layout) {
-  for (const w of HW_WIDGETS) {
-    const slot = hwSlot(w.id);
-    if (!slot) continue;
-    let tools = slot.querySelector(":scope > .hw-tools");
-    if (!tools) {
-      tools = document.createElement("div");
-      tools.className = "hw-tools";
-      const grip = Object.assign(document.createElement("button"), { type: "button", className: "hw-grip", innerHTML: HW_ICONS.grip, title: "Drag to move" });
-      grip.addEventListener("pointerdown", (e) => hwDragStart(e, slot));
-      const name = Object.assign(document.createElement("span"), { className: "hw-name", textContent: w.name });
-      tools.append(grip, name);
-      if (hwSizes(w).length > 1) {
-        const sizes = Object.assign(document.createElement("span"), { className: "hw-sizes" });
-        for (const s of hwSizes(w)) {
-          const b = Object.assign(document.createElement("button"), { type: "button", textContent: s.toUpperCase(),
-            title: { s: "Small", m: "Medium", l: "Large" }[s] });
-          b.dataset.s = s;
-          b.addEventListener("click", () => hwSetSize(w.id, s));
-          sizes.append(b);
-        }
-        tools.append(sizes);
-      }
-      const x = Object.assign(document.createElement("button"), { type: "button", className: "hw-x", innerHTML: HW_ICONS.x, title: "Take it off Home" });
-      x.addEventListener("click", () => hwRemove(w.id));
-      tools.append(x);
-      slot.prepend(tools);
-    }
-    const item = layout.items.find((it) => it.id === w.id);
-    tools.querySelectorAll(".hw-sizes button").forEach((b) => b.classList.toggle("active", !!item && b.dataset.s === item.size));
-  }
-  // The ready-made layouts.
-  const bar = $("hwPresets");
-  if (bar.children.length < 2) {
-    for (const p of HW_PRESETS) {
-      const b = Object.assign(document.createElement("button"), { type: "button", textContent: p.name });
-      b.dataset.p = p.id;
-      b.addEventListener("click", () => hwUsePreset(p.id));
-      bar.append(b);
-    }
-  }
-  bar.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.p === layout.preset));
-  hmPresetPill(bar);
-  // The tray: the widgets that aren't on Home.
-  const off = HW_WIDGETS.filter((w) => hwThere(w.id) && !layout.items.some((it) => it.id === w.id));
-  $("hwTrayEmpty").hidden = off.length > 0;
-  const trayWas = new Set($("hwTrayList").children);
-  setChildren($("hwTrayList"), off.map((w) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "hw-pick";
-    b.innerHTML = `<span class="hw-pick-plus">${HW_ICONS.plus}</span><span class="hw-pick-text"><b></b><small></small></span>`;
-    b.querySelector("b").textContent = w.name;
-    b.querySelector("small").textContent = w.desc + (w.login && !hwLoggedIn() ? " (when you're logged in)" : "");
-    b.addEventListener("click", () => hwAdd(w.id));
-    b.classList.add("vh-press");
-    return b;
-  }));
-  // (3.22) the tray's cards rise in one after another when it opens
-  if (!trayWas.size && window.VHM) VHM.stagger($("hwTrayList").children, { y: 8, step: 22, max: 20 });
+// Where a new box would land: a dashed outline on Home, under the boxes already there.
+function hwLand(id) {
+  const grid = $("homeWidgets");
+  let box = grid.querySelector(":scope > .vhe-land");
+  if (!id || !HW_BY_ID[id]) { if (box) box.remove(); return; }
+  const w = HW_BY_ID[id], span = Math.min(hwCols, HW_SPAN[w.size]);
+  const tops = new Array(hwCols).fill(0);
+  for (const p of hwPos.values()) for (let c = p.x; c < p.x + p.span && c < hwCols; c++) tops[c] = Math.max(tops[c], p.top + p.h + HW_GAP);
+  const topAt = (c) => Math.max(...tops.slice(c, c + span));
+  let x = 0;
+  for (let c = 1; c <= hwCols - span; c++) if (topAt(c) < topAt(x)) x = c;
+  const top = topAt(x), slot = hwSlot(id), h = Math.max(96, Math.min(220, (slot && slot.offsetHeight) || 120));
+  if (!box) { box = hwEl("div", "vhe-land"); grid.append(box); }
+  box.textContent = `${w.name} goes here`;
+  const at = `translate3d(${x * (hwColW + HW_GAP)}px, ${top}px, 0)`;
+  Object.assign(box.style, { width: span * hwColW + (span - 1) * HW_GAP + "px", height: h + "px", transform: at });
+  box.style.setProperty("--at", at);
+  const r = box.getBoundingClientRect();
+  if (r.bottom > innerHeight - 20 || r.top < 0) box.scrollIntoView({ block: "nearest", behavior: window.VHM && VHM.calm() ? "auto" : "smooth" });
 }
+
+// While the panel is open, a box on Home can be dragged by any part of it, and a click finds its row.
+$("homeWidgets").addEventListener("pointerdown", (e) => {
+  const slot = hwSess && e.target.closest("#homeWidgets > .hw");
+  if (slot && slot.dataset.w !== "login") hwDragStart(e, slot);
+});
 
 function hwChange(change) {
   const layout = hwLayout();
@@ -327,26 +479,7 @@ function hwUsePreset(id) {
 }
 
 $("homeCustomize").addEventListener("click", () => hwSetEditing(true));
-$("hwAddHint").addEventListener("click", () => { hwSetEditing(true); setTimeout(() => $("hwTray").scrollIntoView({ block: "center", behavior: "smooth" }), 120); });
-$("hwDone").addEventListener("click", () => hwSetEditing(false));
-$("hwReset").addEventListener("click", () => hwUsePreset(HW_DEFAULT.id));
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && hwEditing && !$("homeTab").hidden && !document.querySelector(".modal:not([hidden])")) hwSetEditing(false);
-});
-
-// (3.22) The ready-made layouts: a pill slides under the one in use.
-function hmPresetPill(bar) {
-  let pill = bar.querySelector(":scope > .hm-pill");
-  if (!pill) { pill = hwEl("span", "hm-pill"); pill.setAttribute("aria-hidden", "true"); bar.prepend(pill); }
-  const on = bar.querySelector("button.active");
-  if (!on || !on.offsetWidth) { pill.classList.remove("on"); return; }
-  const was = pill.classList.contains("on");
-  pill.classList.toggle("hm-pill-jump", !was); // where it first shows it doesn't slide in from the left
-  pill.style.width = on.offsetWidth + "px";
-  pill.style.height = on.offsetHeight + "px";
-  pill.style.transform = `translate(${on.offsetLeft}px, ${on.offsetTop}px)`;
-  pill.classList.add("on");
-}
+$("hwAddHint").addEventListener("click", () => hwSetEditing(true, true));
 
 // ---------------------------------------------------------------- dragging a widget by its handle
 
@@ -370,7 +503,7 @@ function hwDragStart(e, slot) {
   const list = hwShown();
   const others = list.filter((it) => it.id !== id);
   const heights = new Map(others.map((it) => [it.id, (hwPos.get(it.id) || {}).h || 0]));
-  hwDrag = { slot, ghost, id, list, item: list.find((it) => it.id === id), others,
+  hwDrag = { slot, ghost, id, list, item: list.find((it) => it.id === id), others, snap: hwSess ? HW_EDIT.snap() : null,
     spots: hwPack(others.filter((it) => heights.get(it.id)), hwCols, (x) => heights.get(x)), dx: e.clientX - r.left, dy: e.clientY - r.top, key: "" };
   document.documentElement.classList.add("hw-grabbing");
   addEventListener("pointermove", hwDragMove);
@@ -419,13 +552,18 @@ function hwDragEnd() {
   const to = p ? { left: grid.left + p.x * (hwColW + HW_GAP), top: grid.top + p.top } : r;
   Object.assign(d.ghost.style, { left: to.left + "px", top: to.top + "px", width: r.width + "px", height: r.height + "px" });
   setTimeout(() => { d.ghost.remove(); d.slot.classList.remove("hw-dragging"); }, 220);
-  if (!d.key) return;
+  if (!d.key) { if (hwSess) { hwRender(); VHEdit.focus(d.id); } return; }
   // The new order (and column); widgets that aren't on the page right now keep their place at the end.
   const layout = hwLayout();
   const placed = d.list.filter((it) => it.id !== "login");
   layout.items = [...placed, ...layout.items.filter((it) => !placed.some((p2) => p2.id === it.id))];
   layout.preset = "";
   hwSave(layout);
+  if (hwSess) { // the panel's list follows; the move can be undone there
+    const on = hwSessFrom(layout);
+    hwSess = [...on, ...hwSess.filter((x) => !on.includes(x))];
+    VHEdit.remember(`Moved ${HW_BY_ID[d.id].name}`, d.snap);
+  }
   hwApply();
 }
 
@@ -462,7 +600,7 @@ let hwWho = null;
 function hwDrawAll() {
   if (hwWho !== hwKey()) { // logged in, out, or someone else: their own layout and their own lists
     hwWho = hwKey();
-    hwDocsAt = hwGamesAt = hwDueAt = hwChAt = hwJumpAt = hwSrvAt = 0;
+    hwDocsAt = hwGamesAt = hwChAt = hwJumpAt = hwSrvAt = 0;
     hwApply();
   }
   hwDrawNow();
@@ -478,7 +616,6 @@ function hwDrawAll() {
   hwDrawSales();
   hwDrawChannel();
   hwDrawDocs();
-  hwDrawDue();
   hwDrawNotes();
 }
 
@@ -589,34 +726,6 @@ async function hwDrawDocs() {
 }
 $("hwDocsOpen").addEventListener("click", () => showTab("docs"));
 
-// ---- boards due
-
-let hwDue = null, hwDueAt = 0;
-let hwDueLoading = null;
-function hwLoadDue() {
-  if (Date.now() - hwDueAt < 60000) return hwDueLoading || Promise.resolve();
-  hwDueAt = Date.now();
-  hwDueLoading = api("/api/boards-due", {}).then((res) => { if (res && res.ok) hwDue = res.cards; }).catch(() => {});
-  return hwDueLoading;
-}
-async function hwDrawDue() {
-  if (!hwOn("due")) return;
-  await hwLoadDue();
-  if (!hwDue) return;
-  const date = (v) => new Date(v.length <= 10 ? v + "T12:00" : v);
-  hwMarkBlank("due", !hwDue.length);
-  setChildren($("hwDue"), hwDue.length ? hwDue.slice(0, 5).map((c) => {
-    const d = date(c.due), left = d - Date.now();
-    const state = left < 0 ? "overdue" : left < 86400000 ? "soon" : "";
-    const opts = { month: "short", day: "numeric" };
-    let text = d.toLocaleDateString([], opts);
-    if (c.due.length > 10) text += ", " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-    return hwRow({ face: hwEl("span", "hw-due-dot " + state), title: c.title || "A card", sub: `${c.boardTitle} · ${c.list}`,
-      tag: state === "overdue" ? "Overdue" : state === "soon" ? "Soon" : text, tagKind: state, onclick: () => qkOpenBoard(c.board, false) });
-  }) : [hwEmpty("Nothing due. Give a card a due date and it shows up here.", "Open Boards", () => showTab("boards"))]);
-}
-$("hwDueOpen").addEventListener("click", () => showTab("boards"));
-
 // ---- notifications
 
 function hwDrawNotes() {
@@ -640,16 +749,20 @@ const hwNowIcons = {
   online: '<i class="online-dot"></i>',
   chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 15a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z"/></svg>',
   call: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.8 2z"/></svg>',
-  due: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
   bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>',
 };
 let hwNowSig = "";
 async function hwDrawNow() {
   if (!hwOn("now")) return;
-  hwMarkBlank("now", !hwLoggedIn()); // (no empty strip while your account is still loading)
-  if (!hwLoggedIn()) return;
-  hwLoadDue().then(() => { if (hwDue && hwNowSig) hwDrawNowChips(); });
+  if (!hwLoggedIn()) return hwMarkBlank("now", true); // (no empty strip while your account is still loading)
   hwDrawNowChips();
+}
+// "mira and jonas are online" when it's a few friends, else how many.
+function hwOnlineText(online) {
+  const me = hwLoggedIn() ? sfxUser().username : "", names = (online.people || []).map((p) => p.username).filter((n) => n !== me);
+  const count = `${online.online} online`;
+  if (!names.length || names.length > 2 || online.online > names.length + 2) return count;
+  return names.length === 1 ? `${names[0]} is online` : `${names[0]} and ${names[1]} are online`;
 }
 function hwDrawNowChips() {
   const chips = [];
@@ -660,19 +773,17 @@ function hwDrawNowChips() {
       () => live.length === 1 && typeof liveWatch === "function" ? liveWatch(live[0]) : $("homeLive") && $("homeLive").scrollIntoView({ block: "center", behavior: "smooth" }), true);
   }
   const online = (homeData && homeData.online) || { online: 0, people: [] };
-  chip("online", hwNowIcons.online, online.online ? `${online.online} online` : "Nobody online", () => openChat(""));
+  // (3.25) what has its own box on Home isn't shown here a second time
+  if (!hwOn("online") && homeOthersOnline(online)) chip("online", hwNowIcons.online, hwOnlineText(online), () => openChat(""));
   if (typeof unreadIn === "function" && typeof chatPrivate !== "undefined") {
     const unread = (unreadIn("") ? 1 : 0) + chatPrivate.filter((p) => unreadIn(p.username)).length + chatGroups.filter((g) => unreadIn("g:" + g.id)).length;
     if (unread) chip("chat", hwNowIcons.chat, unread === 1 ? "1 unread chat" : `${unread} unread chats`, () => openChat(""), true);
   }
   const calls = typeof callLiveGroups !== "undefined" ? callLiveGroups.length : 0;
   if (calls) chip("call", hwNowIcons.call, calls === 1 ? "A call is going on" : `${calls} calls going on`, () => openChat(""), true);
-  if (hwDue) {
-    const soon = hwDue.filter((c) => new Date(c.due.length <= 10 ? c.due + "T23:59" : c.due) - Date.now() < 86400000).length;
-    if (soon) chip("due", hwNowIcons.due, soon === 1 ? "1 card due today" : `${soon} cards due today`, () => showTab("boards"), true);
-  }
   const bell = typeof noteData !== "undefined" ? noteData.list.filter((n) => !n.read).length : 0;
   if (bell) chip("bell", hwNowIcons.bell, bell === 1 ? "1 new notification" : `${bell} new notifications`, () => noteToggle(true));
+  hwMarkBlank("now", !chips.length); // nothing going on: no bar
   const sig = JSON.stringify(chips.map((c) => [c.kind, c.text, c.hot])) + JSON.stringify((online.people || []).slice(0, 3));
   if (sig === hwNowSig) return;
   hwNowSig = sig;
@@ -684,14 +795,14 @@ function hwDrawNowChips() {
     b.innerHTML = c.html;
     if (c.kind === "online" && online.people && online.people.length) {
       const faces = hwEl("span", "hw-chip-faces");
-      faces.append(...online.people.slice(0, 3).map((p) => avatarEl(p.avatarUrl, p.username, "tiny")));
+      faces.append(...(c.text === `${online.online} online` ? online.people : online.people.filter((p) => !hwLoggedIn() || p.username !== sfxUser().username)).slice(0, 3).map((p) => avatarEl(p.avatarUrl, p.username, "tiny")));
       b.append(faces);
     }
     b.append(hwEl("span", "", c.text));
     b.addEventListener("click", (e) => { e.stopPropagation(); c.onclick(); });
     nodes.push(b);
   }
-  if (chips.length === 1) nodes.push(hwEl("span", "home-muted hw-now-quiet", "All quiet. Nothing new right now."));
+  if (!chips.length) nodes.push(hwEl("span", "home-muted hw-now-quiet", "All quiet. Nothing new right now."));
   setChildren(box, nodes);
 }
 // Live friends and unread chats change outside Home: the row follows.
@@ -914,7 +1025,7 @@ $("hwPjOpen").addEventListener("click", () => showTab("projects"));
 
 // A shortcut is an action (below) or a page ("p:docs"). Kept on this PC.
 const HW_KEYS_MAX = 8;
-const HW_KEYS_FIRST = ["file", "doc", "board", "shot", "p:sfx", "p:live"];
+const HW_KEYS_FIRST = ["file", "doc", "board", "shot"];
 function hwKeysAll() {
   const icon = (name) => QK_ICONS[name];
   const acts = [
@@ -988,8 +1099,7 @@ async function hwDrawJump() {
   for (const f of ((homeData && homeData.recent) || []).slice(0, 3)) {
     items.push({ at: when(f.date), pic: f.thumbnail || "", face: f.thumbnail ? null : icon("music"), title: f.title || f.url, kind: (f.format || "File").toUpperCase(), file: f.id, go: () => api("/api/history-show", { id: f.id }) });
   }
-  const size = (hwLayout().items.find((it) => it.id === "jump") || {}).size;
-  const top = items.sort((a, b) => b.at - a.at).slice(0, size === "l" ? 8 : 6);
+  const top = items.sort((a, b) => b.at - a.at).slice(0, 4); // (3.25) one slim row of four
   hwMarkBlank("jump", !top.length);
   setChildren($("hwJump"), top.length ? top.map((it) => {
     const row = hwRow({ face: it.face, pic: it.pic, title: it.title, sub: [it.kind, ago(it.at)].filter(Boolean).join(" · "), onclick: it.go });

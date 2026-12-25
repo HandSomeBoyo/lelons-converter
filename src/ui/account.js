@@ -36,12 +36,14 @@ function drawAccountPage(fresh) {
   ].filter(Boolean).join(" · ");
   $("acctPictureRemove").hidden = !user.avatar;
   if (fresh || document.activeElement !== $("acctUsername")) $("acctUsername").value = user.username;
+  acctNameState();
   $("libPeople").hidden = !user.isOwner;
   $("acctInvites").hidden = !user.canUpload;
   $("acctInbox").hidden = !user.isOwner;
   $("acctTabInvites").hidden = !user.canUpload;
   $("acctTabPeople").hidden = !user.isOwner;
   $("acctTabInbox").hidden = !user.isOwner;
+  $("acctTabSep").hidden = !user.canUpload && !user.isOwner; // (3.25) your own tabs | the group's tabs
   $("acctInboxCount").textContent = user.open_feedback || "";
   $("acctInboxCount").hidden = !user.open_feedback;
   const open = $("acctTabs").querySelector("button.active");
@@ -62,9 +64,19 @@ $("libInvitesOpen").addEventListener("click", () => { showTab("account"); acctPa
 
 // (2.33.0) The page's tabs: Profile, Account, Invites, People.
 function acctPane(name) {
+  // (3.25) The new tab slides in from the side it's on, its cards one after another.
+  const tabs = [...$("acctTabs").querySelectorAll("button[data-pane]")];
+  const was = tabs.findIndex((b) => b.classList.contains("active")), now = tabs.findIndex((b) => b.dataset.pane === name);
+  $("acctMain").dataset.dir = now < was ? "back" : "on";
+  const pane = $("acctMain").querySelector(`.acct-pane[data-pane="${name}"]`);
+  if (pane) {
+    const parts = name === "profile" ? [pane.querySelector(".ap-previewcol"), ...pane.querySelectorAll(".ap-editcol > .acct-card")] : [...pane.children];
+    parts.filter(Boolean).forEach((el, i) => el.style.setProperty("--i", Math.min(i, 6)));
+  }
   for (const b of $("acctTabs").querySelectorAll("button")) b.classList.toggle("active", b.dataset.pane === name);
   for (const pane of $("acctMain").querySelectorAll(".acct-pane")) pane.hidden = pane.dataset.pane !== name;
   acctxMovePill(true);
+  if (name === "people" && people.length) loadPersonLooks();
 }
 // (3.22) The tabs are a segmented control: one pill slides to the picked tab.
 const acctxPill = Object.assign(document.createElement("i"), { className: "acct-pill", ariaHidden: "true" });
@@ -84,6 +96,15 @@ $("acctTabs").addEventListener("click", (e) => {
 $("acctOutLogin").addEventListener("click", (e) => { e.stopPropagation(); openLogin("login"); });
 $("acctOutSignup").addEventListener("click", (e) => { e.stopPropagation(); openLogin("signup"); });
 $("acctLogout").addEventListener("click", logOut);
+
+// (3.25) A row folds away smoothly before it's taken out (logging out a device, deleting a code, removing a person).
+function acctLeave(el, then) {
+  if (document.documentElement.classList.contains("no-gpu") || matchMedia("(prefers-reduced-motion: reduce)").matches) return then();
+  el.style.height = el.offsetHeight + "px";
+  void el.offsetHeight; // (so the fold starts from the real height)
+  el.classList.add("acct-leaving");
+  setTimeout(then, 280);
+}
 
 // ---- picture
 
@@ -114,8 +135,16 @@ $("acctPictureInput").addEventListener("change", () => {
   if (file) sendPicture(fetch("/api/sfx-picture", { method: "POST", body: file }).then((r) => r.json()));
 });
 $("acctPictureRemove").addEventListener("click", () => sendPicture(api("/api/sfx-picture-remove", {})));
+$("acctPictureChange").addEventListener("click", () => $("acctPicture").click()); // (3.25) the same as clicking the picture
 
 // ---- username
+
+// (3.25) Save only lights up once the name is different.
+function acctNameState() {
+  const user = sfxUser();
+  $("acctNameSave").disabled = !user || !$("acctUsername").value.trim() || $("acctUsername").value.trim() === user.username;
+}
+$("acctUsername").addEventListener("input", acctNameState);
 
 $("acctNameForm").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -123,11 +152,12 @@ $("acctNameForm").addEventListener("submit", async (e) => {
   if (name === sfxUser().username) return note("acctNameNote", "That's already your username.");
   $("acctNameSave").disabled = true;
   const res = await api("/api/sfx-rename", { username: name }).catch(() => ({ ok: false, error: "Something went wrong. Try again." }));
-  $("acctNameSave").disabled = false;
+  acctNameState();
   if (sfxLoggedOut(res)) return;
   if (!res.ok) return note("acctNameNote", res.error);
   setSfxAccount(res.account);
   $("acctUsername").value = sfxUser().username;
+  acctNameState();
   note("acctNameNote", "Saved! Everyone sees your new name now.", true);
   sfxLastLoad = 0; // the Library shows the new name next time
 });
@@ -180,7 +210,9 @@ $("acctDeleteForm").addEventListener("submit", async (e) => {
 // ---- People and roles (only the owner)
 
 let people = [];
-const peopleSure = new Set();
+let personOpen = "";              // whose card is unfolded (one at a time)
+const personLooks = new Map();    // username -> their profile, for the card's banner, ring and online dot
+const personCards = new Map();    // username -> what redraws just that card's look
 
 async function loadPeople(request) {
   const res = await request.catch(() => ({ ok: false, error: "Couldn't load the accounts." }));
@@ -188,63 +220,126 @@ async function loadPeople(request) {
   $("libPeopleError").textContent = res.ok ? "" : res.error;
   if (res.ok) people = res.people;
   drawPeople();
+  if (res.ok) loadPersonLooks();
+}
+
+// (3.25) Everyone's banner and online dot, a few at a time and only while the People tab is open.
+let personLooksBusy = false;
+async function loadPersonLooks() {
+  const showing = () => !$("accountTab").hidden && !$("libPeople").closest(".acct-pane").hidden;
+  if (personLooksBusy || !showing()) return;
+  personLooksBusy = true;
+  const left = people.map((p) => p.username);
+  const next = async () => {
+    while (left.length && showing()) {
+      const name = left.shift();
+      const res = await api("/api/sfx-profile", { username: name }).catch(() => ({ ok: false }));
+      if (!res.ok) continue; // the card just keeps its plain look
+      personLooks.set(name, res.profile);
+      if (personCards.has(name)) personCards.get(name)();
+    }
+  };
+  await Promise.all([next(), next(), next()]);
+  personLooksBusy = false;
 }
 
 function drawPeople() {
-  setChildren($("libPeopleList"), people.map((person) => {
-    const el = document.createElement("div");
-    el.className = "person";
-    el.innerHTML = `<div class="person-info"><b></b><span></span></div><div class="person-role"></div><div class="actions"></div>`;
-    el.prepend(avatarEl(person.avatarUrl, person.username, "big"));
-    el.querySelector("b").textContent = person.username + (person.me ? " (you)" : "");
-    el.querySelector(".person-info span").textContent = [
-      "Joined " + sfxAgo(person.created_at),
+  personCards.clear();
+  setChildren($("libPeopleList"), people.map(personCard));
+}
+
+function personCard(person) {
+  const el = pfEl("div", "acp-card");
+  el.innerHTML = `<button type="button" class="acp-top"><span class="pf-banner acp-banner"></span>
+    <span class="pf-face acp-face"><span class="pf-dot" hidden></span></span>
+    <span class="acp-who"><b></b><small></small></span><span class="role"></span></button>
+    <div class="acp-more"><div class="acp-more-in"></div></div>`;
+  const top = el.querySelector(".acp-top"), face = el.querySelector(".acp-face"), dot = el.querySelector(".pf-dot");
+  face.prepend(avatarEl(person.avatarUrl, person.username, "big"));
+  el.querySelector("b").textContent = person.username + (person.me ? " (you)" : "");
+  const role = el.querySelector(".role");
+  const drawRole = () => {
+    role.textContent = sfxAccount.roles[person.role] || person.role;
+    role.className = "role role-" + person.role;
+  };
+  drawRole();
+
+  const drawLook = () => {
+    const p = personLooks.get(person.username) || {};
+    pfPaint(el, p.accent);
+    pfBanner(el.querySelector(".acp-banner"), p.bannerUrl);
+    pfLook(el.querySelector(".acp-banner"), face, { ...(p.look || {}), banner: p.bannerUrl ? "" : (p.look || {}).banner });
+    dot.hidden = !p.online;
+    dot.className = "pf-dot" + (p.in_call ? " in-call" : "");
+    el.querySelector("small").textContent = [
+      person.me ? "" : p.in_call ? "In a call" : p.online ? "Online now" : person.last_seen ? "Seen " + sfxAgo(person.last_seen) : "",
       person.sounds ? `${person.sounds} sound${person.sounds === 1 ? "" : "s"}` : "",
-      person.me ? "" : person.last_seen ? "seen " + sfxAgo(person.last_seen) : "",
-    ].filter(Boolean).join(" · ");
-    const roleBox = el.querySelector(".person-role");
-    if (person.role === "owner") {
-      roleBox.innerHTML = '<span class="role role-owner">Owner</span>';
-    } else {
-      const chips = document.createElement("div");
-      chips.className = "chips";
-      for (const role of ["admin", "viewer"]) {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.textContent = sfxAccount.roles[role];
-        b.className = person.role === role ? "active" : "";
-        b.onclick = () => {
-          if (person.role === role) return;
-          person.role = role;
-          drawPeople();
-          loadPeople(api("/api/sfx-role", { id: person.id, role }));
-        };
-        chips.append(b);
-      }
-      roleBox.append(chips);
-      const remove = document.createElement("button");
-      remove.className = "icon-button";
-      remove.innerHTML = SFX_ICONS.trash;
-      remove.title = peopleSure.has(person.id) ? "Click again to remove the account" : "Remove this account (their sounds stay)";
-      if (peopleSure.has(person.id)) remove.style.color = "var(--red)";
-      remove.onclick = () => {
-        if (!peopleSure.has(person.id)) {
-          peopleSure.add(person.id);
-          $("libPeopleError").textContent = `Click the bin again to remove ${person.username}. Their sounds stay.`;
-          drawPeople();
-          setTimeout(() => { if (peopleSure.delete(person.id)) { $("libPeopleError").textContent = ""; drawPeople(); } }, 4000);
-          return;
-        }
-        peopleSure.delete(person.id);
-        $("libPeopleError").textContent = "";
-        people = people.filter((p) => p.id !== person.id);
-        drawPeople();
-        loadPeople(api("/api/sfx-remove-person", { id: person.id }));
-      };
-      el.querySelector(".actions").append(remove);
-    }
+    ].filter(Boolean).join(" · ") || "Joined " + sfxAgo(person.created_at);
+  };
+  drawLook();
+  personCards.set(person.username, drawLook);
+
+  if (person.role === "owner") { // nothing to change on the owner: the card opens the profile
+    el.querySelector(".acp-more").remove();
+    top.title = "Open the profile";
+    top.onclick = () => openProfile(person.username);
     return el;
-  }));
+  }
+
+  const more = el.querySelector(".acp-more-in");
+  const unfold = (open) => {
+    el.classList.toggle("open", open);
+    top.setAttribute("aria-expanded", open);
+    more.inert = !open;
+  };
+  unfold(personOpen === person.id);
+  el.acpFold = () => unfold(false);
+  top.onclick = () => {
+    const open = personOpen !== person.id;
+    for (const card of $("libPeopleList").children) if (card !== el && card.acpFold) card.acpFold();
+    personOpen = open ? person.id : "";
+    unfold(open);
+  };
+
+  const chips = pfEl("div", "chips acp-roles");
+  for (const key of ["admin", "viewer"]) {
+    const b = pfEl("button", person.role === key ? "active" : "", sfxAccount.roles[key]);
+    b.type = "button";
+    b.onclick = () => {
+      if (person.role === key) return;
+      person.role = key;
+      for (const other of chips.children) other.classList.toggle("active", other === b);
+      drawRole();
+      loadPeople(api("/api/sfx-role", { id: person.id, role: key }));
+    };
+    chips.append(b);
+  }
+  const see = pfEl("button", "small-button acct-quiet", "See profile");
+  see.type = "button";
+  see.onclick = () => openProfile(person.username);
+  const remove = pfEl("button", "small-button acct-quiet acp-remove", "Remove");
+  remove.type = "button";
+  remove.title = "Remove this account (their sounds stay)";
+  let sure = 0;
+  remove.onclick = () => {
+    if (!sure) { // the first click only asks
+      remove.textContent = "Really remove?";
+      remove.classList.add("sure");
+      sure = setTimeout(() => { sure = 0; remove.textContent = "Remove"; remove.classList.remove("sure"); }, 4000);
+      return;
+    }
+    clearTimeout(sure);
+    remove.disabled = true;
+    acctLeave(el, () => {
+      people = people.filter((p) => p.id !== person.id);
+      drawPeople();
+      loadPeople(api("/api/sfx-remove-person", { id: person.id }));
+    });
+  };
+  const buttons = pfEl("div", "acp-buttons");
+  buttons.append(see, remove);
+  more.append(chips, buttons);
+  return el;
 }
 
 if (!$("accountTab").hidden) openAccount();
@@ -280,24 +375,27 @@ function drawInviteCodes() {
     return;
   }
   setChildren(list, inviteCodes.map((inv) => {
-    const el = document.createElement("div");
-    el.className = "inv" + (inv.working ? "" : " ran-out") + (inv.code === inviteCodeNew ? " is-new" : "");
-    el.innerHTML = '<div class="inv-info"><span class="inv-code"></span><small></small><small class="inv-joined" hidden></small></div><div class="actions"></div>';
+    const el = pfEl("div", "tkt" + (inv.working ? "" : " ran-out") + (inv.code === inviteCodeNew ? " is-new" : ""));
+    el.innerHTML = '<div class="tkt-main"><span class="tkt-state"></span><span class="inv-code"></span><span class="tkt-used"></span><small class="tkt-joined"></small></div><div class="tkt-stub"></div>';
     el.querySelector(".inv-code").textContent = inv.code.slice(0, 5) + "-" + inv.code.slice(5);
-    const used = inv.max_uses ? `used ${inv.uses} of ${inv.max_uses}` : `used ${inv.uses} time${inv.uses === 1 ? "" : "s"}`;
-    el.querySelector("small").textContent = [
-      !inv.working ? "Ran out" : inv.expires ? "Works for " + inviteCodeLeft(inv.expires) : "Works until you delete it",
-      used,
-      inv.mine ? "" : "made by " + inv.by,
-    ].filter(Boolean).join(" · ");
-    if (inv.joined.length) {
-      const joined = el.querySelector(".inv-joined");
-      joined.hidden = false;
-      joined.textContent = "Joined with it: " + inv.joined.join(", ");
+    el.querySelector(".tkt-state").textContent = !inv.working ? (inv.max_uses && inv.uses >= inv.max_uses ? "Used up" : "Ran out")
+      : inv.expires ? inviteCodeLeft(inv.expires) + " left" : "Works until you delete it";
+    // A dot for every spot (filled = taken), then the same in words.
+    const used = el.querySelector(".tkt-used");
+    if (inv.max_uses && inv.max_uses <= 5) {
+      const dots = pfEl("span", "tkt-dots");
+      dots.ariaHidden = "true";
+      for (let i = 0; i < inv.max_uses; i++) dots.append(pfEl("i", i < inv.uses ? "on" : ""));
+      used.append(dots);
     }
-    const actions = el.querySelector(".actions");
+    used.append(!inv.uses && inv.max_uses === 1 ? "Not used yet" : inv.max_uses ? `${inv.uses} of ${inv.max_uses} used` : `Used ${inv.uses} time${inv.uses === 1 ? "" : "s"}`);
+    el.querySelector(".tkt-joined").textContent = [
+      inv.joined.length ? "Joined: " + inv.joined.join(", ") : "",
+      inv.mine ? "" : "Made by " + inv.by,
+    ].filter(Boolean).join(" · ");
+    const stub = el.querySelector(".tkt-stub");
     if (inv.working) {
-      const copy = Object.assign(document.createElement("button"), { type: "button", className: "small-button acct-quiet", textContent: "Copy" });
+      const copy = Object.assign(pfEl("button", "small-button tkt-copy", "Copy"), { type: "button" });
       copy.onclick = async () => {
         try {
           await navigator.clipboard.writeText(el.querySelector(".inv-code").textContent);
@@ -305,20 +403,21 @@ function drawInviteCodes() {
         } catch { copy.textContent = "Couldn't copy"; }
         setTimeout(() => { copy.textContent = "Copy"; }, 1600);
       };
-      actions.append(copy);
+      stub.append(copy);
     }
     if (inv.mine || sfxUser().isOwner) {
       const del = Object.assign(document.createElement("button"), { type: "button", className: "icon-button inv-del",
         innerHTML: SFX_ICONS.trash, title: "Delete the code (people who already joined keep their accounts)" });
-      del.onclick = () => {
+      del.onclick = () => acctLeave(el, () => {
         inviteCodes = inviteCodes.filter((x) => x !== inv);
         drawInviteCodes();
         loadInviteCodes({ what: "delete", code: inv.code });
-      };
-      actions.append(del);
+      });
+      stub.append(del);
     }
     return el;
   }));
+  inviteCodeNew = ""; // it pops in once
 }
 
 $("invMake").addEventListener("click", async () => {
@@ -330,35 +429,39 @@ $("invMake").addEventListener("click", async () => {
 // ---- your devices: the computers logged in to your account (2.33.0)
 
 let acctDevices = [];
-const DEV_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>';
+const devIcon = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const DEV_ICONS = {
+  pc: devIcon('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'),
+  laptop: devIcon('<rect x="5" y="5" width="14" height="10" rx="1.8"/><path d="M2.5 19h19"/>'),
+  phone: devIcon('<rect x="7" y="2.8" width="10" height="18.4" rx="2.6"/><path d="M11 18h2"/>'),
+};
+// The phone app calls itself iPhone, iPad, Android phone or Phone. A PC only gives its name.
+const devKind = (name) => /^(iphone|ipad|android phone|phone)$/i.test(name || "") ? "phone" : /laptop|notebook|macbook/i.test(name || "") ? "laptop" : "pc";
 
 async function loadDevices(body) {
   const res = await api("/api/sfx-devices", body).catch(() => ({ ok: false, error: "Couldn't load your devices." }));
   if (sfxLoggedOut(res)) return;
   note("devNote", res.ok ? "" : res.error);
-  if (res.ok) acctDevices = res.devices;
+  if (res.ok) acctDevices = [...res.devices].sort((a, b) => !!b.this - !!a.this || b.used - a.used); // this one first
   drawDevices();
 }
 
 function drawDevices() {
   setChildren($("devList"), acctDevices.map((d) => {
     const el = document.createElement("div");
-    el.className = "dev" + (d.this ? " this" : "");
-    el.innerHTML = `<span class="dev-icon">${DEV_ICON}</span><div class="dev-info"><b></b><small></small></div>`;
+    el.className = "dvc" + (d.this ? " this" : "");
+    el.innerHTML = `<span class="dev-icon">${DEV_ICONS[devKind(d.device)]}</span><div class="dev-info"><b></b><small></small></div>`;
     el.querySelector("b").textContent = d.device || "A computer (logged in before devices were shown)";
     if (d.this) el.querySelector("b").append(Object.assign(document.createElement("span"), { className: "dev-here", textContent: "This PC" }));
-    el.querySelector("small").textContent = [
-      d.version ? "VaultHub " + d.version : "",
-      d.this ? "using it now" : "last used " + sfxAgo(d.used * 1000),
-      d.device ? "logged in " + sfxAgo(d.since * 1000) : "",
-    ].filter(Boolean).join(" · ");
+    el.querySelector("small").textContent = d.this ? "Using it now" : "Last used " + sfxAgo(d.used * 1000);
+    el.title = [d.version ? "VaultHub " + d.version : "", d.device ? "logged in " + sfxAgo(d.since * 1000) : ""].filter(Boolean).join(", ");
     if (!d.this) {
       const out = Object.assign(document.createElement("button"), { type: "button", className: "small-button acct-logout", textContent: "Log out" });
-      out.onclick = () => {
+      out.onclick = () => acctLeave(el, () => {
         acctDevices = acctDevices.filter((x) => x !== d);
         drawDevices();
         loadDevices({ what: "out", id: d.id });
-      };
+      });
       el.append(out);
     }
     return el;

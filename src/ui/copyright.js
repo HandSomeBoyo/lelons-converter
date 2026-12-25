@@ -85,7 +85,7 @@ function copyRow(item) {
   el.querySelector(".copy-x").onclick = async () => {
     el.classList.add("leaving");
     const res = await api("/api/copyright-remove", { id: item.id }).catch(() => null);
-    setTimeout(() => { if (res && res.ok) { copyItems = res.items; drawCopyright(); } }, 220);
+    setTimeout(() => { if (res && res.ok) { copyItems = res.items; drawCopyright(); } }, 320); // (3.25) after the softer slide-out
   };
   copyRows.set(item.id, { el, sig });
   if (kept) setTimeout(() => el.classList.remove("changed"), 600);
@@ -95,7 +95,10 @@ function copyRow(item) {
 function drawCopyright() {
   const ids = new Set(copyItems.map((i) => i.id));
   for (const id of copyRows.keys()) if (!ids.has(id)) copyRows.delete(id);
-  setChildren($("copyList"), copyItems.map(copyRow));
+  const rows = copyItems.map(copyRow);
+  // (3.25) The rest glide into place when one is removed or a new one comes in on top.
+  const change = () => setChildren($("copyList"), rows);
+  window.VHM && !$("copyrightTab").hidden ? VHM.flip([...$("copyList").children], change, { dur: 360 }) : change();
   $("copyHead").hidden = !copyItems.some((i) => i.status === "done" || i.status === "error");
   $("copyrightTab").classList.toggle("copy-has", copyItems.length > 0);
 }
@@ -146,3 +149,14 @@ $("copyClear").addEventListener("click", async () => {
 });
 
 if (!$("copyrightTab").hidden) openCopyright(); // (the app opened on this tab)
+
+// (3.25) The small print opens from the "?" under the drop box.
+$("copyHelp").onclick = (e) => {
+  e.stopPropagation();
+  const pop = $("copyHelpPop");
+  pop.hidden = !pop.hidden;
+  $("copyHelp").setAttribute("aria-expanded", String(!pop.hidden));
+};
+const copyHelpClose = () => { $("copyHelpPop").hidden = true; $("copyHelp").setAttribute("aria-expanded", "false"); };
+document.addEventListener("click", (e) => { if (!e.target.closest || !e.target.closest("#copyHelpPop")) copyHelpClose(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") copyHelpClose(); });

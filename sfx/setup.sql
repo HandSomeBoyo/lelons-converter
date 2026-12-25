@@ -3786,6 +3786,10 @@ revoke all on lelons.remote_devices, lelons.remote_signals from anon, authentica
 -- lelons_remote(token, what, device, data, after)
 --   'hello'   device = this PC, data {name, kind, host, ctrlKey, hostKey, width, height, busy}
 --             -> {devices, signals (to this PC, after id 'after')}   (every few seconds)
+--             (3.25.0, to stay on Supabase's free plan: send as little as possible on every hello)
+--             The hidden sender (hostKey and no ctrlKey) never looks at the list, so it gets devices [].
+--             data.lite = true: no list either. data.devs = the 'devs' from the last answer: when the list
+--             hasn't changed, the answer is {same: true} with no list.
 --   'signal'  device = this PC, data {to, kind offer|answer|bye, body}
 --   'rename'  device, data {name}
 --   'forget'  device  (takes a PC off your list)
@@ -3796,6 +3800,9 @@ declare
   me lelons.accounts := lelons.who(token);
   d lelons.remote_devices;
   other uuid;
+  devs json;
+  devs_hash text;
+  sigs json;
 begin
   -- (3.1.2) The owner and admins. Everyone only ever sees and reaches the PCs on their own account.
   if me.role not in ('owner', 'admin') then
@@ -3824,14 +3831,28 @@ begin
       ctrl_key = case when excluded.ctrl_key <> '' then excluded.ctrl_key else r.ctrl_key end,
       host_key = case when excluded.host_key <> '' then excluded.host_key else r.host_key end,
       width = excluded.width, height = excluded.height, busy = excluded.busy, seen_at = now();
-    return json_build_object('ok', true,
-      'devices', coalesce((select json_agg(json_build_object('id', r.id, 'name', r.name, 'kind', r.kind, 'host', r.host,
+    sigs := coalesce((select json_agg(json_build_object('id', s.id, 'from', s.from_device, 'kind', s.kind, 'body', s.body) order by s.id)
+                      from lelons.remote_signals s where s.to_device = device and s.id > coalesce(after, 0)), '[]'::json);
+    if (coalesce(data->>'hostKey', '') <> '' and coalesce(data->>'ctrlKey', '') = '')
+       or coalesce((data->>'lite')::boolean, false) then
+      return json_build_object('ok', true, 'devices', '[]'::json, 'signals', sigs);
+    end if;
+    -- What the list looks like, leaving out the "last seen" time of PCs that are online (it moves on every hello).
+    devs_hash := md5(coalesce((select json_agg(json_build_object('id', r.id, 'name', r.name, 'kind', r.kind, 'host', r.host,
+                                 'ctrlKey', r.ctrl_key, 'hostKey', r.host_key, 'width', r.width, 'height', r.height,
+                                 'busy', r.busy, 'me', r.id = device, 'online', r.seen_at > now() - interval '25 seconds',
+                                 'seen', case when r.seen_at > now() - interval '25 seconds' then null
+                                              else floor(extract(epoch from r.seen_at)) end) order by r.created_at)
+                               from lelons.remote_devices r where r.account_id = me.id)::text, ''));
+    if data ? 'devs' and data->>'devs' = devs_hash then
+      return json_build_object('ok', true, 'same', true, 'devs', devs_hash, 'signals', sigs);
+    end if;
+    devs := coalesce((select json_agg(json_build_object('id', r.id, 'name', r.name, 'kind', r.kind, 'host', r.host,
                                  'ctrlKey', r.ctrl_key, 'hostKey', r.host_key, 'width', r.width, 'height', r.height,
                                  'busy', r.busy, 'me', r.id = device, 'online', r.seen_at > now() - interval '25 seconds',
                                  'seen', extract(epoch from r.seen_at)) order by r.created_at)
-                           from lelons.remote_devices r where r.account_id = me.id), '[]'::json),
-      'signals', coalesce((select json_agg(json_build_object('id', s.id, 'from', s.from_device, 'kind', s.kind, 'body', s.body) order by s.id)
-                           from lelons.remote_signals s where s.to_device = device and s.id > coalesce(after, 0)), '[]'::json));
+                      from lelons.remote_devices r where r.account_id = me.id), '[]'::json);
+    return json_build_object('ok', true, 'devices', devs, 'devs', devs_hash, 'signals', sigs);
   end if;
 
   if d.id is null then
@@ -3854,6 +3875,146 @@ begin
     return json_build_object('ok', true);
   elsif what = 'forget' then
     delete from lelons.remote_devices r where r.id = device;
+    return json_build_object('ok', true);
+  end if;
+  return json_build_object('ok', false, 'error', 'what');
+end $$;
+
+-- ---- (4.0) Remote: help a friend. You (owner or admin) can see, and if they let you, control a friend's PC
+-- on THEIR account, for one time only. The friend gets a pop-up and has to press Allow every single time,
+-- and nothing is kept afterwards. Like Remote itself, this server only passes the short hello notes; the
+-- picture and keys go straight from PC to PC, locked, and are signed with the helper's key that the friend
+-- checked with a 6-digit code on the pop-up.
+create table if not exists lelons.remote_help (
+  id uuid primary key default gen_random_uuid(),
+  helper_id uuid not null references lelons.accounts (id) on delete cascade,
+  friend_id uuid not null references lelons.accounts (id) on delete cascade,
+  helper_key text not null check (length(helper_key) between 1 and 400),  -- the helper PC's public key
+  helper_pc text not null default '' check (length(helper_pc) <= 40),
+  friend_key text not null default '' check (length(friend_key) <= 400),  -- the friend PC's, once they allow
+  control boolean not null default true,  -- asked for: see and control (or only see)
+  status text not null default 'asked' check (status in ('asked', 'allowed', 'declined', 'ended')),
+  created_at timestamptz not null default now(),
+  answered_at timestamptz
+);
+create table if not exists lelons.remote_help_signals (
+  id bigint generated always as identity primary key,
+  help_id uuid not null references lelons.remote_help (id) on delete cascade,
+  to_friend boolean not null,
+  kind text not null check (kind in ('offer', 'answer', 'bye')),
+  body text not null default '' check (length(body) <= 60000),
+  created_at timestamptz not null default now()
+);
+create index if not exists remote_help_friend on lelons.remote_help (friend_id, status);
+create index if not exists remote_help_helper on lelons.remote_help (helper_id, created_at);
+create index if not exists remote_help_signals_help on lelons.remote_help_signals (help_id, id);
+alter table lelons.remote_help enable row level security;
+alter table lelons.remote_help_signals enable row level security;
+revoke all on lelons.remote_help, lelons.remote_help_signals from anon, authenticated;
+
+-- lelons_remote_help(token, what, data, after)
+--   'ask'     (helper) data {friend: username, key, pc, control}     -> {id}
+--   'check'   (both, every few seconds) -> {asks: [asks to me, open], mine: {my newest ask}}; {} when nothing
+--   'answer'  (friend) data {id, yes, control, key}
+--   'signal'  data {id, kind, body}   (only while allowed)
+--   'poll'    data {id}, after       -> {status, signals to my side}
+--   'end'     data {id}
+create or replace function public.lelons_remote_help(token text, what text, data jsonb default null, after bigint default 0)
+returns json language plpgsql security definer set search_path = '' as $$
+declare
+  me lelons.accounts := lelons.who(token);
+  them lelons.accounts;
+  h lelons.remote_help;
+  hid uuid;
+  asks json;
+  mine json;
+begin
+  -- Asks nobody answered in 85 s are gone; a session is good for 6 hours at most; old ones are cleaned up.
+  update lelons.remote_help r set status = 'ended' where r.status = 'asked' and r.created_at < now() - interval '85 seconds';
+  update lelons.remote_help r set status = 'ended' where r.status = 'allowed' and r.answered_at < now() - interval '6 hours';
+  delete from lelons.remote_help r where r.created_at < now() - interval '1 day';
+  delete from lelons.remote_help_signals s where s.created_at < now() - interval '2 minutes';
+
+  if what = 'check' then
+    asks := (select json_agg(json_build_object('id', r.id, 'helper', a.username, 'avatar', a.avatar, 'key', r.helper_key,
+                                               'pc', r.helper_pc, 'control', r.control, 'status', r.status,
+                                               'friendKey', r.friend_key) order by r.created_at)
+             from lelons.remote_help r join lelons.accounts a on a.id = r.helper_id
+             where r.friend_id = me.id and r.status in ('asked', 'allowed'));
+    mine := (select json_build_object('id', r.id, 'friend', a.username, 'status', r.status, 'control', r.control,
+                                      'friendKey', r.friend_key)
+             from lelons.remote_help r join lelons.accounts a on a.id = r.friend_id
+             where r.helper_id = me.id and r.created_at > now() - interval '6 hours' order by r.created_at desc limit 1);
+    if asks is null and (mine is null or mine->>'status' in ('declined', 'ended')) then
+      return json_build_object('ok', true, 'mine', mine);
+    end if;
+    return json_build_object('ok', true, 'asks', coalesce(asks, '[]'::json), 'mine', mine);
+  end if;
+
+  if what = 'ask' then
+    -- Only the owner and admins use Remote (see lelons_remote). The one being helped can be anyone.
+    if me.role not in ('owner', 'admin') then
+      return json_build_object('ok', false, 'error', 'owner_only');
+    end if;
+    select a.* into them from lelons.accounts a where lower(a.username) = lower(btrim(coalesce(data->>'friend', '')));
+    if them.id is null or them.id = me.id then
+      return json_build_object('ok', false, 'error', 'nobody');
+    end if;
+    if not exists (select 1 from lelons.presence p where p.account_id = them.id and p.seen_at > now() - interval '150 seconds') then
+      return json_build_object('ok', false, 'error', 'offline');
+    end if;
+    -- No pop-up storms: 4 asks to the same friend in 10 minutes, and one open ask at a time.
+    if (select count(*) from lelons.remote_help r where r.helper_id = me.id and r.friend_id = them.id
+        and r.created_at > now() - interval '10 minutes') >= 4 then
+      return json_build_object('ok', false, 'error', 'slow');
+    end if;
+    update lelons.remote_help r set status = 'ended' where r.helper_id = me.id and r.status in ('asked', 'allowed');
+    insert into lelons.remote_help (helper_id, friend_id, helper_key, helper_pc, control)
+    values (me.id, them.id, left(coalesce(data->>'key', ''), 400), left(coalesce(data->>'pc', ''), 40),
+            coalesce((data->>'control')::boolean, true))
+    returning id into hid;
+    return json_build_object('ok', true, 'id', hid);
+  end if;
+
+  begin
+    hid := (data->>'id')::uuid;
+  exception when others then
+    return json_build_object('ok', false, 'error', 'what');
+  end;
+  select * into h from lelons.remote_help r where r.id = hid;
+  if h.id is null or me.id not in (h.helper_id, h.friend_id) then
+    return json_build_object('ok', false, 'error', 'gone');
+  end if;
+
+  if what = 'answer' then
+    if me.id <> h.friend_id or h.status <> 'asked' then
+      return json_build_object('ok', false, 'error', 'gone');
+    end if;
+    if coalesce((data->>'yes')::boolean, false) then
+      update lelons.remote_help r set status = 'allowed', answered_at = now(),
+        control = r.control and coalesce((data->>'control')::boolean, false),
+        friend_key = left(coalesce(data->>'key', ''), 400) where r.id = h.id;
+    else
+      update lelons.remote_help r set status = 'declined', answered_at = now() where r.id = h.id;
+    end if;
+    return json_build_object('ok', true);
+  elsif what = 'signal' then
+    if h.status <> 'allowed' then
+      return json_build_object('ok', false, 'error', 'gone');
+    end if;
+    if (select count(*) from lelons.remote_help_signals s where s.help_id = h.id and s.created_at > now() - interval '1 minute') >= 40 then
+      return json_build_object('ok', false, 'error', 'slow');
+    end if;
+    insert into lelons.remote_help_signals (help_id, to_friend, kind, body)
+    values (h.id, me.id = h.helper_id, data->>'kind', left(coalesce(data->>'body', ''), 60000));
+    return json_build_object('ok', true);
+  elsif what = 'poll' then
+    return json_build_object('ok', true, 'status', h.status, 'control', h.control, 'signals',
+      coalesce((select json_agg(json_build_object('id', s.id, 'kind', s.kind, 'body', s.body) order by s.id)
+                from lelons.remote_help_signals s
+                where s.help_id = h.id and s.to_friend = (me.id = h.friend_id) and s.id > coalesce(after, 0)), '[]'::json));
+  elsif what = 'end' then
+    update lelons.remote_help r set status = 'ended' where r.id = h.id and r.status in ('asked', 'allowed');
     return json_build_object('ok', true);
   end if;
   return json_build_object('ok', false, 'error', 'what');
@@ -4763,6 +4924,8 @@ create table if not exists lelons.project_notes (
   created_at timestamptz not null default now()
 );
 create index if not exists project_notes_cut on lelons.project_notes (cut_id, at);
+-- (3.25) a note can carry a drawing on the frame: lines and boxes, 0..1 of the picture, as JSON text
+alter table lelons.project_notes add column if not exists drawing text check (drawing is null or length(drawing) <= 12000);
 create table if not exists lelons.project_events (
   id bigint generated always as identity primary key,
   project_id uuid not null references lelons.projects (id) on delete cascade,
@@ -5003,7 +5166,7 @@ begin
                                           'created', extract(epoch from c.created_at)) order by c.n desc)
                         from lelons.project_cuts c left join lelons.accounts a on a.id = c.by_id where c.project_id = p.id), '[]'::json),
       'notes', coalesce((select json_agg(json_build_object('id', o.id, 'cut', o.cut_id, 'at', o.at, 'body', o.body, 'by', a.username,
-                                           'done', o.done, 'doneBy', d.username, 'created', extract(epoch from o.created_at))
+                                           'drawing', o.drawing, 'done', o.done, 'doneBy', d.username, 'created', extract(epoch from o.created_at))
                                          order by o.at, o.created_at)
                          from lelons.project_notes o left join lelons.accounts a on a.id = o.by_id
                          left join lelons.accounts d on d.id = o.done_by where o.project_id = p.id), '[]'::json),
@@ -5078,8 +5241,9 @@ begin
     if not exists (select 1 from lelons.project_cuts c where c.id = (data->>'cut')::uuid and c.project_id = p.id) then
       raise exception 'no cut' using hint = 'pj_nocut';
     end if;
-    insert into lelons.project_notes (project_id, cut_id, at, body, by_id)
-    values (p.id, (data->>'cut')::uuid, greatest(0, coalesce((data->>'at')::real, 0)), left(btrim(data->>'body'), 1000), me.id);
+    insert into lelons.project_notes (project_id, cut_id, at, body, by_id, drawing)
+    values (p.id, (data->>'cut')::uuid, greatest(0, coalesce((data->>'at')::real, 0)), left(btrim(data->>'body'), 1000), me.id,
+            case when length(data->>'drawing') between 2 and 12000 then data->>'drawing' end);
     insert into lelons.project_events (project_id, by_id, kind, detail)
     values (p.id, me.id, 'note', left(btrim(data->>'body'), 120));
     update lelons.projects x set updated_at = now() where x.id = p.id;
@@ -5444,7 +5608,7 @@ begin
     'lelons_playlist(text, text, uuid, text, uuid, text[])', 'lelons_room(text, text, uuid, text, text, text, text, bigint)',
     'lelons_board(text, text, uuid, jsonb, bigint, text[])', 'lelons_fx(text, text, uuid, jsonb)',
     'lelons_games(text, text, uuid, jsonb)', 'lelons_pov(text, text, uuid, jsonb, bigint)', 'lelons_feed(text, int)', 'lelons_live_channels(text)', 'lelons_trash(text, text, text, uuid)',
-    'lelons_server(text, text, uuid, jsonb)', 'lelons_server_event(text, text, text, jsonb)', 'lelons_remote(text, text, uuid, jsonb, bigint)',
+    'lelons_server(text, text, uuid, jsonb)', 'lelons_server_event(text, text, text, jsonb)', 'lelons_remote(text, text, uuid, jsonb, bigint)', 'lelons_remote_help(text, text, jsonb, bigint)',
     'lelons_push_sub(text, text, jsonb)', 'lelons_push_job(text, text, text)', 'lelons_project(text, text, uuid, jsonb)',
     'lelons_pc(text, text, uuid, jsonb, bigint)', 'lelons_went_live(text, text)'] loop
     execute format('revoke execute on function public.%s from public', f);

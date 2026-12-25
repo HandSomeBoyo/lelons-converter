@@ -38,13 +38,55 @@ _state = {
     "screen": 0,  # (2.37.1) which screen the sender shows
     "engine": "",  # the switches the sender runs with (which screen)
     "sender_seen": 0.0,  # (3.9.1) when the hidden sender last checked in (it does every 1.5 s)
+    # (4.0) Help a friend: a friend on another account you allowed, this one time only (see help_allow).
+    # {"id", "peer", "key", "control", "at"}. Never saved: after a restart it's gone.
+    "help": None,
+    # (4.0) Standby: while nobody uses Remote, the hidden sender (a whole second browser, about 150 MB) is
+    # closed, and the app says hello for it (main.remote_standby). A note for this PC starts it again.
+    "need": 0.0,  # until when the sender has to keep running (a note came in, a session, just turned on)
+    "standby": False,  # the sender is closed and the app is saying hello for it
+    "after": 0,  # the last note the sender (or standby) has seen
+    "start_after": 0,  # where a sender started from standby picks up the notes
 }
+IDLE = 180  # seconds with no notes and no session before the sender is closed again
+
+
+def need(seconds=IDLE):
+    """(4.0) Keep the hidden sender running for a while (a note came in, or it's being used)."""
+    _state["need"] = max(_state["need"], time.time() + seconds)
+
+
+def standby_ready():
+    """(4.0) Can the app say hello for the sender? Only once the sender has made its key and told us the
+    screen size (both kept in remote.json), so the hello looks just like the sender's."""
+    data = _this_pc()
+    return bool((data.get("keys") or {}).get("host", {}).get("pub")) and bool(data.get("size"))
+
+
+def standby_hello_data():
+    """(4.0) What the sender would send in its hello."""
+    data = _this_pc()
+    size = data.get("size") or [None, None]
+    return {"hostKey": data["keys"]["host"]["pub"], "width": size[0], "height": size[1]}
+
+
+def remember_size(width, height):
+    """(4.0) The screen size the sender reported (for standby's hellos)."""
+    try:
+        size = [int(width), int(height)]
+    except (TypeError, ValueError):
+        return
+    with _lock:
+        data = _this_pc()
+        if data.get("size") != size:
+            data["size"] = size
+            _save(data)
 
 
 def sender_alive():
     """(3.9.1) True while the hidden sender is really running (checked in lately). Before, this PC showed
     as Ready on your other PCs even when the sender had stopped, so connecting just failed."""
-    return bool(_state["engine"]) and time.time() - _state["sender_seen"] < 30
+    return bool(_state["engine"]) and time.time() - _state["sender_seen"] < 30  # (4.0: standby's hellos count too)
 
 
 def sender_stuck():
@@ -124,7 +166,7 @@ def info():
             "lockOnEnd": bool(data.get("lockOnEnd")), "keepAwake": data.get("keepAwake", True) is not False,
             "hosts": data.get("hosts") or {}, "screens": len(monitors()) or 1,
             "session": dict(session) if session else None, "asking": _asking_public(),
-            "windows": os.name == "nt"}
+            "windows": os.name == "nt", "help": help_public()}
 
 
 def _asking_public():
@@ -325,18 +367,110 @@ def pin_check(pin=None, proof=None, bound="", newcomer=None):
         return {"ok": False, "left": max(0, 5 - fails)}
 
 
+# ---- (4.0) Help a friend: a friend on another account sees (and maybe controls) this PC, one time only
+
+HELP_WAIT = 120  # seconds to connect after you pressed Allow
+
+
+def help_allow(help_id, peer, key, control):
+    """You pressed Allow on a friend's ask. Kept in memory only, for this one time."""
+    if not isinstance(key, str) or not 60 < len(key) < 400:
+        raise Error("bad key")
+    with _lock:
+        _state["help"] = {"id": str(help_id)[:40], "peer": str(peer or "A friend")[:40], "key": key,
+                          "control": bool(control), "at": time.time()}
+
+
+def help_now():
+    """The friend you allowed, while it's still good (connected, or not yet connected for HELP_WAIT seconds)."""
+    h = _state["help"]
+    s = _state["session"]
+    if h and not (s and s.get("help")) and time.time() - h["at"] > HELP_WAIT:
+        _state["help"] = h = None
+    return h
+
+
+def help_public():
+    h = help_now()
+    s = _state["session"]
+    if not h:
+        return None
+    return {"id": h["id"], "peer": h["peer"], "key": h["key"], "control": h["control"],
+            "on": bool(s and s.get("help"))}
+
+
+def help_control(on):
+    """The "Only let them look" / "Let them use mouse and keys" switch while being helped."""
+    with _lock:
+        h = _state["help"]
+        if h:
+            h["control"] = bool(on)
+        s = _state["session"]
+        if s and s.get("help"):
+            s["control"] = bool(on)
+    if not on:
+        _let_go()
+
+
+def help_point(x, y):
+    """(4.0) The friend helping you clicked to point at something (only while they may only look)."""
+    s = _state["session"]
+    if not (s and s.get("help")) or os.name != "nt" or not _overlay["tid"]:
+        return
+    try:
+        x, y = min(1.0, max(0.0, float(x))), min(1.0, max(0.0, float(y)))
+    except (TypeError, ValueError):
+        return
+    mons = monitors() or [(0, 0, 1920, 1080)]
+    screen = s.get("screen", 0)
+    left, top, right, bottom = mons[screen] if 0 <= screen < len(mons) else mons[0]
+    px, py = int(left + x * (right - left)), int(top + y * (bottom - top))
+    try:
+        ctypes.windll.user32.PostThreadMessageW(_overlay["tid"], WM_APP_POINT, px & 0xFFFFFFFF, py & 0xFFFFFFFF)
+    except OSError:
+        pass
+
+
+def help_drop():
+    """The friend's help ended (or you said stop before it started)."""
+    with _lock:
+        _state["help"] = None
+        s = _state["session"]
+        if s and s.get("help"):
+            _state["stop"] = True
+
+
+def _lock_vault():
+    try:
+        import myvault
+        myvault.lock()
+    except Exception:  # noqa: BLE001 (never stop over this)
+        pass
+
+
 # ---- someone is controlling this PC
 
 def start(peer_key, peer_name, screen=0):
     with _lock:
-        if not allowed(peer_key):
-            raise Error("not allowed")
-        data = _this_pc()
-        data["allowed"][peer_key]["last"] = time.time()
-        _save(data)
-        _state["session"] = {"peer": str(peer_name or "PC")[:40], "since": time.time(), "screen": int(screen or 0)}
+        h = help_now()
+        if h and peer_key and peer_key == h["key"]:
+            # (4.0) A friend helping: only the name they were allowed under, and nothing is remembered.
+            _state["session"] = {"peer": h["peer"], "since": time.time(), "screen": int(screen or 0),
+                                 "help": True, "control": h["control"]}
+        else:
+            if not allowed(peer_key):
+                raise Error("not allowed")
+            data = _this_pc()
+            data["allowed"][peer_key]["last"] = time.time()
+            _save(data)
+            _state["session"] = {"peer": str(peer_name or "PC")[:40], "since": time.time(), "screen": int(screen or 0)}
         _state["stop"] = False
-    _overlay_show(_state["session"]["peer"])
+        need()
+    if _state["session"].get("help"):
+        _lock_vault()
+        _overlay_show(_state["session"]["peer"], helping=True)
+    else:
+        _overlay_show(_state["session"]["peer"])
     threading.Thread(target=_full_speed_while_used, daemon=True).start()
     cursor_hide(True)
     return True
@@ -348,13 +482,20 @@ def end(reason=""):
         was = _state["session"]
         _state["session"] = None
         _state["stop"] = False
+        need()  # (4.0) (it may connect again right away)
+        if was and was.get("help"):
+            if reason in ("again", "screen"):  # (the same helper, still in the same time)
+                if _state["help"]:
+                    _state["help"]["at"] = time.time()
+            else:
+                _state["help"] = None  # (4.0) one time only
     _let_go()
     _overlay_hide()
     cursor_hide(False)
     if reason != "screen":
         resolution_back()
     # (3.9.1) "again": the same PC is connecting again right away, so don't lock the screen in its face.
-    if was and reason != "again" and _this_pc().get("lockOnEnd") and os.name == "nt":
+    if was and reason != "again" and not was.get("help") and _this_pc().get("lockOnEnd") and os.name == "nt":
         try:
             ctypes.windll.user32.LockWorkStation()
         except OSError:
@@ -375,7 +516,81 @@ def stop_now():
 
 def host_state():
     """For the sender page, a few times a second while connected."""
-    return {"stop": _state["stop"], "session": bool(_state["session"]), "battery": on_battery(), "cur": cursor_shape()}
+    return {"stop": _state["stop"], "session": bool(_state["session"]), "battery": on_battery(), "cur": cursor_shape(),
+            "admin": admin_window()}
+
+
+# (3.25) Lock, sleep or restart this PC, when one of your PCs asks (remote.js checks it's signed by a PC
+# that's allowed here, and that controlling is on). Done a moment later, so the answer gets back first.
+def power(what):
+    if os.name != "nt" or what not in ("lock", "sleep", "restart"):
+        raise Error("This PC can't do that.")
+    if not _this_pc().get("host"):
+        raise Error("Controlling is off on this PC.")
+
+    def later():
+        time.sleep(1.5)
+        if what == "lock":
+            ctypes.windll.user32.LockWorkStation()
+        elif what == "sleep":
+            ctypes.windll.powrprof.SetSuspendState(False, False, False)
+        else:
+            import subprocess
+            subprocess.run(["shutdown", "/r", "/t", "5", "/c", "Restarted from VaultHub Remote"], creationflags=0x08000000, check=False)
+    threading.Thread(target=later, daemon=True).start()
+    return {"what": what}
+
+
+# (3.25) Windows doesn't let an app click or type into a window that runs as admin (like Task Manager)
+# unless the app runs as admin too. It gives no error either, so the other PC is told when the window in
+# front is one of those, and can say why nothing happens.
+_admin = {"hwnd": None, "admin": False}
+
+
+def _elevated(handle):
+    advapi32 = ctypes.windll.advapi32
+    tok = ctypes.c_void_p()
+    if not advapi32.OpenProcessToken(ctypes.c_void_p(handle), 0x8, ctypes.byref(tok)):  # TOKEN_QUERY
+        return None
+    try:
+        val, size = ctypes.c_uint32(0), ctypes.c_uint32(0)
+        if not advapi32.GetTokenInformation(tok, 20, ctypes.byref(val), 4, ctypes.byref(size)):  # TokenElevation
+            return None
+        return bool(val.value)
+    finally:
+        ctypes.windll.kernel32.CloseHandle(tok)
+
+
+def admin_window():
+    """True when the window in front runs as admin and VaultHub doesn't (so Remote's clicks can't reach it)."""
+    if os.name != "nt":
+        return False
+    try:
+        user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
+        user32.GetForegroundWindow.restype = ctypes.c_void_p
+        hwnd = user32.GetForegroundWindow()
+        if not hwnd:
+            return False
+        if hwnd == _admin["hwnd"]:
+            return _admin["admin"]
+        pid = ctypes.c_uint32(0)
+        user32.GetWindowThreadProcessId(ctypes.c_void_p(hwnd), ctypes.byref(pid))
+        kernel32.OpenProcess.restype = ctypes.c_void_p
+        kernel32.GetCurrentProcess.restype = ctypes.c_void_p
+        if not pid.value or pid.value == os.getpid():
+            return False
+        h = kernel32.OpenProcess(0x1000, False, pid.value)  # PROCESS_QUERY_LIMITED_INFORMATION
+        theirs = None  # can't even look: it runs higher than us, so it's one of those too
+        if h:
+            try:
+                theirs = _elevated(h)
+            finally:
+                kernel32.CloseHandle(ctypes.c_void_p(h))
+        admin = theirs is not False and _elevated(kernel32.GetCurrentProcess()) is False
+        _admin.update(hwnd=hwnd, admin=admin)
+        return admin
+    except (OSError, AttributeError, ValueError):
+        return False
 
 
 # ---- (3.4.1) the instant mouse
@@ -591,8 +806,9 @@ def run_engine(url, icon, screen=None, fresh=False, storage=False):
     import appwindow
     data = _this_pc()
     folder = os.path.join(settings.DATA_DIR, "webview-remote")
-    if not data.get("host") and not storage:
+    if not data.get("host") and not storage and not help_now():
         _state["engine"] = ""
+        _state["standby"] = False
         # (3.0) Turned off while someone was using it: end that properly (the yellow frame, held keys,
         # and "in use" on your other PCs), since the hidden sender is closed without saying goodbye.
         if _state["session"]:
@@ -602,6 +818,21 @@ def run_engine(url, icon, screen=None, fresh=False, storage=False):
     if screen is not None:
         _state["screen"] = int(screen or 0)
     args = engine_args(_state["screen"])
+    # (4.0) Only Remote (not storage, not a friend's help), and nobody using it: close the sender and let the
+    # app say hello for it until a note comes in.
+    idle = (not storage and not help_now() and not _state["session"] and time.time() > _state["need"]
+            and standby_ready())
+    if idle:
+        if not _state["standby"]:
+            _state["standby"] = True
+            _state["sender_seen"] = time.time()
+        _state["engine"] = args
+        appwindow.engine(url, folder, icon, "", close=True)
+        return True
+    if _state["standby"]:
+        _state["standby"] = False
+        _state["start_after"] = _state["after"]
+        fresh = False
     if fresh or not _state["engine"]:
         # (3.9.1) A stuck sender is closed and started again; give a new one a minute to check in.
         if fresh:
@@ -880,6 +1111,10 @@ def input_events(events):
     """Mouse and keys from the controlling PC (only while a session is on). Returns {"stop": bool}."""
     if not _state["session"] or _state["stop"]:
         return host_state()
+    if _state["session"].get("help"):
+        if not _state["session"].get("control"):
+            return host_state()  # (4.0) a friend who may only look
+        _overlay["moved"] = time.time()  # (their name follows the mouse for a moment)
     if not isinstance(events, list):
         return host_state()
     items = []
@@ -965,12 +1200,15 @@ def _let_go():
 
 _overlay = {"thread": None, "hwnds": [], "text": "", "tid": 0}
 WM_APP_HIDE = 0x8000 + 40
+WM_APP_POINT = 0x8000 + 41  # (4.0) a yellow dot where the friend helping you points
 
 
-def _overlay_show(peer):
+def _overlay_show(peer, helping=False):
     if os.name != "nt":
         return
-    _overlay["text"] = f"{peer} is controlling this PC  ·  Ctrl+Alt+End stops it"
+    _overlay["peer"], _overlay["helping"] = peer, helping
+    _overlay["text"] = (f"{peer} is helping you  ·  Ctrl+Alt+End stops it" if helping
+                        else f"{peer} is controlling this PC  ·  Ctrl+Alt+End stops it")
     if _overlay["thread"] and _overlay["thread"].is_alive():
         return
     t = threading.Thread(target=_overlay_run, daemon=True)
@@ -1004,6 +1242,8 @@ def _overlay_run():
     dark = gdi32.CreateSolidBrush(0x111111)
     WNDPROC = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
     bar = {"hwnd": None, "stop": (0, 0, 0, 0)}
+    ring = gdi32.CreateSolidBrush(0x1A1A1A)
+    marks = {"tag": None, "dot": None, "name": str(_overlay.get("peer") or ""), "alpha": 0, "shown": False}
 
     class PAINTSTRUCT(ctypes.Structure):
         _fields_ = [("hdc", wintypes.HDC), ("fErase", wintypes.BOOL), ("rcPaint", wintypes.RECT),
@@ -1030,6 +1270,44 @@ def _overlay_run():
             gdi32.SelectObject(dc, old)
             gdi32.DeleteObject(font)
             user32.EndPaint(hwnd, ctypes.byref(ps))
+            return 0
+        if msg == 0x000F and hwnd in (marks["tag"], marks["dot"]):  # (4.0) the name by the mouse, the dot
+            ps = PAINTSTRUCT()
+            dc = user32.BeginPaint(hwnd, ctypes.byref(ps))
+            r = wintypes.RECT()
+            user32.GetClientRect(hwnd, ctypes.byref(r))
+            user32.FillRect(dc, ctypes.byref(r), yellow if hwnd == marks["tag"] else ring)
+            if hwnd == marks["dot"]:
+                inner = gdi32.CreateEllipticRgn(10, 10, r.right - 9, r.bottom - 9)
+                gdi32.FillRgn(dc, inner, yellow)
+                gdi32.DeleteObject(inner)
+            else:
+                gdi32.SetBkMode(dc, 1)
+                gdi32.SetTextColor(dc, 0x111111)
+                font = gdi32.CreateFontW(-13, 0, 0, 0, 600, 0, 0, 0, 0, 0, 0, 5, 0, "Segoe UI")
+                old = gdi32.SelectObject(dc, font)
+                user32.DrawTextW(dc, marks["name"], -1, ctypes.byref(r), 0x20 | 0x4 | 0x1)
+                gdi32.SelectObject(dc, old)
+                gdi32.DeleteObject(font)
+            user32.EndPaint(hwnd, ctypes.byref(ps))
+            return 0
+        if msg == 0x0113 and hwnd == marks["dot"]:  # WM_TIMER: the dot fades out
+            marks["alpha"] -= 22
+            if marks["alpha"] <= 0:
+                user32.KillTimer(hwnd, 1)
+                user32.ShowWindow(hwnd, 0)
+            elif marks["alpha"] <= 255:  # (it stays for about a second first)
+                user32.SetLayeredWindowAttributes(hwnd, 0, marks["alpha"], 0x2)
+            return 0
+        if msg == 0x0113 and hwnd == marks["tag"]:  # WM_TIMER: the name follows the mouse while they move it
+            pt = wintypes.POINT()
+            user32.GetCursorPos(ctypes.byref(pt))
+            show = time.time() - _overlay.get("moved", 0) < 2.5
+            if show:
+                user32.SetWindowPos(hwnd, None, pt.x + 18, pt.y + 20, 0, 0, 0x1 | 0x4 | 0x10)  # NOSIZE|NOZORDER|NOACTIVATE
+            if show != marks["shown"]:
+                marks["shown"] = show
+                user32.ShowWindow(hwnd, 4 if show else 0)
             return 0
         if msg == 0x0021:  # WM_MOUSEACTIVATE: clicking the bar doesn't take the focus
             return 3  # MA_NOACTIVATE
@@ -1076,6 +1354,16 @@ def _overlay_run():
     # the bar and stop the session. Only a real click on Stop, from the mouse on this PC, stops it.
     bar["hwnd"] = make(bx, by, bw, 44, True)
     hwnds.append(bar["hwnd"])
+    if _overlay.get("helping"):  # (4.0) the helper's name by the mouse, and the dot when they point
+        tw = 24 + 8 * len(marks["name"])
+        marks["tag"] = make(left, top, tw, 24, True)
+        marks["dot"] = make(left, top, 44, 44, True)
+        user32.SetWindowRgn(marks["tag"], gdi32.CreateRoundRectRgn(0, 0, tw + 1, 25, 12, 12), True)
+        user32.SetWindowRgn(marks["dot"], gdi32.CreateEllipticRgn(0, 0, 45, 45), True)
+        for hwnd in (marks["tag"], marks["dot"]):
+            user32.ShowWindow(hwnd, 0)
+        user32.SetTimer(marks["tag"], 2, 30, None)
+        hwnds += [marks["tag"], marks["dot"]]
     _overlay["hwnds"] = hwnds
     hotkey = user32.RegisterHotKey(None, 0x7E01, 0x1 | 0x2 | 0x4000, 0x23)  # Ctrl+Alt+End (MOD_NOREPEAT)
 
@@ -1116,6 +1404,14 @@ def _overlay_run():
             break
         if msg.message == WM_APP_HIDE:
             break
+        if msg.message == WM_APP_POINT and marks["dot"]:
+            x, y = ctypes.c_int32(msg.wParam & 0xFFFFFFFF).value, ctypes.c_int32(msg.lParam & 0xFFFFFFFF).value
+            user32.SetWindowPos(marks["dot"], None, x - 22, y - 22, 0, 0, 0x1 | 0x4 | 0x10)
+            marks["alpha"] = 255 + 22 * 25
+            user32.SetLayeredWindowAttributes(marks["dot"], 0, 255, 0x2)
+            user32.ShowWindow(marks["dot"], 4)
+            user32.SetTimer(marks["dot"], 1, 40, None)  # stays a second, then fades in about half a second
+            continue
         user32.TranslateMessage(ctypes.byref(msg))
         user32.DispatchMessageW(ctypes.byref(msg))
     if hotkey:

@@ -395,7 +395,31 @@ def items():
         for o in out:
             o["tags"] = h.get(o["id"], [])
         out.sort(key=lambda o: (KINDS.index(o["kind"]) if o["kind"] in KINDS else 9, o["name"].lower()))
+        _fill_icons_later()
         return out
+
+
+_icon_tried = set()
+_icon_busy = [False]
+
+
+def _fill_icons_later():
+    """(3.25) Accounts that came from Bitwarden (or were saved without a logo) get their site's logo, a few at a
+    time in the background, once per site per run. Call with _lock held."""
+    want = [(i["id"], i["site"]) for i in _s["items"] or []
+            if i.get("kind", "account") == "account" and i.get("site") and not i.get("icon") and i["site"] not in _icon_tried]
+    if not want or _icon_busy[0] or len(_icon_tried) > 200:
+        return
+    _icon_busy[0] = True
+
+    def run():
+        try:
+            for item_id, site in want[:30]:
+                _icon_tried.add(site)
+                _fetch_icon_for(item_id, site)
+        finally:
+            _icon_busy[0] = False
+    threading.Thread(target=run, daemon=True).start()
 
 
 def get(item_id):

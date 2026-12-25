@@ -1,0 +1,268 @@
+/* ================================================================ 3.25: Settings, design C
+   A wide window over the dunes: the menu on the left, one calm column of rows in the middle and, on Appearance,
+   a live preview on the right with Undo. Every choice is a row: words on the left, a switch, a segmented
+   picker or a button on the right. Loaded after settings-chat.css and dunes-pages.css, scoped to .set3. */
+
+#settingsModal .settings-dialog.set3 {
+  width: min(880px, calc(100vw - 48px)); max-width: none; height: min(700px, calc(100vh - 48px));
+  grid-template-columns: 210px minmax(0, 1fr) 0px;  /* (the size change glides with transforms: settings.js setMorph) */
+  animation: set3-in .4s var(--ease-out) both;
+}
+#settingsModal .settings-dialog.set3[data-page="look"], #settingsModal .settings-dialog.set3[data-page="voice"] { width: min(1080px, calc(100vw - 48px)); grid-template-columns: 210px minmax(0, 1fr) 340px; }
+@keyframes set3-in { from { opacity: 0; transform: translateY(12px) scale(.985); } }
+
+/* The version lives in General > Updates now (it was shown twice). */
+.set3 .set-about { display: none; }
+
+.set3 .set-main { padding: 28px 34px 36px; }
+.set3 .set-page { max-width: 640px; }
+.set3 .set-title { font-size: 24px; margin-bottom: 18px; }
+.set3 .set-label { margin: 24px 4px 8px; font-size: 12.5px; }
+.set3 .set-title + .set-label { margin-top: 0; }
+.set3 .set-group { border-radius: 14px; }
+.set3 .set-row { min-height: 60px; padding: 12px 18px; gap: 16px; }
+.set3 .set-text b { font-weight: 600; }
+
+/* A row with its picker under the words (Noise suppression, Call sound quality, Music mode) */
+.set3 .set-row.set-stack { flex-direction: column; align-items: stretch; gap: 12px; padding-top: 14px; padding-bottom: 14px; }
+.set3 .set-row.set-stack .set-seg { align-self: flex-start; margin-left: 0; }
+
+/* ---- Segmented pickers: one rounded track, the picked part in the accent */
+.set3 .set-seg { display: inline-flex; flex: none; gap: 2px; padding: 3px; border-radius: 11px; margin-left: auto;
+  background: color-mix(in srgb, var(--text) 7%, transparent); }
+.set3 .set-seg > button, .set3 .set-seg > span { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
+  height: 30px; padding: 0 13px; border-radius: 8px; font: 600 13px var(--head); color: var(--muted); cursor: pointer; white-space: nowrap;
+  transition: background-color .25s var(--ease), color .2s var(--ease), transform .2s var(--spring); }
+.set3 .set-seg > button:hover:not(.active):not(:disabled) { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
+.set3 .set-seg > button:active:not(:disabled) { transform: scale(.96); }
+.set3 .set-seg > button:disabled { opacity: .4; cursor: default; }
+.set3 .set-seg > .active { background: var(--accent); color: var(--ink); }
+.set3 .set-seg > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+:root[data-theme="light"] .set3 .set-seg { background: #ecebe8; }
+/* Theme: the old picture tiles become plain words in the picker */
+.set3 .theme-picks { display: inline-flex; grid-template-columns: none; gap: 2px; }
+.set3 .theme-picks button { width: auto; border: 0; box-shadow: none; flex: none; }
+.set3 .theme-picks button.active { box-shadow: none; }
+/* Size: − 100% + */
+.set3 .size-seg .size-step { width: 34px; padding: 0; }
+.set3 .size-seg .size-step svg { width: 14px; height: 14px; }
+.set3 .size-seg .size-value { min-width: 58px; cursor: default; }
+
+/* ---- Color dots on the right of their row */
+.set3 .accent-picks { margin-left: auto; gap: 9px; flex-wrap: nowrap; }
+.set3 .accent-picks button, .set3 .accent-custom { width: 24px; height: 24px; }
+.set3 .accent-picks button.active { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--swatch); }
+
+/* ---- Background picture row */
+.set3 .page-bg-row { flex-wrap: nowrap; padding-top: 12px; padding-bottom: 12px; }
+.set3 .page-bg-text { flex: 1 1 auto; }
+.set3 .page-bg-sample { width: 52px; height: 36px; border-radius: 8px; flex: none; background-size: cover; background-position: center;
+  box-shadow: inset 0 0 0 1px var(--gl-line); }
+.set3 .page-bg-sample.empty { background: linear-gradient(172deg, #050505 0%, #151515 45%, #3d3d3d 60%, #181818 72%, #555 100%); }
+:root[data-theme="light"] .set3 .page-bg-sample.empty { background: linear-gradient(172deg, #f3f1ed 0%, #e7e3dc 45%, #c6c0b4 60%, #e1ddd5 72%, #aba497 100%); }
+.set3 .page-bg-error { margin: 0; padding: 0 18px 12px; font-size: 12.5px; color: var(--red); }
+
+/* ---- Sound and microphone rows */
+.set3 .volume-row { width: 260px; flex: none; margin-left: auto; }
+.set3 .set-device-row { flex: none; width: 320px; margin-left: auto; }
+.set3 .set-device-row .ghost-button { min-width: 0; }
+.set3 .set-device-row .call-select { height: 34px; }
+.set3 .set-mic-test { flex-direction: column; align-items: stretch; gap: 8px; min-height: 0; padding-top: 4px; }
+.set3 .set-mic-bar { height: 8px; border-radius: 8px; overflow: hidden; background: color-mix(in srgb, var(--text) 10%, transparent); }
+.set3 .set-mic-bar span { display: block; height: 100%; width: 100%; border-radius: inherit; background: var(--green);
+  transform-origin: 0 50%; transform: scaleX(0); transition: transform .08s linear; }
+.set3 .set-mic-test .set-mic-note { margin: 0; font-size: 12.5px; color: var(--muted); }
+.set3 .set-switch { display: inline-flex; flex: none; margin: 0; cursor: pointer; }
+.set3 .set-switch input { margin: 0; }
+.set3 .set-ptt { display: inline-flex; margin-left: auto; }
+.set3 .ptt-key { min-width: 44px; justify-content: center; font-weight: 700; }
+.set3 .ptt-key.picking { box-shadow: 0 0 0 2px var(--accent); }
+.set3 .set-more { margin: 16px 6px 0; }
+.set3 .set-more svg { width: 15px; height: 15px; transition: transform .3s var(--ease); }
+.set3 .set-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+.set3 .set-more-box { margin-top: 10px; animation: set3-fold .35s var(--ease-out) both; }
+@keyframes set3-fold { from { opacity: 0; transform: translateY(-6px); } }
+
+/* ---- Screenshots and Trash */
+.set3 .snip-key { min-width: 120px; justify-content: center; font-weight: 700; }
+.set3 .trash-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.set3 .trash-bar .set-seg { margin-left: 0; }
+.set3 .trash-bar .trash-empty { margin-left: auto; }
+.set3 .trash-filters[hidden] { display: none; }
+.set3 .trash-intro { margin: 12px 4px 0; }
+
+/* ---- The preview on the right (Appearance only) */
+.set3 .set-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; overflow: hidden; padding: 28px 24px;
+  border-left: 1px solid var(--gl-line); background: color-mix(in srgb, var(--text) 2.5%, transparent);
+  opacity: 0; transform: translateX(16px); transition: opacity .3s var(--ease), transform .45s var(--ease); }
+.set3[data-page="look"] .set-side, .set3[data-page="voice"] .set-side { opacity: 1; transform: none; transition-delay: .08s; }
+.set3:not([data-page="look"]):not([data-page="voice"]) .set-side { padding-left: 0; padding-right: 0; border-left-color: transparent; pointer-events: none; }
+.set-side-cap { font: 600 12.5px var(--head); color: var(--muted); white-space: nowrap; }
+.set-side-note { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.set3 .set-undo { align-self: flex-start; height: 34px; padding: 0 16px; border-radius: 10px; }
+.set3 .set-undo:disabled { opacity: .45; cursor: default; }
+
+/* A tiny VaultHub: it uses the same colors as the app, so it changes with the theme, color and picture. */
+.set-mini { position: relative; flex: none; height: 230px; border-radius: 14px; overflow: hidden; background: var(--bg);
+  box-shadow: 0 0 0 1px var(--gl-line), 0 18px 40px -18px rgba(0, 0, 0, .7); transition: background-color .4s var(--ease); }
+.set-mini-sky { position: absolute; inset: 0; background: linear-gradient(172deg, #050505 0%, #111 40%, #3d3d3d 57%, #161616 69%, #585858 86%, #202020 100%);
+  background-size: cover; background-position: center; transition: opacity .4s var(--ease); }
+:root[data-theme="light"] .set-mini-sky { background-image: linear-gradient(172deg, #f3f1ed 0%, #e7e3dc 40%, #c6c0b4 57%, #e1ddd5 69%, #aba497 86%, #d6d1c8 100%); }
+:root[data-theme="black"] .set-mini-sky { background-image: linear-gradient(172deg, #000 0%, #000 52%, #1c1c1c 68%, #050505 84%, #2a2a2a 100%); }
+.set-mini-bar { position: absolute; left: 8px; top: 8px; bottom: 8px; width: 64px; padding: 10px 7px; box-sizing: border-box; display: flex; flex-direction: column; gap: 7px;
+  border-radius: 9px; background: color-mix(in srgb, var(--panel) 82%, transparent); box-shadow: inset 0 0 0 1px var(--gl-line); }
+.set-mini-bar i { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--text) 16%, transparent); }
+.set-mini-bar i.on { background: color-mix(in srgb, var(--text) 34%, transparent); }
+.set-mini-hi { position: absolute; left: 84px; right: 12px; top: 30px; text-align: center; font: 700 14px var(--head); color: var(--text); letter-spacing: -.01em; }
+.set-mini-box { position: absolute; left: 96px; right: 22px; top: 60px; height: 24px; display: flex; align-items: center; gap: 6px; padding: 4px; box-sizing: border-box;
+  border-radius: 8px; background: color-mix(in srgb, var(--panel) 90%, transparent); box-shadow: inset 0 0 0 1px var(--gl-line); }
+.set-mini-box i { flex: 1; height: 4px; margin-left: 4px; border-radius: 2px; background: color-mix(in srgb, var(--text) 14%, transparent); }
+.set-mini-box b { width: 40px; height: 100%; border-radius: 5px; background: var(--accent); transition: background-color .3s var(--ease); }
+.set-mini-cards { position: absolute; left: 96px; right: 22px; top: 96px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.set-mini-cards i { height: 52px; border-radius: 8px; background: color-mix(in srgb, var(--panel) 90%, transparent); box-shadow: inset 0 0 0 1px var(--gl-line); }
+
+/* The two things the right side can show: the preview (Appearance) or your microphone (Voice & calls) */
+.set-side-look, .set-side-mic { display: none; flex-direction: column; gap: 14px; }
+.set3[data-page="look"] .set-side-look, .set3[data-page="voice"] .set-side-mic { display: flex; animation: set3-side .45s var(--ease-out) both; }
+@keyframes set3-side { from { opacity: 0; transform: translateY(8px); } }
+.set-side-small { font-size: 11.5px; opacity: .8; }
+.set-meter { display: flex; align-items: flex-end; gap: 3px; height: 120px; padding: 14px; border-radius: 14px;
+  background: color-mix(in srgb, var(--text) 4%, transparent); box-shadow: inset 0 0 0 1px var(--gl-line); }
+.set-meter i { flex: 1; height: 100%; border-radius: 3px; background: color-mix(in srgb, var(--text) 13%, transparent);
+  transform-origin: 50% 100%; transform: scaleY(.06); will-change: transform;  /* (grows with transform: no layout 20 times a second) */
+  transition: transform .09s linear, background-color .2s var(--ease); }
+.set-meter i.on { background: var(--green); }
+.set-meter i.hot { background: var(--red); }
+:root[data-theme="light"] .set-meter { background: #fff; }
+
+/* ---- Find a setting: a box at the top of the menu; while you type, the matches take the menu's place */
+.set3 .set-find { display: flex; align-items: center; gap: 8px; height: 36px; margin: 0 2px 10px; padding: 0 11px; border-radius: 10px; cursor: text;
+  background: color-mix(in srgb, var(--text) 6%, transparent); box-shadow: inset 0 0 0 1px var(--gl-line); color: var(--muted);
+  transition: box-shadow .2s var(--ease), background-color .2s var(--ease); }
+.set3 .set-find:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent); background: color-mix(in srgb, var(--text) 8%, transparent); }
+.set3 .set-find svg { width: 15px; height: 15px; flex: none; }
+.set3 .set-find input { all: unset; flex: 1; min-width: 0; font: 500 13.5px var(--font, inherit); color: var(--text); }
+.set3 .set-find input::placeholder { color: var(--muted); }
+:root[data-theme="light"] .set3 .set-find { background: #fff; }
+.set3 .set-nav.finding > button, .set3 .set-nav.finding .set-pill { display: none; }
+.set3 .set-find-list { display: flex; flex-direction: column; gap: 2px; animation: set3-side .25s var(--ease-out) both; }
+.set3 .set-find-list[hidden] { display: none; }
+.set3 .set-find-list button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 10px; cursor: pointer; }
+.set3 .set-find-list button.active { background: color-mix(in srgb, var(--text) 9%, transparent); }
+.set3 .set-find-list svg { width: 26px; height: 26px; padding: 5px; box-sizing: border-box; flex: none; border-radius: 8px;
+  background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
+.set3 .set-find-list span { display: flex; flex-direction: column; min-width: 0; }
+.set3 .set-find-list b { font: 600 13.5px var(--head); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.set3 .set-find-list small { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.set3 .set-find-none { margin: 6px 8px; font-size: 12.5px; color: var(--muted); }
+/* the row you jumped to glows for a moment */
+.set3 .set-row.found { animation: set3-found 1.8s var(--ease) both; }
+@keyframes set3-found { 0%, 35% { background: color-mix(in srgb, var(--accent) 16%, transparent); } 100% { background: transparent; } }
+
+/* ---- Smaller windows: the preview goes first, then the menu turns into a row on top */
+/* Trash and About aren't settings: they sit at the bottom of the menu */
+#settingsModal .set3 .set-nav button[data-set="trash"] { margin-top: auto; }
+/* The panel on the right tests the mic; the button in the row is only for small windows, where the panel is hidden */
+@media (min-width: 1001px) { .set3 #setMicTest, .set3 #setMicMeter { display: none; } }
+.set3 .set-text small:empty { display: none; }
+
+@media (max-width: 1000px) {
+  #settingsModal .settings-dialog.set3, #settingsModal .settings-dialog.set3[data-page="look"], #settingsModal .settings-dialog.set3[data-page="voice"] { width: min(880px, calc(100vw - 48px)); grid-template-columns: 190px minmax(0, 1fr) 0px; }
+  .set3 .set-side { display: none; }
+  .set3 .set-main { padding: 24px 26px 30px; }
+  .set3 .set-device-row { width: 260px; }
+  .set3 .volume-row { width: 200px; }
+}
+@media (max-width: 760px) {
+  #settingsModal .settings-dialog.set3, #settingsModal .settings-dialog.set3[data-page="look"], #settingsModal .settings-dialog.set3[data-page="voice"] { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .set3 .set-nav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--gl-line); padding: 12px; }
+  .set3 .set-nav h2, .set3 .set-find, .set3 .set-find-list { display: none; }
+  .set3 .set-nav button { width: auto; flex: none; }
+  #settingsModal .set3 .set-nav button[data-set="trash"] { margin-top: 0; }
+  .set3 .set-pill { display: none; }
+  .set3 .set-row { flex-wrap: wrap; }
+  .set3 .set-device-row, .set3 .volume-row { width: 100%; }
+  .set3 .accent-picks { flex-wrap: wrap; }
+}
+
+html.no-gpu .set3, html.no-gpu .set3 .set-side, html.no-gpu .set3 .set-row.found, html.no-gpu .set-side-look, html.no-gpu .set-side-mic, html.no-gpu .set-meter i, html.no-gpu .set3 .set-seg > button, html.no-gpu .set3 .set-more-box { animation: none; transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .set3, .set3 .set-side, .set3 .set-seg > button, .set3 .set-more-box { animation: none !important; transition: none !important; }
+}
+
+/* ---------------------------------------------------------------- 3.25: smooth motion (transform and opacity only)
+   The window glides between its two sizes: while it does, the card is drawn by ::before so it can stretch. */
+#settingsModal .settings-dialog.set3.morph { overflow: visible; background: transparent; box-shadow: none; isolation: isolate; }
+#settingsModal .settings-dialog.set3.morph::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+  background: var(--panel); box-shadow: 0 0 0 1px var(--gl-line), 0 40px 90px -30px rgba(0, 0, 0, .7); transform-origin: 50% 50%; will-change: transform; }
+:root[data-theme="light"] #settingsModal .settings-dialog.set3.morph::before { background: #f6f6f8; box-shadow: 0 0 0 1px rgba(20, 25, 40, .08), 0 24px 60px rgba(20, 25, 40, .18); }
+#settingsModal .settings-dialog.set3.morph > .set-nav, #settingsModal .settings-dialog.set3.morph > .set-main { will-change: transform; }
+
+/* Closing: the dim behind fades with the card */
+#settingsModal.leaving { animation: set3-fade-out .22s ease both; pointer-events: none; }
+#settingsModal.leaving > .settings-dialog.set3 { animation: scx-sheet-out .22s cubic-bezier(.4, 0, 1, 1) both; }
+@keyframes set3-fade-out { to { opacity: 0; } }
+
+/* Segmented pickers: one pill slides to the picked part (settings.js segPlace) */
+.set3 .set-seg.pilled { position: relative; isolation: isolate; }
+.set3 .set-seg.pilled::before { content: ""; position: absolute; left: 0; top: 0; z-index: -1; width: var(--pw, 0); height: var(--ph, 0);
+  border-radius: 8px; background: var(--accent); opacity: var(--po, 0); transform: translate(var(--px, 0), var(--py, 0)); pointer-events: none; }
+.set3 .set-seg.pilled.glide::before { transition: background-color var(--theme-ease, .35s) ease, transform .42s var(--vh-spring-soft, cubic-bezier(.32, .72, 0, 1)), width .3s var(--ease), opacity .2s var(--ease); }
+.set3 .set-seg.pilled > .active { background: transparent; }
+.set3 .set-seg.pilled > button { transition: color .25s var(--ease), transform .2s var(--spring), background-color .2s var(--ease); }
+
+/* More call options folds away */
+.set3 .set-more-box.closing { animation: set3-fold-out .18s cubic-bezier(.4, 0, 1, 1) both; }
+@keyframes set3-fold-out { to { opacity: 0; transform: translateY(-6px); } }
+
+/* Find a setting: the matches come in one after another */
+.set3 .set-find-list > * { animation: set3-side .3s var(--ease-out) both; }
+.set3 .set-find-list > :nth-child(2) { animation-delay: .03s; } .set3 .set-find-list > :nth-child(3) { animation-delay: .06s; }
+.set3 .set-find-list > :nth-child(4) { animation-delay: .09s; } .set3 .set-find-list > :nth-child(n+5) { animation-delay: .12s; }
+
+/* Small things: buttons give a little when pressed, Undo fades between on and off, rows light up softly */
+.set3 .set-row { transition: background-color .25s var(--ease); }
+.set3 .set-main button:not(:disabled):active, .set3 .set-side button:not(:disabled):active { transform: scale(.97); }
+.set3 .set-main button, .set3 .set-side button { transition: transform .2s var(--spring), background-color .2s var(--ease), color .2s var(--ease), opacity .25s var(--ease); }
+
+html.no-gpu .set3 .set-seg.pilled::before, html.no-gpu .set-meter i, html.no-gpu .set3 .set-mic-bar span { transition: none !important; }
+html.no-gpu .set3 .set-find-list > *, html.no-gpu #settingsModal.leaving { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .set3 .set-seg.pilled::before, .set-meter i, .set3 .set-mic-bar span { transition: none !important; }
+  .set3 .set-find-list > * { animation: none; }
+}
+
+/* ---------------------------------------------------------------- 3.25: About */
+.set-hero { display: flex; align-items: center; gap: 18px; margin-bottom: 26px; }
+.set-hero .mark { flex: none; width: 64px; height: 64px; border-radius: 18px; }
+.set-hero .mark svg { width: 100%; height: 100%; }
+.set-hero-text { display: flex; flex-direction: column; gap: 3px; }
+.set-hero-text b { font: 700 21px var(--head); letter-spacing: -.02em; color: var(--text); }
+.set-hero-text span { font-size: 13.5px; color: var(--muted); }
+.set-hero-text small { font-size: 13px; color: var(--green); }
+.set-hero-text small[hidden], .set-news ul[hidden] { display: none; }
+.set-news ul { margin: 0; padding: 16px 18px 14px 34px; display: flex; flex-direction: column; gap: 9px; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
+.set-news ul + .set-row { box-shadow: inset 0 1px 0 var(--gl-line); }
+body:has(#settingsModal:not([hidden])) :is(#whatsNewModal, #phoneAppModal) { z-index: 120; }
+
+/* ---------------------------------------------------------------- 3.25: motion, second pass */
+.set-old { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; will-change: opacity; }
+.set3 .page-bg-sample { position: relative; }
+/* a new theme or color: the window's colors ease over (settings.js lookFade) */
+#settingsDialog.theming, #settingsDialog.theming :is(div, aside, nav, section, button, input, select, label, span, i) {
+  transition: background-color var(--theme-ease, .4s) ease, border-color var(--theme-ease, .4s) ease, box-shadow var(--theme-ease, .4s) ease !important; }
+#settingsDialog.theming :is(b, small, p, h2, h3, li, svg, button, select, .set-label) { transition: color var(--theme-ease, .4s) ease, background-color var(--theme-ease, .4s) ease, border-color var(--theme-ease, .4s) ease, box-shadow var(--theme-ease, .4s) ease !important; }
+/* closing: the scene fades with the window, so the page behind comes back softly */
+body:has(#settingsModal.leaving) .vh-dunes { animation: set3-fade-out .22s ease both; }
+.vh-dunes-back { display: none; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: url("../scene/dunes-dark.jpg") 50% 34% / cover no-repeat; }
+:root[data-theme="light"] .vh-dunes-back { background-image: url("../scene/dunes-light.jpg"); }
+body[data-dune-page]:not([data-dune-page=""]):has(#settingsModal:not([hidden])) .vh-dunes-back { display: block; }
+/* things that come and go */
+.set3 #setMicMeter:not([hidden]) { animation: set3-fold .3s var(--ease-out) both; }
+.set3 #pageBgClear:not([hidden]) { animation: set3-side .3s var(--ease-out) both; }
+html.no-gpu body:has(#settingsModal.leaving) .vh-dunes, html.no-gpu .set3 #setMicMeter, html.no-gpu .set3 #pageBgClear { animation: none; }
+@media (prefers-reduced-motion: reduce) { .set3 #setMicMeter, .set3 #pageBgClear { animation: none !important; } }
+
+/* the preview and the small picture show the real dunes: black at night, blue sky by day */
+.set3 .page-bg-sample.empty, .set-mini-sky { background: url("../scene/dunes-dark.jpg") 50% 34% / cover no-repeat; }
+:root[data-theme="light"] .set3 .page-bg-sample.empty, :root[data-theme="light"] .set-mini-sky { background: url("../scene/dunes-light.jpg") 50% 34% / cover no-repeat; }

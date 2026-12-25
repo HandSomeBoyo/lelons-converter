@@ -57,8 +57,10 @@ const chDay = (day) => new Date(day + "T00:00:00Z").toLocaleDateString(undefined
 const chToday = () => new Date().toISOString().slice(0, 10);
 const chSigned = (n) => (n > 0 ? "+" : n < 0 ? "−" : "") + shortNumber(Math.abs(n));
 
+let chChartW = 0; // (4.0) the chart's width, read before anything on the page changes (reading it after made the window lay the page out)
 function drawChannel() {
   const d = chData;
+  if (!$("channelTab").hidden) chChartW = $("chChart").clientWidth || chChartW;
   $("chStart").hidden = d.mode !== "none";
   $("chMain").hidden = d.mode === "none";
   if (d.mode === "none") {
@@ -180,7 +182,7 @@ function drawChChart(d) {
     return;
   }
   // As wide as the card really is, so the numbers stay small text on a big window (not stretched up).
-  const W = Math.max(320, Math.round(box.clientWidth) || 640), H = 220, L = 46, R = 12, T = 12, B = 26;
+  const W = Math.max(320, Math.round(chChartW || box.clientWidth) || 640), H = 220, L = 46, R = 12, T = 12, B = 26;
   const x0 = points[0][0], x1 = points[points.length - 1][0];
   let lo = Math.min(...points.map((p) => p[1])), hi = Math.max(...points.map((p) => p[1]));
   if (chChart !== "subs") lo = 0; // per day: from 0
@@ -421,12 +423,12 @@ document.querySelectorAll("#chChartPick button").forEach((b) => b.addEventListen
   chChart = b.dataset.chart;
   savePref("chChart", chChart);
   $("channelTab").classList.remove("stats-calm"); // the new line draws in
-  if (chData) window.VHM ? VHM.swap($("chChart"), () => drawChChart(chData), { dir }) : drawChChart(chData);
+  if (chData) { chChartW = $("chChart").clientWidth || chChartW; window.VHM ? VHM.swap($("chChart"), () => drawChChart(chData), { dir }) : drawChChart(chData); }
 }));
 let chResizeTimer = null;
 window.addEventListener("resize", () => {
   drawChRange();
   clearTimeout(chResizeTimer);
-  chResizeTimer = setTimeout(() => { if (chData && chData.mode !== "none" && !$("channelTab").hidden) { $("channelTab").classList.add("stats-calm"); drawChChart(chData); const a = chCmpVideo(0), b = chCmpVideo(1); if (a && b) drawChCmpFirst(a, b, !a.partial && !b.partial); } }, 150);
+  chResizeTimer = setTimeout(() => { if (chData && chData.mode !== "none" && !$("channelTab").hidden) { chChartW = $("chChart").clientWidth || chChartW; $("channelTab").classList.add("stats-calm"); drawChChart(chData); const a = chCmpVideo(0), b = chCmpVideo(1); if (a && b) drawChCmpFirst(a, b, !a.partial && !b.partial); } }, 150);
 });
 if (!$("channelTab").hidden) channelTabChanged("channel"); // the app opened on this tab

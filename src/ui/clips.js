@@ -4,7 +4,7 @@
 // Uses $, api(), clock(), setDrag(), callToast() from app.js/callplus.js, recSure() from games.js,
 // lvVk(), lvKeyLabel(), lvSendHotkeys(), lvPads(), lvoKeyList() from the Live console.
 
-const CL = { shown: null, shownFilter: "", clips: [], prefs: { key: {} }, st: null, obs: null, sig: "", game: "", open: null, timer: 0, catching: false, loaded: false, setupOpen: false };
+const CL = { clips: [], prefs: { key: {} }, st: null, obs: null, sig: "", game: "", open: null, timer: 0, catching: false, loaded: false, setupOpen: false };
 const CL_KEY_ID = 300; // (the window's hotkey id: 1-99 soundboard, 100 Twitch clip, 200+ OBS scenes)
 
 const clIcon = (p, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -120,7 +120,7 @@ function clDrawTop() {
           ${s.btn ? `<button type="button" class="small-button" id="${s.btn[0]}">${s.btn[1]}</button>` : ""}</li>`).join("")}</ol>
     </div>` : "";
   // (3.12.3) Only when it changed: the 4-second check drew it again every time, so the card faded in again and again.
-  if (setup._html !== setupHtml) { setup._html = setupHtml; setup.innerHTML = setupHtml; }
+  if (setup._html !== setupHtml) RecMo.shift($("clipsTab"), () => { setup._html = setupHtml; setup.innerHTML = setupHtml; }, setupHtml ? null : setup);
   const secs = clObs() ? (CL.obs && CL.obs.seconds) : CL.prefs.seconds;
   const len = secs ? `the last ${secs} seconds` : "the last moments";
   const live = clRecording() && key.vk;
@@ -137,7 +137,12 @@ function clDrawTop() {
       <button type="button" class="cl-icon-btn" id="clMore" title="Settings">${CL_I.more}</button>
       <button type="button" class="cl-now" id="clNow" ${clRecording() ? "" : "disabled"}>${CL_I.clip}<span>Clip now</span></button>
     </div>`;
-  if (bar._html !== barHtml) { bar._html = barHtml; bar.innerHTML = barHtml; }
+  if (bar._html !== barHtml) {
+    const redraw = bar._html;
+    bar._html = barHtml;
+    bar.innerHTML = barHtml;
+    if (redraw && window.VHM) VHM.stagger(bar.querySelectorAll(".cl-cap, .cl-key > span, .cl-rec"), { y: 0, scale: .94, step: 40, dur: 380 });
+  }
   $("clNow").onclick = clNow;
   $("clKey").onclick = () => clPickKey($("clKey"));
   $("clFolder").onclick = () => api("/api/clips-open-folder", {});
@@ -159,53 +164,49 @@ function clDrawGrid() {
   const games = [...new Set(CL.clips.map((c) => c.game).filter(Boolean))];
   if (CL.game && CL.game !== "★" && !games.includes(CL.game)) CL.game = "";
   const favs = CL.clips.some((c) => c.fav);
-  chips.innerHTML = games.length > 1 || favs ? `<div class="cl-chips">${[["", "All"], ...(favs ? [["★", "Starred"]] : []), ...games.map((g) => [g, g])]
-    .map(([v, t]) => `<button type="button" class="${CL.game === v ? "on" : ""}" data-g="${clEsc(v)}">${clEsc(t)}</button>`).join("")}</div>` : "";
-  chips.querySelectorAll("[data-g]").forEach((b) => { b.onclick = () => { CL.game = b.dataset.g; clDrawGrid(); }; });
+  const chipsHtml = games.length > 1 || favs ? `<div class="cl-chips">${[["", "All"], ...(favs ? [["★", "Starred"]] : []), ...games.map((g) => [g, g])]
+    .map(([v, t]) => `<button type="button" data-g="${clEsc(v)}">${clEsc(t)}</button>`).join("")}</div>` : "";
+  // (3.25) The same buttons stay, so the color fades over to the one you pick.
+  if (chips._html !== chipsHtml) {
+    RecMo.shift($("clipsTab"), () => { chips._html = chipsHtml; chips.innerHTML = chipsHtml; }, chipsHtml ? null : chips);
+    chips.querySelectorAll("[data-g]").forEach((b) => { b.onclick = () => { CL.game = b.dataset.g; clDrawGrid(); }; });
+  }
+  chips.querySelectorAll("[data-g]").forEach((b) => b.classList.toggle("on", b.dataset.g === CL.game));
   const list = CL.clips.filter((c) => !CL.game || (CL.game === "★" ? c.fav : c.game === CL.game));
-  if (!CL.loaded) { grid.innerHTML = ""; return; }
+  if (!CL.loaded) return;
   if (!list.length) {
     const key = CL.prefs.key || {};
-    grid.innerHTML = `<div class="nothing"><span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></svg></span><h2>No clips yet</h2><p>${key.vk ? `Play something and press <kbd>${clEsc(clKeyLabel(key))}</kbd> when it gets good.` : "Pick a clip key above, then press it when something good happens."}</p></div>`;
-    CL.shown = null;
-    return;
+    const html = `<div class="nothing"><span class="nothing-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></svg></span><h2>No clips yet</h2><p>${key.vk ? `Play something and press <kbd>${clEsc(clKeyLabel(key))}</kbd> when it gets good.` : "Pick a clip key above, then press it when something good happens."}</p></div>`;
+    return RecMo.list(grid, [{ key: "", sig: html, make: () => clHtml(html) }]);
   }
   // (3.22.0) Cards that stay glide to their new spot, a clip that just arrived pops in at the front,
-  // and a new list (first look, another game) deals in one after another.
-  const before = new Map();
-  if (window.VHM && !VHM.calm()) grid.querySelectorAll(".cl-card").forEach((el) => before.set(el.dataset.id, el.getBoundingClientRect()));
-  const filterWas = CL.shownFilter;
-  grid.innerHTML = list.map((c) => `
+  // and a new list (first look, another game) deals in one after another. (3.25) A deleted one fades out.
+  RecMo.list(grid, list.map((c) => ({ key: c.id, sig: JSON.stringify([c, clWhen(c.at)]), make: () => clCardEl(c) })), {
+    first: (cards) => VHM.stagger(cards, { y: 12, step: 30, max: 12, dur: 460 }),
+    fresh: (card) => { card.classList.add("cl-new"); setTimeout(() => card.classList.remove("cl-new"), 2400); VHM.pop(card, { from: .82, dur: 560 }); },
+  });
+}
+
+function clHtml(html) {
+  const t = document.createElement("template");
+  t.innerHTML = html.trim();
+  return t.content.firstElementChild;
+}
+
+function clCardEl(c) {
+  const card = clHtml(`
     <div class="cl-card" data-id="${c.id}">
       <div class="cl-thumb"><img src="/clip-thumb/${c.id}?${c.size}" alt="" loading="lazy"><span class="cl-play">${CL_I.play}</span>
         ${clBroken(c) ? `<i class="cl-len">Empty</i>` : c.seconds ? `<i class="cl-len">${clLength(c.seconds)}</i>` : ""}${c.fav ? `<i class="cl-fav">${CL_I.star}</i>` : ""}</div>
-      <div class="cl-info"><div><b title="${clEsc(c.name)}">${clEsc(c.game || c.name)}</b><small>${clWhen(c.at)}</small></div>
+      <div class="cl-info"><div><b title="${clEsc(c.name)}">${clEsc(clTitle(c))}</b><small>${clWhen(c.at)}</small></div>
         <button type="button" class="cl-icon-btn" data-more="${c.id}" title="More">${CL_I.more}</button></div>
-    </div>`).join("");
-  grid.querySelectorAll(".cl-card").forEach((card) => {
-    const c = CL.clips.find((x) => x.id === card.dataset.id);
-    const img = card.querySelector("img");
-    if (img) img.onerror = () => img.remove();
-    card.querySelector(".cl-thumb").onclick = (e) => clView(c.id, e.currentTarget);
-    card.querySelector("[data-more]").onclick = (e) => { e.stopPropagation(); clClipMenu(c, e.currentTarget); };
-    setDrag(card, { kind: "replay", id: c.id, name: c.name + "." + c.file.split(".").pop() });
-  });
-  clMove(grid, before, filterWas === CL.game ? CL.shown : null);
-  CL.shown = new Set(list.map((c) => c.id));
-  CL.shownFilter = CL.game;
-}
-
-function clMove(grid, before, shown) {
-  if (!window.VHM || VHM.calm() || $("clipsTab").hidden) return;
-  const cards = [...grid.querySelectorAll(".cl-card")];
-  if (!shown) return VHM.stagger(cards, { y: 12, step: 30, max: 12, dur: 460 });
-  for (const card of cards) {
-    const was = before.get(card.dataset.id);
-    if (!shown.has(card.dataset.id)) { card.classList.add("cl-new"); setTimeout(() => card.classList.remove("cl-new"), 2400); VHM.pop(card, { from: .82, dur: 560 }); continue; }
-    if (!was) continue;
-    const now = card.getBoundingClientRect(), dx = was.left - now.left, dy = was.top - now.top;
-    if (dx || dy) card.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 460, easing: VHM.SHEET });
-  }
+    </div>`);
+  const img = card.querySelector("img");
+  img.onerror = () => img.remove();
+  card.querySelector(".cl-thumb").onclick = (e) => clView(c.id, e.currentTarget);
+  card.querySelector("[data-more]").onclick = (e) => { e.stopPropagation(); clClipMenu(c, e.currentTarget); };
+  setDrag(card, { kind: "replay", id: c.id, name: c.name + "." + c.file.split(".").pop() });
+  return card;
 }
 
 // ---------------------------------------------------------------- doing things
@@ -213,6 +214,7 @@ function clMove(grid, before, shown) {
 async function clNow() {
   const res = await api("/api/clips-now", {}).catch(() => null);
   if (!res || !res.ok) return callToast((res && res.error) || "Couldn't reach VaultHub.");
+  if (typeof VHDunes !== "undefined") VHDunes.gust(); // (3.25) a little wind when a clip is saved
   if (!(window.chrome && window.chrome.webview)) clWatchLast(); // (no pop-up window of our own here)
   setTimeout(clLoad, 1500);
   setTimeout(clLoad, 4000);
@@ -279,15 +281,22 @@ function clPickKey(btn) {
   document.addEventListener("keydown", grab, true);
 }
 
+function clPopShut(menu) { // (3.25) it fades out
+  if (!window.VHM || VHM.calm()) return menu.remove();
+  menu.classList.remove("on");
+  menu.style.pointerEvents = "none";
+  setTimeout(() => menu.remove(), 200);
+}
+
 // A small menu under a button: [[label, fn, danger?], ...]
 function clPop(anchor, items) {
-  document.querySelectorAll(".cl-pop").forEach((m) => m.remove());
+  document.querySelectorAll(".cl-pop").forEach(clPopShut);
   const menu = document.createElement("div");
   menu.className = "cl-pop";
   items.forEach(([label, fn, danger]) => {
     const b = Object.assign(document.createElement("button"), { type: "button", textContent: label });
     if (danger) b.className = "danger";
-    b.onclick = (e) => { e.stopPropagation(); if (danger) return recSure(b, "Sure? Click again", () => { menu.remove(); fn(); }); menu.remove(); fn(); };
+    b.onclick = (e) => { e.stopPropagation(); if (danger) return recSure(b, "Sure? Click again", () => { clPopShut(menu); fn(); }); clPopShut(menu); fn(); };
     menu.append(b);
   });
   document.body.append(menu);
@@ -295,7 +304,7 @@ function clPop(anchor, items) {
   menu.style.top = Math.min(innerHeight - menu.offsetHeight - 8, r.bottom + 6) + "px";
   menu.style.left = Math.max(8, Math.min(innerWidth - menu.offsetWidth - 8, r.right - menu.offsetWidth)) + "px";
   requestAnimationFrame(() => menu.classList.add("on"));
-  setTimeout(() => document.addEventListener("click", function off(e) { if (!menu.contains(e.target)) { menu.remove(); document.removeEventListener("click", off); } }), 0);
+  setTimeout(() => document.addEventListener("click", function off(e) { if (!menu.contains(e.target)) { clPopShut(menu); document.removeEventListener("click", off); } }), 0);
 }
 
 function clMenu() {
@@ -341,14 +350,21 @@ async function clFav(c) {
   await api("/api/clips-fav", { id: c.id, on: !c.fav }).catch(() => null);
   CL.sig = "";
   await clLoad();
-  if (CL.open) clView(CL.open);
+  if (CL.open !== c.id) return;
+  const now = CL.clips.find((x) => x.id === c.id), star = $("clViewFav");
+  if (!now || !star || CL.game === "★") return clView(CL.open);
+  // (3.25) Only the star changes: the video plays on.
+  star.classList.toggle("on", !!now.fav);
+  star.title = now.fav ? "Unstar" : "Star";
+  star.onclick = () => clFav(now);
+  if (window.VHM) VHM.pop(star.firstElementChild, { from: .5, dur: 420 });
 }
 
 async function clDelete(c) {
   const res = await api("/api/clips-delete", { id: c.id }).catch(() => null);
   if (res && !res.ok) return callToast(res.error);
   if (CL.open === c.id) clCloseView();
-  callToast("Moved to the Recycle Bin.");
+  callToast(`Moved to the ${clBin}.`);
   CL.sig = "";
   clLoad();
 }
@@ -364,6 +380,7 @@ function clRename(c, where) {
   const finish = async (save) => {
     if (done) return;
     done = true;
+    if (input.isConnected) { if (save && input.value.trim()) card.textContent = input.value.trim(); input.replaceWith(card); }
     if (save && input.value.trim() && input.value.trim() !== c.name) {
       const res = await api("/api/clips-rename", { id: c.id, name: input.value.trim() }).catch(() => null);
       if (res && !res.ok) callToast(res.error);
@@ -391,25 +408,33 @@ function clView(id, from, dir) {
     document.body.append(box);
     box.addEventListener("click", (e) => { if (e.target === box) clCloseView(); });
   }
+  // (3.25) The video gets its real shape and its picture right away, so the window doesn't change size when it loads.
+  const shape = c.w && c.h ? ` style="aspect-ratio: ${c.w} / ${c.h}"` : "";
   box.innerHTML = `
     <div class="cl-view-card">
-      <div class="cl-view-head"><div><b id="clViewName">${clEsc(c.name)}</b><small>${clEsc([c.game, clWhen(c.at), clBroken(c) ? "" : clLength(c.seconds)].filter(Boolean).join(" · "))}</small></div>
+      <div class="cl-view-head"><div><b id="clViewName" title="${clEsc(c.name)}">${clEsc(clTitle(c))}</b><small>${clEsc([c.game, clWhen(c.at), clBroken(c) ? "" : clLength(c.seconds)].filter(Boolean).join(" · "))}</small></div>
         <span class="sp"></span>
+        ${clBroken(c) ? "" : `<button type="button" class="cl-trim-btn" id="clViewTrim" title="Keep only the good part">${CL_I.clip}<span>Trim</span></button>`}
         <button type="button" class="cl-icon-btn ${c.fav ? "on" : ""}" id="clViewFav" title="${c.fav ? "Unstar" : "Star"}">${CL_I.star}</button>
         <button type="button" class="cl-icon-btn" id="clViewMore" title="More">${CL_I.more}</button>
         <button type="button" class="cl-icon-btn" id="clViewX" title="Close (Esc)">${CL_I.x}</button></div>
       <div class="cl-view-video">
-        ${clBroken(c) ? `<div class="cl-view-empty"><b>This clip has no picture</b><small>The recorder got stuck while you played. That's fixed now, so new clips save properly. You can delete this one.</small></div>` : `<video id="clVideo" src="/clip-video/${c.id}?${c.size}" controls autoplay></video>`}
+        ${clBroken(c) ? `<div class="cl-view-empty"><b>This clip has no picture</b><small>The recorder got stuck while you played. That's fixed now, so new clips save properly. You can delete this one.</small></div>` : `<video id="clVideo" src="/clip-video/${c.id}?${c.size}" poster="/clip-thumb/${c.id}?${c.size}"${shape} controls autoplay></video>`}
         ${i > 0 ? `<button type="button" class="cl-nav prev" id="clPrev" title="Newer">${CL_I.left}</button>` : ""}
         ${i < list.length - 1 ? `<button type="button" class="cl-nav next" id="clNext" title="Older">${CL_I.right}</button>` : ""}
       </div>
-      <div class="cl-view-foot"><span class="cl-drag can-drag" id="clViewDrag">${CL_I.clip}Drag me into Resolve, Discord or a folder</span></div>
+      <div class="cl-trim" id="clTrim" hidden></div>
+      <div class="cl-view-foot" id="clViewFoot"><span class="cl-drag can-drag" id="clViewDrag">${CL_I.clip}Drag me into Resolve, Discord or a folder</span></div>
     </div>`;
   if (fresh) requestAnimationFrame(() => box.classList.add("on"));
   if (fresh) recOpenFrom(box.querySelector(".cl-view-card"), from);
-  else if (dir && window.VHM) VHM.swap(box.querySelector(".cl-view-video"), () => {}, { dir, dist: 24 });
+  else if (dir && window.VHM) {
+    VHM.swap(box.querySelector(".cl-view-video"), () => {}, { dir, dist: 24 });
+    VHM.swap(box.querySelector(".cl-view-head > div"), () => {}, { dir, dist: 10 });
+  }
   $("clViewX").onclick = clCloseView;
   $("clViewFav").onclick = () => clFav(c);
+  if ($("clViewTrim")) $("clViewTrim").onclick = () => clTrimOpen(c);
   $("clViewMore").onclick = (e) => clPop(e.currentTarget, [["Rename", () => clRename(c, $("clViewName"))], ["Show in folder", () => api("/api/clips-show", { id: c.id })], ["Delete", () => clDelete(c), true]]);
   if ($("clPrev")) $("clPrev").onclick = () => clView(list[i - 1].id, null, -1);
   if ($("clNext")) $("clNext").onclick = () => clView(list[i + 1].id, null, 1);
@@ -417,18 +442,25 @@ function clView(id, from, dir) {
 }
 
 function clCloseView() {
-  const box = $("clView");
+  const box = $("clView"), card = CL.open && document.querySelector(`.cl-card[data-id="${CSS.escape(CL.open)}"] .cl-thumb`);
   CL.open = null;
+  CL.trim = null;
   if (!box) return;
   const v = $("clVideo");
   if (v) v.pause();
+  // (3.25) Back into its card. (Its names go, so a clip opened right after gets a window of its own.)
+  const ms = RecMo.closeInto(box.querySelector(".cl-view-card"), card);
+  [box, ...box.querySelectorAll("[id]")].forEach((x) => x.removeAttribute("id"));
+  box.inert = true;
   box.classList.remove("on");
-  setTimeout(() => box.remove(), 220);
+  setTimeout(() => box.remove(), Math.max(220, ms));
 }
 
 document.addEventListener("keydown", (e) => {
   if (!CL.open || (e.target.closest && e.target.closest("input"))) return;
+  if (e.key === "Escape" && CL.trim) { e.preventDefault(); clTrimClose(); return; }
   if (e.key === "Escape") { e.preventDefault(); clCloseView(); }
+  if (CL.trim && (e.key === "ArrowLeft" || e.key === "ArrowRight")) return; // (the arrows move the video while trimming)
   if (e.key === "ArrowLeft" && $("clPrev")) $("clPrev").click();
   if (e.key === "ArrowRight" && $("clNext")) $("clNext").click();
 });
@@ -446,5 +478,226 @@ api("/api/clips-list", {}).then((res) => {
 }).catch(() => {});
 if (!$("clipsTab").hidden) clipsTabChanged("clips");
 
+// (3.25) The name on a clip's card: the game, until you give it a name of your own.
+function clTitle(c) {
+  const m = c.game && c.name.match(/\d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.\d{2}( \(\d+\))?( \((trimmed|vertical)( \d+)?\))?$/);
+  return m ? c.game + (m[3] ? ` (${m[3]})` : "") : c.name;
+}
+
 // (3.5.1) A clip from when the recorder got stuck: a tiny file with no picture.
 function clBroken(c) { return !c.w && c.size < 50000; }
+
+// ---------------------------------------------------------------- (3.25) trimming a clip
+
+// Under the video: a strip of pictures from the clip with two handles. The part between them plays on a loop;
+// "Save as new clip" keeps the original, "Cut the original" puts the old one in the Recycle Bin.
+const clBin = /Mac/.test(navigator.platform) ? "Trash" : "Recycle Bin";
+const clTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}.${Math.floor((s % 1) * 10)}`;
+
+function clTrimOpen(c) {
+  const v = $("clVideo"), box = $("clTrim");
+  if (!v || !box) return;
+  const ready = () => {
+    const len = v.duration && isFinite(v.duration) ? v.duration : c.seconds;
+    if (!len) return;
+    CL.trim = { id: c.id, len, start: 0, end: len, vertical: "", vx: .5 };
+    $("clViewTrim").classList.add("on");
+    box.innerHTML = `
+      <div class="cl-trim-track" id="clTrimTrack">
+        <div class="cl-trim-pics" id="clTrimPics"></div>
+        <div class="cl-trim-dims"><i class="l"></i><i class="r"></i></div>
+        <div class="cl-trim-sel" id="clTrimSel"></div>
+        <div class="cl-trim-at l"><i class="cl-trim-h l" data-h="start"></i></div><div class="cl-trim-at r"><i class="cl-trim-h r" data-h="end"></i></div>
+        <div class="cl-trim-at" id="clTrimHead"><i class="cl-trim-head"></i></div>
+      </div>
+      <div class="cl-trim-row">
+        <div class="cl-seg" id="clShape" title="Vertical: 9:16 for Shorts, TikTok and Reels"><button type="button" data-v="" class="on">Normal</button><button type="button" data-v="crop">Vertical</button></div>
+        <div class="cl-seg small" id="clFitPick" hidden><button type="button" data-f="crop" class="on">Crop</button><button type="button" data-f="fit">Fit</button></div>
+        <span class="cl-trim-times" id="clTrimTimes"></span><span class="sp"></span>
+        <button type="button" class="link" id="clTrimCancel">Cancel</button>
+        <button type="button" class="small-button ghost-button" id="clTrimCut" title="The old one goes to the ${clBin}">Cut the original</button>
+        <button type="button" class="small-button convert" id="clTrimSave">Save as new clip</button>
+      </div>`;
+    RecMo.grow(box.closest(".cl-view-card"), () => { $("clViewFoot").hidden = true; box.hidden = false; });
+    if (window.VHM) VHM.stagger(box.children, { y: 10, step: 50, dur: 420 });
+    RecMo.pill($("clShape"));
+    clTrimDraw();
+    clTrimPics(c, len);
+    const track = $("clTrimTrack");
+    track.addEventListener("pointerdown", (e) => {
+      const t = CL.trim;
+      if (!t) return;
+      const r = track.getBoundingClientRect(), at = () => Math.max(0, Math.min(1, (e2x - r.left) / r.width)) * t.len;
+      let e2x = e.clientX;
+      const px = (s) => Math.abs(r.left + (s / t.len) * r.width - e2x);
+      const h = e.target.dataset.h || (px(t.start) < px(t.end) ? "start" : "end");
+      // a click on the strip inside the part, away from both ends: just jump there
+      if (!e.target.dataset.h && Math.min(px(t.start), px(t.end)) > 16 && at() > t.start && at() < t.end) { v.currentTime = at(); return; }
+      track.setPointerCapture(e.pointerId);
+      track.classList.add("dragging");
+      v.pause();
+      const move = (ev) => {
+        if (ev) e2x = ev.clientX;
+        const x = at();
+        if (h === "start") t.start = Math.min(x, t.end - .5); else t.end = Math.max(x, t.start + .5);
+        t.start = Math.max(0, t.start); t.end = Math.min(t.len, t.end);
+        v.currentTime = h === "start" ? t.start : Math.max(t.start, t.end - .05);
+        clTrimDraw();
+      };
+      move();
+      const up = () => { track.classList.remove("dragging"); track.removeEventListener("pointermove", move); v.currentTime = t.start; v.play().catch(() => {}); };
+      track.addEventListener("pointermove", move);
+      track.addEventListener("pointerup", up, { once: true });
+      track.addEventListener("pointercancel", up, { once: true });
+    });
+    $("clShape").onclick = (e) => { const b = e.target.closest("button"); if (b) clTrimShape(b.dataset.v ? ($("clFitPick").querySelector(".on").dataset.f) : ""); };
+    $("clFitPick").onclick = (e) => { const b = e.target.closest("button"); if (b) clTrimShape(b.dataset.f); };
+    $("clTrimCancel").onclick = clTrimClose;
+    $("clTrimSave").onclick = () => clTrimSave(c, false);
+    $("clTrimCut").onclick = (e) => recSure(e.currentTarget, "Click again to cut it", () => clTrimSave(c, true));
+    v.loop = false;
+    // (3.25) Every frame while the trimmer is open: the line glides along with the video (it took four steps a second).
+    const mine = CL.trim;
+    const run = () => {
+      const t = CL.trim, head = $("clTrimHead");
+      if (t !== mine || !head) return;
+      if (!v.paused && !v.seeking && (v.currentTime >= t.end || v.currentTime < t.start - .2)) v.currentTime = t.start; // the part plays on a loop
+      const x = `translateX(${((v.currentTime / t.len) * 100).toFixed(3)}%)`;
+      if (head._x !== x) head.style.transform = head._x = x;
+      requestAnimationFrame(run);
+    };
+    run();
+    v.onended = () => { if (CL.trim) { v.currentTime = CL.trim.start; v.play().catch(() => {}); } };
+  };
+  if (v.readyState >= 1) ready(); else v.addEventListener("loadedmetadata", ready, { once: true });
+}
+
+function clTrimDraw() {
+  const t = CL.trim;
+  if (!t || !$("clTrimSel")) return;
+  const a = (t.start / t.len) * 100, b = (t.end / t.len) * 100;
+  const at = (sel, x) => { $("clTrimTrack").querySelector(sel).style.transform = `translateX(${x}%)`; }; // (moved, never made wider)
+  $("clTrimSel").style.clipPath = `inset(0 ${100 - b}% 0 ${a}%)`;
+  at(".cl-trim-dims .l", a - 100);
+  at(".cl-trim-dims .r", b);
+  at(".cl-trim-at.l", a);
+  at(".cl-trim-at.r", b);
+  const keep = t.end - t.start;
+  $("clTrimTimes").innerHTML = `<b>${clTime(t.start)} – ${clTime(t.end)}</b> · keeps ${keep < 60 ? keep.toFixed(1) + " s" : clLength(keep)}`;
+  const whole = t.start < .05 && t.end > t.len - .05;
+  $("clTrimSave").disabled = $("clTrimCut").disabled = whole && !t.vertical;
+}
+
+// Little pictures along the strip, taken from the clip by a second (hidden) player.
+async function clTrimPics(c, len) {
+  const strip = $("clTrimPics");
+  if (!strip) return;
+  const n = Math.max(6, Math.min(12, Math.round(strip.clientWidth / 90)));
+  const v = Object.assign(document.createElement("video"), { muted: true, preload: "auto", src: `/clip-video/${c.id}?${c.size}` });
+  const seek = (t) => new Promise((ok) => { const done = () => { v.removeEventListener("seeked", done); ok(); }; v.addEventListener("seeked", done); v.currentTime = t; setTimeout(done, 3000); });
+  await new Promise((ok) => { v.addEventListener("loadeddata", ok, { once: true }); v.addEventListener("error", ok, { once: true }); setTimeout(ok, 4000); });
+  for (let i = 0; i < n; i++) {
+    if (!CL.trim || CL.trim.id !== c.id || !strip.isConnected) break;
+    await seek(((i + .5) / n) * len);
+    const cv = document.createElement("canvas");
+    cv.width = 160; cv.height = 90;
+    try { cv.getContext("2d").drawImage(v, 0, 0, 160, 90); } catch (e) { break; }
+    strip.append(cv);
+  }
+  v.removeAttribute("src");
+  v.load();
+}
+
+function clTrimClose() {
+  CL.trim = null;
+  const v = $("clVideo");
+  if (v) v.onended = null;
+  clTrimFrame();
+  const box = $("clTrim"), card = box && box.closest(".cl-view-card");
+  if (box && !box.hidden) {
+    RecMo.ghost(box, card);
+    RecMo.grow(card, () => { box.hidden = true; box.innerHTML = ""; $("clViewFoot").hidden = false; });
+    if (window.VHM) VHM.stagger([$("clViewFoot")], { y: 6, dur: 360 });
+  }
+  if ($("clViewTrim")) $("clViewTrim").classList.remove("on");
+}
+
+async function clTrimSave(c, replace) {
+  const t = CL.trim;
+  if (!t) return;
+  const btns = [$("clTrimSave"), $("clTrimCut")];
+  btns.forEach((b) => { b.disabled = true; });
+  const mine = replace ? $("clTrimCut") : $("clTrimSave"), was = mine.textContent;
+  mine.textContent = "Trimming...";
+  $("clVideo").pause();
+  const vertical = t.vertical ? { mode: t.vertical, x: t.vx } : null;
+  const res = await api("/api/clips-trim", { id: c.id, start: t.start, end: t.end, replace: replace && !vertical, vertical }).catch(() => null);
+  if (!res || !res.ok) {
+    mine.textContent = was;
+    btns.forEach((b) => { b.disabled = false; });
+    return callToast((res && res.error) || "Couldn't trim it.");
+  }
+  if (typeof VHDunes !== "undefined") VHDunes.gust();
+  callToast(vertical ? "Saved as a vertical clip, ready for Shorts and TikTok." : replace ? `Trimmed. The old one is in the ${clBin}.` : "Saved as a new clip.");
+  CL.sig = "";
+  await clLoad();
+  clTrimClose();
+  clView(res.id);
+}
+
+// (3.25) Vertical (9:16): "crop" keeps a tall part of the picture, shown as a frame on the video that you drag
+// left or right; "fit" keeps the whole picture in the middle over a blurred copy of it.
+function clTrimShape(mode) {
+  const t = CL.trim;
+  if (!t) return;
+  t.vertical = mode;
+  // (3.25) The pills slide, Crop | Fit comes in, and the rest of the row glides over.
+  RecMo.shift($("clShape").parentElement, () => clTrimRow(mode), mode && !$("clTrimCut").hidden ? $("clTrimCut") : !mode && !$("clFitPick").hidden ? $("clFitPick") : null);
+  RecMo.pill($("clShape"));
+  if (mode) RecMo.pill($("clFitPick"));
+  clTrimFrame();
+  clTrimDraw();
+}
+
+function clTrimRow(mode) {
+  $("clShape").querySelectorAll("button").forEach((b) => b.classList.toggle("on", !!b.dataset.v === !!mode));
+  $("clFitPick").hidden = !mode;
+  $("clFitPick").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.f === (mode || "crop")));
+  $("clTrimCut").hidden = !!mode;
+  $("clTrimSave").textContent = mode ? "Save vertical clip" : "Save as new clip";
+}
+
+function clTrimFrame() {
+  const t = CL.trim, v = $("clVideo"), wrap = v && v.parentElement;
+  let f = $("clVFrame");
+  if (!t || !t.vertical || !v || !v.videoWidth) { if (f) RecMo.ghost(f, f.parentElement, f.getBoundingClientRect()), f.remove(); return; }
+  const swap = !f || f._mode !== t.vertical; // (it fades in, and over between Crop and Fit)
+  if (!f) {
+    f = Object.assign(document.createElement("div"), { id: "clVFrame", className: "cl-vframe" });
+    f.innerHTML = `<div class="cl-vbox"><span>9:16</span></div>`;
+    wrap.append(f);
+    const box = f.firstElementChild;
+    box.addEventListener("pointerdown", (e) => {
+      if (CL.trim.vertical !== "crop") return;
+      e.preventDefault();
+      box.setPointerCapture(e.pointerId);
+      const x0 = e.clientX, v0 = CL.trim.vx, room = f.clientWidth - box.offsetWidth;
+      const move = (ev) => { CL.trim.vx = room > 0 ? Math.max(0, Math.min(1, v0 + (ev.clientX - x0) / room)) : .5; clTrimFrame(); };
+      box.addEventListener("pointermove", move);
+      box.addEventListener("pointerup", () => box.removeEventListener("pointermove", move), { once: true });
+    });
+  }
+  // where the picture really is inside the player (it can have black bars)
+  const W = v.clientWidth, H = v.clientHeight, k = Math.min(W / v.videoWidth, H / v.videoHeight);
+  const pw = v.videoWidth * k, ph = v.videoHeight * k;
+  Object.assign(f.style, { left: v.offsetLeft + (W - pw) / 2 + "px", top: v.offsetTop + (H - ph) / 2 + "px", width: pw + "px", height: ph + "px" });
+  const box = f.firstElementChild, fit = t.vertical === "fit";
+  f.classList.toggle("fit", fit);
+  const bw = Math.min(pw, ph * 9 / 16);
+  box.style.width = bw + "px";
+  box.style.transform = `translateX(${(pw - bw) * t.vx}px)`;
+  f._mode = t.vertical;
+  if (swap && window.VHM && !VHM.calm()) f.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: VHM.EASE });
+  box.querySelector("span").textContent = fit ? "The whole picture fits, blurred above and below" : "Drag to pick what stays";
+}
+addEventListener("resize", () => { if (CL.trim) clTrimFrame(); });

@@ -1,0 +1,262 @@
+/* ================================================================ 3.25: Docs on the dunes
+   Docs home: a clean list (no big white page pictures), folders as a row of chips, over the same moving dunes as
+   Home, Convert and Library. The editor: a focus editor. The page stays in the middle, the outline and the writing
+   guide wait behind two buttons, the formatting bar always stays, the dunes stay dimmed behind the page.
+   Loaded after docs-boards.css, so it wins over the 3.22 Docs rules there. Boards are not touched here. */
+
+/* ---------------------------------------------------------------- the dunes behind the page: the shared scene (pagedunes.js, 4.0) */
+#docsTab { position: relative; }
+/* while you write, the dunes go quiet behind the page */
+.vh-dunes-view::after { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, .5); opacity: 0; transition: opacity .6s var(--ease); pointer-events: none; }
+:root[data-theme="light"] .vh-dunes-view::after { background: rgba(255, 255, 255, .55); }
+body[data-dune-page="docs"]:has(#docEditor:not([hidden])):not(:has(#settingsModal:not([hidden]))) .vh-dunes-view::after { opacity: 1; }
+
+/* ---------------------------------------------------------------- Docs home */
+#docsHome { max-width: 860px; margin: 0 auto; }
+#docsHome > .headline { margin: 34px 0 30px; text-align: center; font: 760 clamp(32px, 4.8vw, 52px)/1.06 var(--head); letter-spacing: -.04em; text-wrap: balance; }
+#docsHome > .headline em { display: block; margin-top: 10px; font: 500 16px var(--head); letter-spacing: -.01em; color: color-mix(in srgb, var(--text) 82%, transparent); }
+#docsHome .dbx-docs { display: block; }
+
+/* one line: Local | Collab, then Import a PDF and New document */
+#docsHome .dbx-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+#docsHome .dbx-bar .spacer { flex: 1; }
+#docsHome .dbx-bar .docs-switch { width: auto; margin: 0; background: var(--panel); }
+#docsHome .dbx-bar .docs-switch button { flex: none; padding: 8px 16px; }
+#docsHome .docs-new-row { display: flex; gap: 10px; margin: 0; }
+#docsHome .docs-new { height: 42px; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px 0 14px; border-radius: 999px; font: 600 14px var(--head); letter-spacing: -.01em; }
+#docsHome .docs-new svg { width: 18px; height: 18px; }
+#docsHome:has(#docsMain[hidden]) .docs-new-row { display: none; } /* logged out of Collab: log in first */
+#docsHome .docs-new:nth-child(2) { display: none; } /* New folder: in the folders row now */
+#docsHome .docs-new .dbx-new-note, #docsHome .docs-new.main .dbx-new-note { display: none; }
+#docsHome .docs-new:not(.main) { background: var(--panel); color: var(--text); box-shadow: none; }
+#docsHome .docs-new:not(.main):hover { background: var(--panel2); }
+#docsHome .docs-new.main {
+  display: inline-flex; gap: 8px; height: 42px; padding: 0 20px 0 14px; background: var(--accent); color: var(--ink); box-shadow: none;
+  font: 650 14px var(--head); transition: transform .35s var(--spring), filter .2s var(--ease);
+}
+#docsHome .docs-new.main svg { grid-row: auto; width: 18px; height: 18px; padding: 0; border-radius: 0; background: none; color: inherit; }
+#docsHome .docs-new.main:hover { background: var(--accent); filter: brightness(1.06); transform: translateY(-1px); }
+#docsHome .docs-new.main:active { transform: scale(.96); }
+#docsHome .docs-where { justify-content: center; margin: 14px 0 30px; color: color-mix(in srgb, var(--text) 70%, transparent); }
+
+/* the list's heading: name, sort and search on one line */
+#docsHome .docs-list-head { align-items: center; margin: 0 0 12px; }
+#docsHome .docs-recent { display: none !important; } /* the list is newest first already */
+
+/* folders: a row of chips, with + New folder at the end */
+#docsHome .dbx-folders { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+#docsHome .docs-folders { display: contents; }
+#docsHome .folder-card {
+  display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 6px 0 12px; box-sizing: border-box; border-radius: 999px;
+  background: var(--panel); box-shadow: none; transition: background-color .2s var(--ease), transform .3s var(--spring);
+}
+#docsHome .folder-card > div { flex: none; display: flex; flex-direction: row; align-items: baseline; gap: 8px; min-width: 0; }
+#docsHome .folder-card b { font: 600 13.5px var(--head); white-space: nowrap; }
+#docsHome .folder-card small { font-size: 12px; color: var(--muted); white-space: nowrap; }
+#docsHome .folder-icon { width: 18px; height: 18px; border-radius: 0; background: none; }
+#docsHome .folder-icon svg { width: 17px; height: 17px; }
+#docsHome .folder-card .doc-card-more { width: 26px; height: 26px; padding: 0; opacity: 0; transition: opacity .2s var(--ease); }
+#docsHome .folder-card:hover .doc-card-more, #docsHome .folder-card:focus-within .doc-card-more { opacity: 1; }
+#docsHome .folder-card:hover { background: var(--panel2); transform: none; }
+#docsHome .folder-card.drop-in { background: rgba(var(--accent-rgb), .16); box-shadow: inset 0 0 0 1.5px var(--accent); transform: scale(1.04); }
+#docsHome .dbx-folder-add {
+  width: auto; height: 38px; padding: 0 14px 0 10px; gap: 6px; display: inline-flex; border-radius: 999px; color: var(--muted);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 16%, transparent); font: 600 13px var(--head);
+}
+#docsHome .dbx-folder-add:hover { color: var(--text); background: var(--panel); }
+
+/* the documents: one solid panel, a row each */
+#docsHome .docs-grid.docs-rows { display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: var(--r); background: var(--panel); }
+#docsHome .docs-grid.docs-rows:empty { display: none; }
+#docsHome .doc-row {
+  display: flex; flex-direction: row; align-items: center; gap: 14px; min-width: 0; padding: 11px 10px 11px 12px; border-radius: 14px; cursor: pointer;
+  transition: background-color .2s var(--ease), transform .35s var(--spring);
+}
+#docsHome .doc-row:hover { background: var(--panel2); }
+#docsHome .doc-row:active { transform: scale(.99); transition-duration: .1s; }
+#docsHome .doc-row:focus-visible { outline: none; box-shadow: inset 0 0 0 2px rgba(var(--accent-rgb), .8); }
+#docsHome .doc-row.dragging { opacity: .45; }
+#docsHome .doc-row .doc-card-icon {
+  flex: none; width: 36px; height: 36px; margin: 0; border-radius: 11px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text);
+}
+#docsHome .doc-row .doc-card-icon svg { width: 18px; height: 18px; opacity: .85; }
+#docsHome .doc-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+#docsHome .doc-row-text b { font: 600 14.5px var(--head); letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#docsHome .doc-row-line { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#docsHome .doc-row-line.empty { opacity: .65; font-style: italic; }
+#docsHome .doc-row small { flex: none; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+#docsHome .doc-row-kind { width: 104px; text-align: right; }
+#docsHome .doc-row-when { width: 92px; text-align: right; }
+#docsHome .doc-row .doc-faces { flex: none; }
+#docsHome .doc-row .doc-card-more { flex: none; width: 30px; height: 30px; padding: 0; opacity: 0; transition: opacity .2s var(--ease); }
+#docsHome .doc-row:hover .doc-card-more, #docsHome .doc-row:focus-within .doc-card-more { opacity: 1; }
+/* the pin: on the row you point at, and always on pinned ones */
+#docsHome .doc-row .doc-pin { flex: none; width: 30px; height: 30px; padding: 0; margin-right: -10px; opacity: 0; transition: opacity .2s var(--ease); }
+#docsHome .doc-row .doc-pin svg { width: 16px; height: 16px; }
+#docsHome .doc-row:hover .doc-pin, #docsHome .doc-row:focus-within .doc-pin, #docsHome .doc-row.pinned .doc-pin { opacity: 1; }
+#docsHome .doc-row.pinned .doc-pin { color: var(--text); }
+#docsHome .doc-row.pinned .doc-pin svg path:first-child { fill: currentColor; }
+/* the words you searched for */
+#docsHome .doc-row-line mark { background: rgba(var(--accent-rgb), .2); color: var(--text); border-radius: 4px; padding: 0 2px; }
+#docsHome .nothing { background: var(--panel); }
+#docsHome .docs-empty { padding: 18px; border-radius: var(--r); background: var(--panel); text-align: center; }
+#docsHome #docsTrash { display: flex; margin: 18px auto 30px; padding: 7px 14px 7px 10px; border-radius: 999px; color: color-mix(in srgb, var(--text) 70%, transparent); }
+#docsHome #docsTrash:hover { background: var(--panel); color: var(--text); }
+
+@container page (max-width: 720px) {
+  #docsHome .doc-row-kind { display: none; }
+  #docsHome .dbx-bar { justify-content: center; }
+  #docsHome .dbx-bar .spacer { display: none; }
+}
+@container page (max-width: 520px) {
+  #docsHome .docs-new:not(.main) span { display: none; }
+  #docsHome .docs-new:not(.main) { padding: 0 12px; }
+  #docsHome .doc-row-when { width: auto; }
+}
+
+/* ---------------------------------------------------------------- the editor: just you and the page */
+/* the top: one line (back, title, the menus next to it, then the buttons) */
+#docEditor .doc-top { position: relative; z-index: 15; }
+#docEditor .doc-name { flex-direction: row; align-items: center; flex-wrap: wrap; column-gap: 18px; row-gap: 2px; }
+#docEditor .doc-name-row { align-items: center; }
+#docEditor .doc-name-row input { max-width: min(560px, 46cqw); text-overflow: ellipsis; } /* (100% of a row as wide as the title itself cut the last letter) */
+#docEditor .doc-menubar { margin-left: 0; }
+#docEditor .doc-side-button.on { background: rgba(var(--accent-rgb), .16); color: var(--accent); }
+:root[data-theme="light"] #docEditor .doc-side-button.on { color: var(--accent-text, var(--accent)); }
+#docEditor .doc-side-button svg { width: 18px; height: 18px; }
+
+@container page (max-width: 760px) {
+  #docEditor .doc-menubar { flex-wrap: nowrap; }
+  #docEditor .doc-menubar-item { padding: 3px 5px; font-size: 13px; }
+  #docEditor .doc-top { gap: 8px; }
+  #docEditor .doc-top .doc-share span { display: none; } /* (the lock or the people icon says it) */
+  #docEditor .doc-top .doc-share { padding: 0 12px; }
+}
+
+/* the Save button already says "Saved": the words next to the title only show when something is wrong, or without that button */
+#docEditor .doc-top:has(#docSave:not([hidden])) .doc-saved:not(.bad) { display: none; }
+
+/* the page in the middle; a side panel you open takes its own room next to it (in a small window it lies over the page) */
+#docEditor .doc-body { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: start; }
+#docEditor .doc-body > * { grid-row: 1; }
+#docEditor .doc-canvas { grid-column: 2; }
+#docEditor .doc-outline {
+  grid-column: 1; z-index: 6; width: 224px; display: block; opacity: 1; padding: 10px 6px; border-radius: 18px;
+  background: var(--panel); box-shadow: 0 18px 40px -16px rgba(0, 0, 0, .55); animation: docs-side-in-l .4s var(--spring);
+}
+#docEditor .doc-outline[hidden] { display: none; }
+#docEditor .doc-guide {
+  grid-column: 3; z-index: 6; order: 0; position: sticky; top: 124px; width: 270px; max-height: calc(100vh - 210px);
+  box-shadow: 0 18px 40px -16px rgba(0, 0, 0, .55); animation: docs-side-in-r .4s var(--spring);
+}
+#docEditor .doc-guide[hidden] { display: none; }
+:root[data-theme="light"] #docEditor :is(.doc-outline, .doc-guide) { box-shadow: 0 0 0 1px var(--line), 0 16px 34px -18px rgba(0, 0, 0, .28); }
+@keyframes docs-side-in-l { from { opacity: 0; transform: translateX(-14px); } }
+@keyframes docs-side-in-r { from { opacity: 0; transform: translateX(14px); } }
+@container page (max-width: 960px) {
+  #docEditor .doc-body { flex-wrap: nowrap; }
+  #docEditor .doc-outline, #docEditor .doc-guide { position: absolute; top: 0; max-height: calc(100vh - 200px); overflow: auto; }
+  #docEditor .doc-outline { left: 0; }
+  #docEditor .doc-guide { right: 0; width: 260px; }
+  #docEditor .doc-outline:not([hidden]) { display: block; }
+}
+/* the dark page shows its edge on the dark dunes */
+@media print { body.doc-printing #docEditor .doc-body { display: block; } }
+@media screen { #docEditor .doc-page[data-dark="1"] { box-shadow: 0 0 0 1px rgba(255, 255, 255, .07), 0 18px 50px rgba(0, 0, 0, .45); } }
+#docEditor .doc-status { background: color-mix(in srgb, var(--bg) 78%, transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  #docEditor .doc-toolbar, #docsHome .doc-row, #docsHome .docs-new.main { transition: none; }
+  #docEditor .doc-outline, #docEditor .doc-guide { animation: none; }
+}
+html.no-gpu #docEditor .doc-outline, html.no-gpu #docEditor .doc-guide { animation: none; }
+html.no-gpu #docEditor .doc-toolbar { transition: none; }
+
+/* ---------------------------------------------------------------- the teleprompter (teleprompter.js): always dark */
+body.tp-open .vh-dunes { display: none; } /* (so the moving dunes don't cost anything behind it) */
+.tp {
+  position: fixed; inset: 0; z-index: 2000; overflow: hidden; outline: none; background: #050505; color: #f1f1ee; font-family: var(--head);
+  user-select: none; animation: tp-in .35s var(--ease);
+}
+.tp::before { content: ""; position: absolute; inset: 0; background: url("../scene/dunes-dark.jpg") 50% 100% / cover no-repeat; opacity: .16; }
+@keyframes tp-in { from { opacity: 0; } }
+.tp.quiet { cursor: none; }
+.tp-win {
+  position: absolute; inset: 0; overflow: hidden; transition: opacity .5s var(--ease);
+  -webkit-mask-image: linear-gradient(transparent 6%, #000 30%, #000 64%, transparent 95%); mask-image: linear-gradient(transparent 6%, #000 30%, #000 64%, transparent 95%);
+}
+.tp.mirror .tp-win { transform: scaleX(-1); }
+.tp.counting .tp-win { opacity: .2; }
+.tp-text { position: absolute; top: 0; left: 50%; width: min(1120px, 78vw); margin-left: calc(min(1120px, 78vw) / -2); text-align: center; will-change: transform; }
+.tp-text p {
+  margin: 0; padding: calc(var(--tp-size) * .16) 0; font-size: var(--tp-size); font-weight: 600; line-height: 1.32; letter-spacing: -.02em;
+  text-wrap: balance; overflow-wrap: anywhere; opacity: .28; transition: opacity .35s var(--ease); cursor: pointer;
+}
+.tp-text p.gap { padding-top: calc(var(--tp-size) * .42); }
+.tp-text p.on { opacity: 1; }
+.tp-text p.note { font-size: max(17px, calc(var(--tp-size) * .36)); font-weight: 500; letter-spacing: 0; opacity: .42; }
+.tp-mark { position: absolute; top: 42%; left: max(18px, 5vw); margin-top: -11px; border: 11px solid transparent; border-left: 15px solid #f1f1ee; border-right: 0; }
+.tp.counting .tp-mark { opacity: 0; }
+.tp-count { position: absolute; inset: 0; display: grid; place-items: center; font-size: 240px; font-weight: 700; letter-spacing: -.05em; pointer-events: none; }
+.tp-count[hidden] { display: none; }
+.tp-count.in { animation: tp-count .9s var(--ease) both; }
+@keyframes tp-count { 0% { opacity: 0; transform: scale(1.08); } 25%, 65% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.tp-top { position: absolute; top: 24px; left: 32px; right: 32px; display: flex; justify-content: space-between; gap: 24px; font-size: 15px; color: #a9a9a4; transition: opacity .4s var(--ease); pointer-events: none; }
+.tp-top b { min-width: 0; font-weight: 600; color: #f1f1ee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tp-left { flex: none; font-variant-numeric: tabular-nums; }
+.tp.quiet .tp-top { opacity: .35; }
+.tp-bar {
+  position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 18px; padding: 10px 12px; border-radius: 99px;
+  background: rgba(25, 25, 27, .94); border: 1px solid rgba(255, 255, 255, .11); font: 500 14.5px var(--head); color: #c9c9c4; white-space: nowrap;
+  transition: opacity .4s var(--ease), transform .4s var(--spring);
+}
+.tp.quiet .tp-bar { opacity: 0; transform: translate(-50%, 10px); pointer-events: none; }
+.tp-bar button { border: 0; cursor: pointer; font: inherit; color: #f1f1ee; background: rgba(255, 255, 255, .08); border-radius: 10px; height: 34px; padding: 0 13px; transition: background-color .2s var(--ease); }
+.tp-bar button:hover { background: rgba(255, 255, 255, .16); }
+.tp-bar :is(button, input):focus-visible { outline: 2px solid #f1f1ee; outline-offset: 2px; }
+.tp-bar button.on { background: #f1f1ee; color: #111; }
+.tp-bar .tp-play { width: 48px; height: 48px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: #f1f1ee; color: #111; }
+.tp-bar .tp-play:hover { background: #fff; }
+.tp-play svg { width: 22px; height: 22px; }
+.tp-bar .tp-close { width: 34px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
+.tp-close svg { width: 16px; height: 16px; }
+.tp-sep { width: 1px; height: 24px; background: rgba(255, 255, 255, .13); }
+.tp-speed, .tp-size { display: flex; align-items: center; gap: 12px; }
+.tp-size button { margin-right: -4px; }
+.tp-speed span { min-width: 98px; font-size: 13px; color: #a9a9a4; font-variant-numeric: tabular-nums; }
+.tp-speed input {
+  -webkit-appearance: none; appearance: none; width: 150px; height: 5px; margin: 0; padding: 0; border: 0; border-radius: 9px; cursor: pointer;
+  background: linear-gradient(90deg, #f1f1ee var(--at, 40%), rgba(255, 255, 255, .16) var(--at, 40%));
+}
+.tp-speed input::-webkit-slider-thumb { -webkit-appearance: none; width: 17px; height: 17px; border-radius: 50%; background: #f1f1ee; }
+.tp-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #f1f1ee; opacity: .7; transform: scaleX(0); transform-origin: 0 0; }
+@media (max-width: 760px) { .tp-speed span, .tp-sep { display: none; } .tp-bar { gap: 10px; } .tp-speed input { width: 90px; } }
+@media (prefers-reduced-motion: reduce) { .tp, .tp-count.in { animation: none; } }
+@media print { .tp { display: none; } }
+
+/* ---------------------------------------------------------------- motion (docsmotion.js) */
+.dm-ghost { position: absolute !important; margin: 0 !important; max-height: none !important; box-sizing: border-box !important; pointer-events: none; animation: none !important; z-index: 1; }
+#docsGrid, #docsFolders { position: relative; }
+#docEditor .doc-sheet { transform-origin: 50% 0; }
+.dm-sheet { position: fixed; z-index: 5; transform-origin: 0 0; pointer-events: none; will-change: transform, opacity; }
+#docsHome .doc-row.dm-move { position: relative; background: var(--panel); }
+#docsHome .doc-row.dm-up { z-index: 1; }
+#docsHome .doc-row.dm-lift { z-index: 2; background: var(--panel2); }
+#docsTab :is(.doc-pop, .doc-suggest, .docs-card-menu).leaving, .doc-tab-menu.leaving { animation: dm-menu-out .16s ease-out both; pointer-events: none; }
+@keyframes dm-menu-out { to { opacity: 0; transform: translateY(-4px) scale(.98); } }
+#docsHome .docs-new.main { transition: transform .35s var(--spring), background-color .2s var(--ease); }
+#docsHome .docs-new.main:hover { filter: none; background: color-mix(in srgb, var(--accent) 90%, #fff); }
+#docEditor .doc-part { transition: background-color .25s var(--ease), color .25s var(--ease), box-shadow .25s var(--ease), transform .35s var(--spring); }
+#docEditor .doc-part:active, #docsHome .docs-crumb:active, #docsHome .docs-sort:active, #docsHome .dbx-folder-add:active, #docEditor .doc-menubar button:active { transform: scale(.96); transition-duration: .12s; }
+#docsHome :is(.docs-crumb, .docs-sort, .dbx-folder-add), #docEditor .doc-menubar button { transition: background-color .2s var(--ease), color .2s var(--ease), transform .35s var(--spring); }
+@media (prefers-reduced-motion: no-preference) {
+  /* The parts of this page move by themselves: not the whole page too, with the dunes and all */
+  html:not(.no-gpu) #docsTab:not([hidden]) { animation: none; }
+  html:not(.no-gpu) :is(#docsHome).mo-rise { animation: none; }
+  html:not(.no-gpu) #docEditor:not([hidden]), html:not(.no-gpu) #docsHome:not([hidden]), html:not(.no-gpu) #docEditor:not([hidden]) .doc-page { animation: none; }
+}
+.tp.bye { animation: dm-fade-out .24s ease-out both; pointer-events: none; }
+@keyframes dm-fade-out { to { opacity: 0; } }
+html.no-gpu .tp.bye, html.no-gpu :is(.doc-pop, .doc-suggest, .docs-card-menu).leaving { animation: none; opacity: 0; }
+@media print { .dm-sheet, .dm-ghost { display: none !important; } }

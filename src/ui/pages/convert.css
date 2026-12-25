@@ -1,6 +1,6 @@
 /* ================================================================ 3.22.0: convert page design
    Everything here is scoped to its own page(s). Owner: the convert page work.
-   Link (#videoTab + the #queue under it), Files (#filesTab), Images (#imagesTab), History (#historyTab). */
+   Link (#videoTab + the #queue under it), Files (#filesWork), Images (#imagesWork), History (#historyTab). */
 
 /* ---------------------------------------------------------------- shared bits for the four pages */
 
@@ -29,18 +29,18 @@
 :root[data-theme="light"] .cv-pill { background: var(--bg); box-shadow: 0 1px 3px rgba(0, 0, 0, .12), 0 0 0 1px rgba(0, 0, 0, .04); }
 
 /* Small badges: soft instead of solid grey */
-#videoTab .badge, #filesTab .badge, #imagesTab .badge, #historyTab .badge {
+#videoTab .badge, #filesWork .badge, #imagesWork .badge, #historyTab .badge {
   background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); font-weight: 600;
 }
-#queue .job.active .badge, #filesTab .image-row.active .badge, #imagesTab .image-row.working .badge {
+#queue .job.active .badge, #filesWork .image-row.active .badge, #imagesWork .image-row.working .badge {
   background: rgba(var(--accent-rgb), .16); color: var(--accent);
 }
 
 /* Progress: a soft, rounded track; the fill glides (its width eases between updates) */
-#queue .bar, #filesTab .file-row .bar {
+#queue .bar, #filesWork .file-row .bar {
   height: 4px; margin-top: 9px; border-radius: 99px; background: color-mix(in srgb, var(--text) 8%, transparent);
 }
-#queue .bar > div, #filesTab .file-row .bar > div { border-radius: inherit; transition: width .7s var(--ease); }
+#queue .bar > div, #filesWork .file-row .bar > div { border-radius: inherit; transition: width .75s linear; }
 
 /* The check mark of a finished job (pops in when it finishes) */
 .cv-check {
@@ -50,34 +50,34 @@
 .cv-check svg { width: 12px; height: 12px; }
 
 /* Drop zones: a big, calm target with the icon in a soft circle */
-#filesTab .dropzone, #imagesTab .dropzone {
+#filesWork .dropzone, #imagesWork .dropzone {
   height: 240px; gap: 8px; border-radius: var(--r); border: 1.5px dashed color-mix(in srgb, var(--text) 16%, transparent);
   background: var(--panel);
   transition: border-color .25s var(--ease), background-color .25s var(--ease), transform .45s var(--spring);
 }
-#filesTab .dropzone > svg, #imagesTab .dropzone > svg {
+#filesWork .dropzone > svg, #imagesWork .dropzone > svg {
   box-sizing: border-box; width: 56px; height: 56px; padding: 15px; margin-bottom: 6px; border-radius: 50%; flex: none;
   background: rgba(var(--accent-rgb), .12); transition: transform .45s var(--spring);
 }
-#filesTab .dropzone:hover, #imagesTab .dropzone:hover { border-color: color-mix(in srgb, var(--accent) 70%, transparent); }
-#filesTab .dropzone:hover > svg, #imagesTab .dropzone:hover > svg, .dragging #filesTab .dropzone > svg, .dragging #imagesTab .dropzone > svg { transform: translateY(-3px); }
-#filesTab .dropzone .drop-text, #imagesTab .dropzone .drop-text { font-size: 15.5px; color: var(--muted); }
-#filesTab .dropzone .drop-hint, #imagesTab .dropzone .drop-hint { font-size: 12.5px; color: var(--muted); opacity: .8; }
-#filesTab .dropzone.compact, #imagesTab .dropzone.compact { height: 58px; gap: 12px; border-radius: var(--r-sm); }
-#filesTab .dropzone.compact > svg, #imagesTab .dropzone.compact > svg { width: 32px; height: 32px; padding: 8px; margin: 0; }
-#filesTab .dropzone.compact .drop-hint, #imagesTab .dropzone.compact .drop-hint { display: none; }
-#filesTab .dropzone.compact .drop-text, #imagesTab .dropzone.compact .drop-text { font-size: 14px; }
+#filesWork .dropzone:hover, #imagesWork .dropzone:hover { border-color: color-mix(in srgb, var(--accent) 70%, transparent); }
+#filesWork .dropzone:hover > svg, #imagesWork .dropzone:hover > svg, .dragging #filesWork .dropzone > svg, .dragging #imagesWork .dropzone > svg { transform: translateY(-3px); }
+#filesWork .dropzone .drop-text, #imagesWork .dropzone .drop-text { font-size: 15.5px; color: var(--muted); }
+#filesWork .dropzone .drop-hint, #imagesWork .dropzone .drop-hint { font-size: 12.5px; color: var(--muted); opacity: .8; }
+#filesWork .dropzone.compact, #imagesWork .dropzone.compact { height: 58px; gap: 12px; border-radius: var(--r-sm); }
+#filesWork .dropzone.compact > svg, #imagesWork .dropzone.compact > svg { width: 32px; height: 32px; padding: 8px; margin: 0; }
+#filesWork .dropzone.compact .drop-hint, #imagesWork .dropzone.compact .drop-hint { display: none; }
+#filesWork .dropzone.compact .drop-text, #imagesWork .dropzone.compact .drop-text { font-size: 14px; }
 
 /* Option panels (Files and Images): label + segmented chips per row */
-#filesTab .image-options, #imagesTab .image-options {
+#filesWork .image-options, #imagesWork .image-options {
   border-radius: var(--r); background: var(--panel); border: 0; box-shadow: none; padding: 18px 20px;
 }
-#filesTab .opt-row, #imagesTab .opt-row { flex-wrap: wrap; row-gap: 8px; }
-#filesTab .opt-label, #imagesTab .opt-label { font-size: 12px; font-weight: 600; }
-#filesTab .image-options .cv-seg, #imagesTab .image-options .cv-seg { background: color-mix(in srgb, var(--text) 5%, var(--bg)); }
-#filesTab .image-go, #imagesTab .image-go { border-top-color: color-mix(in srgb, var(--text) 7%, transparent); }
-#filesTab .image-go .convert, #imagesTab .image-go .convert { border-radius: var(--r-sm); transition: filter .15s, opacity .2s, transform .3s var(--spring); }
-#filesTab .image-go .convert:active:not(:disabled), #imagesTab .image-go .convert:active:not(:disabled) { transform: scale(.97); }
+#filesWork .opt-row, #imagesWork .opt-row { flex-wrap: wrap; row-gap: 8px; }
+#filesWork .opt-label, #imagesWork .opt-label { font-size: 12px; font-weight: 600; }
+#filesWork .image-options .cv-seg, #imagesWork .image-options .cv-seg { background: color-mix(in srgb, var(--text) 5%, var(--bg)); }
+#filesWork .image-go, #imagesWork .image-go { border-top-color: color-mix(in srgb, var(--text) 7%, transparent); }
+#filesWork .image-go .convert, #imagesWork .image-go .convert { border-radius: var(--r-sm); transition: filter .15s, opacity .2s, transform .3s var(--spring); }
+#filesWork .image-go .convert:active:not(:disabled), #imagesWork .image-go .convert:active:not(:disabled) { transform: scale(.97); }
 
 /* ---------------------------------------------------------------- Link: one focused tool */
 
@@ -131,10 +131,8 @@
 #videoTab .cv-opts .volume-check:has(input:checked) { color: var(--text); background: rgba(var(--accent-rgb), .13); }
 
 /* The link's preview, the copied-link offer and the playlist: soft cards */
-#videoTab .copied-offer { margin-top: 18px; border-radius: var(--r); }
 #videoTab .preview { margin-top: 18px; border-radius: var(--r); padding: 14px; gap: 16px; }
 #videoTab .preview .thumb { width: 136px; height: 76px; border-radius: var(--r-sm); }
-#videoTab .preview.show { animation: cv-rise .42s var(--ease-out) both; }
 #videoTab .playlist { margin-top: 12px; border-radius: var(--r); }
 #videoTab .notice:not(:empty) { text-align: center; margin-top: 14px; }
 
@@ -143,7 +141,7 @@
 #queue .queue-head { padding: 0 4px; margin-bottom: 10px; gap: 12px; }
 #queue .queue-head h2 { font: 700 13px var(--head); color: var(--text); }
 #queue .drag-tip { flex: 1; font-size: 12.5px; color: var(--muted); }
-#queue .jobs { background: var(--panel); border-radius: var(--r); padding: 4px 0; overflow: hidden; }
+#queue .jobs { background: var(--panel); border-radius: var(--r); padding: 0; overflow: hidden; }
 #queue .job {
   position: relative; gap: 14px; padding: 12px 16px; border-top: 0;
   transition: background-color .2s var(--ease);
@@ -165,75 +163,54 @@
 
 /* ---------------------------------------------------------------- Files: drop zone + file list */
 
-#filesTab .file-list:not(:empty) { margin-top: 14px; background: var(--panel); border-radius: var(--r); padding: 4px 0; }
-#filesTab .file-row { position: relative; padding: 12px 16px; border-bottom: 0; transition: background-color .2s var(--ease), opacity .25s; }
-#filesTab .file-row + .file-row::before {
+#filesWork .file-list:not(:empty) { margin-top: 14px; background: var(--panel); border-radius: var(--r); padding: 0; overflow: hidden; }
+#filesWork .file-row { position: relative; padding: 12px 16px; border-bottom: 0; transition: background-color .2s var(--ease), opacity .25s; }
+#filesWork .file-row + .file-row::before {
   content: ""; position: absolute; top: 0; left: 82px; right: 16px; height: 1px;
   background: color-mix(in srgb, var(--text) 7%, transparent);
 }
-#filesTab .file-row:hover { background: color-mix(in srgb, var(--text) 3.5%, transparent); }
-#filesTab .file-row .pic { width: 52px; height: 52px; border-radius: var(--r-sm); background: var(--panel2); color: var(--muted); }
-#filesTab .file-row .pic img { object-fit: cover; }
-#filesTab .file-row .pic svg { width: 20px; height: 20px; }
-#filesTab .file-row.skipped { opacity: .55; }
-#filesTab .file-row.done .cv-check { display: grid; left: 58px; top: 48px; }
-#filesTab .file-row .pct { font: 700 14px var(--head); color: var(--accent); width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
-#filesTab .file-row .pct:empty { display: none; }
-#filesTab .image-options { margin-top: 14px; }
-#filesTab .files-watch-link { display: flex; width: fit-content; margin: 22px auto 0; }
-#filesTab .files-watch-link[hidden] { display: none; }
-#filesTab .watch-box { margin-top: 30px; }
-#filesTab .watch-list { background: var(--panel); border-radius: var(--r); overflow: hidden; }
-#filesTab .watch-list:empty { display: none; }
+#filesWork .file-row:hover { background: color-mix(in srgb, var(--text) 3.5%, transparent); }
+#filesWork .file-row .pic { width: 52px; height: 52px; border-radius: var(--r-sm); background: var(--panel2); color: var(--muted); }
+#filesWork .file-row .pic img { object-fit: cover; }
+#filesWork .file-row .pic svg { width: 20px; height: 20px; }
+#filesWork .file-row.skipped { opacity: .55; }
+#filesWork .file-row.done .cv-check { display: grid; left: 58px; top: 48px; }
+#filesWork .file-row .pct { font: 700 14px var(--head); color: var(--accent); width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+#filesWork .file-row .pct:empty { display: none; }
+#filesWork .image-options { margin-top: 14px; }
+#filesWork .files-watch-link { display: flex; width: fit-content; margin: 22px auto 0; }
+#filesWork .files-watch-link[hidden] { display: none; }
+#filesWork .watch-box { margin-top: 30px; }
+#filesWork .watch-list { background: var(--panel); border-radius: var(--r); overflow: hidden; }
+#filesWork .watch-list:empty { display: none; }
 
 /* ---------------------------------------------------------------- Images: a visual tool (preview grid + options) */
 
-#imagesTab .image-list:not(:empty) {
+#imagesWork .image-list:not(:empty) {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; margin-top: 16px;
 }
-#imagesTab .image-row {
+#imagesWork .image-row {
   position: relative; flex-direction: column; align-items: stretch; gap: 0; padding: 0; border: 0;
   background: var(--panel); border-radius: var(--r); overflow: hidden;
   transition: transform .35s var(--spring), box-shadow .3s var(--ease);
 }
-#imagesTab .image-row:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(0, 0, 0, .22); }
-#imagesTab .image-row .pic { width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 0; }
-#imagesTab .image-row .pic img { transition: transform .45s var(--ease), filter .3s; }
-#imagesTab .image-row .body { padding: 10px 12px 12px; }
-#imagesTab .image-row .title { font-size: 13.5px; }
-#imagesTab .image-row .line { flex-wrap: wrap; row-gap: 4px; margin-top: 5px; font-size: 12px; }
-#imagesTab .image-row .msg { white-space: normal; line-height: 1.35; }
-#imagesTab .image-row .actions {
+#imagesWork .image-row:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(0, 0, 0, .22); }
+#imagesWork .image-row .pic { width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 0; }
+#imagesWork .image-row .pic img { transition: transform .45s var(--ease), filter .3s; }
+#imagesWork .image-row .body { padding: 10px 12px 12px; }
+#imagesWork .image-row .title { font-size: 13.5px; }
+#imagesWork .image-row .line { flex-wrap: wrap; row-gap: 4px; margin-top: 5px; font-size: 12px; }
+#imagesWork .image-row .msg { white-space: normal; line-height: 1.35; }
+#imagesWork .image-row .actions {
   position: absolute; top: 8px; right: 8px; gap: 4px; opacity: 0; transform: translateY(-4px);
   transition: opacity .2s var(--ease), transform .3s var(--ease);
 }
-#imagesTab .image-row:hover .actions, #imagesTab .image-row:focus-within .actions { opacity: 1; transform: none; }
-#imagesTab .image-row .actions .icon-button { background: var(--panel); color: var(--text); box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
-#imagesTab .image-row .actions .icon-button:hover { background: var(--panel2); }
-#imagesTab .image-row.done .cv-check { display: grid; left: 10px; top: 10px; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
-#imagesTab .image-row.working .pic { opacity: .6; }
-#imagesTab .image-row.waiting .pic { opacity: .75; }
-
-/* Wide window: the pictures on the left, the options in a panel on the right that stays in view */
-@media (min-width: 1240px) {
-  #imagesTab.has-images:not([hidden]) {
-    display: grid; grid-template-columns: minmax(0, 1fr) 300px; column-gap: 22px; align-items: start;
-  }
-  #imagesTab.has-images > :not(.sub-tabs) { max-width: none; margin-left: 0; margin-right: 0; min-width: 0; }
-  #imagesTab.has-images > .sub-tabs { grid-column: 1 / -1; grid-row: 1; justify-self: start; }
-  #imagesTab.has-images .dropzone { grid-column: 1; grid-row: 2; }
-  #imagesTab.has-images .image-list { grid-column: 1; grid-row: 3; }
-  #imagesTab.has-images .image-options { grid-column: 2; grid-row: 2 / span 2; margin-top: 0; position: sticky; top: 16px; }
-  #imagesTab.has-images .image-options .opt-row { flex-direction: column; align-items: flex-start; gap: 8px; }
-  #imagesTab.has-images .image-options .opt-row + .opt-row, #imagesTab.has-images .img-more > .opt-row { margin-top: 16px; }
-  #imagesTab.has-images .image-options .opt-label { width: auto; }
-  #imagesTab.has-images .image-options #qualityRow { flex-direction: row; flex-wrap: wrap; align-items: center; }
-  #imagesTab.has-images .image-options #qualityRow .opt-label { flex-basis: 100%; }
-  #imagesTab.has-images .image-options .opt-reset { margin-left: 0; }
-  #imagesTab.has-images .image-go { flex-direction: column-reverse; align-items: stretch; gap: 10px; }
-  #imagesTab.has-images .image-go .convert { justify-content: center; }
-  #imagesTab.has-images .image-go .link { align-self: center; }
-}
+#imagesWork .image-row:hover .actions, #imagesWork .image-row:focus-within .actions { opacity: 1; transform: none; }
+#imagesWork .image-row .actions .icon-button { background: var(--panel); color: var(--text); box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
+#imagesWork .image-row .actions .icon-button:hover { background: var(--panel2); }
+#imagesWork .image-row.done .cv-check { display: grid; left: 10px; top: 10px; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
+#imagesWork .image-row.working .pic { opacity: .6; }
+#imagesWork .image-row.waiting .pic { opacity: .75; }
 
 /* ---------------------------------------------------------------- History: a calm timeline, grouped by day */
 
@@ -255,7 +232,7 @@
   transition: background-color .2s var(--ease);
 }
 #historyTab .history-list .cv-day + .job { border-top-left-radius: var(--r); border-top-right-radius: var(--r); padding-top: 14px; }
-#historyTab .history-list .job:has(+ .cv-day), #historyTab .history-list .job:last-child {
+#historyTab .history-list .job:last-child {
   border-bottom-left-radius: var(--r); border-bottom-right-radius: var(--r); padding-bottom: 14px;
 }
 #historyTab .history-list .job:hover { background: color-mix(in srgb, var(--text) 3.5%, var(--panel)); }
@@ -273,8 +250,8 @@
   background: color-mix(in srgb, var(--text) 9%, transparent);
 }
 #historyTab .history-list .cv-day + .job::before { top: 50%; }
-#historyTab .history-list .job:has(+ .cv-day)::before, #historyTab .history-list .job:last-child::before { bottom: 50%; }
-#historyTab .history-list .cv-day + .job:has(+ .cv-day)::before, #historyTab .history-list .cv-day + .job:last-child::before { display: none; }
+#historyTab .history-list .job:last-child::before { bottom: 50%; }
+#historyTab .history-list .cv-day + .job:last-child::before { display: none; }
 #historyTab .history-list .job:hover .cv-time::after { background: var(--accent); box-shadow: none; }
 #historyTab .history-list .job .cv-time::after { transition: background-color .2s; }
 #historyTab .history-list .job .thumb { width: 64px; height: 36px; border-radius: var(--r-xs); margin-left: 6px; }
@@ -300,25 +277,23 @@
 /* Smaller windows */
 @media (max-width: 1100px) {
   #videoTab #form .input, #videoTab #form .convert { height: 58px; }
-  #filesTab .dropzone, #imagesTab .dropzone { height: 200px; }
+  #filesWork .dropzone, #imagesWork .dropzone { height: 200px; }
 }
 
 /* Flat look and reduced motion: everything just shows */
-html.no-gpu .cv-pill, html.no-gpu .cv-seg button, html.no-gpu #queue .bar > div, html.no-gpu #filesTab .file-row .bar > div,
-html.no-gpu #imagesTab .image-row, html.no-gpu #imagesTab .image-row .actions, html.no-gpu #filesTab .dropzone, html.no-gpu #imagesTab .dropzone,
-html.no-gpu #filesTab .dropzone > svg, html.no-gpu #imagesTab .dropzone > svg, html.no-gpu #videoTab #form .convert, html.no-gpu #videoTab #form .convert svg { transition: none; }
-html.no-gpu #videoTab .preview.show { animation: none; }
-html.no-gpu #imagesTab .image-row:hover { transform: none; box-shadow: none; }
+html.no-gpu .cv-pill, html.no-gpu .cv-seg button, html.no-gpu #queue .bar > div, html.no-gpu #filesWork .file-row .bar > div,
+html.no-gpu #imagesWork .image-row, html.no-gpu #imagesWork .image-row .actions, html.no-gpu #filesWork .dropzone, html.no-gpu #imagesWork .dropzone,
+html.no-gpu #filesWork .dropzone > svg, html.no-gpu #imagesWork .dropzone > svg, html.no-gpu #videoTab #form .convert, html.no-gpu #videoTab #form .convert svg { transition: none; }
+html.no-gpu #imagesWork .image-row:hover { transform: none; box-shadow: none; }
 @media (prefers-reduced-motion: reduce) {
-  .cv-pill, .cv-seg button, #queue .bar > div, #filesTab .file-row .bar > div, #imagesTab .image-row, #imagesTab .image-row .actions,
-  #filesTab .dropzone > svg, #imagesTab .dropzone > svg, #videoTab #form .convert, #videoTab #form .convert svg { transition: none; }
-  #videoTab .preview.show { animation: none; }
-  #imagesTab .image-row:hover { transform: none; }
+  .cv-pill, .cv-seg button, #queue .bar > div, #filesWork .file-row .bar > div, #imagesWork .image-row, #imagesWork .image-row .actions,
+  #filesWork .dropzone > svg, #imagesWork .dropzone > svg, #videoTab #form .convert, #videoTab #form .convert svg { transition: none; }
+  #imagesWork .image-row:hover { transform: none; }
 }
 
 /* Light theme: the accent text on a pale accent badge needs to be darker to read */
-:root[data-theme="light"] #queue .job.active .badge, :root[data-theme="light"] #filesTab .image-row.active .badge,
-:root[data-theme="light"] #imagesTab .image-row.working .badge { color: color-mix(in srgb, var(--accent) 55%, #000); }
+:root[data-theme="light"] #queue .job.active .badge, :root[data-theme="light"] #filesWork .image-row.active .badge,
+:root[data-theme="light"] #imagesWork .image-row.working .badge { color: color-mix(in srgb, var(--accent) 55%, #000); }
 
 /* ---------------------------------------------------------------- Convert: your latest files */
 #cvLatest { margin-top: 34px; }
@@ -326,3 +301,187 @@ html.no-gpu #imagesTab .image-row:hover { transform: none; box-shadow: none; }
 #cvLatest .queue-head { padding: 0 4px; margin-bottom: 10px; }
 #cvLatest .queue-head h2 { font: 700 13px var(--head); color: var(--text); }
 #cvLatest .job .msg { color: var(--muted); }
+/* (no box around these, on purpose: they lie right on the dunes) */
+:root[data-theme="light"] #cvLatest .job .msg { color: color-mix(in srgb, var(--text) 78%, transparent); }
+
+/* ---------------------------------------------------------------- 3.25: one box for links, files and pictures */
+
+/* Options under the link box keep their place: format (+ volume) on the first line, quality always on the second,
+   so picking MP4 or GIF doesn't make the row jump. */
+
+
+/* Files: three quiet buttons under the options, no box around them */
+#videoTab .cv-drop { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 26px; padding: 14px; border-radius: 22px; }
+#videoTab .cv-drop-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+#videoTab .cv-drop-links .link {
+  display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px 0 13px; border-radius: 14px; color: var(--text);
+  background: color-mix(in srgb, var(--text) 9%, var(--bg)); font: 600 13px var(--head); text-decoration: none;
+}
+#videoTab .cv-drop-links .link svg { width: 16px; height: 16px; color: var(--muted); transition: color .2s, transform .35s var(--spring); }
+#videoTab .cv-drop-links .link:hover { background: color-mix(in srgb, var(--text) 15%, var(--bg)); }
+#videoTab .cv-drop-links .link:hover svg { color: var(--text); transform: translateY(-2px); }
+#videoTab .cv-drop-links .link:active { scale: .95; }
+#videoTab .cv-drop-text { font-size: 13px; color: color-mix(in srgb, var(--text) 72%, transparent); text-shadow: 0 1px 10px var(--bg); }
+#videoTab .cv-drop-links, #videoTab .cv-drop-text { transition: opacity .25s var(--ease), translate .35s var(--ease); }
+/* Dragging a file over the window: this spot becomes the place to let go */
+#videoTab .cv-drop::before { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 2px dashed var(--accent); background: rgba(var(--accent-rgb), .08); opacity: 0; scale: .97; pointer-events: none; transition: opacity .25s var(--ease), scale .4s var(--spring); }
+#videoTab .cv-drop-let { position: absolute; inset: 0; display: grid; place-items: center; font: 700 17px var(--head); opacity: 0; translate: 0 6px; pointer-events: none; transition: opacity .25s var(--ease), translate .4s var(--spring); }
+.dragging #videoTab .cv-drop::before { opacity: 1; scale: 1; }
+.dragging #videoTab .cv-drop-let { opacity: 1; translate: 0 0; }
+.dragging #videoTab :is(.cv-drop-links, .cv-drop-text) { opacity: 0; translate: 0 -6px; }
+
+/* The link you copied waits in the box itself: use it, wave it away, or just paste something else over it */
+#videoTab #form .input { position: relative; }
+#videoTab .copied-offer { position: absolute; inset: 6px; display: flex; align-items: center; gap: 14px; margin: 0; padding: 0 6px 0 6px; border: 0; border-radius: 17px;
+  background: color-mix(in srgb, var(--text) 9%, var(--bg)); cursor: text; animation: cv-offer .42s var(--ease-out); }
+#videoTab .copied-offer[hidden] { display: none; }
+#videoTab .copied-offer.leaving { animation: cv-pop-out .22s ease-out forwards; pointer-events: none; }
+#videoTab .copied-offer .thumb { width: 80px; height: 45px; border-radius: 12px; }
+#videoTab .copied-offer .copied-text { gap: 2px; text-align: left; }
+#videoTab .copied-offer .copied-text > span { font-size: 12px; }
+#videoTab .copied-offer .small-button { height: 38px; padding: 0 16px; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--text) 14%, var(--bg)); color: var(--text); font: 600 13px var(--head); }
+#videoTab .copied-offer .small-button:hover { background: color-mix(in srgb, var(--text) 22%, var(--bg)); }
+:root[data-theme="light"] #videoTab .copied-offer { background: var(--panel); }
+@keyframes cv-offer { from { opacity: 0; transform: translateY(8px); } }
+html.no-gpu #videoTab .copied-offer { animation: none; }
+html.no-gpu #videoTab .copied-offer.leaving { visibility: hidden; }
+
+/* What you dropped: its own list with a small title, right under the box */
+#videoTab .cv-work { margin-top: 30px; }
+#videoTab .cv-work:not(.has-images) { margin-top: 0; }
+#videoTab .cv-work:not(.has-images) .cv-work-head { display: none; }
+#videoTab .cv-work .queue-head { padding: 0 4px; margin-bottom: 10px; }
+#videoTab .cv-work .queue-head h2 { font: 700 13px var(--head); color: var(--text); }
+#videoTab .cv-work .file-list:not(:empty), #videoTab .cv-work .image-list:not(:empty) { margin-top: 0; }
+#videoTab #imagesWork:not(.has-images) { display: none; }
+
+@container page (max-width: 820px) {
+  /* only two tabs here, so their icons fit */
+  .sub-tabs[data-section="convert"] button svg { display: block; }
+}
+
+/* ---------------------------------------------------------------- 3.25: the dunes from Home, clean and centered */
+#videoTab { position: relative; }
+
+/* big centered title, one box in the middle */
+:is(#videoTab, #historyTab) > .headline { margin: 34px 0 30px; text-align: center; font: 760 clamp(32px, 4.8vw, 52px)/1.06 var(--head); letter-spacing: -.04em; text-wrap: balance; }
+:is(#videoTab, #historyTab) > .headline em { display: block; margin-top: 10px; font: 500 16px var(--head); letter-spacing: -.01em; color: color-mix(in srgb, var(--text) 82%, transparent); }
+#videoTab > :is(#form, .cv-opts, .cv-drop, .preview, .playlist, .notice, .cv-work, #queue, #cvLatest) { max-width: 760px; margin-left: auto; margin-right: auto; }
+#videoTab #form .input { height: 68px; border-radius: 22px; background: color-mix(in srgb, var(--text) 9%, var(--bg)); box-shadow: none; }
+#videoTab #form .input input { font-size: 17px; }
+#videoTab #form .convert { height: 68px; border-radius: 22px; }
+#videoTab .fmt-pop.cv-opts { justify-content: center; }
+#videoTab .cv-opts > .cv-fmt .cv-seg, #videoTab .cv-qbtn { background: color-mix(in srgb, var(--text) 9%, var(--bg)); }
+#videoTab :is(#queue, .cv-latest) { margin-top: 64px; }
+#videoTab #filesWork.has-images { margin-top: 64px; }
+#videoTab :is(#queue, #cvLatest) .jobs, #videoTab .cv-work :is(.file-list:not(:empty), .image-options) { border-radius: 22px; }
+:root[data-theme="light"] #videoTab :is(#form .input, .cv-fmt .cv-seg, .cv-qbtn, .cv-drop-links .link) { background-color: var(--panel); }
+
+/* ---------------------------------------------------------------- 3.25: quality in a small button, progress in Convert, drop feel */
+#videoTab .cv-opts .cv-q { position: relative; }
+#videoTab .cv-opts .cv-q.cv-one { display: none; }
+#videoTab .cv-qbtn {
+  display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px 0 15px; border: 0; border-radius: var(--r-sm);
+  color: var(--text); font: 600 13px var(--head); white-space: nowrap; transition: background-color .2s var(--ease), transform .3s var(--spring);
+}
+#videoTab .cv-qbtn:hover { background: color-mix(in srgb, var(--text) 15%, var(--bg)); }
+#videoTab .cv-qbtn:active { transform: scale(.96); }
+#videoTab .cv-qbtn svg { width: 15px; height: 15px; color: var(--muted); transition: transform .3s var(--ease); }
+#videoTab .cv-qbtn[aria-expanded="true"] svg { transform: rotate(180deg); }
+#videoTab .cv-qpop {
+  position: absolute; z-index: 20; top: calc(100% + 8px); left: 50%; translate: -50% 0; min-width: 200px; padding: 6px;
+  display: flex; flex-direction: column; gap: 4px; border-radius: 16px;
+  background: color-mix(in srgb, var(--text) 6%, var(--bg)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent), 0 18px 48px rgba(0, 0, 0, .45);
+}
+#videoTab .cv-qpop[hidden] { display: none; }
+#videoTab .cv-qpop .cv-seg { flex-direction: column; align-items: stretch; width: 100%; background: none; padding: 0; }
+#videoTab .cv-qpop .cv-seg button { justify-content: flex-start; text-align: left; height: 36px; }
+#videoTab .cv-qpop .volume-check { height: 38px; margin: 0; padding: 0 10px; border-radius: 10px; background: none; border-top: 1px solid color-mix(in srgb, var(--text) 8%, transparent); }
+#videoTab .cv-qpop .volume-check[hidden] { display: none; }
+:root[data-theme="light"] #videoTab .cv-qpop { background: var(--bg); box-shadow: 0 0 0 1px rgba(0, 0, 0, .06), 0 16px 40px rgba(0, 0, 0, .16); }
+
+/* Convert fills up while your download runs, then says Show file */
+#videoTab #form .convert { position: relative; overflow: hidden; isolation: isolate; }
+#videoTab #form .convert::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; width: 0; background: rgba(255, 255, 255, .38);
+  transition: width .75s linear, opacity .4s;
+}
+#videoTab #form .convert.cv-busy::before { width: var(--p, 0%); }
+#videoTab #form .convert.cv-show::before { width: 100%; opacity: 0; }
+#videoTab #form .convert:is(.cv-busy, .cv-show) #convertText { display: none; }
+#videoTab #form .convert.cv-busy svg { display: none; }
+#videoTab #form #convertState { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* dragging a file over the window: the dunes light up and the strip says let go */
+.vh-dunes-view { transition: filter .45s var(--ease); }
+.dragging[data-dune-page="video"] .vh-dunes-view { filter: brightness(1.45); }
+:root[data-theme="light"] .dragging[data-dune-page="video"] .vh-dunes-view { filter: brightness(1.06) saturate(1.2); }
+html.no-gpu #videoTab #form .convert::before { transition: none; }
+#videoTab #form .convert { min-width: 162px; justify-content: center; } /* room for "Converting 99%" so the box never moves */
+
+/* ---------------------------------------------------------------- 3.25: smooth everywhere (with cvmotion.js) */
+#videoTab, #historyTab { position: relative; }
+/* What just went away, fading where it was. It isn't in the way of anything. */
+.cv-ghost { position: absolute; pointer-events: none; overflow: visible; }
+:is(#videoTab, #historyTab) > .cv-ghost { max-width: none; width: auto; margin: 0; }
+.cv-ghost > * { max-width: none; width: 100%; }
+.cv-ghost, .cv-ghost * { animation: none !important; transition: none !important; }
+/* (cvmotion.js brings these in itself; the app-wide rise would play on top of it) */
+:is(#videoTab, #historyTab) :is(.job, .image-row, .image-options, .preview, .playlist, .notice, .queue-head, .watch-box) { animation: none; }
+/* The quality list and the History menu close as softly as they open */
+#videoTab .cv-qpop:not([hidden]) { animation: cv-pop-in .26s var(--ease-out); transform-origin: 50% 0; }
+#videoTab .cv-qpop.leaving, #historyTab .hist-menu.leaving { animation: cv-pop-out .22s ease-out forwards; pointer-events: none; }
+@keyframes cv-pop-in { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
+@keyframes cv-pop-out { to { opacity: 0; transform: translateY(-4px) scale(.98); } }
+/* Paste turns into the clear button, and the drop strip says "Let go" */
+#videoTab #form .url-tool:not([hidden]) { animation: cv-tool .32s var(--ease-out); }
+@keyframes cv-tool { from { opacity: 0; transform: scale(.85); } }
+/* Every button gives a little when you press it */
+:is(#videoTab, #historyTab) :is(.link, .small-button, .outline-button, .ghost-button, .icon-button, .icon-chip, .toggle-chip, .cv-seg button, .url-tool) {
+  transition: color .2s var(--ease), background-color .2s var(--ease), border-color .2s var(--ease), box-shadow .2s var(--ease), opacity .2s var(--ease), transform .3s var(--spring), scale .3s var(--spring);
+}
+:is(#videoTab, #historyTab) :is(.small-button, .outline-button, .ghost-button, .icon-chip, .toggle-chip, .cv-seg button, .url-tool, .cv-work .link):active { scale: .95; }
+#videoTab .image-go .convert { transition: filter .2s, opacity .3s, background-color .3s, transform .35s var(--spring); }
+html.no-gpu :is(.cv-qpop, .hist-menu).leaving { visibility: hidden; }
+html.no-gpu :is(#videoTab, #historyTab) :is(.cv-qpop, .hist-menu, .url-tool) { animation: none; }
+html.no-gpu :is(#videoTab, #historyTab) :is(.link, .small-button, .outline-button, .ghost-button, .icon-button, .icon-chip, .toggle-chip, .cv-seg button, .url-tool) { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  :is(#videoTab, #historyTab) :is(.cv-qpop, .hist-menu, .url-tool) { animation: none; }
+  :is(#videoTab, #historyTab) :is(.link, .small-button, .outline-button, .ghost-button, .icon-button, .icon-chip, .toggle-chip, .cv-seg button, .url-tool) { transition: none; }
+}
+/* The first and last row follow the round corners of their list, also while it closes up */
+#videoTab :is(#jobs, #fileList) > :first-child { border-top-left-radius: 22px; border-top-right-radius: 22px; }
+#videoTab :is(#jobs, #fileList) > :last-child { border-bottom-left-radius: 22px; border-bottom-right-radius: 22px; }
+
+/* ---------------------------------------------------------------- 3.25: History on the dunes, the same column as Convert */
+#historyTab > :is(.history-tools, .cv-missing, .history-list, .history-empty, .nothing) { width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
+#historyTab .history-tools { gap: 10px; margin-bottom: 34px; }
+#historyTab .history-search { flex: 1 1 260px; height: 52px; border: 0; border-radius: 18px; background: color-mix(in srgb, var(--text) 9%, var(--bg)); box-shadow: none; }
+#historyTab .history-kinds { height: 52px; box-sizing: border-box; padding: 6px; border-radius: 18px; background: color-mix(in srgb, var(--text) 9%, var(--bg)); }
+#historyTab .history-kinds button { height: 40px; }
+#historyTab .cv-day { text-shadow: 0 1px 10px var(--bg); }
+#historyTab .history-list .cv-day + .job { border-top-left-radius: 22px; border-top-right-radius: 22px; }
+#historyTab .history-list .job:last-child { border-bottom-left-radius: 22px; border-bottom-right-radius: 22px; }
+/* (rows end on half pixels on some screens: without this a dark line shows between two of them) */
+#historyTab .history-list .job:not(:last-child) { box-shadow: 0 1px 0 var(--panel); }
+#historyTab .history-list .job .msg.gone { color: var(--muted); }
+:root[data-theme="light"] #historyTab :is(.history-search, .history-kinds) { background: var(--panel); }
+/* files that aren't there any more: quieter rows, and one line to clear them all */
+#historyTab .cv-gone :is(.thumb, .title, .badge) { opacity: .45; transition: opacity .25s var(--ease); }
+#historyTab .cv-gone:hover :is(.thumb, .title, .badge) { opacity: 1; }
+#historyTab .cv-missing { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 26px; font-size: 13px; color: color-mix(in srgb, var(--text) 75%, transparent); text-shadow: 0 1px 10px var(--bg); }
+#historyTab .cv-missing[hidden] { display: none; }
+#historyTab .cv-missing .link { height: 32px; padding: 0 13px; border-radius: 11px; background: color-mix(in srgb, var(--text) 9%, var(--bg)); color: var(--text); font: 600 12.5px var(--head); text-decoration: none; text-shadow: none; }
+#historyTab .cv-missing .link:hover { background: color-mix(in srgb, var(--text) 15%, var(--bg)); }
+#historyTab .cv-missing .link:active { scale: .95; }
+:root[data-theme="light"] #historyTab .cv-missing .link { background: var(--panel); }
+/* the day you're in stays at the top until the next one pushes it away */
+#historyTab .cv-day-box + .cv-day-box { margin-top: 30px; }
+#historyTab .history-list .cv-day { position: sticky; top: 14px; z-index: 3; width: fit-content; margin-top: 0; }
+#historyTab .cv-day > * { position: relative; }
+#historyTab .cv-day::before { content: ""; position: absolute; inset: -8px -10px 2px; border-radius: 12px; background: color-mix(in srgb, var(--text) 13%, var(--bg)); box-shadow: 0 8px 24px rgba(0, 0, 0, .35); opacity: 0; transition: opacity .25s var(--ease); }
+#historyTab .cv-day.stuck::before { opacity: 1; }
+:root[data-theme="light"] #historyTab .cv-day::before { background: var(--panel); box-shadow: 0 6px 20px rgba(0, 0, 0, .16); }
+/* the picture on its way from the box to Downloads */
+.cv-fly { position: fixed; z-index: 30; pointer-events: none; border-radius: var(--r-xs); background: center / cover no-repeat; will-change: transform; }
+:root[data-theme="light"] #historyTab :is(.cv-missing, .cv-day-count) { color: color-mix(in srgb, var(--text) 82%, transparent); }

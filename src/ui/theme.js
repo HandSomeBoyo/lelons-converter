@@ -18,7 +18,10 @@ function savePref(key, value) {
 }
 
 // The side bar: small (icons only) when it was folded in, or when the window is narrow. Set before drawing.
-function sideSmallNow() { return loadPref("sideSmall") === true || innerWidth <= 900; }
+// Or it's a bar across the top (Settings > Appearance > Menu), which has no small version.
+function sideTopNow() { return loadPref("menuPlace") === "top"; }
+function sideSmallNow() { return !sideTopNow() && (loadPref("sideSmall") === true || innerWidth <= 900); }
+document.documentElement.classList.toggle("side-top", sideTopNow());
 document.documentElement.classList.toggle("side-small", sideSmallNow());
 
 // No real graphics card (a virtual PC, or Hardware acceleration off): the glass blur and the looping
@@ -41,6 +44,7 @@ document.documentElement.classList.toggle("side-small", sideSmallNow());
 
 // accent -> [color on dark themes, darker color for the light theme]
 const ACCENT_COLORS = {
+  white: ["#f1f1ee", "#1d1d1f"], // the app's own color since 3.25: clean white (near-black on the light theme)
   yellow: ["#ffcf3f", "#e9ab00"],
   orange: ["#ff9a4d", "#f07a1a"],
   red: ["#ff6b5e", "#e5483f"],
@@ -70,15 +74,20 @@ function customAccent(hex) {
 }
 const isCustomAccent = (a) => typeof a === "string" && /^#[0-9a-f]{6}$/i.test(a);
 
+// (3.25) Only Dark and Light for now. Someone who had Black, Dim or Warm gets Dark (their colors are still in style.css).
+const shownTheme = (theme) => theme === "light" ? "light" : "dark";
 function applyTheme(theme, accent) {
-  if (!["dark", "black", "dim", "warm", "light"].includes(theme)) theme = "dark";
-  if (!ACCENT_COLORS[accent] && !isCustomAccent(accent)) accent = "yellow";
+  theme = shownTheme(theme);
+  if (!ACCENT_COLORS[accent] && !isCustomAccent(accent)) accent = "white";
   const root = document.documentElement;
   root.dataset.theme = theme;
   root.dataset.accent = isCustomAccent(accent) ? "custom" : accent;
   const color = (isCustomAccent(accent) ? customAccent(accent) : ACCENT_COLORS[accent])[theme === "light" ? 1 : 0];
   root.style.setProperty("--accent", color);
   root.style.setProperty("--accent-rgb", [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)).join(", "));
+  // Text and ticks on the accent: dark, except on the near-black white-accent of the light theme
+  if (accent === "white" && theme === "light") root.style.setProperty("--ink", "#fff");
+  else root.style.removeProperty("--ink");
 }
 
 applyTheme(pageSaved.theme, pageSaved.accent);
@@ -88,6 +97,12 @@ function applyPageBg(url) {
   const ok = typeof url === "string" && /^\/board-bg\/[\w.-]+$/.test(url);
   document.documentElement.classList.toggle("has-page-bg", ok);
   document.documentElement.style.setProperty("--page-bg", ok ? `url("${url}")` : "none");
+}
+// (4.0) Your own picture now takes the place of the dunes. A picture picked before 4.0 was made for the old look,
+// so it's taken off once (only the setting: the picture file stays), and you can pick it again in Settings.
+if (loadPref("pageBg40") !== true) {
+  if (loadPref("pageBg")) savePref("pageBg", "");
+  savePref("pageBg40", true);
 }
 applyPageBg(pageSaved.pageBg);
 

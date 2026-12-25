@@ -30,7 +30,10 @@ ID = "https://id.twitch.tv/oauth2/"
 SCOPES = ("chat:read chat:edit moderator:read:followers moderator:manage:chat_messages "
           "moderator:manage:banned_users channel:read:subscriptions bits:read channel:manage:broadcast "
           "clips:edit moderator:manage:chat_settings moderator:manage:shield_mode "
-          "channel:read:ads channel:edit:commercial channel:manage:ads")
+          "channel:read:ads channel:edit:commercial channel:manage:ads "
+          # (3.25) channel points sounds, raiding a friend, and shouting out whoever raided you
+          "channel:manage:redemptions channel:manage:raids moderator:manage:shoutouts")
+POINTS_EVERY = 3  # seconds between looks for new channel points sounds
 LOOK_EVERY = 30  # seconds between looks at viewers and followers
 
 
@@ -165,6 +168,7 @@ def to_item(line, own_login=""):
                      "tier": tags.get("msg-param-sub-plan") or "1000"}]
         if kind == "raid":
             return [{**base, "kind": "raid", "user": tags.get("msg-param-displayName") or who,
+                     "login": (tags.get("msg-param-login") or "").lower(),  # (3.25) for the Shout out button
                      "amount": int(tags.get("msg-param-viewerCount") or 0)}]
         if kind in ("announcement",) and channel_text:
             return [{"type": "msg", "p": "tw", "id": base["id"], "user": who, "login": login, "color": tags.get("color") or "",
@@ -293,6 +297,7 @@ class Twitch:
             self.thread.start()
             self.looker = threading.Thread(target=self._look_loop, args=(self.stop,), daemon=True)
             self.looker.start()
+            threading.Thread(target=self._points_loop, args=(self.stop,), daemon=True).start()
 
     def stop_now(self):
         self.stop.set()
@@ -855,3 +860,145 @@ class Twitch:
                             "user": f.get("user_name") or f.get("user_login") or "", "at": time.time()})
         if new:
             self.emit(new)
+
+
+# ---------------------------------------------------------------- (3.25) raids, shout-outs and channel points sounds
+
+def points_settings():
+    """{"on": bool, "rewards": {pad key: Twitch reward id}}: the soundboard's own channel points rewards."""
+    cp = settings.load().get("lv_cp")
+    cp = cp if isinstance(cp, dict) else {}
+    rewards = cp.get("rewards") if isinstance(cp.get("rewards"), dict) else {}
+    return {"on": bool(cp.get("on")), "rewards": {str(k): str(v) for k, v in rewards.items() if v}}
+
+
+def _user_id(tw, login):
+    login = name_of(login)
+    if not login:
+        raise Error("That isn't a Twitch name.")
+    data = tw._helix("users", login=login).get("data") or []
+    if not data:
+        raise Error(f"Twitch doesn't know {login}.")
+    return data[0]["id"], data[0].get("display_name") or login
+
+
+def raid(tw, login):
+    """Send your viewers to another channel. Twitch counts down about 90 seconds, then they go."""
+    broadcaster, _ = tw._ids()
+    to, name = _user_id(tw, login)
+    try:
+        tw._needs(lambda: tw._helix("raids", method="POST", body={}, from_broadcaster_id=broadcaster, to_broadcaster_id=to), "start raids")
+    except Error as e:
+        low = str(e).lower()
+        if "not live" in low or "offline" in low:
+            raise Error("You can only raid while you're live.")
+        if "already" in low:
+            raise Error("A raid is already on its way. Cancel it on Twitch first.")
+        raise
+    return {"name": name}
+
+
+def shoutout(tw, login):
+    """A Twitch shout-out: chat sees a card with the channel and a Follow button."""
+    broadcaster, me = tw._ids()
+    to, name = _user_id(tw, login)
+    try:
+        tw._needs(lambda: tw._helix("chat/shoutouts", method="POST", body={}, from_broadcaster_id=broadcaster,
+                                    to_broadcaster_id=to, moderator_id=me), "give shout-outs")
+    except Error as e:
+        low = str(e).lower()
+        if "not live" in low or "offline" in low:
+            raise Error("Shout-outs only work while you're live.")
+        if "429" in low or "cooldown" in low or "too many" in low:
+            raise Error("Twitch allows one shout-out every 2 minutes, and the same channel once an hour.")
+        raise
+    return {"name": name}
+
+
+def _points_error(e):
+    low = str(e).lower()
+    if "partner or affiliate" in low or "affiliate" in low:
+        return Error("Channel points need Twitch Affiliate or Partner.")
+    if "duplicate" in low:
+        return Error("You already have a channel points reward with that name on Twitch. Rename the sound or the reward.")
+    return e
+
+
+def points_sync(tw, on, pads):
+    """Make the channel points rewards on Twitch match the soundboard: one reward per sound with a price.
+    pads: [{key, name, cost}]. Rewards VaultHub made for sounds that are gone (or with the switch off) are deleted."""
+    cp = points_settings()
+    rewards = dict(cp["rewards"])
+    broadcaster, _ = tw._ids()
+    want = {}
+    if on:
+        for p in pads or []:
+            key, cost = str(p.get("key") or ""), int(p.get("cost") or 0)
+            if key and cost > 0:
+                want[key] = {"title": ("🔊 " + str(p.get("name") or "Sound"))[:45], "cost": max(1, min(10**6, cost)),
+                             "is_enabled": True, "is_global_cooldown_enabled": True, "global_cooldown_seconds": 30,
+                             "prompt": "Plays this sound on stream"}
+    try:
+        for key, rid in list(rewards.items()):
+            if key not in want:
+                try:
+                    tw._helix("channel_points/custom_rewards", method="DELETE", broadcaster_id=broadcaster, id=rid)
+                except Error:
+                    pass  # (deleted on Twitch already)
+                rewards.pop(key, None)
+        for key, body in want.items():
+            rid = rewards.get(key)
+            if rid:
+                try:
+                    tw._needs(lambda: tw._helix("channel_points/custom_rewards", method="PATCH", body=body, broadcaster_id=broadcaster, id=rid),
+                              "make channel points rewards")
+                    continue
+                except Error as e:
+                    if "not found" not in str(e).lower() and "404" not in str(e):
+                        raise
+            r = tw._needs(lambda: tw._helix("channel_points/custom_rewards", method="POST", body=body, broadcaster_id=broadcaster),
+                          "make channel points rewards")
+            rewards[key] = ((r.get("data") or [{}])[0]).get("id") or ""
+    except Error as e:
+        settings.save(lv_cp={"on": bool(on and rewards), "rewards": rewards})
+        raise _points_error(e)
+    settings.save(lv_cp={"on": bool(on), "rewards": {k: v for k, v in rewards.items() if v}})
+    return {"on": bool(on), "count": len(rewards)}
+
+
+def _take_points(tw):
+    cp = points_settings()
+    if not (cp["on"] and cp["rewards"] and tw.status.get("live") and tw.config()["refresh"]):
+        return False
+    broadcaster, _ = tw._ids()
+    found = []
+    for key, rid in cp["rewards"].items():
+        data = tw._helix("channel_points/custom_rewards/redemptions", broadcaster_id=broadcaster, reward_id=rid,
+                         status="UNFULFILLED", first=20).get("data") or []
+        for d in data:
+            found.append({"type": "event", "kind": "points", "p": "tw", "id": "cp" + str(d.get("id") or ""), "pad": key,
+                          "user": d.get("user_name") or d.get("user_login") or "", "reward": (d.get("reward") or {}).get("title") or "",
+                          "amount": (d.get("reward") or {}).get("cost") or 0, "at": time.time()})
+        if data:  # (so it doesn't play again, and the viewer sees it went through)
+            for d in data:
+                try:
+                    tw._helix("channel_points/custom_rewards/redemptions", method="PATCH", body={"status": "FULFILLED"},
+                              broadcaster_id=broadcaster, reward_id=rid, id=d.get("id") or "")
+                except Error:
+                    pass
+    if found:
+        tw.emit(found)
+    return True
+
+
+def _points_loop_of(tw, stop):
+    while not stop.is_set():
+        busy = False
+        try:
+            busy = _take_points(tw)
+        except Exception:  # noqa: BLE001 (signed out, no internet: try again later)
+            busy = False
+        stop.wait(POINTS_EVERY if busy else 15)
+
+
+Twitch._points_loop = _points_loop_of

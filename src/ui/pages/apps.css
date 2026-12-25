@@ -1,0 +1,10 @@
+/* (3.25) Apps: one small card per app, with its logo, name, what it is and "Coming soon". */
+.app-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; width: min(720px, 100%); margin: 0 auto; padding: 0; list-style: none; }
+.app-card { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; align-content: start; padding: 22px; border-radius: 22px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.app-ico { grid-row: span 2; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 15px; background: var(--panel2); color: var(--text); }
+.app-ico svg { width: 24px; height: 24px; }
+.app-card h2 { align-self: end; margin: 0; font: 650 16px/1.3 var(--head); letter-spacing: -.01em; color: var(--text); }
+.app-card small { font-size: 13px; line-height: 1.4; color: var(--muted); }
+.app-card p { grid-column: 1 / -1; margin: 16px 0 18px; font-size: 14px; line-height: 1.5; color: color-mix(in srgb, var(--text) 78%, transparent); }
+.app-soon { grid-column: 1 / -1; align-self: end; justify-self: start; padding: 6px 12px; border-radius: 999px; background: var(--panel2); font: 600 12.5px/1.3 var(--head); color: var(--muted); }
+@container page (max-width: 560px) { .app-cards { grid-template-columns: minmax(0, 1fr); } }
