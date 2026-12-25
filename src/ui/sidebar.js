@@ -101,6 +101,7 @@ function drawSidePins() {
     tile.classList.toggle("on", on);
     if (on) tile.setAttribute("aria-current", "page"); else tile.removeAttribute("aria-current");
     tile.classList.toggle("news", sidePageNews(b));
+    setSideRun(tile, b.dataset.run);
     return tile;
   });
   placeSidePins(tiles.length && tiles.length < SIDE_PINS_MAX ? [...tiles, sidePinAdd] : tiles);
@@ -293,6 +294,90 @@ function drawSideGlide() {
 new MutationObserver(drawSidePins).observe(document.getElementById("tabs"), { subtree: true, attributes: true, attributeFilter: ["class", "hidden"] });
 drawSidePins();
 
+// ---- folding in and out: everything goes to its new place in one movement. The icons and the highlight glide over,
+// the names fade out (folding) or come in (unfolding), and the page moves along at the same speed.
+const SIDE_FOLD_MS = 450;
+const SIDE_ICONS = ".side-fold, .side-brand .mark, .side-search > svg, #tabs > button:not(.in-group) > svg, .tab-group-icon, .side-foot .side-link > svg, .side-me .avatar";
+const SIDE_NAMES = ".side-name, .side-link > span, #tabs > button > span, #tabs .tab-badge, #mvSideState, .tab-group > span, .tab-group-arrow, .side-me-text, .side-pin";
+const SIDE_LOOK = ["display", "flex-direction", "align-items", "place-items", "gap", "box-sizing", "padding", "width", "height", "overflow", "white-space", "text-overflow",
+  "font", "letter-spacing", "color", "opacity", "background-color", "border-radius", "transform"];
+const SIDE_SCENES = "#hmScene, #libScene, #docsScene, #bdScene, .rec-scene";
+let sideFolding = 0, sideFoldAnims = [];
+const sideSeen = (what) => [...document.getElementById("sidebar").querySelectorAll(what)].filter((el) => !el.closest(".side-gone")
+  && el.getClientRects().length && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+const sideSpots = (els) => new Map(els.map((el) => [el, el.getBoundingClientRect()]));
+// A name that is on its way out: a copy that looks the same and stays where it was.
+function sideGoneCopy(el, box, bar) {
+  const copy = el.cloneNode(true), from = [el, ...el.querySelectorAll("*")], to = [copy, ...copy.querySelectorAll("*")];
+  from.forEach((f, i) => {
+    to[i].removeAttribute("id");
+    if (f.ownerSVGElement) return;
+    const look = getComputedStyle(f);
+    to[i].style.cssText = SIDE_LOOK.map((k) => `${k}:${look.getPropertyValue(k)}`).join(";");
+  });
+  if (el.matches(".side-pin.on")) copy.style.backgroundColor = "transparent"; // (the highlight itself glides on)
+  Object.assign(copy.style, { position: "absolute", margin: 0, left: box.left - bar.left + "px", top: box.top - bar.top + "px" });
+  return copy;
+}
+function glideSideFold(small, set) {
+  const html = document.documentElement, bar = document.getElementById("sidebar"), run = ++sideFolding;
+  closeSideFly();
+  const lit = () => html.classList.contains("side-small") ? document.querySelector("#tabs .tab-group.has-page") || document.querySelector("#tabs button.active") : sideLitNow();
+  const noLit = document.body.classList.contains("chat-page") || !!document.querySelector("#accountTab:not([hidden])");
+  // Where everything is now (also halfway through the last fold), and then where it ends up.
+  const was = sideSpots(sideSeen(SIDE_ICONS)), barBox = bar.getBoundingClientRect(), litWas = noLit || !lit() ? null
+    : html.classList.contains("side-folding") ? { ...sideBoxOf(sideGlide), r: parseFloat(getComputedStyle(sideGlide).borderTopLeftRadius) } : sideBoxOf(lit());
+  const gone = small ? sideSeen(SIDE_NAMES).map((el) => sideGoneCopy(el, el.getBoundingClientRect(), barBox)) : [];
+  sideFoldAnims.forEach((a) => a.cancel());
+  bar.querySelectorAll(".side-gone").forEach((el) => el.remove());
+  html.classList.add("side-folding");
+  set();
+  snapTabLine();
+  const ease = getComputedStyle(html).getPropertyValue("--ease").trim() || "ease", move = { duration: SIDE_FOLD_MS, easing: ease };
+  const now = sideSpots(sideSeen(SIDE_ICONS)), anims = sideFoldAnims = [];
+  const litNow = litWas && lit() && lit().offsetHeight ? sideBoxOf(lit()) : null;
+  const names = small ? [] : [...sideSpots(sideSeen(SIDE_NAMES))];
+  for (const [el, to] of now) {
+    const from = was.get(el);
+    anims.push(el.animate(from ? [{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px)` }, { transform: "none" }] : [{ opacity: 0 }, {}], move));
+  }
+  if (litNow) {
+    const at = (b) => ({ opacity: 1, transform: `translate(${b.x}px, ${b.y}px)`, width: b.w + "px", height: b.h + "px", borderRadius: b.r + "px" });
+    anims.push(sideGlide.animate([at(litWas), at(litNow)], { ...move, fill: "forwards" }));
+  }
+  if (gone.length) {
+    const box = Object.assign(document.createElement("div"), { className: "side-gone" });
+    box.setAttribute("aria-hidden", "true");
+    box.append(...gone);
+    bar.append(box);
+    anims.push(box.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(-10px)" }], { duration: 170, easing: "ease-out", fill: "forwards" }));
+  }
+  for (const [el, box] of names) { // (from the top down, only just)
+    anims.push(el.animate(el.matches(".side-pin") ? [{ opacity: 0, transform: "scale(.85)" }, {}] : [{ opacity: 0, translate: "-10px 0" }, {}],
+      { duration: 280, delay: 70 + 90 * box.top / innerHeight, easing: ease, fill: "backwards" }));
+  }
+  followTabLine(); // (until the page has moved over)
+  // The dunes behind a page stay where they are while the page moves over.
+  const scene = [...document.querySelectorAll(SIDE_SCENES)].find((el) => el.offsetParent);
+  if (scene) (function hold() {
+    scene.style.left = -scene.offsetParent.getBoundingClientRect().left + "px";
+    if (run === sideFolding && following) requestAnimationFrame(hold);
+  })();
+  // The list doesn't cut off an icon on its way (unless there's more in it than fits).
+  const list = document.getElementById("tabs");
+  html.classList.toggle("side-fits", list.scrollHeight <= list.clientHeight + 1);
+  Promise.allSettled(anims.map((a) => a.finished)).then(() => {
+    if (run !== sideFolding) return;
+    html.classList.add("side-glided"); // (hands over to the normal highlight, without a fade)
+    html.classList.remove("side-folding", "side-fits");
+    anims.forEach((a) => a.cancel());
+    bar.querySelectorAll(".side-gone").forEach((el) => el.remove());
+    snapTabLine();
+    drawSideGlide();
+    requestAnimationFrame(() => requestAnimationFrame(() => { html.classList.remove("side-glided"); if (!following) tabLine.classList.add("ready"); }));
+  });
+}
+
 // ---- icons only, or the bar across the top: pointing at a group (or clicking it) slides out a small list with its pages
 const sideFly = Object.assign(document.createElement("div"), { className: "side-fly" });
 sideFly.setAttribute("role", "group");
@@ -311,6 +396,7 @@ function openSideFly(head) {
     const on = b.classList.contains("active");
     if (b.hidden || (b.classList.contains("side-hidden") && !on)) continue;
     const row = Object.assign(document.createElement("button"), { type: "button", className: (on ? "on" : "") + (sidePageNews(b) ? " news" : "") });
+    setSideRun(row, b.dataset.run);
     row.append(b.querySelector("svg").cloneNode(true), Object.assign(document.createElement("span"), { textContent: sideName(b) }));
     row.addEventListener("click", () => { closeSideFly(); b.click(); });
     list.append(row);
@@ -443,3 +529,53 @@ window.addEventListener("scroll", drawSideScrolled, { passive: true });
 new MutationObserver(drawSideHidden).observe(document.getElementById("tabs"), { subtree: true, attributes: true, attributeFilter: ["hidden"] });
 drawMenuPlace();
 drawSideHidden();
+
+// ---- a small dot on a page when something is running there: red when you're live or recording, green when a server is on.
+// It shows on the page, its tile, and its group while that's closed.
+const SIDE_RUNS = { live: "You're live", recording: "You're recording", servers: "A server is running" };
+let sideServerOn = false, sideServerAt = 0, sideOldOn = false, sideOldAt = 0;
+function setSideRun(el, run) {
+  if ((el.dataset.run || "") === (run || "")) return;
+  if (run) el.dataset.run = run; else delete el.dataset.run;
+}
+function sideRunsNow() {
+  const s = LV.state || {}, obs = s.obs || {};
+  return {
+    live: !!(s.session || (s.twitch || {}).live || (s.youtube || {}).live || obs.streaming),
+    recording: !!((obs.recording || {}).active || callRec),
+    servers: sideServerOn || sideOldOn,
+  };
+}
+function drawSideRuns() {
+  const on = sideRunsNow();
+  for (const b of sidePages()) {
+    const key = sideKey(b);
+    if (!(key in SIDE_RUNS) || !!b.dataset.run === on[key]) continue; // (nothing changed)
+    b.dataset.title = b.dataset.title || b.title;
+    b.title = on[key] ? `${sideName(b)}: ${SIDE_RUNS[key]}` : b.dataset.title;
+    setSideRun(b, on[key] ? key : "");
+    const tile = sidePinTiles().find((t) => t.dataset.key === key);
+    if (tile) { setSideRun(tile, b.dataset.run); tile.title = on[key] ? b.title : sideName(b); }
+  }
+  for (const head of sideGroupHeads()) setSideRun(head, (groupButtons(head).find((b) => b.dataset.run && !b.hidden) || { dataset: {} }).dataset.run);
+}
+// Servers on this PC, and now and then the ones on the server PC.
+async function checkSideServers() {
+  const now = Date.now(), any = (res) => !!res && res.ok && (res.servers || []).some((s) => s.state === "running");
+  if (now > sideServerAt) {
+    sideServerAt = now + 10000;
+    const res = await api("/api/gs-list", {}).catch(() => null);
+    if (res && res.ok) { sideServerOn = any(res); if (!res.servers.length) sideServerAt = now + 60000; }
+  }
+  if (now > sideOldAt) {
+    sideOldAt = now + 60000;
+    const res = await api("/api/gs-old-list", {}).catch(() => null);
+    sideOldOn = any(res);
+    if (!res || !res.here) sideOldAt = now + 5 * 60000; // (no server PC, or it's off)
+  }
+}
+window.addEventListener("load", () => setInterval(() => {
+  if (document.hidden) return;
+  checkSideServers();
+  drawSideRuns();
+}, 2000));
