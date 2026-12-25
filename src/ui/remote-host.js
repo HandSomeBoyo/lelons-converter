@@ -15,7 +15,7 @@ async function rhTick() {
     const info = await rdPost("/api/remote-info");
     if (info.ok) rh.me = info;
     if (info.ok && info.help) { await rhHelpPoll(info.help); wait = 1500; }
-    else if (rh.sess && rh.sess.help) rhEnd("left"); // (4.1) the friend's help was stopped or ran out
+    else if (rh.sess && rh.sess.help) rhEnd("left"); // (4.0) the friend's help was stopped or ran out
     if (!info.ok || !(info.host || info.storage)) { // (3.23.0) also on a storage server PC (see shSignal)
       wait = info.ok && info.help ? 1500 : 5000;
     } else {
@@ -43,7 +43,7 @@ async function rhTick() {
   rh.timer = setTimeout(rhTick, wait);
 }
 
-// (4.1) A friend you allowed to help you (just now, on the pop-up): their notes come through the help
+// (4.0) A friend you allowed to help you (just now, on the pop-up): their notes come through the help
 // notes on the server, not your own PCs' ones. Only their key, the one whose code you checked, gets in.
 async function rhHelpPoll(help) {
   if (!rh.keys) rh.keys = await rdKeys("host");
@@ -64,7 +64,7 @@ function rhParse(text) { try { const v = JSON.parse(text); return v && typeof v 
 async function rhSignal(s) {
   const body = rhParse(s.body);
   if (!body) return;
-  if (body.st) return shSignal(s, body); // (3.23.0) storage through your account, not Remote
+  if (body.st) return s.help ? undefined : shSignal(s, body); // (3.23.0) storage through your account, not Remote
   if (s.kind === "bye") {
     if (rh.sess && rh.sess.from === s.from && body.nonce === rh.sess.nonce) rhEnd("left");
     return;
@@ -89,7 +89,7 @@ async function rhSignal(s) {
 async function rhOffer(s, body, release) {
   const help = s.help && rh.me && rh.me.help && rh.me.help.id === s.help ? rh.me.help : null;
   if (!rh.me || !(rh.me.host || help)) return; // (3.23.0) the hidden page also runs for storage only: no screen then
-  if (s.help && (!help || body.key !== help.key)) return; // (4.1) only the friend you allowed
+  if (s.help && (!help || body.key !== help.key)) return; // (4.0) only the friend you allowed
   const myId = help ? `help:${help.id}` : rh.me.device;
   // A fresh, signed hello from one of your PCs.
   const now = Date.now() / 1000;
@@ -118,7 +118,7 @@ async function rhOffer(s, body, release) {
     await rdPost("/api/remote-signal", { to: s.from, kind: "bye", body: JSON.stringify({ nonce: body.nonce, why: "busy" }) });
     return;
   }
-  // (4.1) A friend was allowed on the pop-up just now (for this one time, see remote.help_allow).
+  // (4.0) A friend was allowed on the pop-up just now (for this one time, see remote.help_allow).
   const known = help ? true : (await rdPost("/api/remote-allowed", { key: body.key })).allowed === true;
 
   const pc = new RTCPeerConnection({ iceServers: RD_ICE });
@@ -286,10 +286,15 @@ async function rhMessage(sess, data) {
     rdPost("/api/remote-screen", { screen: msg.screen }); // the hidden window starts again on that screen
   }
   if (msg.keys) rhKeys(sess, msg.keys);
-  // (4.1) A friend helping you points at something: a yellow dot on this screen for a moment.
+  // (4.0) A friend helping you points at something: a yellow dot on this screen for a moment.
   if (sess.help && Array.isArray(msg.point) && msg.point.length === 2) rdPost("/api/remote-help-point", { x: Number(msg.point[0]), y: Number(msg.point[1]) });
-  // (4.1) A friend who may only look: no clipboard and no screen size either (keys and mouse are stopped in remote.py).
-  if (sess.help && !(rh.me.help && rh.me.help.control)) return;
+  // (4.0) A friend who may only look: no clipboard and no screen size either (keys and mouse are stopped in remote.py).
+  // (Asked fresh, not from the last tick: "Only let them look" counts right away.)
+  if (sess.help) {
+    if (!("clip" in msg || msg.clipAsk || msg.res || msg.setRes || msg.cursor)) return;
+    const now = await rdPost("/api/remote-info");
+    if (rh.sess !== sess || !(now.help && now.help.control)) return;
+  }
   // (3.25) Copy and paste between the PCs: what was copied there goes on this clipboard, and after a
   // Ctrl+C or Ctrl+X here, what got copied goes back.
   if (typeof msg.clip === "string") { sess.clip = msg.clip; rdPost("/api/remote-clip-set", { text: msg.clip.slice(0, 60000) }); }
@@ -380,7 +385,7 @@ async function rhWatch(sess) {
   }
   const st = await rdPost("/api/remote-host-state");
   if (st.ok) { sess.battery = st.battery; rhCursor(sess, st.cur); }
-  // (4.1) Tell the friend helping when "only look" was switched on or off here.
+  // (4.0) Tell the friend helping when "only look" was switched on or off here.
   if (sess.help && rh.me.help && rh.me.help.control !== sess.helpCtl) { sess.helpCtl = rh.me.help.control; rhSend(sess, { helpControl: sess.helpCtl }); }
   if (st.ok && st.stop) rhEnd("stopped");
 }

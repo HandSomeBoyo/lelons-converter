@@ -575,7 +575,7 @@ function rdFail(c, kind, note) {
   });
 }
 
-// ---- (4.1) Help a friend: see (and if they let you, control) a friend's PC on their own account.
+// ---- (4.0) Help a friend: see (and if they let you, control) a friend's PC on their own account.
 // They get a pop-up (ui/remotehelp.js) and have to press Allow every time. Nothing is kept afterwards.
 
 // Your own id on a connection: this PC's, or for a friend's PC one made from the help's id.
@@ -619,7 +619,8 @@ async function rdHelpAsk(friend, control) {
   const res = await rdPost("/api/remote-help-ask", { friend, key: rd.keys.pub, control });
   if (!res.ok) {
     const why = { offline: `${friend} isn't online right now.`, slow: `You asked ${friend} a lot just now. Wait a few minutes.`,
-      owner_only: "Only the owner and admins can use Remote.", nobody: "That friend wasn't found." }[res.error] || "Can't reach the server right now. Try again.";
+      owner_only: "Only the owner and admins can use Remote.", nobody: "That friend wasn't found." }[res.error]
+      || (/newest setup/.test(res.error || "") ? "Helping a friend isn't switched on yet. It will be soon." : "") || "Can't reach the server right now. Try again.";
     return rdInfoBox(RD_ICONS.remote, "That didn't go through", `<p>${rdEsc(why)}</p>`);
   }
   const code = await rdHelpCode(rd.keys.pub);
@@ -633,7 +634,7 @@ async function rdHelpAsk(friend, control) {
   m.querySelector("#rdHelpCancel").addEventListener("click", () => {
     rd.helpAsking = null; rdModalClose(); rdPost("/api/remote-help-end", { id: ask.id });
   });
-  const until = Date.now() + 75000;
+  const until = Date.now() + 90000;
   while (rd.helpAsking === ask) {
     await new Promise((r) => setTimeout(r, 1500));
     if (rd.helpAsking !== ask) return;
@@ -673,7 +674,7 @@ async function rdHelpConnPoll(c) {
 
 const rdLookOnly = (c) => !!(c && c.dev.help && !c.dev.control);
 
-// (4.1) Only looking: a click drops a yellow dot on your friend's screen (and a ripple here).
+// (4.0) Only looking: a click drops a yellow dot on your friend's screen (and a ripple here).
 function rdPoint(c, at, e) {
   const now = performance.now();
   if (now - (rdPoint.at || 0) < 250) return; // not a flood
@@ -689,7 +690,7 @@ function rdPoint(c, at, e) {
   setTimeout(() => dot.remove(), 1300);
 }
 
-// (4.1) Your friend said yes: their picture gets a green tick, then it grows into their screen.
+// (4.0) Your friend said yes: their picture gets a green tick, then it grows into their screen.
 function rdHelpYes(friend) {
   const hero = document.querySelector(".rd-friend-hero");
   if (!hero || (window.VHM && VHM.calm())) return Promise.resolve();
@@ -770,8 +771,8 @@ async function rdConnSignal(s) {
   const fp = rdFingerprint(body.sdp);
   const ok = fp && await rdVerify(body.key, `answer|${rdMyId(c)}|${c.id}|${fp}|${c.nonce}`, body.sig);
   if (!ok) return rdEnd("That answer wasn't signed right, so it was ignored. Try again.");
-  // (4.1) A friend's PC: the key it gave when they pressed Allow.
-  if (c.dev.help && c.dev.friendKey && body.key !== c.dev.friendKey) return rdEnd("That answer didn't come from your friend's PC, so it was ignored.");
+  // (4.0) A friend's PC: the key it gave when they pressed Allow.
+  if (c.dev.help && body.key !== c.dev.friendKey) return rdEnd("That answer didn't come from your friend's PC, so it was ignored.");
   const pinned = (rd.info.hosts || {})[c.id];
   if (pinned && pinned !== body.key) {
     return rdEnd(`${c.dev.name}'s key changed. If you reinstalled VaultHub on it, remove it with the X and add it again. If not, don't connect.`);
@@ -864,7 +865,7 @@ function rdCtl(c, data) {
     return;
   }
   if (typeof msg.cur === "string") { c.cur = msg.cur; rdCursorShow(); return; }
-  if (typeof msg.helpControl === "boolean") { // (4.1) your friend switched between "only look" and mouse and keys
+  if (typeof msg.helpControl === "boolean") { // (4.0) your friend switched between "only look" and mouse and keys
     const was = rdLookOnly(c);
     c.dev.control = msg.helpControl;
     if (was !== rdLookOnly(c)) rdGameHint(msg.helpControl ? `${c.dev.name} let you use their mouse and keys.` : `${c.dev.name} switched to only look. Click to point at things instead.`);
@@ -888,7 +889,7 @@ function rdCtl(c, data) {
   if (msg.error === "screen") return c.phase === "on" ? rdEnd(`${c.dev.name} couldn't share its screen.`) : rdFail(c, "picture");
   if (Number.isInteger(msg.switching)) {
     const id = c.id, screen = msg.switching, mode = c.mode;
-    c.switchingNow = true; // (4.1) a friend's help goes on
+    c.switchingNow = true; // (4.0) a friend's help goes on
     rdEnd("", true);
     rdSession(); rdPhase(`Switching to screen ${screen + 1}…`);
     setTimeout(() => { rdSessionClose(); rdConnect(id, screen, mode, true); }, 5000);
@@ -1244,7 +1245,7 @@ function rdInputs() {
     if (locked()) return rdSend(rd.conn, { e: [{ t: "d", b: btn(e) }] });
     try { area.setPointerCapture(e.pointerId); } catch (err) { /* not while the mouse is locked */ }
     if (rd.conn.game) { rdGameLock(); return; } // back into the game: this click only grabs the mouse
-    if (rdLookOnly(rd.conn)) return rdPoint(rd.conn, at(e), e); // (4.1) only looking: a click points instead
+    if (rdLookOnly(rd.conn)) return rdPoint(rd.conn, at(e), e); // (4.0) only looking: a click points instead
     rdSend(rd.conn, { e: [{ t: "m", ...at(e) }, { t: "d", b: btn(e) }] });
   });
   area.addEventListener("pointerup", (e) => {

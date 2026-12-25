@@ -8,6 +8,7 @@ const CHANGES = [
     "Convert is one page now. Paste a link or drop videos, songs, pictures or whole folders in the same place.",
     "MyVault is a calm list with the copy buttons always there, logos for your sites, and quick copy with Ctrl+C.",
     "Remote: your PCs are on the left and the one you pick is on the right. Copy and paste works between them, and you can lock, sleep or restart one without connecting.",
+    "Remote: help a friend. Pick them in the list, they get a pop-up and press Allow, every time. They choose if you can only look or also use the mouse and keys.",
     "Storage is much tidier too, and folders can have their own color.",
     "Servers/Mods is one page with 5 tabs instead of 8. You see how friends join and who has played, even when the server is off.",
     "Chat: invite friends to your game server, mute a chat, and see everyone in a server on the right.",

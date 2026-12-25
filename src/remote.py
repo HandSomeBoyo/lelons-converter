@@ -38,7 +38,7 @@ _state = {
     "screen": 0,  # (2.37.1) which screen the sender shows
     "engine": "",  # the switches the sender runs with (which screen)
     "sender_seen": 0.0,  # (3.9.1) when the hidden sender last checked in (it does every 1.5 s)
-    # (4.1) Help a friend: a friend on another account you allowed, this one time only (see help_allow).
+    # (4.0) Help a friend: a friend on another account you allowed, this one time only (see help_allow).
     # {"id", "peer", "key", "control", "at"}. Never saved: after a restart it's gone.
     "help": None,
 }
@@ -328,7 +328,7 @@ def pin_check(pin=None, proof=None, bound="", newcomer=None):
         return {"ok": False, "left": max(0, 5 - fails)}
 
 
-# ---- (4.1) Help a friend: a friend on another account sees (and maybe controls) this PC, one time only
+# ---- (4.0) Help a friend: a friend on another account sees (and maybe controls) this PC, one time only
 
 HELP_WAIT = 120  # seconds to connect after you pressed Allow
 
@@ -374,7 +374,7 @@ def help_control(on):
 
 
 def help_point(x, y):
-    """(4.1) The friend helping you clicked to point at something (only while they may only look)."""
+    """(4.0) The friend helping you clicked to point at something (only while they may only look)."""
     s = _state["session"]
     if not (s and s.get("help")) or os.name != "nt" or not _overlay["tid"]:
         return
@@ -415,7 +415,7 @@ def start(peer_key, peer_name, screen=0):
     with _lock:
         h = help_now()
         if h and peer_key and peer_key == h["key"]:
-            # (4.1) A friend helping: only the name they were allowed under, and nothing is remembered.
+            # (4.0) A friend helping: only the name they were allowed under, and nothing is remembered.
             _state["session"] = {"peer": h["peer"], "since": time.time(), "screen": int(screen or 0),
                                  "help": True, "control": h["control"]}
         else:
@@ -447,7 +447,7 @@ def end(reason=""):
                 if _state["help"]:
                     _state["help"]["at"] = time.time()
             else:
-                _state["help"] = None  # (4.1) one time only
+                _state["help"] = None  # (4.0) one time only
     _let_go()
     _overlay_hide()
     cursor_hide(False)
@@ -1056,7 +1056,7 @@ def input_events(events):
         return host_state()
     if _state["session"].get("help"):
         if not _state["session"].get("control"):
-            return host_state()  # (4.1) a friend who may only look
+            return host_state()  # (4.0) a friend who may only look
         _overlay["moved"] = time.time()  # (their name follows the mouse for a moment)
     if not isinstance(events, list):
         return host_state()
@@ -1143,7 +1143,7 @@ def _let_go():
 
 _overlay = {"thread": None, "hwnds": [], "text": "", "tid": 0}
 WM_APP_HIDE = 0x8000 + 40
-WM_APP_POINT = 0x8000 + 41  # (4.1) a yellow dot where the friend helping you points
+WM_APP_POINT = 0x8000 + 41  # (4.0) a yellow dot where the friend helping you points
 
 
 def _overlay_show(peer, helping=False):
@@ -1214,7 +1214,7 @@ def _overlay_run():
             gdi32.DeleteObject(font)
             user32.EndPaint(hwnd, ctypes.byref(ps))
             return 0
-        if msg == 0x000F and hwnd in (marks["tag"], marks["dot"]):  # (4.1) the name by the mouse, the dot
+        if msg == 0x000F and hwnd in (marks["tag"], marks["dot"]):  # (4.0) the name by the mouse, the dot
             ps = PAINTSTRUCT()
             dc = user32.BeginPaint(hwnd, ctypes.byref(ps))
             r = wintypes.RECT()
@@ -1297,7 +1297,7 @@ def _overlay_run():
     # the bar and stop the session. Only a real click on Stop, from the mouse on this PC, stops it.
     bar["hwnd"] = make(bx, by, bw, 44, True)
     hwnds.append(bar["hwnd"])
-    if _overlay.get("helping"):  # (4.1) the helper's name by the mouse, and the dot when they point
+    if _overlay.get("helping"):  # (4.0) the helper's name by the mouse, and the dot when they point
         tw = 24 + 8 * len(marks["name"])
         marks["tag"] = make(left, top, tw, 24, True)
         marks["dot"] = make(left, top, 44, 44, True)

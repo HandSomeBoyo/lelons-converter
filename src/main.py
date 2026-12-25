@@ -2469,7 +2469,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json({"ok": True, **result})
 
     def remote_help(self, what, data):
-        """(4.1) Remote: help a friend (see lelons_remote_help in setup.sql and ui/remotehelp.js)."""
+        """(4.0) Remote: help a friend (see lelons_remote_help in setup.sql and ui/remotehelp.js)."""
         token = sfx.library._token()
         hid = str(data.get("id") or "")[:40]
         if what == "friends":  # who is online now (the people list the app already keeps)
@@ -2506,7 +2506,7 @@ class Handler(BaseHTTPRequestHandler):
         if what == "poll":
             return sfx._rpc("lelons_remote_help", token=token, what="poll", data={"id": hid},
                             after=int(data.get("after") or 0)) or {}
-        if what == "point":  # (4.1) the friend helping you points at something (a yellow dot, see remote.help_point)
+        if what == "point":  # (4.0) the friend helping you points at something (a yellow dot, see remote.help_point)
             remote.help_point(data.get("x"), data.get("y"))
             return {}
         if what == "control":  # "Only let them look" while being helped
@@ -2558,7 +2558,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not result.get("ok"):
                     return self.send_json({"ok": False, "error": result.get("error") or "no"})
             elif action == "signal" and str(data.get("to") or "").startswith("help:"):
-                # (4.1) To a friend's PC (or back to the friend helping you): through the help notes instead.
+                # (4.0) To a friend's PC (or back to the friend helping you): through the help notes instead.
                 result = sfx._rpc("lelons_remote_help", token=sfx.library._token(), what="signal",
                                   data={"id": str(data["to"]).split(":")[1], "kind": str(data.get("kind") or ""),
                                         "body": str(data.get("body") or "")[:60000]}) or {}
@@ -3606,7 +3606,7 @@ def phone_link(url, fmt):
 
 
 REMOTE_WOKE = [0.0]
-REMOTE_HELP_SEEN = set()  # (4.1) friends' asks already shown
+REMOTE_HELP_SEEN = set()  # (4.0) friends' asks already shown
 
 
 def remote_startup_on():

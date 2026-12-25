@@ -3880,7 +3880,7 @@ begin
   return json_build_object('ok', false, 'error', 'what');
 end $$;
 
--- ---- (4.1) Remote: help a friend. You (owner or admin) can see, and if they let you, control a friend's PC
+-- ---- (4.0) Remote: help a friend. You (owner or admin) can see, and if they let you, control a friend's PC
 -- on THEIR account, for one time only. The friend gets a pop-up and has to press Allow every single time,
 -- and nothing is kept afterwards. Like Remote itself, this server only passes the short hello notes; the
 -- picture and keys go straight from PC to PC, locked, and are signed with the helper's key that the friend
@@ -3929,8 +3929,8 @@ declare
   asks json;
   mine json;
 begin
-  -- Asks nobody answered in 70 s are gone; a session is good for 6 hours at most; old ones are cleaned up.
-  update lelons.remote_help r set status = 'ended' where r.status = 'asked' and r.created_at < now() - interval '70 seconds';
+  -- Asks nobody answered in 85 s are gone; a session is good for 6 hours at most; old ones are cleaned up.
+  update lelons.remote_help r set status = 'ended' where r.status = 'asked' and r.created_at < now() - interval '85 seconds';
   update lelons.remote_help r set status = 'ended' where r.status = 'allowed' and r.answered_at < now() - interval '6 hours';
   delete from lelons.remote_help r where r.created_at < now() - interval '1 day';
   delete from lelons.remote_help_signals s where s.created_at < now() - interval '2 minutes';

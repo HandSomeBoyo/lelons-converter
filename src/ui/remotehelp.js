@@ -1,4 +1,4 @@
-// (4.1) Remote: a friend helps you. When a friend presses Connect on their Remote page, you get a pop-up
+// (4.0) Remote: a friend helps you. When a friend presses Connect on their Remote page, you get a pop-up
 // here (on any page, for everyone): their code, "only look" or "look and use my mouse and keys", and
 // Allow this time or Decline. While they help, a yellow bar at the top lets you change your mind or stop.
 // Nothing is kept: the next time they have to ask again (see remote.help_allow and lelons_remote_help).
@@ -7,7 +7,7 @@ const rhp = { timer: 0, shown: "", answered: new Set(), here: null, control: tru
 
 async function rhpLoop() {
   clearTimeout(rhp.timer);
-  let wait = 5000;
+  let wait = 15000; // (every open VaultHub asks this, so not too often)
   const me = typeof sfxUser === "function" && sfxUser();
   if (me) {
     const res = await rdPost("/api/remote-help-check");
@@ -17,7 +17,7 @@ async function rhpLoop() {
       if (!ask && rhp.shown) rhpClose();
       rhpBar(res.here || null);
       if (ask || res.here) wait = 2000;
-    }
+    } else wait = rhp.here ? 2000 : 60000; // (no internet, or the server doesn't have this yet)
   } else if (rhp.here) rhpBar(null);
   rhp.timer = setTimeout(rhpLoop, wait);
 }
