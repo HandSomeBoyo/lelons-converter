@@ -1,0 +1,89 @@
+/* (4.0) The old popups (.modal > .dialog) get the calm 4.0 look of Settings and the Customize panel:
+   a solid card with a hairline edge, soft deep shadow, rounder corners, smaller titles, quiet links and
+   rounded buttons. Popups that already have their own 4.0 look (Settings, Share your screen, MyVault,
+   Storage) are left alone. Only looks here: open/close motion lives in pages/settings-chat.css. */
+
+/* the dim behind a popup: lighter, so the page (and the dunes) still show through */
+.modal { background: rgba(0, 0, 0, .42); -webkit-backdrop-filter: blur(8px) saturate(115%); backdrop-filter: blur(8px) saturate(115%); }
+:root[data-theme="light"] .modal { background: rgba(28, 26, 22, .2); }
+
+/* the card */
+.modal > .dialog:not(.set2):not(.share-dialog):not(.mv-dlg):not(.st-lk-ask) {
+  border: 0; border-radius: 22px; background: var(--panel); color: var(--text);
+  box-shadow: 0 0 0 1px var(--line), 0 1px 0 rgba(255, 255, 255, .04) inset, 0 30px 80px rgba(0, 0, 0, .55), 0 8px 24px rgba(0, 0, 0, .25);
+}
+:root[data-theme="light"] .modal > .dialog:not(.set2):not(.share-dialog):not(.mv-dlg):not(.st-lk-ask) {
+  background: #f8f7f4; box-shadow: 0 0 0 1px rgba(30, 25, 15, .08), 0 30px 70px rgba(30, 25, 15, .18), 0 6px 18px rgba(30, 25, 15, .08);
+}
+
+/* title and the line under it */
+.modal > .dialog:not(.set2):not(.share-dialog):not(.mv-dlg):not(.st-lk-ask) > h2,
+.modal > .dialog:not(.set2):not(.share-dialog):not(.mv-dlg):not(.st-lk-ask) > form > h2 {
+  font: 600 21px var(--head); letter-spacing: -.02em; line-height: 1.2;
+}
+.modal > .dialog:not(.set2):not(.share-dialog):not(.mv-dlg):not(.st-lk-ask) .sub {
+  margin-top: 6px; font-size: 13.5px; line-height: 1.45; color: var(--muted);
+}
+
+/* the app picture some popups start with */
+.modal > .dialog .update-icon { width: 40px; height: 40px; margin-bottom: 18px; border-radius: 11px; box-shadow: 0 0 0 1px var(--line); }
+
+/* fields: soft filled boxes with round corners and a clear ring when you type */
+.modal > .dialog:not(.set2):not(.share-dialog):not(.mv-dlg):not(.st-lk-ask) :is(input[type="text"], input[type="search"], input[type="url"], input[type="email"], input[type="password"], input[type="number"], input:not([type]), textarea, select) {
+  border-radius: 11px;
+}
+.modal > .dialog:not(.set2):not(.share-dialog):not(.mv-dlg):not(.st-lk-ask) :is(input, textarea, select):focus-visible {
+  outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+/* the buttons row at the bottom */
+.modal > .dialog:not(.set2):not(.share-dialog):not(.mv-dlg):not(.st-lk-ask) .dialog-actions { gap: 8px; margin-top: 24px; }
+.modal > .dialog:not(.set2):not(.share-dialog):not(.mv-dlg):not(.st-lk-ask) .dialog-actions :is(.small-button, .ghost-button, .outline-button, .danger-button) {
+  min-height: 36px; padding: 0 16px; border-radius: 11px; font: 600 13.5px var(--head); justify-content: center;
+}
+/* the main button: the accent with its own readable text color */
+.modal > .dialog:not(.set2):not(.share-dialog):not(.mv-dlg):not(.st-lk-ask) .dialog-actions .small-button:not(.ghost-button):not(.outline-button):not(.danger-button) {
+  background: var(--accent); color: var(--ink); box-shadow: none;
+}
+/* Cancel and other second buttons: a quiet grey */
+.modal > .dialog:not(.set2):not(.share-dialog):not(.mv-dlg):not(.st-lk-ask) .dialog-actions :is(.ghost-button, .outline-button):not(.group-leave) {
+  background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); border: 0; box-shadow: none;
+}
+.modal > .dialog:not(.set2):not(.share-dialog):not(.mv-dlg):not(.st-lk-ask) .dialog-actions :is(.ghost-button, .outline-button):not(.group-leave):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 13%, transparent);
+}
+/* "Leave group", "Delete playlist": stay red, with a soft red fill */
+.modal > .dialog:not(.set2):not(.share-dialog):not(.mv-dlg):not(.st-lk-ask) .dialog-actions .group-leave {
+  border: 0; color: var(--red, #ef5350); background: color-mix(in srgb, var(--red, #ef5350) 12%, transparent);
+}
+.modal > .dialog:not(.set2):not(.share-dialog):not(.mv-dlg):not(.st-lk-ask) .dialog-actions .group-leave:hover { background: color-mix(in srgb, var(--red, #ef5350) 20%, transparent); }
+/* text links in popups ("See older updates", "Copy link") are quiet, not colored */
+.modal > .dialog:not(.set2):not(.share-dialog):not(.mv-dlg):not(.st-lk-ask) .dialog-actions .link {
+  padding: 8px 10px; margin-left: -10px; border-radius: 10px; color: var(--muted); font: 500 13.5px var(--head); transition: background-color .2s, color .2s;
+}
+.modal > .dialog:not(.set2):not(.share-dialog):not(.mv-dlg):not(.st-lk-ask) .dialog-actions .link:hover { color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent); }
+.modal > .dialog:not(.set2):not(.share-dialog):not(.mv-dlg):not(.st-lk-ask) .dialog-actions .link + .link { margin-left: 0; }
+
+/* small choice chips inside popups (Bug / Idea / Something else, and the like) */
+.modal > .dialog:not(.set2):not(.share-dialog):not(.mv-dlg):not(.st-lk-ask) .chips button { border-radius: 99px; }
+
+/* What's new: a version tag, calm dots, and the list fades out at the bottom while there is more */
+.whats-new-dialog { max-width: 500px; }
+.whats-new-list { margin-top: 18px; padding-right: 10px; max-height: min(52vh, 460px); scrollbar-width: thin; scrollbar-color: var(--line2) transparent;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); mask-image: linear-gradient(#000 calc(100% - 28px), transparent); padding-bottom: 18px; }
+.whats-new-list section + section { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.whats-new-list h3 {
+  display: inline-flex; align-items: center; height: 22px; margin: 0 0 10px; padding: 0 9px; border-radius: 99px;
+  font: 600 11.5px var(--head); letter-spacing: .01em; color: var(--text); background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+.whats-new-list section:first-child h3 { color: var(--ink); background: var(--accent); }
+.whats-new-list section + section h3 { color: var(--muted); }
+.whats-new-list ul { padding-left: 0; list-style: none; }
+.whats-new-list li { position: relative; margin: 0; padding: 7px 0 7px 18px; font-size: 13.5px; line-height: 1.5; color: color-mix(in srgb, var(--text) 88%, var(--muted)); }
+.whats-new-list li + li { border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent); }
+.whats-new-list li::before { content: ""; position: absolute; left: 2px; top: 15px; width: 6px; height: 6px; border-radius: 50%; background: color-mix(in srgb, var(--text) 35%, transparent); }
+.whats-new-list section:first-child li::before { background: var(--accent); }
+
+/* when the graphics card is off, keep it flat and cheap */
+html.no-gpu .modal { -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.no-gpu .whats-new-list { -webkit-mask-image: none; mask-image: none; }
