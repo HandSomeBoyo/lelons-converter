@@ -214,7 +214,7 @@ function openSideGroup(group) {
   sideGroupOpen = group;
   savePref("sideGroupOpen", group);
   drawSideGroups();
-  followTabLine();
+  if (!sideHasLists()) followTabLine(); // (icons only, or the top bar: nothing folds out, so the highlight just slides over)
   if (other) rollInSideGroup(group);
 }
 // The pages of the group you open come in softly, one right after the other.
