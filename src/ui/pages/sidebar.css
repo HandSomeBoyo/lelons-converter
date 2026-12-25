@@ -66,9 +66,9 @@ html:not(.side-small) .sidebar .tabs > button.in-group > svg { display: none; }
 /* (with Chat open there is no highlight, so the names keep their normal color) */
 body.chat-page #tabs :is(.tab-group.here, .tab-group.has-page, button.active) { color: color-mix(in srgb, var(--text) 74%, transparent); }
 
-/* pinned pages: small icon tiles above the list (not when folded or on top, those stay short) */
+/* pinned pages: small icon tiles above the list (not when folded, that stays short; on top they sit next to the logo) */
 .side-pins { position: relative; flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin: 2px 6px 14px; }
-.side-pins[hidden], html:is(.side-small, .side-top) .side-pins { display: none; }
+.side-pins[hidden], html.side-small .side-pins { display: none; }
 .side-pin, .side-pin-add {
   all: unset; position: relative; box-sizing: border-box; display: grid; place-items: center; height: 42px; border-radius: 14px; cursor: pointer; touch-action: none;
   color: color-mix(in srgb, var(--text) 78%, transparent); background: color-mix(in srgb, var(--text) 7%, transparent); transition: color .25s var(--ease), background-color .25s var(--ease), box-shadow .25s var(--ease), opacity .2s;
@@ -98,19 +98,19 @@ html.side-pinning .side-pin-add { opacity: 1; }
 .side-pin-chip svg { width: 19px; height: 19px; }
 /* the highlight on its way between a tile and the list */
 .side-glide { position: absolute; left: 0; top: 0; z-index: 0; background: var(--text); pointer-events: none; opacity: 0; }
-html.side-gliding:not(.side-small, .side-top) .side-glide { opacity: 1; }
-html.side-gliding:not(.side-small, .side-top) .sidebar .tabs .tab-line { opacity: 0 !important; transition: none; }
+html.side-gliding:not(.side-small) .side-glide { opacity: 1; }
+html.side-gliding:not(.side-small) .sidebar .tabs .tab-line { opacity: 0 !important; transition: none; }
 html.side-gliding .side-pin { transition: color .14s; } /* (the tile it leaves lets go of it at once) */
 html.side-gliding .side-pin.on { background: none; }
-html.side-gliding :is(.side-pin.on, .sidebar .tabs button.active, .sidebar .tabs button.active svg) { transition: color .12s .16s !important; } /* (its name turns dark when the highlight gets there) */
+html.side-gliding :is(.side-pin.on, .sidebar .tabs button.active, .sidebar .tabs button.active svg, .sidebar .tabs .tab-group.has-page) { transition: color .12s .16s !important; } /* (its name turns dark when the highlight gets there) */
 html.side-glided :is(.side-pin, .tab-line) { transition: none !important; }
 /* the open page is on a tile: its row in the list is just bold */
-html.side-on-pin:not(.side-small, .side-top) .sidebar .tabs :is(button.active, button.active:hover, button.active svg, .tab-group.here, .tab-group.here:hover) { color: var(--text) !important; }
+html.side-on-pin:not(.side-small) .sidebar .tabs :is(button.active, button.active:hover, button.active svg, .tab-group.here, .tab-group.here:hover, .tab-group.has-page) { color: var(--text) !important; }
 
 /* pages you hid (still there while open) */
 .sidebar .tabs > button.side-hidden:not(.active), .sidebar .tabs > .tab-group.side-hidden:not(.has-page) { display: none; }
 .side-menu {
-  position: fixed; z-index: 200; min-width: 150px; padding: 5px; border-radius: 14px; background: var(--panel);
+  position: fixed; z-index: 205; min-width: 150px; padding: 5px; border-radius: 14px; background: var(--panel);
   box-shadow: 0 0 0 1px var(--line), 0 14px 40px rgba(0, 0, 0, .4); animation: side-me-pop .18s var(--ease);
 }
 .side-menu[hidden] { display: none; }
@@ -244,6 +244,16 @@ html.side-top .tab-group.fly-open .tab-group-arrow { transform: rotate(180deg); 
 html.side-top .tab-group.news > span::after { display: none; }
 html.side-top .tab-group.has-news::after { content: ""; position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 html.side-top .tab-group.has-news.has-page:not([data-run])::after { background: var(--bg); }
+/* pinned pages: small round icons next to the logo */
+html.side-top .side-pins:not([hidden]) { position: absolute; left: 184px; top: calc(50% - 18px); display: grid; grid-template-columns: repeat(4, 36px); gap: 2px; margin: 0; }
+html.side-top .side-pins::before { content: ""; position: absolute; left: -11px; top: 9px; width: 1px; height: 18px; background: color-mix(in srgb, var(--text) 16%, transparent); }
+html.side-top :is(.side-pin, .side-pin-add, .side-pin-slot) { height: 36px; border-radius: 18px; }
+html.side-top .side-pin-chip { border-radius: 50%; }
+html.side-top .side-pin:not(.on, .dragging) { background: none; }
+html.side-top .side-pin:not(.on, .dragging):hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+html.side-top .side-pin svg { width: 18px; height: 18px; }
+html.side-top .sidebar .side-pin:is([data-run], .news)::after { top: 4px; right: 4px; }
+@media (max-width: 1180px) { html.side-top .side-pins:not([hidden]) { display: none; } }
 /* the right end: round icon buttons */
 .side-right { display: flex; align-items: center; justify-content: flex-end; min-width: max-content; }
 html.side-top .side-right .top-right { flex: none; gap: 0; }

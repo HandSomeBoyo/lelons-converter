@@ -79,7 +79,7 @@ function moveTabLine(instant) {
   // (a page in a closed group, icons only, or the top bar: the highlight sits on the group)
   const active = document.querySelector("html:not(.side-small) #tabs .tab-group.here, html:is(.side-small, .side-top) #tabs .tab-group.has-page") || document.querySelector("#tabs button.active");
   // (and on a pinned tile, the tile has it)
-  if (!active || !active.offsetHeight || document.querySelector("html.side-on-pin:not(.side-small, .side-top)") || document.querySelector("#accountTab:not([hidden])")) {
+  if (!active || !active.offsetHeight || document.querySelector("html.side-on-pin:not(.side-small)") || document.querySelector("#accountTab:not([hidden])")) {
     tabLine.style.opacity = "0";
     return;
   }
@@ -183,10 +183,12 @@ let sidePins = Array.isArray(loadPref("sidePins")) ? loadPref("sidePins") : ["co
 const sidePageNews = (b) => !b.hidden && !!b.querySelector(":is(.tab-badge, .tab-dot):not([hidden])");
 // (icons only, or the bar across the top: a group's pages are in a list that slides out, see sidebar.js)
 const sideHasLists = () => document.documentElement.matches(".side-small, .side-top");
+// (the top bar only has room for the pinned pages in a wide window, same width as in sidebar.css)
+const sidePinsRoom = matchMedia("(min-width: 1181px)");
 const sideGroupHeads = () => [...document.querySelectorAll("#tabs .tab-group[data-group]")];
 function drawSideGroups() {
   const page = document.querySelector("#tabs button.active"), lists = sideHasLists();
-  const onPin = !!page && !page.hidden && sidePins.includes(sideKey(page));
+  const onPin = !!page && !page.hidden && sidePins.includes(sideKey(page)) && (!document.documentElement.classList.contains("side-top") || sidePinsRoom.matches);
   document.documentElement.classList.toggle("side-on-pin", onPin);
   if (page !== sideGroupPage) { // went to another page (a pinned one shows on its tile, so the list stays as it is)
     sideGroupPage = page;
