@@ -95,7 +95,7 @@ function mpBanner(p) {
   const g = mpGame();
   const packs = g.packs || [];
   const busy = p && p.busy;
-  return `<div class="mp-banner" data-game="${gsEsc(g.id || "")}" style="--gc:${gsColor(g.id || "")}">${mpImg(g.hero, "mp-hero")}<div class="mp-shade"></div>
+  return `<div class="mp-banner" data-banner-game="${gsEsc(g.id || "")}" style="--gc:${gsColor(g.id || "")}">${mpImg(g.hero, "mp-hero")}<div class="mp-shade"></div>
     <div class="mp-btitle"><button type="button" class="mp-back" data-mp-back>${GS_I.back}Servers/Mods</button>
       <b>${gsEsc(g.name || "")}</b>
       <span>${p ? `<span class="mp-packname">${gsEsc(p.name)}</span> · ${p.mods} mod${p.mods === 1 ? "" : "s"}${p.code && !p.busy ? ` · ${p.synced ? `<i class="ok">Everyone has the same mods</i>` : "Changes not shared yet"}` : ""}` : "Loading..."}</span></div>
@@ -158,7 +158,7 @@ function mpDrawPack() {
     ${body}`;
   // (4.0) the same game's banner stays: its picture isn't loaded again and its motion isn't cut short
   const newBanner = page.querySelector(".mp-banner");
-  if (oldBanner && newBanner && oldBanner.dataset.game === newBanner.dataset.game) {
+  if (oldBanner && newBanner && oldBanner.dataset.bannerGame === newBanner.dataset.bannerGame) {
     for (const sel of [".mp-btitle", ".mp-bbtns"]) {
       const a = oldBanner.querySelector(sel), b = newBanner.querySelector(sel);
       if (a && b && a.innerHTML !== b.innerHTML) a.replaceChildren(...b.childNodes);
