@@ -18,7 +18,7 @@ const CHANGES = [
     "Projects: draw on the video with your note, and go through the fixes one by one. Recording: trim clips and make them vertical.",
     "Resolve has a new editing desk with better subtitles: word by word, a color per person and better timing.",
     "Docs, Boards, Library, YouTube, Account and Settings are redone too, and most small annoyances are gone.",
-    "Installing an update while VaultHub is open no longer gets stuck on ffmpeg.exe.
+    "Installing an update while VaultHub is open no longer gets stuck on ffmpeg.exe.",
     "The Audio page moved out, because it's becoming its own app. See the new Apps page for what's coming.",
   ] },
   { version: "3.24.2", items: [
