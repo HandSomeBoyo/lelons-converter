@@ -2468,6 +2468,55 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": False, "error": "Couldn't do that. Try again."})
         self.send_json({"ok": True, **result})
 
+    def remote_help(self, what, data):
+        """(4.1) Remote: help a friend (see lelons_remote_help in setup.sql and ui/remotehelp.js)."""
+        token = sfx.library._token()
+        hid = str(data.get("id") or "")[:40]
+        if what == "friends":  # who is online now (the people list the app already keeps)
+            people = (sfx.presence.get() or {}).get("people") or []
+            return {"friends": [{"username": p.get("username"), "avatarUrl": p.get("avatarUrl") or ""}
+                                for p in people if p.get("username")]}
+        if what == "check":
+            result = sfx._rpc("lelons_remote_help", token=token, what="check") or {}
+            asks = [a for a in result.get("asks") or [] if a.get("status") == "asked"]
+            seen = REMOTE_HELP_SEEN
+            if any(a.get("id") not in seen for a in asks):
+                seen.update(a.get("id") for a in asks)
+                show_window()  # a friend wants to help: bring the app up so you see it
+            h = remote.help_now()
+            if h and not any(a.get("id") == h["id"] for a in result.get("asks") or []) and result.get("ok"):
+                remote.help_drop()  # they stopped, or it ran out
+                threading.Thread(target=start_remote_engine, daemon=True).start()
+            for a in result.get("asks") or []:
+                a["avatarUrl"] = sfx.public_url(a["avatar"]) if a.get("avatar") else ""
+            return {**result, "here": remote.help_public()}
+        if what == "ask":
+            return sfx._rpc("lelons_remote_help", token=token, what="ask",
+                            data={"friend": str(data.get("friend") or "")[:40], "key": str(data.get("key") or "")[:400],
+                                  "pc": remote.info()["name"], "control": bool(data.get("control"))}) or {}
+        if what == "answer":
+            yes = bool(data.get("yes"))
+            key = str(data.get("key") or "")[:400]
+            result = sfx._rpc("lelons_remote_help", token=token, what="answer",
+                              data={"id": hid, "yes": yes, "control": bool(data.get("control")), "key": key}) or {}
+            if yes and result.get("ok"):
+                remote.help_allow(hid, data.get("peer"), str(data.get("helperKey") or ""), bool(data.get("control")))
+                threading.Thread(target=start_remote_engine, daemon=True).start()  # the hidden sender, this time
+            return result
+        if what == "poll":
+            return sfx._rpc("lelons_remote_help", token=token, what="poll", data={"id": hid},
+                            after=int(data.get("after") or 0)) or {}
+        if what == "control":  # "Only let them look" while being helped
+            remote.help_control(bool(data.get("on")))
+            return {"here": remote.help_public()}
+        if what == "end":
+            h = remote.help_now()
+            if h and h["id"] == hid:
+                remote.help_drop()
+            threading.Thread(target=start_remote_engine, daemon=True).start()  # (closes it again if it was only for this)
+            return sfx._rpc("lelons_remote_help", token=token, what="end", data={"id": hid}) or {}
+        raise remote.Error("That didn't work.")
+
     def handle_remote(self, action, data):
         """(2.37.0) The Remote desktop: the Remote page, and the hidden sender page (ui/remote-host.html)."""
         try:
@@ -2505,6 +2554,17 @@ class Handler(BaseHTTPRequestHandler):
                 result = sfx._rpc("lelons_remote", **args) or {}
                 if not result.get("ok"):
                     return self.send_json({"ok": False, "error": result.get("error") or "no"})
+            elif action == "signal" and str(data.get("to") or "").startswith("help:"):
+                # (4.1) To a friend's PC (or back to the friend helping you): through the help notes instead.
+                result = sfx._rpc("lelons_remote_help", token=sfx.library._token(), what="signal",
+                                  data={"id": str(data["to"]).split(":")[1], "kind": str(data.get("kind") or ""),
+                                        "body": str(data.get("body") or "")[:60000]}) or {}
+                if not result.get("ok"):
+                    return self.send_json({"ok": False, "error": result.get("error") or "no"})
+            elif action.startswith("help-"):
+                result = self.remote_help(action[5:], data)
+                if result.get("ok") is False:
+                    return self.send_json(result)
             elif action == "signal":
                 me = remote.info()
                 result = sfx._rpc("lelons_remote", token=sfx.library._token(), what="signal", device=me["device"],
@@ -3540,6 +3600,7 @@ def phone_link(url, fmt):
 
 
 REMOTE_WOKE = [0.0]
+REMOTE_HELP_SEEN = set()  # (4.1) friends' asks already shown
 
 
 def remote_startup_on():

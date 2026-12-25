@@ -90,6 +90,13 @@ async function rdCode(ctrlKey, hostKey, fpOffer, fpAnswer) {
   return String(n % 1000000).padStart(6, "0");
 }
 
+// 6 digits made from this PC's key: your friend's pop-up shows the same ones, so they know it's really you.
+async function rdHelpCode(key) {
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", rdBytes(`vaulthub-help|${key}`)));
+  const n = ((hash[0] << 24) >>> 0) + (hash[1] << 16) + (hash[2] << 8) + hash[3];
+  return String(n % 1000000).padStart(6, "0");
+}
+
 // (3.0) Faster: it doesn't wait for every address server to answer (a slow one used to hold it up to
 // 4 seconds). Once the internet address is known (a "srflx" one), a short moment more is enough.
 function rdGathered(pc) {

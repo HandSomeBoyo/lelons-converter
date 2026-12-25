@@ -38,6 +38,9 @@ _state = {
     "screen": 0,  # (2.37.1) which screen the sender shows
     "engine": "",  # the switches the sender runs with (which screen)
     "sender_seen": 0.0,  # (3.9.1) when the hidden sender last checked in (it does every 1.5 s)
+    # (4.1) Help a friend: a friend on another account you allowed, this one time only (see help_allow).
+    # {"id", "peer", "key", "control", "at"}. Never saved: after a restart it's gone.
+    "help": None,
 }
 
 
@@ -124,7 +127,7 @@ def info():
             "lockOnEnd": bool(data.get("lockOnEnd")), "keepAwake": data.get("keepAwake", True) is not False,
             "hosts": data.get("hosts") or {}, "screens": len(monitors()) or 1,
             "session": dict(session) if session else None, "asking": _asking_public(),
-            "windows": os.name == "nt"}
+            "windows": os.name == "nt", "help": help_public()}
 
 
 def _asking_public():
@@ -325,18 +328,90 @@ def pin_check(pin=None, proof=None, bound="", newcomer=None):
         return {"ok": False, "left": max(0, 5 - fails)}
 
 
+# ---- (4.1) Help a friend: a friend on another account sees (and maybe controls) this PC, one time only
+
+HELP_WAIT = 120  # seconds to connect after you pressed Allow
+
+
+def help_allow(help_id, peer, key, control):
+    """You pressed Allow on a friend's ask. Kept in memory only, for this one time."""
+    if not isinstance(key, str) or not 60 < len(key) < 400:
+        raise Error("bad key")
+    with _lock:
+        _state["help"] = {"id": str(help_id)[:40], "peer": str(peer or "A friend")[:40], "key": key,
+                          "control": bool(control), "at": time.time()}
+
+
+def help_now():
+    """The friend you allowed, while it's still good (connected, or not yet connected for HELP_WAIT seconds)."""
+    h = _state["help"]
+    s = _state["session"]
+    if h and not (s and s.get("help")) and time.time() - h["at"] > HELP_WAIT:
+        _state["help"] = h = None
+    return h
+
+
+def help_public():
+    h = help_now()
+    s = _state["session"]
+    if not h:
+        return None
+    return {"id": h["id"], "peer": h["peer"], "key": h["key"], "control": h["control"],
+            "on": bool(s and s.get("help"))}
+
+
+def help_control(on):
+    """The "Only let them look" / "Let them use mouse and keys" switch while being helped."""
+    with _lock:
+        h = _state["help"]
+        if h:
+            h["control"] = bool(on)
+        s = _state["session"]
+        if s and s.get("help"):
+            s["control"] = bool(on)
+    if not on:
+        _let_go()
+
+
+def help_drop():
+    """The friend's help ended (or you said stop before it started)."""
+    with _lock:
+        _state["help"] = None
+        s = _state["session"]
+        if s and s.get("help"):
+            _state["stop"] = True
+
+
+def _lock_vault():
+    try:
+        import myvault
+        myvault.lock()
+    except Exception:  # noqa: BLE001 (never stop over this)
+        pass
+
+
 # ---- someone is controlling this PC
 
 def start(peer_key, peer_name, screen=0):
     with _lock:
-        if not allowed(peer_key):
-            raise Error("not allowed")
-        data = _this_pc()
-        data["allowed"][peer_key]["last"] = time.time()
-        _save(data)
-        _state["session"] = {"peer": str(peer_name or "PC")[:40], "since": time.time(), "screen": int(screen or 0)}
+        h = help_now()
+        if h and peer_key and peer_key == h["key"]:
+            # (4.1) A friend helping: only the name they were allowed under, and nothing is remembered.
+            _state["session"] = {"peer": h["peer"], "since": time.time(), "screen": int(screen or 0),
+                                 "help": True, "control": h["control"]}
+        else:
+            if not allowed(peer_key):
+                raise Error("not allowed")
+            data = _this_pc()
+            data["allowed"][peer_key]["last"] = time.time()
+            _save(data)
+            _state["session"] = {"peer": str(peer_name or "PC")[:40], "since": time.time(), "screen": int(screen or 0)}
         _state["stop"] = False
-    _overlay_show(_state["session"]["peer"])
+    if _state["session"].get("help"):
+        _lock_vault()
+        _overlay_show(_state["session"]["peer"], helping=True)
+    else:
+        _overlay_show(_state["session"]["peer"])
     threading.Thread(target=_full_speed_while_used, daemon=True).start()
     cursor_hide(True)
     return True
@@ -348,13 +423,19 @@ def end(reason=""):
         was = _state["session"]
         _state["session"] = None
         _state["stop"] = False
+        if was and was.get("help"):
+            if reason in ("again", "screen"):  # (the same helper, still in the same time)
+                if _state["help"]:
+                    _state["help"]["at"] = time.time()
+            else:
+                _state["help"] = None  # (4.1) one time only
     _let_go()
     _overlay_hide()
     cursor_hide(False)
     if reason != "screen":
         resolution_back()
     # (3.9.1) "again": the same PC is connecting again right away, so don't lock the screen in its face.
-    if was and reason != "again" and _this_pc().get("lockOnEnd") and os.name == "nt":
+    if was and reason != "again" and not was.get("help") and _this_pc().get("lockOnEnd") and os.name == "nt":
         try:
             ctypes.windll.user32.LockWorkStation()
         except OSError:
@@ -665,7 +746,7 @@ def run_engine(url, icon, screen=None, fresh=False, storage=False):
     import appwindow
     data = _this_pc()
     folder = os.path.join(settings.DATA_DIR, "webview-remote")
-    if not data.get("host") and not storage:
+    if not data.get("host") and not storage and not help_now():
         _state["engine"] = ""
         # (3.0) Turned off while someone was using it: end that properly (the yellow frame, held keys,
         # and "in use" on your other PCs), since the hidden sender is closed without saying goodbye.
@@ -954,6 +1035,8 @@ def input_events(events):
     """Mouse and keys from the controlling PC (only while a session is on). Returns {"stop": bool}."""
     if not _state["session"] or _state["stop"]:
         return host_state()
+    if _state["session"].get("help") and not _state["session"].get("control"):
+        return host_state()  # (4.1) a friend who may only look
     if not isinstance(events, list):
         return host_state()
     items = []
@@ -1041,10 +1124,11 @@ _overlay = {"thread": None, "hwnds": [], "text": "", "tid": 0}
 WM_APP_HIDE = 0x8000 + 40
 
 
-def _overlay_show(peer):
+def _overlay_show(peer, helping=False):
     if os.name != "nt":
         return
-    _overlay["text"] = f"{peer} is controlling this PC  ·  Ctrl+Alt+End stops it"
+    _overlay["text"] = (f"{peer} is helping you  ·  Ctrl+Alt+End stops it" if helping
+                        else f"{peer} is controlling this PC  ·  Ctrl+Alt+End stops it")
     if _overlay["thread"] and _overlay["thread"].is_alive():
         return
     t = threading.Thread(target=_overlay_run, daemon=True)
