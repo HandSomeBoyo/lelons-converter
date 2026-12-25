@@ -67,7 +67,7 @@ const lvSlot = (id) => document.querySelector(`#lvGrid > [data-c="${id}"]`);
 // Called when the console is built: put the cards in place and keep their heights measured.
 function lvLayoutInit() {
   if (LVL.observer) LVL.observer.disconnect();
-  LVL.observer = new ResizeObserver((entries) => { for (const e of entries) lvFit(e.target); });
+  LVL.observer = new ResizeObserver((entries) => { entries.map((e) => [e.target, e.target.getBoundingClientRect()]).forEach(([el, r]) => lvFit(el, r)); });
   for (const el of $("lvGrid").children) LVL.observer.observe(el);
   // (2.43.1) Cards draw themselves again with each update, which took their Customize bar (dots, sizes,
   // X) away after a second or two. Put it back whenever a card redraws while customizing.
@@ -88,8 +88,8 @@ function lvLayoutInit() {
 
 // How many 4px rows a card needs (its own height plus the gap below it).
 // (3.4.2) Narrow cards get lvc-narrow / lvc-small, so their insides can stack instead of squeezing text.
-function lvFit(el) {
-  const r = el.getBoundingClientRect(), h = r.height;
+function lvFit(el, r = el.getBoundingClientRect()) {
+  const h = r.height;
   if (r.width) { el.classList.toggle("lvc-narrow", r.width < 380); el.classList.toggle("lvc-small", r.width < 270); }
   if (el.parentElement && el.parentElement.classList.contains("lv-stage")) return;  // (3.10.0) Stream mode places boxes itself
   el.style.gridRowEnd = h ? `span ${Math.max(1, Math.ceil((h + LV_GAP) / LV_ROW))}` : "";
@@ -142,7 +142,7 @@ function lvLayoutApply(animate) {
     grid.dataset.chat = l.chatH;
   };
   if (animate) lvFlip(move); else move();
-  for (const el of grid.children) lvFit(el);
+  [...grid.children].map((el) => [el, el.getBoundingClientRect()]).forEach(([el, r]) => lvFit(el, r)); // (all measured first)
   if (LVL.editing) lvDrawLayoutTools(l);
 }
 
@@ -378,7 +378,7 @@ function lvFlip(move) {
   const cards = [...grid.children];
   const before = new Map(cards.map((el) => [el, { r: el.getBoundingClientRect(), off: el.classList.contains("lv-off") || el.hidden }]));
   move();
-  for (const el of cards) lvFit(el);
+  cards.map((el) => [el, el.getBoundingClientRect()]).forEach(([el, r]) => lvFit(el, r)); // (all measured first)
   if (typeof VHM !== "undefined" ? VHM.calm() : (typeof reduceMotion !== "undefined" && reduceMotion.matches)) return;
   for (const el of cards) {
     const a = before.get(el), b = el.getBoundingClientRect();
@@ -445,5 +445,6 @@ function lvDragEnd() {
 // (a safety net, called with every redraw: measure every card again)
 function lvRefit() {
   const grid = $("lvGrid");
-  if (grid && !$("liveTab").hidden) for (const el of grid.children) lvFit(el);
+  // (4.0) All measured first, then changed: measuring one card after changing the last laid the page out each time
+  if (grid && !$("liveTab").hidden) [...grid.children].map((el) => [el, el.getBoundingClientRect()]).forEach(([el, r]) => lvFit(el, r));
 }

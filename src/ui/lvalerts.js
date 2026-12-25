@@ -102,10 +102,9 @@ function lvoDrawNav() {
 }
 // (3.25) The highlight glides to the one you picked, also when you come over from the other Overlays page
 function lvoNavPill(nav) {
-  if (typeof LVMO === "undefined" || !nav.offsetParent) return;
+  if (typeof LVMO === "undefined" || nav.closest(".tab-page")?.hidden) return;
   nav._lvmPill = LVAS.pill;
-  LVMO.pill(nav, nav.querySelector(".lvo-row.sel"), "lvo-pill");
-  LVAS.pill = nav._lvmPill;
+  LVMO.pill(nav, nav.querySelector(".lvo-row.sel"), "lvo-pill", (to) => { LVAS.pill = to; });
 }
 // The editor slides in a little when you pick another one
 function lvoSwap() {
@@ -192,7 +191,7 @@ function lvDrawAlerts() {
   // The preview is the real 1920 x 1080 page, made small
   const stage = document.querySelector("#lvAlerts .lva-stage");
   const fit = () => { if ($("lvaFrame")) $("lvaFrame").style.transform = `scale(${stage.clientWidth / 1920})`; };
-  fit();
+  // (4.0) No fit() right here: the ResizeObserver fits it once the page is laid out, before it's painted
   if (LVAS.fitter) LVAS.fitter.disconnect();
   LVAS.fitter = new ResizeObserver(fit);
   LVAS.fitter.observe(stage);

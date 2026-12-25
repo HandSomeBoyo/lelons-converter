@@ -264,42 +264,63 @@ function sideLitNow() {
   if (tile) return tile;
   if (document.querySelector("#accountTab:not([hidden])")) return null;
   const lit = document.querySelector(html.classList.contains("side-top") ? "#tabs .tab-group.has-page" : "#tabs .tab-group.here") || document.querySelector("#tabs button.active");
-  return lit && lit.offsetHeight ? lit : null; // (MyVault isn't in the top bar's row)
+  return lit && (!html.classList.contains("side-top") || lit.offsetHeight) ? lit : null; // (MyVault isn't in the top bar's row)
 }
 const sideBoxOf = (el) => {
   const r = el.getBoundingClientRect(), bar = document.getElementById("sidebar").getBoundingClientRect();
   return { x: r.left - bar.left, y: r.top - bar.top, w: r.width, h: r.height, r: el.classList.contains("side-pin") ? parseFloat(getComputedStyle(el).borderTopLeftRadius) : r.height / 2 };
 };
+// (4.0) Sizes are read only once the window has drawn the frame (afterDrawn): reading them right after a page
+// changed made the window work out the whole new page there and then, 10-40 ms, every frame of the glide.
+const afterDrawn = (fn) => requestAnimationFrame(() => setTimeout(fn, 0));
+let sideMeasure = 0;
+function measureSideLit() {
+  const run = ++sideMeasure;
+  afterDrawn(() => { if (run === sideMeasure && !sideGliding && sideLit && sideLit.isConnected && sideLit.offsetHeight) sideLitBox = sideBoxOf(sideLit); });
+}
 function drawSideGlide() {
   const lit = document.documentElement.classList.contains("side-small") ? null : sideLitNow(), was = sideLit;
-  if (lit === was) { if (lit && !sideGliding) sideLitBox = sideBoxOf(lit); return; }
+  if (lit === was) { if (lit && !sideGliding) measureSideLit(); return; }
   sideLit = lit;
   const html = document.documentElement, tile = (el) => el.classList.contains("side-pin");
-  const from = was && (sideGliding || !was.isConnected || !was.offsetHeight ? sideLitBox : sideBoxOf(was));
+  const from = was && sideLitBox;
   if (!lit || !from || !(tile(lit) || tile(was) || sideGliding) || !sideMotionOk() || document.body.classList.contains("chat-page")) {
     sideGliding = 0;
     html.classList.remove("side-gliding");
-    if (lit) sideLitBox = sideBoxOf(lit);
+    if (lit) measureSideLit();
     return;
   }
   const run = sideGliding = performance.now(), last = 340;
   html.classList.add("side-gliding");
-  (function frame() {
+  let to = null, start = 0;
+  const aim = () => afterDrawn(() => { if (sideGliding === run && lit.isConnected) { to = sideBoxOf(lit); if (to.w) requestAnimationFrame(frame); else stop(); } });
+  const stop = () => { if (sideGliding !== run) return; sideGliding = 0; html.classList.remove("side-gliding"); measureSideLit(); };
+  function frame() {
     if (sideGliding !== run) return;
-    const t = Math.min(1, (performance.now() - run) / last), k = 1 - (1 - t) ** 3.2, to = sideBoxOf(lit); // (the goal can still be moving, when its group is opening)
+    start = start || performance.now();
+    const t = Math.min(1, (performance.now() - start) / last), k = 1 - (1 - t) ** 3.2;
     const at = sideLitBox = Object.fromEntries(Object.keys(to).map((key) => [key, from[key] + (to[key] - from[key]) * k]));
     Object.assign(sideGlide.style, { transform: `translate(${at.x}px, ${at.y}px)`, width: at.w + "px", height: at.h + "px", borderRadius: at.r + "px" });
-    if (t < 1) return void requestAnimationFrame(frame);
-    // Hand over to the tile's (or the list's) own highlight, without a fade.
-    sideGliding = 0;
-    html.classList.add("side-glided");
-    html.classList.remove("side-gliding");
-    snapTabLine();
-    requestAnimationFrame(() => requestAnimationFrame(() => { html.classList.remove("side-glided"); if (!following) tabLine.classList.add("ready"); }));
-  })();
+    if (t < 1) { // (the goal can still be moving, when its group is opening: looked at again after this frame is drawn)
+      afterDrawn(() => { if (sideGliding === run && lit.isConnected && lit.offsetHeight) to = sideBoxOf(lit); });
+      return void requestAnimationFrame(frame);
+    }
+    // Hand over to the tile's (or the list's) own highlight, without a fade (once this last frame is drawn).
+    sideLitBox = to;
+    afterDrawn(() => {
+      if (sideGliding !== run) return;
+      sideGliding = 0;
+      html.classList.add("side-glided");
+      html.classList.remove("side-gliding");
+      snapTabLine();
+      requestAnimationFrame(() => requestAnimationFrame(() => { html.classList.remove("side-glided"); if (!following) tabLine.classList.add("ready"); }));
+    });
+  }
+  aim();
 }
 
-new MutationObserver(drawSidePins).observe(document.getElementById("tabs"), { subtree: true, attributes: true, attributeFilter: ["class", "hidden"] });
+// (the highlight's own class changes, see motion.js, aren't a reason to draw the tiles again)
+new MutationObserver((changes) => { if (changes.some((c) => c.target !== tabLine)) drawSidePins(); }).observe(document.getElementById("tabs"), { subtree: true, attributes: true, attributeFilter: ["class", "hidden"] });
 drawSidePins();
 
 // ---- folding in and out: everything goes to its new place in one movement. The icons and the highlight glide over,

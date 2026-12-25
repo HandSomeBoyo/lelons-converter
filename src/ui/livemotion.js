@@ -24,7 +24,18 @@ const LVMO = (() => {
       });
       return m;
     };
+    // (4.0) Reading where things are while a page has just opened (or a number is counting) made the window lay out
+    // the whole page there and then, often several times a frame. Nothing to glide from: learn the spots once the
+    // frame is drawn, when reading them costs nothing. A hidden Live tab isn't measured at all.
+    const page = root.closest(".tab-page");
+    let learnSoon = 0;
+    const learn = () => {
+      if (learnSoon) return;
+      learnSoon = requestAnimationFrame(() => setTimeout(() => { learnSoon = 0; if (!w.last) w.last = measure(); }, 0));
+    };
     const run = () => {
+      if (page && page.hidden) { w.last = null; return; }
+      if (!w.last) return learn();
       const now = measure();
       if (!now) { w.last = null; return; }
       if (!w.last || calm() || (o.skip && o.skip())) { w.last = now; return; }
@@ -52,9 +63,18 @@ const LVMO = (() => {
     };
     w.run = run;
     // a MutationObserver runs before the next paint, so the first frame already shows the old spot
+    // (4.0) Many changes in one frame are looked at once, after the window has laid them out and before it paints
+    // them (a one-time ResizeObserver): measuring right at each change laid the whole page out each time.
+    let soon = null;
+    const runSoon = () => {
+      if (soon) return;
+      soon = new ResizeObserver(() => { soon.disconnect(); soon = null; run(); });
+      soon.observe(root);
+    };
     new MutationObserver((list) => {
       if (o.ignore && list.every((m) => m.target.closest && m.target.closest(o.ignore))) return;
-      run();
+      if (list.every((m) => m.target._lvmHeld && m.type === "attributes")) return; // (a number held while it counts)
+      runSoon();
     }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class", "style"] });
     run();
     watchers.push(w);
@@ -63,8 +83,15 @@ const LVMO = (() => {
   addEventListener("resize", () => watchers.forEach((w) => { w.last = null; requestAnimationFrame(w.run); }));
 
   // A sliding highlight behind the picked one (Overlays list, Stats switch). box: the container, on: the picked child.
-  function pill(box, on, cls) {
+  // (4.0) Placed once the window has laid the page out, just before it paints (a one-time ResizeObserver): reading
+  // the spot right after the page was drawn made the window lay out the whole page in the middle of the click.
+  function pill(box, on, cls, keep) {
     if (!box) return;
+    if (box._lvmPillSoon) box._lvmPillSoon.disconnect();
+    const ro = box._lvmPillSoon = new ResizeObserver(() => { ro.disconnect(); if (box._lvmPillSoon === ro) { box._lvmPillSoon = null; placePill(box, on, cls, keep); } });
+    ro.observe(box);
+  }
+  function placePill(box, on, cls, keep) {
     let p = box.querySelector(":scope > ." + cls);
     if (!p) { p = document.createElement("span"); p.className = cls; p.setAttribute("aria-hidden", "true"); box.prepend(p); }
     if (!on || !on.offsetParent) { p.style.opacity = "0"; return; }
@@ -72,6 +99,7 @@ const LVMO = (() => {
     const to = { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight };
     Object.assign(p.style, { opacity: "1", width: to.w + "px", height: to.h + "px", transform: `translate(${to.x}px, ${to.y}px)` });
     box._lvmPill = to;
+    if (keep) keep(to);
     if (from && !calm() && (from.x !== to.x || from.y !== to.y)) {
       p.animate([{ transform: `translate(${from.x}px, ${from.y}px) scale(${from.w / to.w}, ${from.h / to.h})`, transformOrigin: "0 0" },
         { transform: `translate(${to.x}px, ${to.y}px)`, transformOrigin: "0 0" }], { duration: 420, easing: SHEET });
@@ -83,9 +111,10 @@ const LVMO = (() => {
     if (!el || calm()) return;
     const r = el.getBoundingClientRect();
     if (!r.width) return;
+    el._lvmHeld = true;
     Object.assign(el.style, { display: "inline-block", width: Math.ceil(r.width) + "px", height: Math.ceil(r.height) + "px", contain: "strict", whiteSpace: "nowrap" });
     clearTimeout(el._lvmHold);
-    el._lvmHold = setTimeout(() => { for (const k of ["display", "width", "height", "contain", "whiteSpace"]) el.style[k] = ""; }, ms + 60);
+    el._lvmHold = setTimeout(() => { for (const k of ["display", "width", "height", "contain", "whiteSpace"]) el.style[k] = ""; setTimeout(() => { el._lvmHeld = false; }); }, ms + 60);
   }
   // countUp with the box held at the new number's size
   function count(el, to, fmt, dur = 800) {

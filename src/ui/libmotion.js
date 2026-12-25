@@ -58,7 +58,9 @@ const libGlide = (() => {
 
   return function (change) {
     const tab = $("sfxTab"), list = $("sfxList");
-    if (!window.VHM || VHM.calm() || document.hidden || tab.hidden || $("sfxMain").hidden || list.querySelector(".drag-lift")) return change();
+    // (4.0) Not on the page that has only just opened (nothing on screen yet to glide from): measuring it then made the
+    // window lay out the whole new page in the middle of opening it. The page's own entrance plays instead.
+    if (!window.VHM || VHM.calm() || document.hidden || tab.hidden || tab._lmFresh || $("sfxMain").hidden || list.querySelector(".drag-lift")) return change();
     const before = look(list), panel = panelNow(list);
     change();
     // (stopped only now, so "before" was where things really were on screen)
@@ -125,4 +127,15 @@ const libGlide = (() => {
       }
     }
   };
+})();
+
+// (4.0) The Library counts as just opened until its first frame is drawn
+(() => {
+  const tab = document.getElementById("sfxTab");
+  if (!tab) return;
+  let was = tab.hidden;
+  new MutationObserver(() => {
+    if (was && !tab.hidden) { tab._lmFresh = true; requestAnimationFrame(() => setTimeout(() => { tab._lmFresh = false; }, 0)); }
+    was = tab.hidden;
+  }).observe(tab, { attributes: true, attributeFilter: ["hidden"] });
 })();

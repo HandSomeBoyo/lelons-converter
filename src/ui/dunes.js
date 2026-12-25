@@ -128,7 +128,11 @@ void main() {
     const lightTheme = () => root.dataset.theme === "light";
     // Settings has a scene of its own over the page: the page's one waits, and leaves the sunrise to it.
     const over = document.getElementById("settingsModal"), covered = () => over && !over.hidden && !scene.closest(".vh-dunes");
-    const wanted = () => !calm() && !document.hidden && document.hasFocus() && scene.offsetWidth > 0 && !covered();
+    // (4.0) The scene's size is kept from a ResizeObserver: reading it every frame made the window lay out the page
+    // there and then, every frame (7-10 ms each on a real PC while a page was opening).
+    let sceneW = scene.clientWidth, sceneH = scene.clientHeight, spotFor = null;
+    new ResizeObserver(([e]) => { sceneW = Math.round(e.contentRect.width); sceneH = Math.round(e.contentRect.height); }).observe(scene);
+    const wanted = () => !calm() && !document.hidden && document.hasFocus() && sceneW > 0 && !covered();
 
     async function start() {
       state = "loading";
@@ -228,7 +232,7 @@ void main() {
       if (day === (light ? 1 : 0)) turned();
     }
     function draw() {
-      const w = scene.clientWidth, h = scene.clientHeight;
+      const w = sceneW, h = sceneH;
       if (!w || !h) return;
       const k = Math.min(devicePixelRatio || 1, Math.sqrt(MAX_PIXELS / (w * h))), cw = Math.round(w * k), ch = Math.round(h * k);
       if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; gl.viewport(0, 0, cw, ch); }
@@ -240,7 +244,8 @@ void main() {
       gl.uniform1f(u.rise, sun * sun * (3 - 2 * sun));
       gl.uniform1f(u.gale, wind);
       gl.uniform2f(u.size, w, h);
-      if (from && from.isConnected) {
+      if (from && from.isConnected && sandy > 0 && spotFor !== from) { // (where the button is: looked at once per puff)
+        spotFor = from;
         const b = from.getBoundingClientRect(), s = scene.getBoundingClientRect();
         spot = [b.left - s.left, b.right - s.left, b.bottom - s.top];
       }
@@ -259,7 +264,7 @@ void main() {
       const go = wanted();
       if (now - looked > 400) { looked = now; busy = blowing() || now - gustAt < GUST; }
       step(dt, go);
-      if (go || (speed > .02 && !document.hidden && !calm() && scene.offsetWidth)) raf = requestAnimationFrame(frame);
+      if (go || (speed > .02 && !document.hidden && !calm() && sceneW)) raf = requestAnimationFrame(frame);
       else speed = 0;
     }
     function step(dt, go = true) {
@@ -285,7 +290,7 @@ void main() {
       .observe(root, { attributes: true, attributeFilter: ["data-theme", "class"] });
     wake();
     all.push({ wake, turn });
-    return { puff(el) { if (el && el !== from) sandy = 1; from = el; }, get state() { return state; }, get clock() { return clock; }, get running() { return !!raf; }, get wind() { return wind; }, step(dt) { busy = blowing() || performance.now() - gustAt < GUST; step(dt); } };
+    return { puff(el) { if (el && el !== from) { sandy = 1; spotFor = null; } from = el; }, get state() { return state; }, get clock() { return clock; }, get running() { return !!raf; }, get wind() { return wind; }, step(dt) { busy = blowing() || performance.now() - gustAt < GUST; step(dt); } };
   }
   function gust() { gustAt = performance.now(); all.forEach((d) => d.wake()); }
   // the page itself fades over (WebView2 can; elsewhere it just changes)

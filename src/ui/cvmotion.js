@@ -102,7 +102,15 @@ function cvFlow(tab, boxes) {
       .finished.catch(() => {}).then(() => holder.remove());
   }
 
+  // (4.0) A page that is hidden, or has just opened, isn't measured right away: that made the window lay out the
+  // whole new page in the middle of the click. Its spots are learnt once the frame is drawn (nothing to glide from).
+  let learnSoon = 0;
   function update() {
+    if (tab.hidden) { seen = null; return; }
+    if (!seen) {
+      if (!learnSoon) learnSoon = requestAnimationFrame(() => setTimeout(() => { learnSoon = 0; if (!seen && !tab.hidden && tab.offsetWidth) { seen = look(); width = tab.clientWidth; } }, 0));
+      return;
+    }
     if (!tab.offsetWidth) { seen = null; return; }
     const before = seen, now = seen = look(), w = tab.clientWidth;
     const still = !before || w !== width || VHM.calm(); // just opened, or the window changes size: things just stand where they are
