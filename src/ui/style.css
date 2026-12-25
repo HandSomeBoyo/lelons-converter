@@ -5337,7 +5337,7 @@ html.side-small .sidebar .tabs .beta-tag { display: none; }
    Long lists only work out the rows you can see: a row off the screen keeps its place (its height is
    remembered) but isn't styled, laid out or painted until it scrolls near. */
 .sound { content-visibility: auto; contain-intrinsic-size: auto 62px; }
-.history-list > .job { content-visibility: auto; contain-intrinsic-size: auto 66px; }
+.history-list .job { content-visibility: auto; contain-intrinsic-size: auto 66px; }
 /* The side bar sits beside the page, never over it, so there's nothing behind it to blur: blurring the
    plain background cost a pass every frame for a look you can't tell apart. */
 .sidebar { -webkit-backdrop-filter: none; backdrop-filter: none; }

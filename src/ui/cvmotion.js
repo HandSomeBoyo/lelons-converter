@@ -9,8 +9,8 @@ const CV_GLIDE = 460, CV_OUT = 220;
 
 // boxes: the containers whose children each move on their own (the page itself is always one).
 function cvFlow(tab, boxes) {
-  boxes = [tab, ...boxes.map((id) => $(id)).filter(Boolean)];
-  const isBox = new Set(boxes);
+  const fixed = [tab, ...boxes.map((id) => $(id)).filter(Boolean)];
+  let isBox = new Set(fixed);
   const MAX = 80; // (a long history: the rest is far below the window)
   let seen = null, width = 0;
 
@@ -22,7 +22,8 @@ function cvFlow(tab, boxes) {
       if (!at.has(el)) { const p = spot(el.offsetParent); at.set(el, { x: p.x + el.offsetLeft, y: p.y + el.offsetTop }); }
       return at.get(el);
     };
-    for (const box of boxes) {
+    isBox = new Set([...fixed, ...[...tab.querySelectorAll(".cv-day-box")].filter((el) => !el.closest(".cv-ghost"))]);
+    for (const box of isBox) {
       if (box !== tab && !box.offsetHeight) continue;
       let n = 0;
       for (const el of box.children) {
@@ -30,7 +31,8 @@ function cvFlow(tab, boxes) {
         if (++n > MAX) break;
         const w = el.offsetWidth, h = el.offsetHeight;
         if (!w || !h) continue;
-        spots.set(el, { ...spot(el), w, h, box, cls: el.className, text: el.childElementCount ? null : el.textContent });
+        // (a heading held at the top of the window: where it is without that)
+        spots.set(el, { ...spot(el.matches(".cv-day") ? box : el), w, h, box, cls: el.className, text: el.childElementCount ? null : el.textContent });
       }
     }
     return spots;
@@ -109,7 +111,7 @@ function cvFlow(tab, boxes) {
     const gone = new Set([...before.keys()].filter((el) => !now.has(el)));
     const fresh = new Set([...now.keys()].filter((el) => !before.has(el)));
     // A row that was only made again (same place, same title) isn't new.
-    const title = (el) => { const t = el.querySelector(".title"); return t ? t.textContent : ""; };
+    const title = (el) => { const t = el.matches(".cv-day") ? el.firstElementChild : el.querySelector(".title"); return t ? t.textContent : ""; };
     for (const el of fresh) {
       const name = title(el);
       const old = name && [...gone].find((g) => before.get(g).box === now.get(el).box && title(g) === name);

@@ -3074,7 +3074,8 @@ class Handler(BaseHTTPRequestHandler):
                 show_in_folder(item.get("file") or "")
             self.send_json({"ok": True})
         elif self.path == "/api/history-remove":
-            history.remove(str(data.get("id")))
+            ids = data.get("ids")  # (3.25) several at once: Clear missing
+            history.remove(*[str(i) for i in (ids if isinstance(ids, list) else [data.get("id")])])
             self.send_json({"ok": True})
         elif self.path in ("/api/find-search", "/api/find-add", "/api/find-save"):  # Find sounds in the Library
             try:
