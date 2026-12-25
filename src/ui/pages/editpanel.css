@@ -1,0 +1,154 @@
+/* (4.0) Edit a page's boxes (editpanel.js): a calm panel on the right, a gallery beside it, undo, and a
+   dashed outline on the page where a new box will land. The page makes room for the panel and glides. */
+
+main { transition: padding-right .5s var(--vh-spring-soft, cubic-bezier(.22, 1, .36, 1)); }
+html.vhe-open main { padding-right: var(--vhe-room, 416px); }
+/* (while the page makes room, the boxes follow it frame by frame instead of springing behind it) */
+html.vhe-squeeze #homeTab .hw-grid.hw-ready > .hw { transition: none !important; }
+
+.vhe { position: fixed; z-index: 45; top: 12px; right: 12px; bottom: 12px; width: 360px; display: flex; flex-direction: column; padding: 20px 18px 14px;
+  border-radius: 20px; background: color-mix(in srgb, var(--panel) 96%, transparent); box-shadow: 0 0 0 1px var(--line), 0 24px 60px rgba(0, 0, 0, .45);
+  backdrop-filter: blur(18px); box-sizing: border-box; font-family: var(--head); }
+html.side-top .vhe, html.side-top .vhe-gal { top: calc(var(--top-h, 56px) + 6px); }
+.vhe-head { display: flex; align-items: center; gap: 8px; }
+.vhe-head h2 { margin: 0; flex: 1; font: 600 20px var(--head); letter-spacing: -.01em; }
+.vhe-icon { all: unset; cursor: pointer; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; color: var(--muted); transition: background-color .2s, color .2s; }
+.vhe-icon:hover { background: var(--panel2); color: var(--text); }
+.vhe-icon svg { width: 16px; height: 16px; }
+.vhe-sub { margin: 4px 0 14px; color: var(--muted); font-size: 13px; line-height: 1.4; }
+
+/* the ready-made layouts: a row of choices with a pill that slides */
+.vhe-presets, .vhe-cats { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 3px; border-radius: 12px; background: var(--panel2); }
+.vhe-cats { display: flex; flex-wrap: wrap; background: none; padding: 0; gap: 6px; }
+.vhe-presets button, .vhe-cats button { all: unset; position: relative; z-index: 1; cursor: pointer; flex: 1 0 auto; text-align: center; padding: 6px 10px; border-radius: 9px;
+  font: 500 12.5px var(--head); color: var(--muted); transition: color .25s; white-space: nowrap; }
+.vhe-cats button { flex: 0 0 auto; padding: 6px 12px; background: var(--panel2); }
+.vhe-presets button:hover, .vhe-cats button:hover { color: var(--text); }
+.vhe-presets button.on, .vhe-cats button.on { color: var(--ink); font-weight: 600; }
+.vhe-cats button.on { background: transparent; }
+.vhe-pill { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 9px; background: var(--accent); opacity: 0; pointer-events: none;
+  transition: transform .45s var(--vh-spring-soft, cubic-bezier(.25, 1.15, .45, 1)), width .45s var(--vh-spring-soft, ease), opacity .2s; }
+
+.vhe-scroll { flex: 1; overflow-y: auto; margin: 0 -8px; padding: 0 8px 8px; scrollbar-width: thin; }
+.vhe-scroll h4 { margin: 18px 2px 8px; font: 500 12px var(--head); color: var(--muted); }
+.vhe-list { display: flex; flex-direction: column; gap: 4px; }
+
+/* a row: grip, name, S/M/L, its settings arrow and the switch */
+.vhe-row { border-radius: 12px; transition: background-color .2s, opacity .25s; }
+.vhe-row:hover, .vhe-row.vhe-opened { background: var(--panel2); }
+.vhe-line { display: flex; align-items: center; gap: 8px; min-height: 50px; padding: 4px 8px 4px 4px; }
+.vhe-grip { cursor: grab; color: color-mix(in srgb, var(--muted) 70%, transparent); display: grid; place-items: center; width: 22px; height: 34px; border-radius: 7px; touch-action: none; flex: none; }
+.vhe-grip:hover { color: var(--text); }
+.vhe-grip svg { width: 15px; height: 15px; }
+.vhe-name { flex: 1; min-width: 0; }
+.vhe-name b { display: block; font: 500 13.5px var(--head); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vhe-name small { display: block; color: var(--muted); font-size: 11.5px; line-height: 1.35; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vhe-row.vhe-just .vhe-name small { color: var(--text); }
+.vhe-row.off .vhe-name b { color: var(--muted); }
+.vhe-row.off .vhe-sizes { opacity: .35; pointer-events: none; }
+.vhe-sizes { display: inline-flex; gap: 1px; padding: 2px; border-radius: 8px; background: color-mix(in srgb, var(--bg) 55%, transparent); flex: none; }
+.vhe-sizes button { all: unset; cursor: pointer; min-width: 20px; padding: 3px 3px; text-align: center; border-radius: 6px; font: 600 10.5px var(--head); color: var(--muted); transition: background-color .2s, color .2s; }
+.vhe-sizes button:hover { color: var(--text); }
+.vhe-sizes button.on { background: color-mix(in srgb, var(--text) 16%, transparent); color: var(--text); }
+.vhe-more { all: unset; cursor: pointer; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; color: var(--muted); flex: none; }
+.vhe-more:hover { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
+.vhe-more svg { width: 14px; height: 14px; transition: transform .35s var(--vh-spring-soft, ease); }
+.vhe-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+.vhe-sw { all: unset; cursor: pointer; position: relative; flex: none; width: 32px; height: 19px; border-radius: 10px; background: color-mix(in srgb, var(--text) 16%, transparent); transition: background-color .25s; }
+.vhe-sw i { position: absolute; top: 2.5px; left: 2.5px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: transform .38s var(--vh-spring-soft, cubic-bezier(.25, 1.15, .45, 1)), background-color .25s; }
+.vhe-sw[aria-checked="true"] { background: var(--accent); }
+.vhe-sw[aria-checked="true"] i { transform: translateX(13px); background: var(--ink); }
+.vhe-sw:focus-visible, .vhe-sizes button:focus-visible, .vhe-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.vhe-row.vhe-dragging { position: relative; z-index: 3; background: var(--panel2); box-shadow: 0 14px 34px rgba(0, 0, 0, .45); cursor: grabbing; }
+
+/* a box's own settings, under its row */
+.vhe-opts { padding: 2px 12px 12px 34px; display: grid; gap: 8px; font-size: 12.5px; }
+.vhe-opts p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.vhe-opts .vhe-chiprow { display: flex; flex-wrap: wrap; gap: 6px; max-height: 196px; overflow-y: auto; scrollbar-width: thin; }
+.vhe-opts .vhe-chip { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 9px; background: color-mix(in srgb, var(--text) 7%, transparent);
+  font: 500 12px var(--head); color: var(--muted); transition: background-color .2s, color .2s, transform .3s var(--vh-spring-soft, ease); }
+.vhe-opts .vhe-chip svg { width: 14px; height: 14px; }
+.vhe-opts .vhe-chip:hover { color: var(--text); }
+.vhe-opts .vhe-chip.on { background: var(--accent); color: var(--ink); }
+.vhe-opts .vhe-chip:active { transform: scale(.95); }
+.vhe-opts .vhe-chip[disabled] { opacity: .4; pointer-events: none; }
+.vhe-opts .vhe-btn { all: unset; cursor: pointer; justify-self: start; padding: 7px 12px; border-radius: 9px; background: color-mix(in srgb, var(--text) 9%, transparent); font: 500 12.5px var(--head); }
+.vhe-opts .vhe-btn:hover { background: color-mix(in srgb, var(--text) 14%, transparent); }
+
+.vhe-add { all: unset; cursor: pointer; box-sizing: border-box; width: 100%; margin-top: 10px; display: flex; align-items: center; justify-content: center; gap: 8px; height: 44px;
+  border-radius: 12px; border: 1.5px dashed color-mix(in srgb, var(--text) 22%, transparent); color: var(--text); font: 500 13.5px var(--head); transition: background-color .2s, border-color .2s; }
+.vhe-add:hover, .vhe-add.on { background: color-mix(in srgb, var(--accent) 9%, transparent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.vhe-add svg { width: 15px; height: 15px; transition: transform .45s var(--vh-spring-soft, ease); }
+.vhe-add.on svg { transform: rotate(45deg); }
+
+.vhe-undo { display: flex; align-items: center; gap: 10px; margin: 6px 0 0; padding: 9px 10px 9px 14px; border-radius: 12px; background: var(--text); color: var(--bg); font-size: 13px; }
+.vhe-undo span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vhe-undo button { all: unset; cursor: pointer; padding: 5px 12px; border-radius: 8px; font-weight: 600; background: color-mix(in srgb, var(--bg) 12%, transparent); }
+.vhe-undo button:hover { background: color-mix(in srgb, var(--bg) 22%, transparent); }
+.vhe-foot { display: flex; align-items: center; gap: 10px; padding-top: 12px; margin-top: 8px; border-top: 1px solid var(--line); }
+.vhe-foot .sp { flex: 1; }
+.vhe-ghost { all: unset; cursor: pointer; padding: 9px 14px; border-radius: 10px; color: var(--muted); font: 500 13px var(--head); }
+.vhe-ghost:hover { background: var(--panel2); color: var(--text); }
+.vhe-done { all: unset; cursor: pointer; padding: 9px 24px; border-radius: 10px; background: var(--accent); color: var(--ink); font: 600 13.5px var(--head); transition: transform .3s var(--vh-spring-soft, ease); }
+.vhe-done:active { transform: scale(.96); }
+
+/* the gallery: on the left, over the side bar, so the page in between shows where a new box lands */
+.vhe-gal { position: fixed; z-index: 46; top: 12px; bottom: 12px; left: 12px; width: clamp(300px, calc(100vw - 384px - 560px), 480px); display: flex; flex-direction: column; gap: 12px;
+  padding: 20px; border-radius: 20px; box-sizing: border-box; background: color-mix(in srgb, var(--panel) 97%, transparent); box-shadow: 0 0 0 1px var(--line), 0 24px 60px rgba(0, 0, 0, .5);
+  backdrop-filter: blur(18px); font-family: var(--head); }
+.vhe-gal.alone { left: auto; right: 12px; width: min(480px, calc(100vw - 24px)); }
+.vhe-search { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 11px; background: var(--panel2); color: var(--muted); }
+.vhe-search svg { width: 16px; height: 16px; flex: none; }
+.vhe-search input { all: unset; flex: 1; font: 13.5px var(--head); color: var(--text); }
+.vhe-cards { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); grid-auto-rows: max-content; gap: 12px; align-content: start; margin: 0 -6px; padding: 2px 6px 6px; scrollbar-width: thin; }
+.vhe-card { display: flex; flex-direction: column; min-height: max-content; border-radius: 14px; background: var(--panel2); overflow: hidden; box-shadow: inset 0 0 0 1px transparent; transition: box-shadow .25s, transform .35s var(--vh-spring-soft, ease); }
+.vhe-card:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 28%, transparent); transform: translateY(-2px); }
+.vhe-card.on { opacity: .62; }
+.vhe-card.on:hover { transform: none; box-shadow: none; }
+.vhe-info { display: flex; align-items: center; gap: 10px; padding: 10px 12px 12px; }
+.vhe-plus { all: unset; cursor: pointer; flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--accent); color: var(--ink); }
+.vhe-card.on .vhe-plus { cursor: default; background: color-mix(in srgb, var(--text) 12%, transparent); color: var(--text); }
+.vhe-plus svg { width: 15px; height: 15px; }
+.vhe-none { color: var(--muted); grid-column: 1 / -1; }
+
+/* the little pictures */
+.vhe-pv { flex: none; height: 78px; padding: 14px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 7px; background: color-mix(in srgb, var(--bg) 45%, transparent); color: var(--muted); }
+.vhe-bar { display: block; height: 7px; border-radius: 4px; background: color-mix(in srgb, var(--text) 12%, transparent); }
+.vhe-faces, .vhe-chips, .vhe-thumbs, .vhe-meters { display: flex; gap: 6px; }
+.vhe-faces i { width: 24px; height: 24px; border-radius: 50%; background: color-mix(in srgb, var(--text) 18%, transparent); box-shadow: 0 0 0 2px var(--panel2); margin-right: -10px; }
+.vhe-faces i:first-child { background: color-mix(in srgb, var(--text) 30%, transparent); }
+.vhe-num { font: 700 22px var(--head); color: var(--text); letter-spacing: -.02em; }
+.vhe-chips i { height: 22px; flex: 1; border-radius: 7px; background: color-mix(in srgb, var(--text) 12%, transparent); }
+.vhe-input { display: flex; gap: 6px; }
+.vhe-input i { flex: 1; height: 26px; border-radius: 8px; background: color-mix(in srgb, var(--text) 9%, transparent); }
+.vhe-input em { width: 46px; height: 26px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 70%, transparent); }
+.vhe-thumbs i { flex: 1; height: 38px; border-radius: 7px; background: color-mix(in srgb, var(--text) 13%, transparent); }
+.vhe-video { display: grid; place-items: center; height: 100%; border-radius: 8px; background: color-mix(in srgb, var(--text) 10%, transparent); }
+.vhe-video i { width: 0; height: 0; border-left: 12px solid color-mix(in srgb, var(--text) 45%, transparent); border-top: 8px solid transparent; border-bottom: 8px solid transparent; }
+.vhe-pv-video { padding: 10px; }
+.vhe-pv-graph svg { width: 100%; height: 44px; color: color-mix(in srgb, var(--text) 45%, transparent); }
+.vhe-li, .vhe-msg { display: flex; align-items: center; gap: 8px; }
+.vhe-li i { width: 14px; height: 14px; border-radius: 4px; background: color-mix(in srgb, var(--text) 16%, transparent); flex: none; }
+.vhe-msg i { width: 12px; height: 12px; border-radius: 50%; background: color-mix(in srgb, var(--text) 22%, transparent); flex: none; }
+.vhe-li em, .vhe-msg em { height: 7px; border-radius: 4px; background: color-mix(in srgb, var(--text) 12%, transparent); }
+.vhe-meters { align-items: flex-end; height: 46px; }
+.vhe-meters i { flex: 1; border-radius: 4px 4px 2px 2px; background: color-mix(in srgb, var(--text) 16%, transparent); }
+
+/* on the page: the box you point at in the list, and where a new one lands */
+#homeTab .hw-grid > .hw.vhe-hl, #lvGrid > [data-c].vhe-hl { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 80%, transparent); border-radius: 16px; }
+.vhe-land { position: absolute; left: 0; top: 0; z-index: 2; box-sizing: border-box; border-radius: 16px; border: 2px dashed color-mix(in srgb, var(--accent) 70%, transparent);
+  background: color-mix(in srgb, var(--accent) 6%, transparent); pointer-events: none; display: grid; place-items: center; color: var(--text); font: 500 13px var(--head);
+  animation: vhe-land .32s var(--vh-spring-soft, ease) both; }
+#lvGrid > .vhe-land { position: relative; }
+@keyframes vhe-land { from { opacity: 0; transform: var(--at, none) scale(.96); } to { opacity: 1; transform: var(--at, none); } }
+html.vhe-open #homeTab .hw-grid > .hw { cursor: grab; }
+html.vhe-open #homeTab .hw-grid > .hw > * { pointer-events: none; }
+html.vhe-open #homeTab .hw-customize, html.vhe-open #homeTab .hw-add-hint { visibility: hidden; }
+
+@media (prefers-reduced-motion: reduce) { main, .vhe-pill, .vhe-sw i, .vhe-more svg, .vhe-add svg, .vhe-card, .vhe-done { transition: none !important; } .vhe-land { animation: none; } }
+html.no-gpu main, html.no-gpu .vhe-pill, html.no-gpu .vhe-sw i, html.no-gpu .vhe-card { transition: none !important; }
+html.no-gpu .vhe, html.no-gpu .vhe-gal { backdrop-filter: none; background: var(--panel); }
+html.no-gpu .vhe-land { animation: none; }
+@media (max-width: 1000px) { html.vhe-open main { padding-right: 44px; } }
+#homeWidgets.hw-panel > .hw.hw-dragging { opacity: .22; }
+.hw-ghost.vhe-ghost-plain { padding: 0; }
