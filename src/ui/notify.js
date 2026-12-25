@@ -188,7 +188,7 @@ function noteToggle(open) {
   if (open === undefined) open = panel.hidden;
   panel.hidden = !open;
   $("noteBell").classList.toggle("open", open);
-  if (open) { noteFilter = "all"; noteDraw(); }
+  if (open) { noteFilter = "all"; noteDraw(); if (typeof closeOnlinePanel === "function") closeOnlinePanel(); }
 }
 function noteClose() { if (!$("notePanel").hidden) noteToggle(false); }
 

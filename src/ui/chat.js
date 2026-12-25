@@ -57,9 +57,84 @@ function renderOnline(online) {
   $("chatOpen").hidden = !online && !chatIsOpen();
   if (!online) return;
   $("onlineText").textContent = `${online.online} online`;
-  $("chatOpen").title = online.online === 1 ? "Just you right now. Open the live chat" : "Open the live chat";
+  $("chatOpen").title = online.online === 1 ? "Just you right now" : "See who's online";
   if (chatIsOpen()) drawOnline();
+  if (!$("onlinePanel").hidden) drawOnlinePanel();
 }
+
+// (4.0) Clicking "3 online" shows who's online in a small pop-up (it used to open the chat).
+let onlinePanelDrawn = "";
+function drawOnlinePanel() {
+  const info = onlineInfo || { online: 0, people: [] };
+  const me = sfxUser();
+  const people = [...(info.people || [])].sort((a, b) =>
+    (me && b.username === me.username) - (me && a.username === me.username) || a.username.localeCompare(b.username));
+  const guests = Math.max(0, (info.online || 0) - people.length);
+  const sig = JSON.stringify([people.map((p) => [p.username, p.avatarUrl, p.mode, p.status]), guests, me && me.username]);
+  if (sig === onlinePanelDrawn) return;
+  onlinePanelDrawn = sig;
+  $("onlinePanelCount").textContent = String(info.online || 0);
+  const list = $("onlineList");
+  const rows = people.map((p) => {
+    const mine = me && p.username === me.username;
+    const row = document.createElement("div");
+    row.className = "online-row";
+    const who = document.createElement("button");
+    who.type = "button";
+    who.className = "online-who";
+    who.title = "See " + p.username + "'s profile";
+    const face = document.createElement("span");
+    face.className = "who-face";
+    face.append(avatarEl(p.avatarUrl, p.username));
+    if (typeof modeDot === "function") face.append(modeDot(p, "on-face"));
+    const text = document.createElement("span");
+    text.className = "online-name";
+    const name = document.createElement("b");
+    name.textContent = p.username + (mine ? " (you)" : "");
+    text.append(name);
+    const line = typeof modeText === "function" ? modeText(p) : "";
+    if (line) { const small = document.createElement("small"); small.textContent = line; text.append(small); }
+    who.append(face, text);
+    who.addEventListener("click", () => { closeOnlinePanel(); openProfile(p.username); });
+    row.append(who);
+    if (!mine && me) {
+      const msg = document.createElement("button");
+      msg.type = "button";
+      msg.className = "online-msg";
+      msg.title = "Message " + p.username;
+      msg.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>';
+      msg.addEventListener("click", () => { closeOnlinePanel(); openChat(p.username); });
+      row.append(msg);
+    }
+    return row;
+  });
+  if (guests) {
+    const g = document.createElement("p");
+    g.className = "online-guests";
+    g.textContent = `${guests} more ${guests === 1 ? "person isn't" : "people aren't"} signed in`;
+    rows.push(g);
+  }
+  if (!rows.length) {
+    const e = document.createElement("p");
+    e.className = "online-guests";
+    e.textContent = "Nobody else is online right now.";
+    rows.push(e);
+  }
+  list.replaceChildren(...rows);
+}
+function toggleOnlinePanel(open) {
+  const panel = $("onlinePanel");
+  if (open === undefined) open = panel.hidden;
+  if (open) { if (typeof noteClose === "function") noteClose(); onlinePanelDrawn = ""; drawOnlinePanel(); }
+  panel.hidden = !open;
+  $("chatOpen").classList.toggle("open", open);
+}
+function closeOnlinePanel() { if (!$("onlinePanel").hidden) toggleOnlinePanel(false); }
+if (typeof smoothHidden === "function") smoothHidden($("onlinePanel"));
+$("onlinePanel").addEventListener("click", (e) => e.stopPropagation());
+document.addEventListener("click", () => closeOnlinePanel());
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeOnlinePanel(); });
+$("onlineToChat").addEventListener("click", () => { closeOnlinePanel(); openChat(); });
 
 function personChip(person) {
   const el = document.createElement("button");
@@ -181,7 +256,6 @@ function aboutMe(m) {
 function openChat(withUser) {
   closeMenu();
   $("chatPanel").hidden = false;
-  $("chatOpen").classList.add("open");
   $("chatButton").classList.add("open");
   document.body.classList.add("chat-page");
   if (withUser !== undefined && withUser !== chatWith) switchChat(withUser);
@@ -206,7 +280,6 @@ new ResizeObserver(([e]) => {
 function closeChat() {
   if (typeof stopVoice === "function") { stopVoice(false); closePop(); }
   $("chatPanel").hidden = true;
-  $("chatOpen").classList.remove("open");
   $("chatButton").classList.remove("open");
   document.body.classList.remove("chat-page");
   $("chatOpen").hidden = !onlineInfo;
@@ -1042,7 +1115,7 @@ function chatAccountChanged() {
   pollChat(0);
 }
 
-$("chatOpen").addEventListener("click", (e) => { e.stopPropagation(); chatIsOpen() ? closeChat() : openChat(); });
+$("chatOpen").addEventListener("click", (e) => { e.stopPropagation(); toggleOnlinePanel(); });
 $("chatButton").addEventListener("click", (e) => { e.stopPropagation(); chatIsOpen() ? closeChat() : openChat(); });
 $("chatClose").addEventListener("click", closeChat);
 $("chatLogin").addEventListener("click", (e) => { e.stopPropagation(); closeChat(); openLogin("login"); });

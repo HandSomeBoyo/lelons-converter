@@ -81,9 +81,16 @@
       <button type="button" class="icon-button head-button" id="refreshButton" title="Refresh (F5)" hidden>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5"/><path d="M20 3.5v5h-5"/></svg>
       </button>
-      <button type="button" class="online-pill" id="chatOpen" hidden title="Live chat">
-        <i class="online-dot"></i><span id="onlineText"></span><b class="chat-unread" id="chatUnread" hidden></b>
-      </button>
+      <div class="online-menu">
+        <button type="button" class="online-pill" id="chatOpen" hidden title="See who's online" aria-haspopup="dialog">
+          <i class="online-dot"></i><span id="onlineText"></span><b class="chat-unread" id="chatUnread" hidden></b>
+        </button>
+        <div class="online-panel" id="onlinePanel" hidden role="dialog" aria-labelledby="onlineHeading">
+          <div class="online-panel-head"><h3 id="onlineHeading">Online now</h3><span id="onlinePanelCount"></span></div>
+          <div class="online-list" id="onlineList"></div>
+          <div class="online-panel-foot"><button type="button" class="link" id="onlineToChat">Open chat</button></div>
+        </div>
+      </div>
     </div>
   </header>
 
