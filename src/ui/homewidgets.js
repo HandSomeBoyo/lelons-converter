@@ -194,7 +194,8 @@ function hwFill(list) {
 // centered on it, then there's some room to see it, and the other widgets start below.
 const HW_ON_SCENE = ["paste", "start"];
 const hwHasScene = (list) => list.length > 0 && list[0].id === "paste" && list[0].size === "l";
-const hwSceneRoom = () => Math.round(Math.max(70, Math.min(300, innerHeight * .36 - 80)));
+// (4.0) Only a little room under the big box now: the dunes are behind the whole window, so no empty strip is needed to show them.
+const hwSceneRoom = () => 28;
 // (4.0) The picture itself is the one shared scene behind the whole window (pagedunes.js): it stands still while
 // the page scrolls, the side bar folds or the widgets move, and fills the window all the way down.
 addEventListener("resize", () => hwRelayout());
