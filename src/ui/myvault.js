@@ -172,16 +172,16 @@ function mvDrawLock(page, kind) {
   const shut = mv.justLocked; mv.justLocked = false;
   page.innerHTML = `<div class="mv-lock${enter ? " enter" : ""}${shut ? " shut" : ""}"><div class="mv-lock-box">${head}${mvDots(mv.pin.length, mv.lockError ? "bad" : "")}
     <div class="mv-pad" id="mvPad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" data-n="${n}">${n}</button>`).join("")}
-      <button type="button" class="ghost" data-act="${setup ? (mv.pinStep ? "back" : "") : kind === "quick" ? "master" : "forgot"}">${setup ? (mv.pinStep ? "Back" : "") : kind === "quick" ? "Password" : "Forgot?"}</button>
+      <button type="button" class="ghost" data-act="${setup ? (mv.pinStep ? "back" : "") : kind === "quick" ? "" : "forgot"}">${setup ? (mv.pinStep ? "Back" : "") : kind === "quick" ? "" : "Forgot?"}</button>
       <button type="button" data-n="0">0</button><button type="button" class="ghost" data-act="del" title="Delete">${MV_I.back}</button></div>
-    ${hint}</div></div>`;
+    ${kind === "quick" ? `<button type="button" class="mv-usemaster" id="mvUseMaster">Use my master password instead</button>` : ""}${hint}</div></div>`;
   page.querySelectorAll("#mvPad button").forEach((b) => b.addEventListener("click", () => {
     if (b.dataset.n != null) mvPinKey(b.dataset.n);
     else if (b.dataset.act === "del") mvPinKey("Backspace");
     else if (b.dataset.act === "back") { mv.pinStep = 0; mv.pin = ""; mv.firstPin = ""; mvDraw(); }
     else if (b.dataset.act === "forgot") mvForgot();
-    else if (b.dataset.act === "master") mvDrawMaster(page);
   }));
+  if ($("mvUseMaster")) $("mvUseMaster").addEventListener("click", () => mvDrawMaster(page));
   const r = $("mvRestore");
   if (r) r.addEventListener("click", mvRestoreDialog);
   if ($("mvUseBw")) $("mvUseBw").addEventListener("click", () => { mv.localSetup = false; mv.pin = ""; mv.pinStep = 0; mvDraw(); });
@@ -540,7 +540,7 @@ function mvDrawDetail(anim, fromRow) {
   d.onpointerdown = (e) => {
     const b = e.target.closest('[data-act="show"]');
     if (!b || !i || e.button !== 0 || mv.shown[i.id]) return;
-    mv.peek = { id: i.id, t0: Date.now() }; mv.peekHeld = false;
+    mv.peek = { id: i.id, t0: Date.now() }; mv.peekHeld = false; mv.peekLate = "";
     mvShow(i.id);
   };
 }
