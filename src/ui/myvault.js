@@ -93,10 +93,51 @@ async function mvLoad(fresh) {
 async function mvRefresh() {
   const r = await mvPost("items");
   if (!r.ok) { if (/locked/i.test(r.error || "")) return mvLoad(true); return mvToast(r.error); }
+  const before = mvRowRects();
   mv.items = r.items; mv.codes = r.codes || {}; mv.codesAt = Date.now();
   mv.folders = r.folders || []; mv.rev = r.rev;
   if (mv.folder !== "all" && mv.folder !== "fav" && !mv.folders.some((f) => f.id === mv.folder)) mv.folder = "all";
   mvDraw();
+  mvFlipRows(before);
+}
+
+// (3.25) When something is added, starred, moved or deleted, rows glide to their new places instead of jumping.
+function mvRowRects() {
+  const out = new Map();
+  document.querySelectorAll("#myvaultTab .mv-row:not(.gone)").forEach((r) => {
+    if (r.closest(".mv-recent")) return;
+    out.set(r.dataset.id, { rect: r.getBoundingClientRect(), html: r.outerHTML });
+  });
+  return out;
+}
+function mvFlipRows(before) {
+  if (!before || !before.size || !window.VHM || VHM.calm()) return;
+  const col = document.querySelector("#myvaultTab .mv-listcol");
+  if (!col) return;
+  const seen = new Set();
+  col.querySelectorAll(".mv-group .mv-row:not(.gone)").forEach((row) => {
+    const id = row.dataset.id, was = before.get(id);
+    seen.add(id);
+    const now = row.getBoundingClientRect();
+    if (!was) {  // new: it grows in
+      row.animate([{ opacity: 0, transform: "scale(.96)", maxHeight: "0px" }, { opacity: 1, transform: "none", maxHeight: "70px" }], { duration: 420, easing: VHM.EASE });
+      return;
+    }
+    const dy = was.rect.top - now.top;
+    if (Math.abs(dy) > 1) row.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 440, easing: VHM.EASE });
+  });
+  // gone: a copy of the row fades out where it was
+  const box = col.getBoundingClientRect();
+  before.forEach((was, id) => {
+    if (seen.has(id) || was.rect.bottom < box.top || was.rect.top > box.bottom) return;
+    const tmp = document.createElement("div"); tmp.innerHTML = was.html;
+    const ghost = tmp.firstElementChild;
+    if (!ghost) return;
+    Object.assign(ghost.style, { position: "fixed", left: was.rect.left + "px", top: was.rect.top + "px", width: was.rect.width + "px", height: was.rect.height + "px", margin: 0, zIndex: 5, pointerEvents: "none" });
+    ghost.classList.add("mv-ghost");
+    document.querySelector("#myvaultTab").appendChild(ghost);
+    ghost.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(-14px) scale(.97)" }], { duration: 320, easing: "cubic-bezier(.4, 0, 1, 1)", fill: "forwards" }).finished.then(() => ghost.remove(), () => ghost.remove());
+  });
 }
 
 // ---- drawing
@@ -128,7 +169,8 @@ function mvDrawLock(page, kind) {
     ? `<div class="mv-hint">Everything stays on this PC, locked with your PIN. Nothing is uploaded.<br><button type="button" class="link-button" id="mvRestore">Bring in a backup instead</button>${mv.st.mode ? "" : ` · <button type="button" class="link-button" id="mvUseBw">Use Bitwarden</button>`}</div>`
     : `<div class="mv-hint ${mv.lockError ? "bad" : ""}" id="mvHint">${mvEsc(mv.lockError || (wait ? `Too many wrong tries. Wait ${wait} seconds.` : "You can also just type on your keyboard."))}</div>`;
   const enter = !page.querySelector(".mv-lock");  // (3.22) rises in only when it first shows, not after a wrong PIN
-  page.innerHTML = `<div class="mv-lock${enter ? " enter" : ""}"><div class="mv-lock-box">${head}${mvDots(mv.pin.length, mv.lockError ? "bad" : "")}
+  const shut = mv.justLocked; mv.justLocked = false;
+  page.innerHTML = `<div class="mv-lock${enter ? " enter" : ""}${shut ? " shut" : ""}"><div class="mv-lock-box">${head}${mvDots(mv.pin.length, mv.lockError ? "bad" : "")}
     <div class="mv-pad" id="mvPad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" data-n="${n}">${n}</button>`).join("")}
       <button type="button" class="ghost" data-act="${setup ? (mv.pinStep ? "back" : "") : kind === "quick" ? "master" : "forgot"}">${setup ? (mv.pinStep ? "Back" : "") : kind === "quick" ? "Password" : "Forgot?"}</button>
       <button type="button" data-n="0">0</button><button type="button" class="ghost" data-act="del" title="Delete">${MV_I.back}</button></div>
@@ -244,6 +286,16 @@ function mvCode(id) {
   return { code: c.code, left, period: c.period };
 }
 
+function mvDigits(code) { return [...mvFmtCode(code)].map((d) => d === " " ? '<i class="sp"></i>' : `<i>${d}</i>`).join(""); }
+// (3.25) A new code: each number that changed rolls in, one after the other.
+function mvRoll(b, was) {
+  if (!b || !was || !window.VHM || VHM.calm()) return;
+  const old = mvFmtCode(was);
+  b.querySelectorAll("i").forEach((el, n) => {
+    if (el.classList.contains("sp") || el.textContent === old[n]) return;
+    el.animate([{ opacity: 0, transform: "translateY(-70%)" }, { opacity: 1, transform: "none" }], { duration: 420, delay: n * 35, easing: VHM.EASE, fill: "backwards" });
+  });
+}
 function mvFmtCode(code) { return code.length === 6 ? code.slice(0, 3) + " " + code.slice(3) : code; }
 
 // (3.25) A name with the searched letters softly marked.
@@ -269,7 +321,7 @@ function mvRow(i) {
   return `<div class="mv-row" data-id="${i.id}">
     ${mvIconHtml(i)}
     <div class="mv-txt"><b><span class="mv-nm">${mvEsc(i.name)}</span>${i.fav ? `<i class="mv-star">${MV_I.star}</i>` : ""}${tags}</b><span>${mvEsc(sub)}</span></div>
-    ${code ? `<button type="button" class="mv-otp ${mv.copied[i.id + "otp"] > Date.now() ? "done" : ""}" data-act="otp" title="Copy 2FA code">${mvRing(code.left / code.period)}<b>${mvFmtCode(code.code)}</b></button>` : ""}
+    ${code ? `<button type="button" class="mv-otp ${mv.copied[i.id + "otp"] > Date.now() ? "done" : ""}" data-act="otp" title="Copy 2FA code">${mvRing(code.left / code.period)}<b>${mvDigits(code.code)}</b></button>` : ""}
     <div class="mv-btns">
       ${i.kind === "account" && i.user ? `<button type="button" data-act="user" class="${copiedUser ? "done" : ""}" title="Copy username">${copiedUser ? MV_I.check : MV_I.user}</button>` : ""}
       ${canShow ? `<button type="button" data-act="copy" class="${copiedPw ? "done" : ""}" title="${i.kind === "account" ? "Copy password" : "Copy"}">${copiedPw ? MV_I.check : MV_I.copy}</button>`
@@ -304,6 +356,13 @@ function mvDrawList(page) {
     : favs.length ? group("Favorites", favs) + group("Everything else", [...acc, ...other])
       : group("Accounts", acc) + group("Codes & notes", other);
   const empty = !mv.items.length;
+  const recent = mv.folder === "all" ? mvRecent() : [];
+  const recentHtml = recent.length ? `<div class="mv-sec mv-recent"><div class="mv-label">Used a lot</div><div class="mv-cards">${recent.map((i) => {
+    const code = i.otp ? mvCode(i.id) : null;
+    const done = (f) => mv.copied[i.id + f] > Date.now();
+    return `<div class="mv-card mv-row" data-id="${i.id}">${mvIconHtml(i)}<b class="mv-card-nm">${mvEsc(i.name)}</b>
+      <div class="mv-card-btns"><button type="button" data-act="copy" class="${done("password") ? "done" : ""}" title="Copy password">${done("password") ? MV_I.check : MV_I.copy}</button>${code ? `<button type="button" data-act="otp" class="${done("otp") ? "done" : ""}" title="Copy 2FA code">${done("otp") ? MV_I.check : MV_I.clock}</button>` : ""}</div></div>`;
+  }).join("")}</div></div>` : "";
   const status = `<div class="mv-status">${bw ? `<span class="mv-bwpill" id="mvPill">${mvPillHtml()}</span>` : `<span class="mv-bwpill local">${MV_I.lock}<span>Only on this PC</span></span>`}
     ${bad ? `<button type="button" class="mv-look ${leaked ? "red" : ""}" id="mvHealthBtn">${MV_I.shield}${bad} need${bad === 1 ? "s" : ""} a look</button>` : ""}</div>`;
   page.innerHTML = `<div class="mv-top"><h1 class="headline">Your passwords.</h1>${status}</div>
@@ -312,10 +371,10 @@ function mvDrawList(page) {
     ${old}
     ${empty ? `<div class="mv-empty"><div class="mv-lock-ic">${MV_I.shield}</div><h2>Nothing saved yet</h2><p>Add your first account, or bring your 2FA codes over from Google Authenticator.</p>
       <div class="mv-empty-acts"><button type="button" class="convert" id="mvAddFirst">${MV_I.plus}Add an account</button><button type="button" class="ghost-button" id="mvImportFirst">${MV_I.phone}Import from Google Authenticator</button></div></div>` : `
-    <div class="mv-shell" id="mvShell">${folders}<div class="mv-listcol">${body}
+    <div class="mv-shell" id="mvShell">${folders}<div class="mv-listcol">${recentHtml}${body}
     <p class="mv-none" id="mvNone" hidden></p></div>
     <aside class="mv-detail" id="mvDetail" aria-live="polite"></aside></div>
-    <div class="mv-foot">${MV_I.clock}${mv.items.length} saved${bw ? " in Bitwarden" : ", only on this PC"}${bw && mv.st.bw.hidden ? ` (+${mv.st.bw.hidden} card${mv.st.bw.hidden === 1 ? "" : "s"} or ID${mv.st.bw.hidden === 1 ? "" : "s"})` : ""} · locks by itself after ${p.lockAfter || 5} minute${p.lockAfter === 1 ? "" : "s"} away<span style="flex:1"></span><button type="button" class="link-button" id="mvImportBtn">Import 2FA codes</button></div>`}`;
+    <div class="mv-foot">${MV_I.clock}${mv.items.length} saved${bw ? " in Bitwarden" : ", only on this PC"}${bw && mv.st.bw.hidden ? ` (+${mv.st.bw.hidden} card${mv.st.bw.hidden === 1 ? "" : "s"} or ID${mv.st.bw.hidden === 1 ? "" : "s"})` : ""} · locks by itself after ${p.lockAfter || 5} minute${p.lockAfter === 1 ? "" : "s"} away · <kbd>Ctrl</kbd>+<kbd>C</kbd> copies the open one's password<span style="flex:1"></span><button type="button" class="link-button" id="mvImportBtn">Import 2FA codes</button></div>`}`;
   const s = $("mvSearch");
   if (s) {
     s.addEventListener("input", () => { mv.search = s.value; mvApplySearch(true); });
@@ -342,9 +401,15 @@ function mvDrawList(page) {
   if ($("mvImportFirst")) $("mvImportFirst").addEventListener("click", () => mvImport());
   if ($("mvImportBtn")) $("mvImportBtn").addEventListener("click", () => mvImport());
   mvFolderPill(pillFrom);
+  const codesWas = mv.rowCodes || {}; mv.rowCodes = {};
+  page.querySelectorAll(".mv-listcol .mv-row[data-id]").forEach((row) => {
+    const c = mvCode(row.dataset.id);
+    if (!c) return;
+    if (!row.closest(".mv-recent")) mv.rowCodes[row.dataset.id] = c.code;
+    if (codesWas[row.dataset.id] && codesWas[row.dataset.id] !== c.code) mvRoll(row.querySelector(".mv-otp b"), codesWas[row.dataset.id]);
+  });
   mvApplySearch(false);
-  const rows = [...page.querySelectorAll(".mv-row")];
-  rows.forEach((r) => r.classList.toggle("sel", r.dataset.id === mv.sel));
+  page.querySelectorAll(".mv-group .mv-row").forEach((r) => r.classList.toggle("sel", r.dataset.id === mv.sel));
   mvDrawDetail(false);
   if (window.VHM && fromLock) VHM.stagger(page.querySelectorAll(".mv-top, .mv-bar, .mv-empty, .mv-folders .mv-chip, .mv-label, .mv-row, .mv-detail"), { y: 12, step: 24, max: 16 });
   page.querySelectorAll(".mv-row").forEach((row) => row.addEventListener("dblclick", (e) => { if (!e.target.closest("button")) mvEdit(row.dataset.id); }));
@@ -381,7 +446,9 @@ function mvApplySearch(anim) {
   const q = mv.search.trim().toLowerCase();
   const calm = !anim || !window.VHM || VHM.calm();
   let shown = 0;
-  page.querySelectorAll(".mv-row").forEach((row) => {
+  const rc = page.querySelector(".mv-recent");
+  if (rc) rc.classList.toggle("gone", !!q);
+  page.querySelectorAll(".mv-group .mv-row").forEach((row) => {
     const i = mv.items.find((x) => x.id === row.dataset.id);
     if (!i) return;
     const hit = !q || [i.name, i.user, i.site].some((t) => (t || "").toLowerCase().includes(q));
@@ -392,14 +459,14 @@ function mvApplySearch(anim) {
     row.classList.toggle("gone", !hit);
     row.classList.toggle("fold", !calm);
   });
-  page.querySelectorAll(".mv-sec").forEach((sec) => sec.classList.toggle("gone", !sec.querySelector(".mv-row:not(.gone)")));
+  page.querySelectorAll(".mv-sec:not(.mv-recent)").forEach((sec) => sec.classList.toggle("gone", !sec.querySelector(".mv-row:not(.gone)")));
   const none = $("mvNone");
   if (none) {
     none.hidden = shown > 0;
     none.textContent = q ? `Nothing matches "${mv.search.trim()}".` : mv.folder === "fav" ? "No favorites yet. Open one and press the star." : "Nothing in this folder yet. Open something and pick this folder.";
   }
   // the open one stays open while it's still in the list, or the first one that matches takes over
-  const vis = [...page.querySelectorAll(".mv-row:not(.gone)")];
+  const vis = [...page.querySelectorAll(".mv-group .mv-row:not(.gone)")];
   if (vis.length && !vis.some((r) => r.dataset.id === mv.sel)) {
     if (anim) mvSelect(vis[0].dataset.id); else mv.sel = vis[0].dataset.id;
   }
@@ -431,7 +498,7 @@ function mvDetailHtml(i) {
         : `<div class="mv-d-field"><label>Password</label><div class="mv-d-row"><span class="v muted">No password saved</span><button type="button" class="mv-d-btn" data-act="edit">${MV_I.plus}Add</button></div></div>`}
       ${code ? `<button type="button" class="mv-d-otp ${done("otp") ? "done" : ""}" data-act="otp" title="Copy 2FA code">
         <span class="mv-d-ring"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" class="bg"/><circle cx="24" cy="24" r="20" class="fg" stroke-dasharray="${(MV_RING_C * code.left / code.period).toFixed(1)} ${MV_RING_C}" transform="rotate(-90 24 24)"/></svg><i>${Math.ceil(code.left)}</i></span>
-        <span class="mv-d-code"><label>2FA code</label><b>${[...mvFmtCode(code.code)].map((d) => d === " " ? '<i class="sp"></i>' : `<i>${d}</i>`).join("")}</b></span><span class="mv-d-otp-copy">${done("otp") ? MV_I.check : MV_I.copy}</span></button>` : ""}
+        <span class="mv-d-code"><label>2FA code</label><b>${mvDigits(code.code)}</b></span><span class="mv-d-otp-copy">${done("otp") ? MV_I.check : MV_I.copy}</span></button>` : ""}
     </div>
     <div class="mv-d-foot"><span>${folder ? `<span>${MV_I.folder}${mvEsc(folder)}</span>` : ""}${i.changed ? `<span>${MV_I.clock}Changed ${mvAgo(i.changed)}</span>` : ""}</span><button type="button" class="mv-d-btn" data-act="edit">Edit</button></div>`;
 }
@@ -456,11 +523,7 @@ function mvDrawDetail(anim, fromRow) {
     [...d.children].forEach((el, n) => el.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }],
       { duration: 340, delay: 40 + n * 40, easing: VHM.EASE, fill: "backwards" }));
   } else if (!calm && codeWas && c && codeWas !== c.code) {  // (3.25) a new 2FA code: each changed number rolls in, one after the other
-    const was = mvFmtCode(codeWas);
-    d.querySelectorAll(".mv-d-code b i").forEach((el, n) => {
-      if (el.classList.contains("sp") || el.textContent === was[n]) return;
-      el.animate([{ opacity: 0, transform: "translateY(-70%)" }, { opacity: 1, transform: "none" }], { duration: 420, delay: n * 35, easing: VHM.EASE, fill: "backwards" });
-    });
+    mvRoll(d.querySelector(".mv-d-code b"), codeWas);
   }
   d.onclick = (e) => {
     const b = e.target.closest("[data-act]");
@@ -493,12 +556,44 @@ document.addEventListener("pointerup", () => {
   if (mv.shown[pk.id]) { delete mv.shown[pk.id]; mvDrawList($("myvaultTab")); } else mv.peekLate = pk.id;  // still on its way: hide it when it comes
 });
 
+// (3.25) "Used a lot": the 3 things you copy most, as cards over the list. Counts stay in this window's storage
+// (only ids, never names or passwords) and fade over time, so what you use now wins.
+function mvUseMap() { try { return JSON.parse(localStorage.getItem("mvUse") || "{}") || {}; } catch { return {}; } }
+function mvUsed(id) {
+  const m = mvUseMap(), now = Date.now(), u = m[id] || { n: 0, t: now };
+  u.n = u.n * Math.pow(0.5, (now - u.t) / (14 * 864e5)) + 1; u.t = now; m[id] = u;
+  const keep = Object.entries(m).sort((a, b) => b[1].n - a[1].n).slice(0, 40);
+  try { localStorage.setItem("mvUse", JSON.stringify(Object.fromEntries(keep))); } catch { /* storage full or off */ }
+}
+function mvRecent() {
+  if (mv.items.length < 6) return [];
+  const m = mvUseMap(), now = Date.now();
+  return mv.items.map((i) => ({ i, s: m[i.id] ? m[i.id].n * Math.pow(0.5, (now - m[i.id].t) / (14 * 864e5)) : 0 }))
+    .filter((x) => x.s >= 1.5).sort((a, b) => b.s - a.s).slice(0, 3).map((x) => x.i);
+}
+
+// (3.25) The open one, from the keyboard: Ctrl+C password, Ctrl+Shift+C username, Ctrl+Alt+C 2FA code.
+document.addEventListener("keydown", (e) => {
+  if (!mv.open || !mv.st || !mv.st.open || !mv.sel || document.querySelector(".mv-modal")) return;
+  if (!e.ctrlKey || e.metaKey || (e.key || "").toLowerCase() !== "c") return;
+  const t = e.target;
+  if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+  const sel = window.getSelection && String(window.getSelection());
+  if (sel) return;  // they picked some text: let normal copy happen
+  const i = mv.items.find((x) => x.id === mv.sel);
+  if (!i || !document.querySelector("#myvaultTab .mv-shell")) return;
+  const field = e.altKey ? "otp" : e.shiftKey ? "user" : i.kind === "account" ? "password" : "text";
+  if ((field === "otp" && !i.otp) || (field === "user" && !i.user) || (field === "password" && !i.hasPass)) return;
+  e.preventDefault();
+  mvCopy(i.id, field);
+});
+
 function mvSelect(id, fromClick) {
   if (!id) return;
   const same = id === mv.sel;
   mv.sel = id;
-  const row = document.querySelector(`#myvaultTab .mv-row[data-id="${CSS.escape(id)}"]`);
-  document.querySelectorAll("#myvaultTab .mv-row").forEach((r) => r.classList.toggle("sel", r.dataset.id === id));
+  const row = document.querySelector(`#myvaultTab .mv-group .mv-row[data-id="${CSS.escape(id)}"]`);
+  document.querySelectorAll("#myvaultTab .mv-group .mv-row").forEach((r) => r.classList.toggle("sel", r.dataset.id === id));
   const sh = $("mvShell");
   if (sh && fromClick) sh.classList.add("peek");  // narrow window: the pane slides over the list
   if (!same) mvDrawDetail(true, row);
@@ -527,7 +622,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key !== "ArrowDown" && e.key !== "ArrowUp" || e.ctrlKey || e.altKey || e.metaKey) return;
   const t = e.target;
   if (t && (t.tagName === "TEXTAREA" || t.isContentEditable || (t.tagName === "INPUT" && t.id !== "mvSearch"))) return;
-  const rows = [...document.querySelectorAll("#myvaultTab .mv-row:not(.gone)")];
+  const rows = [...document.querySelectorAll("#myvaultTab .mv-group .mv-row:not(.gone)")];
   if (!rows.length) return;
   e.preventDefault();
   const at = rows.findIndex((r) => r.dataset.id === mv.sel);
@@ -593,6 +688,7 @@ async function mvCopy(id, field) {
   const r = await mvPost("copy", { id, field });
   if (!r.ok) return mvToast(r.error);
   mv.copied[id + field] = Date.now() + 2500;
+  mvUsed(id);
   if (r.clearIn && field !== "otp") mv.clearing = { id, at: Date.now(), dur: r.clearIn * 1000, until: Date.now() + r.clearIn * 1000 };
   const what = field === "user" ? "Username" : field === "otp" ? "2FA code" : field === "password" ? "Password" : "Copied";
   const after = r.clearIn ? (field === "otp" ? `New code in ${Math.ceil((mvCode(id) || { left: 30 }).left)}s` : `Clipboard clears in ${r.clearIn}s`) : "";
@@ -601,6 +697,14 @@ async function mvCopy(id, field) {
 }
 
 async function mvLockNow() {
+  const shell = document.querySelector("#myvaultTab .mv-shell, #myvaultTab .mv-empty");
+  if (shell && window.VHM && !VHM.calm()) {  // (3.25) the list steps back and fades, then the lock closes
+    const parts = document.querySelectorAll("#myvaultTab > *");
+    const anims = [...parts].map((el, n) => el.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(10px) scale(.985)" }],
+      { duration: 260, delay: n * 25, easing: "cubic-bezier(.4, 0, 1, 1)", fill: "forwards" }));
+    await Promise.all(anims.map((a) => a.finished.catch(() => {})));
+    mv.justLocked = true;
+  }
   await mvPost("lock");
   mv.shown = {}; mv.items = []; mv.codes = {};
   mvCloseModal();
@@ -1167,7 +1271,7 @@ function mvAgo(t) {
 function mvPillHtml() {
   const b = mv.st.bw || {};
   const when = b.syncing ? "syncing…" : b.offline ? "offline, showing the copy on this PC" : b.synced ? `synced ${mvAgo(b.synced)}` : "opened";
-  return `<span class="dot">${MV_I.bw}</span><span title="${mvEsc(b.email)}"><b>Bitwarden</b> · ${when}</span>${b.syncing ? "" : `<button type="button" id="mvPillSync">Sync now</button>`}`;
+  return `<span class="dot">${MV_I.bw}</span><span title="${mvEsc(b.email)}"><b>Bitwarden</b> · ${when}</span>${b.syncing ? `<i class="mv-spin">${MV_I.sync}</i>` : ""}${b.syncing ? "" : `<button type="button" id="mvPillSync">Sync now</button>`}`;
 }
 function mvPillUpdate() { const p = $("mvPill"); if (p) { p.innerHTML = mvPillHtml(); mvPillBind(); } }
 function mvPillBind() { const b = $("mvPillSync"); if (b) b.addEventListener("click", mvSync); }
