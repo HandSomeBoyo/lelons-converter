@@ -14,6 +14,7 @@ async function rhTick() {
   try {
     const info = await rdPost("/api/remote-info");
     if (info.ok) rh.me = info;
+    if (info.ok && !rh.after && info.after) rh.after = info.after; // (4.0) started from standby: the note that woke it is next
     if (info.ok && info.help) { await rhHelpPoll(info.help); wait = 1500; }
     else if (rh.sess && rh.sess.help) rhEnd("left"); // (4.0) the friend's help was stopped or ran out
     if (!info.ok || !(info.host || info.storage)) { // (3.23.0) also on a storage server PC (see shSignal)

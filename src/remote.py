@@ -41,13 +41,52 @@ _state = {
     # (4.0) Help a friend: a friend on another account you allowed, this one time only (see help_allow).
     # {"id", "peer", "key", "control", "at"}. Never saved: after a restart it's gone.
     "help": None,
+    # (4.0) Standby: while nobody uses Remote, the hidden sender (a whole second browser, about 150 MB) is
+    # closed, and the app says hello for it (main.remote_standby). A note for this PC starts it again.
+    "need": 0.0,  # until when the sender has to keep running (a note came in, a session, just turned on)
+    "standby": False,  # the sender is closed and the app is saying hello for it
+    "after": 0,  # the last note the sender (or standby) has seen
+    "start_after": 0,  # where a sender started from standby picks up the notes
 }
+IDLE = 180  # seconds with no notes and no session before the sender is closed again
+
+
+def need(seconds=IDLE):
+    """(4.0) Keep the hidden sender running for a while (a note came in, or it's being used)."""
+    _state["need"] = max(_state["need"], time.time() + seconds)
+
+
+def standby_ready():
+    """(4.0) Can the app say hello for the sender? Only once the sender has made its key and told us the
+    screen size (both kept in remote.json), so the hello looks just like the sender's."""
+    data = _this_pc()
+    return bool((data.get("keys") or {}).get("host", {}).get("pub")) and bool(data.get("size"))
+
+
+def standby_hello_data():
+    """(4.0) What the sender would send in its hello."""
+    data = _this_pc()
+    size = data.get("size") or [None, None]
+    return {"hostKey": data["keys"]["host"]["pub"], "width": size[0], "height": size[1]}
+
+
+def remember_size(width, height):
+    """(4.0) The screen size the sender reported (for standby's hellos)."""
+    try:
+        size = [int(width), int(height)]
+    except (TypeError, ValueError):
+        return
+    with _lock:
+        data = _this_pc()
+        if data.get("size") != size:
+            data["size"] = size
+            _save(data)
 
 
 def sender_alive():
     """(3.9.1) True while the hidden sender is really running (checked in lately). Before, this PC showed
     as Ready on your other PCs even when the sender had stopped, so connecting just failed."""
-    return bool(_state["engine"]) and time.time() - _state["sender_seen"] < 30
+    return bool(_state["engine"]) and time.time() - _state["sender_seen"] < 30  # (4.0: standby's hellos count too)
 
 
 def sender_stuck():
@@ -426,6 +465,7 @@ def start(peer_key, peer_name, screen=0):
             _save(data)
             _state["session"] = {"peer": str(peer_name or "PC")[:40], "since": time.time(), "screen": int(screen or 0)}
         _state["stop"] = False
+        need()
     if _state["session"].get("help"):
         _lock_vault()
         _overlay_show(_state["session"]["peer"], helping=True)
@@ -442,6 +482,7 @@ def end(reason=""):
         was = _state["session"]
         _state["session"] = None
         _state["stop"] = False
+        need()  # (4.0) (it may connect again right away)
         if was and was.get("help"):
             if reason in ("again", "screen"):  # (the same helper, still in the same time)
                 if _state["help"]:
@@ -767,6 +808,7 @@ def run_engine(url, icon, screen=None, fresh=False, storage=False):
     folder = os.path.join(settings.DATA_DIR, "webview-remote")
     if not data.get("host") and not storage and not help_now():
         _state["engine"] = ""
+        _state["standby"] = False
         # (3.0) Turned off while someone was using it: end that properly (the yellow frame, held keys,
         # and "in use" on your other PCs), since the hidden sender is closed without saying goodbye.
         if _state["session"]:
@@ -776,6 +818,21 @@ def run_engine(url, icon, screen=None, fresh=False, storage=False):
     if screen is not None:
         _state["screen"] = int(screen or 0)
     args = engine_args(_state["screen"])
+    # (4.0) Only Remote (not storage, not a friend's help), and nobody using it: close the sender and let the
+    # app say hello for it until a note comes in.
+    idle = (not storage and not help_now() and not _state["session"] and time.time() > _state["need"]
+            and standby_ready())
+    if idle:
+        if not _state["standby"]:
+            _state["standby"] = True
+            _state["sender_seen"] = time.time()
+        _state["engine"] = args
+        appwindow.engine(url, folder, icon, "", close=True)
+        return True
+    if _state["standby"]:
+        _state["standby"] = False
+        _state["start_after"] = _state["after"]
+        fresh = False
     if fresh or not _state["engine"]:
         # (3.9.1) A stuck sender is closed and started again; give a new one a minute to check in.
         if fresh:

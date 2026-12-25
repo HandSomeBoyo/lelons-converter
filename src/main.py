@@ -2525,22 +2525,26 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if action == "info":
                 result = {**remote.info(), "startup": remote_startup_on(),
-                          "storage": storage.SERVER.settings()["on"] and storage.is_owner()}  # (3.23.0) this PC is a storage server
+                          "storage": storage.SERVER.settings()["on"] and storage.is_owner(),  # (3.23.0) this PC is a storage server
+                          "after": remote._state["start_after"]}  # (4.0) a sender started from standby picks up from here
             elif action == "set":
                 if "startup" in data:  # (3.16) "Start VaultHub with Windows" (kept in audiomix.py's prefs)
                     import audiomix
                     audiomix.set_prefs({"startup": bool(data.pop("startup"))})
                 result = {**remote.set_options(data), "startup": remote_startup_on()}
                 if any(k in data for k in ("host",)):
+                    remote.need()  # (4.0) the sender makes its key and says how big the screen is first
                     start_remote_engine()
             elif action == "wake":  # (3.16) one of your PCs couldn't reach this one: start the hidden sender fresh
                 if remote.info()["host"] and not remote._state["session"] and time.time() - REMOTE_WOKE[0] > 20:
                     REMOTE_WOKE[0] = time.time()
+                    remote.need()
                     threading.Thread(target=start_remote_engine, kwargs={"fresh": True}, daemon=True).start()
                 result = {}
             elif action == "hello":  # every few seconds: this PC is here; the others and notes for it
                 if data.get("sender"):
                     remote._state["sender_seen"] = time.time()
+                    remote.remember_size(data.get("width"), data.get("height"))  # (4.0, for standby)
                 me = remote.info()
                 args = {"token": sfx.library._token(), "what": "hello", "device": me["device"], "after": int(data.get("after") or 0),
                         "data": {"name": me["name"], "kind": me["kind"], "host": me["host"] and bool(data.get("sender")),
@@ -2557,6 +2561,11 @@ class Handler(BaseHTTPRequestHandler):
                 result = sfx._rpc("lelons_remote", **args) or {}
                 if not result.get("ok"):
                     return self.send_json({"ok": False, "error": result.get("error") or "no"})
+                if data.get("sender"):  # (4.0) notes keep the sender running for a while (see remote.need)
+                    after = int(data.get("after") or 0)
+                    remote._state["after"] = max(remote._state["after"], after)
+                    if any(int(sig.get("id") or 0) > after for sig in result.get("signals") or []):
+                        remote.need()
             elif action == "signal" and str(data.get("to") or "").startswith("help:"):
                 # (4.0) To a friend's PC (or back to the friend helping you): through the help notes instead.
                 result = sfx._rpc("lelons_remote_help", token=sfx.library._token(), what="signal",
@@ -3636,6 +3645,34 @@ def remote_engine_watch():
         time.sleep(30)
 
 
+def remote_standby():
+    """(4.0) While the hidden sender is closed (remote.run_engine, standby), say hello for it, the way it
+    would: your other PCs still see this PC as ready. When a note comes in for it, start the sender, which
+    picks up the notes from there. Saves a whole second browser (about 150 MB) while nobody uses Remote."""
+    quiet = 0.0
+    while True:
+        time.sleep(1.5 if time.time() - quiet < 60 else 4)  # (like the sender: quicker right after a note)
+        if not remote._state["standby"]:
+            continue
+        try:
+            me = remote.info()
+            hello = remote.standby_hello_data()
+            after = remote._state["after"]
+            result = sfx._rpc("lelons_remote", token=sfx.library._token(), what="hello", device=me["device"], after=after,
+                              data={"name": me["name"], "kind": me["kind"], "host": me["host"], "ctrlKey": "",
+                                    "hostKey": hello["hostKey"], "width": hello["width"], "height": hello["height"],
+                                    "busy": bool(me["session"])}) or {}
+            if not result.get("ok") or not remote._state["standby"]:
+                continue
+            remote._state["sender_seen"] = time.time()
+            if any(int(sig.get("id") or 0) > after for sig in result.get("signals") or []):
+                quiet = time.time()
+                remote.need()
+                start_remote_engine()  # (it starts from remote._state["after"], so it sees this note too)
+        except Exception:  # noqa: BLE001 (offline: try again; the watch starts it fresh if it's needed)
+            pass
+
+
 def show_window():
     """Bring the app's window to the front (a PC wants in and you need to answer)."""
     if windows.IS_MAC:
@@ -3858,6 +3895,7 @@ def main():
         f.write(f"{server.server_port} {TOKEN}")
     PORT[0] = server.server_port
     threading.Thread(target=remote_engine_watch, daemon=True).start()
+    threading.Thread(target=remote_standby, daemon=True, name="remote-standby").start()  # (4.0)
 
     media.use_gpu(state.hardware)
     import srvwatch
