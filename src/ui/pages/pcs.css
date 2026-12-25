@@ -180,44 +180,63 @@ html.no-gpu #remoteTab *, html.no-gpu .rd-step .c, html.no-gpu .rd-step .c svg {
   #myvaultTab *, #myvaultTab *::before, #myvaultTab *::after, #remoteTab *, .rd-step .c, .rd-step .c svg { animation: none !important; transition: none !important; }
 }
 
-/* (3.25) Remote as one calm list: a slim row per PC, This PC's settings on the page */
-#remoteTab .rd-calm { max-width: 860px; }
-#remoteTab .rd-calm .rd-top { margin-bottom: 6px; }
-#remoteTab .rd-calm .rd-sec { margin: 26px 2px 10px; }
-#remoteTab .rd-list { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
-#remoteTab .rd-pcrow, #remoteTab .rd-addrow { display: flex; align-items: center; gap: 14px; padding: 12px 12px 12px 14px; min-height: 64px; box-sizing: border-box; border-top: 1px solid var(--line); transition: background .2s var(--ease); }
-#remoteTab .rd-list > :first-child { border-top: 0; }
-#remoteTab .rd-pcrow:hover { background: color-mix(in srgb, var(--panel2) 55%, transparent); }
-#remoteTab .rd-thumb { width: 72px; height: 42px; border-radius: 8px; overflow: hidden; flex: none; background: #0b0b0b; display: grid; place-items: center; }
-#remoteTab .rd-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-#remoteTab .rd-thumb.ic { background: var(--panel2); color: var(--text); }
-#remoteTab .rd-thumb.ic svg { width: 20px; height: 20px; }
-#remoteTab .rd-pcinfo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-#remoteTab .rd-pcinfo b { font: 600 14.5px var(--head); color: var(--text); overflow-wrap: anywhere; line-height: 1.3; }
-#remoteTab .rd-pcinfo .rd-stat { font-size: 12.5px; line-height: 1.4; display: block; }
-#remoteTab .rd-pcinfo .rd-dot { display: inline-block; margin-right: 6px; vertical-align: 1px; }
-#remoteTab .rd-acts2 { display: flex; align-items: center; gap: 6px; flex: none; }
-#remoteTab .rd-go { height: 34px; padding: 0 14px; border-radius: 9px; font-size: 13px; margin: 0; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-#remoteTab .rd-go svg { width: 13px; height: 13px; }
-#remoteTab .rd-pcrow.off .rd-thumb, #remoteTab .rd-pcrow.off .rd-pcinfo b, #remoteTab .rd-pcrow.phone .rd-pcinfo b { opacity: .62; }
-#remoteTab .rd-pcrow.off .rd-thumb.ic { color: var(--muted); }
-#remoteTab .rd-pcrow.phone { min-height: 56px; }
-#remoteTab .rd-pcrow.phone .rd-thumb { width: 42px; }
-#remoteTab .rd-addrow { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 14px; border-top: 1px solid var(--line); cursor: pointer; color: var(--muted); }
-#remoteTab .rd-addrow:hover { background: color-mix(in srgb, var(--panel2) 55%, transparent); }
-#remoteTab .rd-addrow .rd-thumb { width: 42px; background: transparent; border: 1px dashed var(--line2); box-sizing: border-box; }
-#remoteTab .rd-addrow .rd-pcinfo b { font-size: 14px; }
-#remoteTab .rd-usingbar { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; margin-bottom: 10px; border-radius: var(--r); font-size: 13.5px; background: color-mix(in srgb, #f5c518 10%, var(--panel)); border: 1px solid color-mix(in srgb, #f5c518 40%, var(--line)); }
-#remoteTab .rd-usingbar > span { flex: 1; } #remoteTab .rd-usingbar .rd-dot { display: inline-block; margin-right: 8px; }
-#remoteTab .rd-inline .rd-set { background: var(--panel); border: 1px solid var(--line); padding: 2px 16px; }
-#remoteTab .rd-inline .rd-lab { margin-top: 22px; }
-#remoteTab .rd-inline .rd-pin-in { width: 180px; }
-#remoteTab .rd-inline .rd-ali .rd-li-ic { background: var(--panel2); }
-#remoteTab .rd-inline > .rd-link.rd-red { margin: 6px 2px 0; }
-#remoteTab .rd-calm > .rd-link { margin: 24px 2px 0; }
-@container page (max-width: 560px) {
-  #remoteTab .rd-thumb { width: 52px; height: 32px; }
-  #remoteTab .rd-pcrow { flex-wrap: wrap; }
-  #remoteTab .rd-acts2 { width: 100%; justify-content: flex-end; }
-}
+/* (3.25) Remote as a split view: your PCs on the left, the one you pick on the right */
+#remoteTab .rd-split { max-width: 1040px; margin: 0 auto; }
+#remoteTab .rd-split .rd-top { margin-bottom: 22px; }
+#remoteTab .rd-box { display: grid; grid-template-columns: 250px 1fr; min-height: 520px; background: var(--panel); border: 1px solid var(--line); border-radius: calc(var(--r) + 4px); overflow: hidden; }
+#remoteTab .rd-side { display: flex; flex-direction: column; gap: 2px; padding: 14px 10px; border-right: 1px solid var(--line); background: color-mix(in srgb, var(--panel2) 35%, transparent); }
+#remoteTab .rd-grp { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 500; color: var(--muted); padding: 12px 10px 6px; }
+#remoteTab .rd-grp:first-child { padding-top: 4px; }
+#remoteTab .rd-item { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border-radius: 10px; cursor: pointer; font-size: 13.5px; color: var(--text); transition: background .18s var(--ease); }
+#remoteTab .rd-item:hover { background: color-mix(in srgb, var(--panel2) 70%, transparent); }
+#remoteTab .rd-item.on { background: var(--panel2); box-shadow: inset 0 0 0 1px var(--line2); }
+#remoteTab .rd-item:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+#remoteTab .rd-item.off .rd-item-t { color: var(--muted); }
+#remoteTab .rd-item.still { cursor: default; } #remoteTab .rd-item.still:hover { background: none; }
+#remoteTab .rd-item.still .rd-item-t { color: var(--muted); }
+#remoteTab .rd-item.add { color: var(--muted); margin-top: 8px; } #remoteTab .rd-item.add .rd-item-t { color: var(--muted); }
+#remoteTab .rd-item-ic { display: grid; place-items: center; flex: none; color: var(--muted); }
+#remoteTab .rd-item-ic svg { width: 17px; height: 17px; }
+#remoteTab .rd-item-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#remoteTab .rd-item-t small { display: block; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+#remoteTab .rd-item .rd-dot { width: 7px; height: 7px; box-shadow: none !important; }
+#remoteTab .rd-side-end { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); }
+#remoteTab .rd-side-none { font-size: 13px; color: var(--muted); padding: 6px 10px; margin: 0; }
+#remoteTab .rd-pane { padding: 22px 26px 26px; min-width: 0; }
+#remoteTab .rd-hero { aspect-ratio: 16 / 9; max-height: 340px; width: 100%; border-radius: 14px; overflow: hidden; position: relative; background: #0b0b0b; display: grid; place-items: center; }
+#remoteTab .rd-hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#remoteTab .rd-hero.off { background: var(--panel2); }
+#remoteTab .rd-hero-ic svg { width: 44px; height: 44px; color: var(--muted); opacity: .7; }
+#remoteTab .rd-pane-title { display: flex; align-items: center; gap: 16px; margin: 20px 0 6px; }
+#remoteTab .rd-pane-title > div { flex: 1; min-width: 0; }
+#remoteTab .rd-pane-title h2, #remoteTab .rd-pane-head h2 { font: 600 22px var(--head); margin: 0 0 4px; overflow-wrap: anywhere; }
+#remoteTab .rd-pane-title .rd-stat .rd-dot, #remoteTab .rd-usingbar .rd-dot { display: inline-block; margin-right: 8px; }
+#remoteTab .rd-big-go { height: 44px; padding: 0 26px; border-radius: 12px; font-size: 14.5px; margin: 0; display: inline-flex; align-items: center; gap: 8px; flex: none; }
+#remoteTab .rd-big-go svg { width: 14px; height: 14px; }
+#remoteTab .rd-pane-note { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+#remoteTab .rd-pane-help { margin-top: 12px; padding: 14px 18px; border-radius: 12px; background: var(--panel2); font-size: 13.5px; }
+#remoteTab .rd-pane-help p { margin: 0 0 6px; } #remoteTab .rd-pane-help .rd-howto { margin-bottom: 6px; }
+#remoteTab .rd-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin: 18px 0 0; }
+#remoteTab .rd-facts div { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); }
+#remoteTab .rd-facts dt { font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+#remoteTab .rd-facts dd { margin: 0; font-size: 14px; font-weight: 600; }
+#remoteTab .rd-pane-acts { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 20px; }
+#remoteTab .rd-pane-head { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+#remoteTab .rd-pane-head p { margin: 0; font-size: 13px; color: var(--muted); }
+#remoteTab .rd-pane-ic { width: 44px; height: 44px; border-radius: 12px; background: var(--panel2); display: grid; place-items: center; flex: none; }
+#remoteTab .rd-pane-ic svg { width: 22px; height: 22px; }
+#remoteTab .rd-usingbar { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; margin-bottom: 12px; border-radius: 12px; font-size: 13.5px; border: 1px solid color-mix(in srgb, #f5c518 40%, var(--line)); }
+#remoteTab .rd-usingbar > span { flex: 1; }
+#remoteTab .rd-inline .rd-set { background: var(--panel2); border: 0; padding: 2px 16px; }
 #remoteTab .rd-inline .rd-set .rd-row { border-top: 0; }
+#remoteTab .rd-inline .rd-lab { margin: 18px 2px 8px; }
+#remoteTab .rd-inline .rd-pin-in { width: 180px; }
+#remoteTab .rd-inline .rd-ali .rd-li-ic { background: var(--panel); }
+#remoteTab .rd-inline > .rd-link.rd-red { margin: 4px 2px 0; }
+#remoteTab .rd-safe-l { margin: 22px 2px 0; }
+@container page (max-width: 720px) {
+  #remoteTab .rd-box { grid-template-columns: 1fr; min-height: 0; }
+  #remoteTab .rd-side { border-right: 0; border-bottom: 1px solid var(--line); }
+  #remoteTab .rd-pane { padding: 18px; }
+  #remoteTab .rd-pane-title { flex-wrap: wrap; }
+}
