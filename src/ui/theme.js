@@ -18,7 +18,10 @@ function savePref(key, value) {
 }
 
 // The side bar: small (icons only) when it was folded in, or when the window is narrow. Set before drawing.
-function sideSmallNow() { return loadPref("sideSmall") === true || innerWidth <= 900; }
+// Or it's a bar across the top (Settings > Appearance > Menu), which has no small version.
+function sideTopNow() { return loadPref("menuPlace") === "top"; }
+function sideSmallNow() { return !sideTopNow() && (loadPref("sideSmall") === true || innerWidth <= 900); }
+document.documentElement.classList.toggle("side-top", sideTopNow());
 document.documentElement.classList.toggle("side-small", sideSmallNow());
 
 // No real graphics card (a virtual PC, or Hardware acceleration off): the glass blur and the looping

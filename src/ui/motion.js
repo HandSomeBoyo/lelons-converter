@@ -76,8 +76,8 @@ document.getElementById("tabs").append(tabLine);
 let tabLineReady = false;
 
 function moveTabLine(instant) {
-  // (a page in a closed group, or icons only: the highlight sits on the group)
-  const active = document.querySelector("html:not(.side-small) #tabs .tab-group.here, html.side-small #tabs .tab-group.has-page") || document.querySelector("#tabs button.active");
+  // (a page in a closed group, icons only, or the top bar: the highlight sits on the group)
+  const active = document.querySelector("html:not(.side-small) #tabs .tab-group.here, html:is(.side-small, .side-top) #tabs .tab-group.has-page") || document.querySelector("#tabs button.active");
   if (!active || !active.offsetHeight || document.querySelector("#accountTab:not([hidden])")) {
     tabLine.style.opacity = "0";
     return;
@@ -167,9 +167,11 @@ function groupButtons(head) {
   return out;
 }
 const sidePageNews = (b) => !b.hidden && !!b.querySelector(":is(.tab-badge, .tab-dot, .lv-onair):not([hidden])");
+// (icons only, or the bar across the top: a group's pages are in a list that slides out, see sidebar.js)
+const sideHasLists = () => document.documentElement.matches(".side-small, .side-top");
 const sideGroupHeads = () => [...document.querySelectorAll("#tabs .tab-group[data-group]")];
 function drawSideGroups() {
-  const page = document.querySelector("#tabs button.active"), small = document.documentElement.classList.contains("side-small");
+  const page = document.querySelector("#tabs button.active"), lists = sideHasLists();
   if (page !== sideGroupPage) { // went to another page
     sideGroupPage = page;
     const home = page && sideGroupHeads().find((h) => groupButtons(h).includes(page));
@@ -180,7 +182,7 @@ function drawSideGroups() {
     head.classList.toggle("shut", shut);
     head.classList.toggle("has-page", pages.includes(page));
     head.classList.toggle("here", shut && pages.includes(page));
-    head.setAttribute("aria-expanded", String(small ? head.classList.contains("fly-open") : !shut));
+    head.setAttribute("aria-expanded", String(lists ? head.classList.contains("fly-open") : !shut));
     for (const b of pages) {
       b.classList.toggle("in-group", true);
       b.classList.toggle("group-shut", shut);
@@ -199,7 +201,7 @@ function openSideGroup(group) {
 }
 document.getElementById("tabs").addEventListener("click", (e) => {
   const head = e.target.closest(".tab-group[data-group]");
-  if (head && !document.documentElement.classList.contains("side-small")) openSideGroup(head.classList.contains("shut") ? head.dataset.group : "");
+  if (head && !sideHasLists()) openSideGroup(head.classList.contains("shut") ? head.dataset.group : "");
 });
 document.getElementById("tabs").addEventListener("keydown", (e) => {
   const head = e.target.closest(".tab-group[data-group]");
