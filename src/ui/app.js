@@ -951,7 +951,12 @@ let convertBusy = false;
 $("form").addEventListener("submit", async (e) => {
   e.preventDefault();
   // (3.25) The link you copied is waiting in the box: Convert takes it.
-  if (!$("url").value.trim() && !$("convert").dataset.show && !$("copiedOffer").hidden) $("copiedUse").click();
+  let copied = null;
+  if (!$("url").value.trim() && !$("convert").dataset.show && !$("copiedOffer").hidden) {
+    copied = $("copiedThumb").cloneNode(true);
+    copied._spot = $("copiedThumb").getBoundingClientRect();
+    $("copiedUse").click();
+  }
   const url = $("url").value.trim();
   // (3.25) "Show file": the button is showing what you just made.
   if ($("convert").dataset.show && !url) {
@@ -999,6 +1004,7 @@ $("form").addEventListener("submit", async (e) => {
     }
     const folder = await whereToSave();
     if (!folder) return;
+    cvFlyFrom(items ? null : copied || (same ? $("previewThumb") : null));
     linksIn(url).concat(url).forEach((l) => offerSeen.add(l)); // don't offer it again afterwards
     $("url").value = "";
     hidePreview();
@@ -1286,6 +1292,38 @@ function renderQueue(jobs) {
     if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null);
   });
   existing.forEach((el) => el.remove());
+  if (cvFly && cvMine) {
+    const job = ordered.find((j) => !cvMine.before.has(j.id));
+    if (job) cvFlyTo(list.querySelector(`[data-id="${job.id}"] .thumb`));
+  }
+}
+
+// (3.25) Press Convert, and the link's picture flies from where it was down into its row in Downloads.
+let cvFly = null;
+function cvFlyFrom(thumb) {
+  const image = thumb && thumb.style.backgroundImage, spot = thumb && (thumb._spot || thumb.getBoundingClientRect());
+  cvFly = image && spot.width && !VHM.calm() ? { image, spot, at: performance.now() } : null;
+}
+function cvFlyTo(thumb) {
+  const { image, spot: a, at } = cvFly;
+  cvFly = null;
+  if (!thumb || $("videoTab").hidden || performance.now() - at > 5000) return;
+  const b = thumb.getBoundingClientRect();
+  if (!b.width || b.top > innerHeight) return; // its row is further down than you can see
+  const el = document.createElement("div");
+  el.className = "cv-fly";
+  el.style.cssText = `left:${b.left}px;top:${b.top}px;width:${b.width}px;height:${b.height}px`;
+  el.style.backgroundImage = image;
+  document.body.append(el);
+  const x = a.left + a.width / 2 - b.left - b.width / 2, y = a.top + a.height / 2 - b.top - b.height / 2, big = a.width / b.width;
+  const time = { duration: 720, easing: "cubic-bezier(.45, .05, .2, 1)" };
+  thumb.animate([{ opacity: 0 }, { opacity: 0 }], time);
+  // It lifts off a little first, then swoops down in a curve.
+  el.animate([
+    { transform: `translate(${x}px, ${y}px) scale(${big})`, boxShadow: "0 0 0 rgba(0, 0, 0, 0)" },
+    { transform: `translate(${x * .82 + 26}px, ${y * .5}px) scale(${(big * 1.08 + 1) / 2})`, boxShadow: "0 18px 40px rgba(0, 0, 0, .5)", offset: .45 },
+    { transform: "none", boxShadow: "0 0 0 rgba(0, 0, 0, 0)" },
+  ], time).finished.catch(() => {}).then(() => el.remove());
 }
 
 // The popup that offers a new version of the app.

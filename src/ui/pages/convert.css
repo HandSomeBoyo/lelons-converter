@@ -232,7 +232,7 @@
   transition: background-color .2s var(--ease);
 }
 #historyTab .history-list .cv-day + .job { border-top-left-radius: var(--r); border-top-right-radius: var(--r); padding-top: 14px; }
-#historyTab .history-list .job:has(+ .cv-day), #historyTab .history-list .job:last-child {
+#historyTab .history-list .job:last-child {
   border-bottom-left-radius: var(--r); border-bottom-right-radius: var(--r); padding-bottom: 14px;
 }
 #historyTab .history-list .job:hover { background: color-mix(in srgb, var(--text) 3.5%, var(--panel)); }
@@ -250,8 +250,8 @@
   background: color-mix(in srgb, var(--text) 9%, transparent);
 }
 #historyTab .history-list .cv-day + .job::before { top: 50%; }
-#historyTab .history-list .job:has(+ .cv-day)::before, #historyTab .history-list .job:last-child::before { bottom: 50%; }
-#historyTab .history-list .cv-day + .job:has(+ .cv-day)::before, #historyTab .history-list .cv-day + .job:last-child::before { display: none; }
+#historyTab .history-list .job:last-child::before { bottom: 50%; }
+#historyTab .history-list .cv-day + .job:last-child::before { display: none; }
 #historyTab .history-list .job:hover .cv-time::after { background: var(--accent); box-shadow: none; }
 #historyTab .history-list .job .cv-time::after { transition: background-color .2s; }
 #historyTab .history-list .job .thumb { width: 64px; height: 36px; border-radius: var(--r-xs); margin-left: 6px; }
@@ -454,15 +454,34 @@ html.no-gpu :is(#videoTab, #historyTab) :is(.link, .small-button, .outline-butto
 #videoTab :is(#jobs, #fileList) > :last-child { border-bottom-left-radius: 22px; border-bottom-right-radius: 22px; }
 
 /* ---------------------------------------------------------------- 3.25: History on the dunes, the same column as Convert */
-#historyTab > :is(.history-tools, .history-list, .history-empty, .nothing) { width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
+#historyTab > :is(.history-tools, .cv-missing, .history-list, .history-empty, .nothing) { width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
 #historyTab .history-tools { gap: 10px; margin-bottom: 34px; }
 #historyTab .history-search { flex: 1 1 260px; height: 52px; border: 0; border-radius: 18px; background: color-mix(in srgb, var(--text) 9%, var(--bg)); box-shadow: none; }
 #historyTab .history-kinds { height: 52px; box-sizing: border-box; padding: 6px; border-radius: 18px; background: color-mix(in srgb, var(--text) 9%, var(--bg)); }
 #historyTab .history-kinds button { height: 40px; }
 #historyTab .cv-day { text-shadow: 0 1px 10px var(--bg); }
 #historyTab .history-list .cv-day + .job { border-top-left-radius: 22px; border-top-right-radius: 22px; }
-#historyTab .history-list .job:has(+ .cv-day), #historyTab .history-list .job:last-child { border-bottom-left-radius: 22px; border-bottom-right-radius: 22px; }
+#historyTab .history-list .job:last-child { border-bottom-left-radius: 22px; border-bottom-right-radius: 22px; }
 /* (rows end on half pixels on some screens: without this a dark line shows between two of them) */
-#historyTab .history-list .job:not(:last-child):not(:has(+ .cv-day)) { box-shadow: 0 1px 0 var(--panel); }
+#historyTab .history-list .job:not(:last-child) { box-shadow: 0 1px 0 var(--panel); }
 #historyTab .history-list .job .msg.gone { color: var(--muted); }
 :root[data-theme="light"] #historyTab :is(.history-search, .history-kinds) { background: var(--panel); }
+/* files that aren't there any more: quieter rows, and one line to clear them all */
+#historyTab .cv-gone :is(.thumb, .title, .badge) { opacity: .45; transition: opacity .25s var(--ease); }
+#historyTab .cv-gone:hover :is(.thumb, .title, .badge) { opacity: 1; }
+#historyTab .cv-missing { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 26px; font-size: 13px; color: color-mix(in srgb, var(--text) 75%, transparent); text-shadow: 0 1px 10px var(--bg); }
+#historyTab .cv-missing[hidden] { display: none; }
+#historyTab .cv-missing .link { height: 32px; padding: 0 13px; border-radius: 11px; background: color-mix(in srgb, var(--text) 9%, var(--bg)); color: var(--text); font: 600 12.5px var(--head); text-decoration: none; text-shadow: none; }
+#historyTab .cv-missing .link:hover { background: color-mix(in srgb, var(--text) 15%, var(--bg)); }
+#historyTab .cv-missing .link:active { scale: .95; }
+:root[data-theme="light"] #historyTab .cv-missing .link { background: var(--panel); }
+/* the day you're in stays at the top until the next one pushes it away */
+#historyTab .cv-day-box + .cv-day-box { margin-top: 30px; }
+#historyTab .history-list .cv-day { position: sticky; top: 14px; z-index: 3; width: fit-content; margin-top: 0; }
+#historyTab .cv-day > * { position: relative; }
+#historyTab .cv-day::before { content: ""; position: absolute; inset: -8px -10px 2px; border-radius: 12px; background: color-mix(in srgb, var(--text) 13%, var(--bg)); box-shadow: 0 8px 24px rgba(0, 0, 0, .35); opacity: 0; transition: opacity .25s var(--ease); }
+#historyTab .cv-day.stuck::before { opacity: 1; }
+:root[data-theme="light"] #historyTab .cv-day::before { background: var(--panel); box-shadow: 0 6px 20px rgba(0, 0, 0, .16); }
+/* the picture on its way from the box to Downloads */
+.cv-fly { position: fixed; z-index: 30; pointer-events: none; border-radius: var(--r-xs); background: center / cover no-repeat; will-change: transform; }
+:root[data-theme="light"] #historyTab :is(.cv-missing, .cv-day-count) { color: color-mix(in srgb, var(--text) 82%, transparent); }
