@@ -124,13 +124,22 @@ window.addEventListener("resize", () => {
 document.fonts && document.fonts.ready.then(() => { snapTabLine(); if (!following) requestAnimationFrame(() => tabLine.classList.add("ready")); });
 moveTabLine();
 
+// (nothing in the side bar moves while the app is still starting)
+let sideStarted = false;
+const sideMotionOk = () => sideStarted && !reduceMotion.matches && !document.documentElement.classList.contains("no-gpu");
+
 // ---- the side bar: fold it in (icons only) and out again; remembered. A narrow window always shows it small.
 function drawSideFold() {
-  const small = sideSmallNow();
-  document.documentElement.classList.toggle("side-small", small);
-  const fold = document.getElementById("sideFold");
-  fold.title = small ? "Show the side bar" : "Make the side bar smaller";
-  fold.classList.toggle("folded", small);
+  const small = sideSmallNow(), html = document.documentElement;
+  const set = () => {
+    html.classList.toggle("side-small", small);
+    const fold = document.getElementById("sideFold");
+    fold.title = small ? "Show the side bar" : "Make the side bar smaller";
+    fold.classList.toggle("folded", small);
+  };
+  // (switching to or from the top bar has its own fade)
+  const glide = html.classList.contains("side-small") !== small && !html.matches(".side-top, .side-moving") && sideMotionOk();
+  if (glide) glideSideFold(small, set); else set(); // (glideSideFold is in sidebar.js)
 }
 // While the side bar changes size, the glass under the open page is moved along every frame,
 // until the side bar is done (or a moment later, if that never comes).
@@ -152,9 +161,9 @@ document.getElementById("sideFold").addEventListener("click", () => {
   followTabLine();
 });
 window.addEventListener("resize", drawSideFold);
-// The glass under the open page follows once the side bar has changed size.
-document.getElementById("sidebar").addEventListener("transitionend", (e) => {
-  if (e.target.id === "sidebar" && e.propertyName === "width") { following = false; window.dispatchEvent(new Event("resize")); }
+// The glass under the open page follows once the page has moved over.
+document.body.addEventListener("transitionend", (e) => {
+  if (e.target === document.body && e.propertyName === "padding-left") { following = false; window.dispatchEvent(new Event("resize")); }
 });
 drawSideFold();
 
@@ -171,7 +180,7 @@ function groupButtons(head) {
 // data-tab changes to the last page used inside it.
 const sideKey = (b) => b.dataset.section || b.dataset.tab;
 let sidePins = Array.isArray(loadPref("sidePins")) ? loadPref("sidePins") : ["convert", "library", "projects", "live"];
-const sidePageNews = (b) => !b.hidden && !!b.querySelector(":is(.tab-badge, .tab-dot, .lv-onair):not([hidden])");
+const sidePageNews = (b) => !b.hidden && !!b.querySelector(":is(.tab-badge, .tab-dot):not([hidden])");
 // (icons only, or the bar across the top: a group's pages are in a list that slides out, see sidebar.js)
 const sideHasLists = () => document.documentElement.matches(".side-small, .side-top");
 const sideGroupHeads = () => [...document.querySelectorAll("#tabs .tab-group[data-group]")];
@@ -209,8 +218,6 @@ function openSideGroup(group) {
   if (other) rollInSideGroup(group);
 }
 // The pages of the group you open come in softly, one right after the other.
-let sideStarted = false;
-const sideMotionOk = () => sideStarted && !reduceMotion.matches && !document.documentElement.classList.contains("no-gpu");
 function rollInSideGroup(group) {
   const head = sideGroupHeads().find((h) => h.dataset.group === group);
   if (!head || sideHasLists() || !sideMotionOk()) return;

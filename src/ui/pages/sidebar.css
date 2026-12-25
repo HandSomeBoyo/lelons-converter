@@ -160,8 +160,19 @@ html.side-small .sidebar .tabs button > :not(svg), html.side-small .side-link > 
 html.side-small .side-link .chat-badge:not([hidden]) { position: absolute; top: 2px; right: 4px; margin: 0; }
 html.side-small .side-brand { padding-left: 13px; }
 html.side-small .side-fold { left: 13px; }
-html.side-small .sidebar .tabs button > :is(.tab-dot, .tab-badge, .lv-onair):not([hidden]) { display: block; position: absolute; top: 2px; right: 6px; margin: 0; }
+html.side-small .sidebar .tabs button > :is(.tab-dot, .tab-badge):not([hidden]) { display: block; position: absolute; top: 2px; right: 6px; margin: 0; }
 html.side-small .side-me .account-button { justify-content: center; padding: 7px 0; }
+
+/* folding in or out: everything takes its new place at once, and sidebar.js glides it there */
+.sidebar { transition: none; }
+html.side-folding .sidebar { overflow: visible; }
+html.side-folding .sidebar :is(.side-brand, .side-name, .side-fold, .tab-group, .tab-group-arrow, .tabs > button, .tabs > button > span, .side-link > span, .side-pin) { transition: none !important; }
+html.side-folding .sidebar .tabs .tab-line { opacity: 0 !important; transition: none; }
+html.side-folding .side-pin.on { background: none; }
+html.side-folding.side-fits .sidebar .tabs, html.side-folding .sidebar .tabs > :is(.tab-group, button:not(.in-group)) { overflow: visible !important; }
+html.side-folding .side-fold svg { transition: none; }
+html.side-folding .sidebar .tabs > [data-run]::after { animation-delay: .22s !important; animation-fill-mode: backwards !important; } /* (after its icon or name) */
+.side-gone { position: absolute; inset: 0; pointer-events: none; }
 
 /* folded: a group is one icon, its pages are in a list that slides out next to it */
 html.side-small .sidebar .tabs .tab-group[data-group] {
@@ -175,6 +186,23 @@ html.side-small .tab-group:is(.fly-open, .has-page) .tab-group-icon { opacity: 1
 html.side-small .tab-group.has-news::after { content: ""; position: absolute; top: 5px; right: 12px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 html.side-small .tab-group.has-news.has-page::after { background: var(--bg); }
 html.side-small .sidebar .tabs > button.in-group { height: 0; padding-top: 0; padding-bottom: 0; opacity: 0; visibility: hidden; pointer-events: none; overflow: hidden; }
+/* something is running on a page: a small dot */
+.sidebar .tabs .lv-onair { display: none; } /* (the dot took over from the LIVE sign) */
+.sidebar [data-run], .side-fly [data-run] { --run: #ff4a3d; }
+.sidebar [data-run="servers"], .side-fly [data-run="servers"] { --run: #34c76a; }
+.sidebar .tabs > button[data-run]::after, .side-fly-list button[data-run]::after, html:not(.side-small, .side-top) .tab-group.shut[data-run] > span::after,
+.sidebar .side-pin[data-run]::after, html:is(.side-small, .side-top) .sidebar .tab-group[data-run]::after {
+  content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--run); animation: side-run-in .3s var(--ease);
+}
+.sidebar .tabs > button[data-run]::after, .side-fly-list button[data-run]::after { flex: none; margin-left: auto; }
+.sidebar .tabs > button[data-run]:has(.tab-badge:not([hidden]), .tab-dot:not([hidden]))::after { margin-left: 0; }
+html:not(.side-small, .side-top) .tab-group.shut[data-run] > span::after { display: inline-block; margin-left: 8px; vertical-align: 1px; }
+.sidebar .side-pin[data-run]::after { position: absolute; top: 6px; right: 6px; }
+html.side-small .sidebar .tabs > button.in-group[data-run]::after { content: none; } /* (so it comes in again with its name) */
+html.side-small .sidebar .tab-group[data-run]::after { position: absolute; top: 5px; right: 12px; }
+html.side-top .sidebar .tab-group[data-run]::after { position: absolute; top: 6px; right: 6px; }
+@keyframes side-run-in { from { opacity: 0; transform: scale(.3); } }
+
 .side-fly {
   position: fixed; z-index: 200; padding-left: 6px; opacity: 0; visibility: hidden; transform: translateX(-8px); /* (the padding bridges the gap to the icon) */
   transition: opacity .18s var(--ease), transform .24s var(--ease), top .24s var(--ease), visibility 0s .24s;
