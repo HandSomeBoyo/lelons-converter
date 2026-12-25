@@ -701,7 +701,7 @@ document.addEventListener("keydown", (e) => {
 
 // ---- (3.25) A new theme or color fades in. The old picture lies on top and fades away (opacity only), and the
 // window's own colors ease over while it does.
-function fadeOld(el) {
+function fadeOld(el, ms = 420) {
   const now = getComputedStyle(el), old = document.createElement("div");
   const was = now.backgroundImage;
   old.className = "set-old";
@@ -709,19 +709,36 @@ function fadeOld(el) {
   return () => {
     if (getComputedStyle(el).backgroundImage === was) return;
     el.append(old);
-    old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: "ease", fill: "forwards" }).finished.finally(() => old.remove());
+    old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: "ease", fill: "forwards" }).finished.finally(() => old.remove());
   };
 }
 let lookFadeTimer = 0;
+function lookEase(ms) {
+  const d = $("settingsDialog");
+  d.style.setProperty("--theme-ease", ms + "ms");
+  d.classList.add("theming");
+  void d.offsetWidth;  // (the easing has to be on before the colors change)
+  clearTimeout(lookFadeTimer);
+  lookFadeTimer = setTimeout(() => d.classList.remove("theming"), ms + 60);
+}
+// The sun is rising or setting (dunes.js): the window takes on the new theme slowly. False when Settings isn't open.
+function themeEase(apply) {
+  if ($("settingsModal").hidden || !setMotionOk()) return false;
+  const ms = 1100, dots = () => [...$("accentPicks").children], look = (el) => { const c = getComputedStyle(el); return { backgroundColor: c.backgroundColor, boxShadow: c.boxShadow }; };
+  const olds = [$("setMini").firstElementChild, $("pageBgSample")].map((el) => fadeOld(el, ms)), was = dots().map(look);
+  lookEase(ms);
+  apply();
+  drawSettings();
+  olds.forEach((f) => f());
+  dots().forEach((el, i) => { if (was[i]) el.animate([was[i], look(el)], { duration: ms, easing: "ease" }); });
+  return true;
+}
 function lookFade(changes) {
   if (!("theme" in changes || "accent" in changes) || $("settingsModal").hidden || !setMotionOk()) return () => {};
   const view = document.querySelector(".vh-dunes-view");
   const olds = [view, $("setMini").firstElementChild, $("pageBgSample")].filter(Boolean).map(fadeOld);
   const newTheme = document.documentElement.dataset.theme !== appSettings.theme, sand = newTheme && view && view.querySelector("canvas");
-  $("settingsDialog").classList.add("theming");
-  void $("settingsDialog").offsetWidth;  // (the easing has to be on before the colors change)
-  clearTimeout(lookFadeTimer);
-  lookFadeTimer = setTimeout(() => $("settingsDialog").classList.remove("theming"), 460);
+  lookEase(400);
   return () => {
     // (dunes.js) The sun is coming up or going down behind the window: it changes the colors itself, partway.
     if (newTheme && document.documentElement.dataset.theme !== appSettings.theme) { $("settingsDialog").classList.remove("theming"); return; }
