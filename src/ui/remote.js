@@ -100,9 +100,94 @@ async function rdHello(lite) {
   for (const s of res.signals || []) {
     rd.after = Math.max(rd.after, s.id);
     if (s.kind === "bye" && rd.primed && /"wake"/.test(s.body || "")) rdPost("/api/remote-wake"); // (3.16)
+    else if (s.kind === "bye" && rd.primed && /"power"/.test(s.body || "")) rdPowerIn(s); // (3.25)
+    else if (s.kind === "bye" && /"powerNo"/.test(s.body || "")) rdPowerNo(s);
     else if (rd.conn) rdConnSignal(s);
   }
   rd.primed = true; // (wakes from before this app started are old news)
+}
+
+// ---- (3.25) Lock, sleep or restart one of your PCs without connecting to it. It goes like a hello: a
+// "bye" (older versions ignore it) signed with this PC's key. The other PC only does it if that key is
+// one it allowed, the signature fits, it's fresh and never seen before, and controlling is on there.
+const RD_POWER = { lock: "Lock", sleep: "Sleep", restart: "Restart" };
+const rdNonce = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+function rdPower(id, what) {
+  const d = rd.devices.find((x) => x.id === id);
+  if (!d || !RD_POWER[what]) return;
+  const name = rdEsc(d.name);
+  const text = { lock: `${name} goes to its lock screen. Anything open stays open.`,
+    sleep: `${name} goes to sleep. To use it again, someone has to wake it up there (Remote can't wake a sleeping PC).`,
+    restart: `${name} restarts in a few seconds. Save your work there first. Remote comes back only if "Start VaultHub with Windows" is on there.` }[what];
+  const m = rdModal(`<h2>${RD_POWER[what]} ${name}?</h2><p>${text}</p>
+    <div class="rd-acts"><button type="button" class="ghost-button" id="rdNo">Cancel</button><button type="button" class="convert" id="rdYes2">${RD_POWER[what]}</button></div>`);
+  m.querySelector("#rdNo").addEventListener("click", rdModalClose);
+  m.querySelector("#rdYes2").addEventListener("click", () => rdPowerSend(id, what));
+}
+// Sends it (with a password stamp when that PC asked for its password). The stamp is made for this one
+// message (its nonce), like the one for connecting, so it can't be used again or for anything else.
+async function rdPowerSend(id, what, pw, salt) {
+  const d = rd.devices.find((x) => x.id === id);
+  const name = rdEsc(d ? d.name : "it");
+  if (!rd.keys) rd.keys = await rdKeys("ctrl");
+  const nonce = rdNonce(), ts = Math.round(Date.now() / 1000);
+  const proof = pw && salt ? await rdPwProof(pw, salt, `power|${id}|${rd.info.device}|${what}|${nonce}`) : "";
+  const sig = await rdSign(rd.keys.priv, `power|${id}|${rd.info.device}|${what}|${nonce}|${ts}|${proof}`);
+  const sent = await rdPost("/api/remote-signal", { to: id, kind: "bye", body: JSON.stringify({ power: what, key: rd.keys.pub, nonce, ts, sig, proof }) });
+  if (!sent.ok) return rdInfoBox(RD_ICONS.bolt, "That didn't go through", `<p>${rdEsc(sent.error === "slow" ? "Too many tries. Wait a minute." : "Can't reach the server right now. Try again.")}</p>`);
+  rd.power = { id, what, nonce };
+  rdInfoBox(RD_ICONS.bolt, `Sent to ${name}`, `<p>It happens within about 10 seconds.</p>`);
+}
+// (the other PC said no: why, and for a password, ask for it here)
+function rdPowerNo(s) {
+  let body;
+  try { body = JSON.parse(s.body); } catch (e) { return; }
+  const p = rd.power;
+  if (!p || !body || body.nonce !== p.nonce || s.from !== p.id) return;
+  rd.power = null;
+  const d = rd.devices.find((x) => x.id === p.id);
+  const name = rdEsc(d ? d.name : "That PC");
+  const why = body.powerNo;
+  if ((why === "pin" || why === "pinBad") && /^[0-9a-f]{16,128}$/.test(String(body.salt || ""))) {
+    const note = why === "pinBad" ? (body.wait ? `Too many wrong tries. Wait ${Math.ceil(body.wait / 60)} min.` : `Wrong password.${body.left ? ` ${body.left} tries left.` : ""}`) : "";
+    const m = rdModal(`<div class="rd-big-ic">${RD_ICONS.lock}</div><h2>Password for ${name}</h2><p>${name} has a password, so it asks for it before it does that.</p>
+      <input id="rdPowPin" class="rd-pin-big" type="password" maxlength="64" autocomplete="off" spellcheck="false">
+      <p class="rd-error">${rdEsc(note)}</p>
+      <div class="rd-acts"><button type="button" class="ghost-button" id="rdNo">Cancel</button><button type="button" class="convert" id="rdPowGo">${RD_POWER[p.what]}</button></div>`);
+    const go = () => { const pw = $("rdPowPin").value; if (!pw) return $("rdPowPin").focus(); $("rdPowGo").disabled = true; rdPowerSend(p.id, p.what, pw, body.salt); };
+    m.querySelector("#rdNo").addEventListener("click", rdModalClose);
+    $("rdPowGo").addEventListener("click", go);
+    $("rdPowPin").addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+    $("rdPowPin").focus();
+    return;
+  }
+  const text = { notAllowed: `${name} hasn't allowed this PC yet. Connect to it once (and press Allow there), then try again.`,
+    off: `Controlling is off on ${name}, so it can't be locked, put to sleep or restarted from here.`,
+    cant: `${name} couldn't do that.` }[why] || `${name} said no.`;
+  rdInfoBox(RD_ICONS.bolt, "It didn't happen", `<p>${text}</p>`);
+}
+async function rdPowerIn(s) {
+  let body;
+  try { body = JSON.parse(s.body); } catch (e) { return; }
+  const now = Date.now() / 1000;
+  if (!body || !RD_POWER[body.power] || typeof body.key !== "string" || typeof body.sig !== "string") return;
+  if (typeof body.nonce !== "string" || body.nonce.length < 16 || !(Math.abs(now - Number(body.ts)) < 120)) return;
+  const proof = typeof body.proof === "string" ? body.proof : "";
+  const ok = await rdVerify(body.key, `power|${rd.info.device}|${s.from}|${body.power}|${body.nonce}|${body.ts}|${proof}`, body.sig).catch(() => false);
+  if (!ok) return;
+  if ((await rdPost("/api/remote-nonce", { nonce: body.nonce })).fresh !== true) return;
+  const no = (why, more = {}) => rdPost("/api/remote-signal", { to: s.from, kind: "bye", body: JSON.stringify({ powerNo: why, nonce: body.nonce, ...more }) });
+  const info = await rdPost("/api/remote-info");
+  if (!info.ok || !info.host) return no("off");
+  if ((await rdPost("/api/remote-allowed", { key: body.key })).allowed !== true) return no("notAllowed");
+  // (a PC with a password asks for it here too, every time, with the same try limit as connecting)
+  if (info.pin) {
+    if (!proof) return no("pin", { salt: info.pinSalt });
+    const r = await rdPost("/api/remote-pin", { proof, bound: `power|${rd.info.device}|${s.from}|${body.power}|${body.nonce}`, newcomer: null });
+    if (!r.ok) return no("pinBad", { salt: info.pinSalt, left: r.left, wait: r.wait });
+  }
+  const r = await rdPost("/api/remote-power", { what: body.power });
+  if (!r.ok) no("cant");
 }
 
 // ---- the Remote page
@@ -154,6 +239,7 @@ function rdDraw() {
       ${d.busy ? `<p class="rd-pane-note">Another PC or your phone is using it. Connecting only works if that was you.</p>` : ""}
       ${isReady ? "" : `<div class="rd-pane-help">${rdWhyHtml(d)}</div>`}
       <dl class="rd-facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
+      ${isReady ? `<div class="rd-power">${Object.entries(RD_POWER).map(([k, v]) => `<button type="button" class="ghost-button rd-small" data-power="${k}" data-id="${rdEsc(d.id)}">${{ lock: RD_ICONS.lock, sleep: RD_ICONS.moon, restart: RD_ICONS.bolt }[k]}${v}</button>`).join("")}</div>` : ""}
       <div class="rd-pane-acts">${isReady ? `<button type="button" class="rd-link" data-wake="${rdEsc(d.id)}">${RD_ICONS.bolt}Restart Remote on it</button>` : ""}
         <button type="button" class="rd-link" data-forget="${rdEsc(d.id)}">${RD_ICONS.x}Take it off the list</button></div>`;
   }
@@ -177,8 +263,10 @@ function rdDraw() {
   page.querySelectorAll("[data-connect]").forEach((b) => b.addEventListener("click", () => {
     const h = page.querySelector(".rd-hero");
     rd.from = h ? h.getBoundingClientRect() : null;  // (3.22) the connecting screen grows out of the picture
+    const sh = rdShotOf(b.dataset.connect); rd.fromShot = sh && sh.img ? sh.img : "";
     rdConnect(b.dataset.connect);
   }));
+  page.querySelectorAll("[data-power]").forEach((b) => b.addEventListener("click", () => rdPower(b.dataset.id, b.dataset.power)));
   page.querySelectorAll("[data-wake]").forEach((b) => b.addEventListener("click", async () => {
     const d = rd.devices.find((x) => x.id === b.dataset.wake);
     await rdWake(b.dataset.wake);
@@ -587,6 +675,12 @@ async function rdPwProof(pw, salt, bound) {
   return hex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(bound)));
 }
 
+async function rdClipSend(c) {
+  const r = await rdPost("/api/clipboard-text", { limit: 60000 }).catch(() => null);
+  if (!r || !r.ok || typeof r.text !== "string" || !r.text || r.text === c.clipSent || rd.conn !== c) return;
+  c.clipSent = r.text;
+  rdSend(c, { clip: r.text });
+}
 function rdSend(c, msg) { if (c.ctl.readyState === "open") c.ctl.send(JSON.stringify(msg)); }
 
 function rdCtl(c, data) {
@@ -634,6 +728,8 @@ function rdCtl(c, data) {
     return;
   }
   if (typeof msg.cur === "string") { c.cur = msg.cur; rdCursorShow(); return; }
+  // (3.25) What was copied on that PC (after Ctrl+C there): now it's on this PC's clipboard too.
+  if (typeof msg.clip === "string") { c.clipSent = msg.clip; rdPost("/api/remote-clip-set", { text: msg.clip }); return; }
   // (3.25) The window in front on that PC runs as admin: Windows doesn't let Remote's clicks and keys in.
   if (typeof msg.admin === "boolean") {
     if (msg.admin) rdGameHint(`That window runs as admin (like Task Manager), so Windows blocks clicks and keys in it. Click another window, or run VaultHub as admin on ${c.dev.name}.`);
@@ -690,10 +786,19 @@ function rdSession() {
     <video id="rdVideo" autoplay playsinline></video><div class="rd-input" id="rdInput" tabindex="0"></div>
     <div class="rd-phase" id="rdPhase" hidden></div><div class="rd-hint" id="rdHint" hidden></div></div>`;
   document.body.appendChild(s);
-  const from = rd.from; rd.from = null;
+  const from = rd.from, ghost = rd.fromShot; rd.from = null; rd.fromShot = "";
+  // (3.25) The last picture of that PC stays on screen, soft, until the real one comes in.
+  if (ghost) {
+    const g = document.createElement("img");
+    g.className = "rd-ghost"; g.src = ghost; g.alt = "";
+    $("rdScreen").appendChild(g);
+    $("rdVideo").addEventListener("playing", () => { g.classList.add("gone"); setTimeout(() => g.remove(), 600); }, { once: true });
+  }
   if (from && window.VHM && !VHM.calm()) {
-    s.style.transformOrigin = `${Math.round(from.left + from.width / 2)}px ${Math.round(from.top + from.height / 2)}px`;
-    s.animate([{ opacity: 0, transform: "scale(.9)" }, { opacity: 1, transform: "none" }], { duration: 440, easing: VHM.SHEET });
+    // (3.25) It opens out of the picture you clicked: the window starts as that picture's box and grows to fill.
+    const r = s.getBoundingClientRect();
+    const box = `inset(${Math.max(0, from.top - r.top)}px ${Math.max(0, r.right - from.right)}px ${Math.max(0, r.bottom - from.bottom)}px ${Math.max(0, from.left - r.left)}px round 14px)`;
+    s.animate([{ clipPath: box, opacity: .6 }, { clipPath: "inset(0px 0px 0px 0px round 0px)", opacity: 1 }], { duration: 520, easing: VHM.SHEET });
   }
   rdToolbar();
   rdInputs();
@@ -1013,6 +1118,10 @@ function rdInputs() {
     e.preventDefault();
     if (down && e.repeat && rd.conn.held.has(e.code)) { /* held: Windows repeats it there by itself */ return; }
     rd.conn.held[down ? "add" : "delete"](e.code);
+    // (3.25) Copy and paste between the PCs: when Ctrl goes down, what you copied here goes over first (so
+    // Ctrl+V pastes it there), and after Ctrl+C or Ctrl+X there, what was copied comes back here.
+    if (down && !e.repeat && (e.code === "ControlLeft" || e.code === "ControlRight")) rdClipSend(rd.conn);
+    if (!down && (e.code === "KeyC" || e.code === "KeyX") && e.ctrlKey) { const c = rd.conn; setTimeout(() => { if (rd.conn === c) rdSend(c, { clipAsk: 1 }); }, 350); }
     rdSend(rd.conn, { e: [{ t: down ? "kd" : "ku", code: e.code }] });
   };
   area.addEventListener("keydown", key(true));

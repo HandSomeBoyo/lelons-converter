@@ -379,6 +379,27 @@ def host_state():
             "admin": admin_window()}
 
 
+# (3.25) Lock, sleep or restart this PC, when one of your PCs asks (remote.js checks it's signed by a PC
+# that's allowed here, and that controlling is on). Done a moment later, so the answer gets back first.
+def power(what):
+    if os.name != "nt" or what not in ("lock", "sleep", "restart"):
+        raise Error("This PC can't do that.")
+    if not _this_pc().get("host"):
+        raise Error("Controlling is off on this PC.")
+
+    def later():
+        time.sleep(1.5)
+        if what == "lock":
+            ctypes.windll.user32.LockWorkStation()
+        elif what == "sleep":
+            ctypes.windll.powrprof.SetSuspendState(False, False, False)
+        else:
+            import subprocess
+            subprocess.run(["shutdown", "/r", "/t", "5", "/c", "Restarted from VaultHub Remote"], creationflags=0x08000000, check=False)
+    threading.Thread(target=later, daemon=True).start()
+    return {"what": what}
+
+
 # (3.25) Windows doesn't let an app click or type into a window that runs as admin (like Task Manager)
 # unless the app runs as admin too. It gives no error either, so the other PC is told when the window in
 # front is one of those, and can say why nothing happens.

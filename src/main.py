@@ -2552,6 +2552,16 @@ class Handler(BaseHTTPRequestHandler):
                 result = {}
             elif action == "host-state":
                 result = remote.host_state()
+            elif action == "clip-set":  # (3.25) copy and paste between your PCs (only while one controls the other)
+                text = str(data.get("text") or "")[:200000]
+                if text and text != windows.clipboard_text(200000):
+                    if windows.IS_MAC:  # (myvault's one is Windows only)
+                        subprocess.run(["pbcopy"], input=text.encode("utf-8"), timeout=3, check=False)
+                    else:
+                        myvault.set_clipboard(text)
+                result = {}
+            elif action == "power":  # (3.25) lock, sleep or restart, asked by one of your PCs (checked in remote.js)
+                result = remote.power(str(data.get("what") or ""))
             elif action == "resolutions":  # (3.4.1) sizes the controlled screen can use
                 result = remote.resolutions()
             elif action == "resolution":
@@ -2940,7 +2950,8 @@ class Handler(BaseHTTPRequestHandler):
             if not windows.NATIVE_PICK:
                 return self.send_json({"ok": False, "fallback": True})
             try:
-                self.send_json({"ok": True, "text": windows.clipboard_text()})
+                limit = data.get("limit") if isinstance(data.get("limit"), int) else 4000
+                self.send_json({"ok": True, "text": windows.clipboard_text(max(1, min(60000, limit)))})
             except OSError:
                 self.send_json({"ok": False, "fallback": True})
         elif self.path == "/api/info":
