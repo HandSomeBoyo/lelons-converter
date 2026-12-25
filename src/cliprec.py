@@ -41,6 +41,22 @@ class Error(Exception):
     pass
 
 
+def _log(line):
+    """(4.0) Why the recorder stopped, in DATA_DIR/cliprec.log (the last 200 lines), so it can be looked at."""
+    try:
+        path = os.path.join(settings.DATA_DIR, "cliprec.log")
+        try:
+            with open(path, encoding="utf-8") as f:
+                lines = f.read().splitlines()[-199:]
+        except OSError:
+            lines = []
+        lines.append(time.strftime("%Y-%m-%d %H:%M:%S ") + line)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+    except OSError:
+        pass
+
+
 def seconds():
     try:
         n = int(settings.load().get("clips_seconds") or 30)
@@ -91,6 +107,7 @@ class Recorder:
         self.error = ""
         self.how = ""  # "graphics card" / "processor"
         self.running = False
+        self.retry_at = 0.0
         self.length = seconds()
         self.thread = threading.Thread(target=self._loop, daemon=True)
         self.thread.start()
@@ -104,13 +121,21 @@ class Recorder:
         # stutter even with good FPS. Only for NVIDIA/AMD video makers (they take the card's frames as they are).
         zero_copy = not test_input and media.gpu_encoder() in ("h264_nvenc", "h264_amf")
         modes = (["dda-gpu"] if zero_copy else []) + ["dda", "gdi"] if not IS_MAC else ["mac"]
+        upgrade = 300  # (4.0) seconds on a fallback before trying the better way again (longer each time)
         while not self.stop_now.is_set():
             mode = modes[min(fails // 2, len(modes) - 1)]
             began = time.time()
+            # (4.0) A fallback used to stay on for good once the better way stumbled twice (seen on a real PC:
+            # the copying way, 240 MB instead of 100, for hours). Try the better way again after a while.
+            self.retry_at = began + upgrade if mode != modes[0] else 0
+            if mode != modes[0]:
+                _log(f"using {mode} for now; trying {modes[0]} again in {upgrade // 60} min")
+                upgrade = min(upgrade * 3, 7200)
             try:
                 self._run(mode)
             except Exception as e:  # noqa: BLE001 (never take the app down)
                 self.error = str(e)[:300] or "The recorder stopped."
+                _log(f"{mode} stopped after {time.time() - began:.0f} s: {self.error}")
             self.running = False
             if self.stop_now.is_set():
                 break
@@ -207,6 +232,9 @@ class Recorder:
             threading.Thread(target=self._feed, args=(sound,), daemon=True).start()
         while not self.stop_now.is_set() and self.proc.poll() is None:
             self.stop_now.wait(0.5)
+            if self.retry_at and time.time() > self.retry_at:  # (4.0) time to try the better way again
+                self._end()
+                return
             if self._stuck():
                 # (3.5.1) A game going fullscreen or changing its size can stop the picture while the
                 # sound goes on. Then ffmpeg never starts a new piece and every clip comes out empty
