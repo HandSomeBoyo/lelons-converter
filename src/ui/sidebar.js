@@ -293,7 +293,7 @@ function drawSideGlide() {
   const run = sideGliding = performance.now(), last = 340;
   html.classList.add("side-gliding");
   let to = null, start = 0;
-  const aim = () => afterDrawn(() => { if (sideGliding === run && lit.isConnected) { to = sideBoxOf(lit); if (to.w) requestAnimationFrame(frame); else stop(); } });
+  const aim = () => afterDrawn(() => { if (sideGliding !== run) return; to = lit.isConnected && sideBoxOf(lit); if (to && to.w) requestAnimationFrame(frame); else stop(); });
   const stop = () => { if (sideGliding !== run) return; sideGliding = 0; html.classList.remove("side-gliding"); measureSideLit(); };
   function frame() {
     if (sideGliding !== run) return;
