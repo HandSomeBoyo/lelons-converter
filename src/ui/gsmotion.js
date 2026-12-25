@@ -61,6 +61,7 @@
     } else if ((b = t("[data-mp-game]"))) {
       M.to = { kind: "game", id: b.dataset.mpGame, cover: rect(b.querySelector(".mp-cover")), at: now() };
     } else if (t("[data-mp-back]") && typeof MP !== "undefined") {
+      M.holdUntil = 0; clearTimeout(M.holdT);
       M.back = { kind: "game", id: MP.gameId, banner: rect(q(".mp-banner")) };
     }
   }, true);
@@ -93,6 +94,7 @@
       M.to = null;
       q(".mp-banner").getAnimations().forEach((a) => a.cancel());
       fly(".mp-banner", to.cover, { dur: 560 });
+      M.holdUntil = performance.now() + 560; // (redraws wait for it: see gsmHold)
       [".mp-btitle", ".mp-bbtns"].forEach((sel, i) => play(sel, [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }],
         { duration: 420, delay: 200 + i * 60, easing: VHM.EASE, fill: "backwards" }));
     }
@@ -143,4 +145,15 @@
   }
 
   new MutationObserver(after).observe(page, { childList: true });
+
+  // (4.0) While a game's cover grows into its banner, the game's page draws itself again two or three times (its pack,
+  // then the mod list). Each one rebuilt the whole page in the middle of the motion, so it jumped. Now those redraws
+  // wait until the banner has its size, then happen once. Returns true when it took the redraw.
+  window.gsmHold = (fn) => {
+    const left = (M.holdUntil || 0) - performance.now();
+    if (left <= 0 || page.hidden) return false;
+    clearTimeout(M.holdT);
+    M.holdT = setTimeout(() => { M.holdUntil = 0; fn(); }, left + 16);
+    return true;
+  };
 })();

@@ -59,6 +59,7 @@
 #gmDialog .gm-shot:hover { transform: translateY(-2px); }
 #gmDialog .gm-shot:active { transform: scale(.96); }
 #gmDialog .gm-hero-img { animation: rr-fade .35s var(--ease) both; }
+#gmDialog.gm-settled :is(.gm-detail-main > *, .gm-detail-side, .gm-hero-img) { animation: none; }
 @keyframes rr-fade { from { opacity: 0; } to { opacity: 1; } }
 
 /* ---------------------------------------------------------------- POVs: a video gallery */

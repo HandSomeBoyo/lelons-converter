@@ -45,7 +45,7 @@ const gmLoggedIn = () => typeof sfxUser === "function" && !!sfxUser();
 // (3.22.0) A detail window grows out of the card that opened it (like macOS), instead of rising from the bottom.
 // Used by Games and Clips. Only transform and opacity; nothing when the app is in the calm look.
 function recOpenFrom(dialog, from) {
-  if (dialog) RecMo.stopClose(dialog);
+  if (dialog) { RecMo.stopClose(dialog); dialog.style.animation = ""; }
   if (!dialog || !from || !from.isConnected || !window.VHM || VHM.calm()) return;
   const a = from.getBoundingClientRect(), b = dialog.getBoundingClientRect();
   if (!a.width || !b.width) return;
@@ -57,7 +57,13 @@ function recOpenFrom(dialog, from) {
     { transform: "none", opacity: 1 },
   ], { duration: 540, easing: VHM.SHEET });
   dialog._recOpen = anim;
-  const end = () => { dialog.classList.remove("rec-from-card"); if (dialog._recOpen === anim) dialog._recOpen = null; };
+  // (4.0) A popup's own CSS opening (.modal > .dialog) is held off while it grows out of the card. Taking the class
+  // away would start that opening again from the beginning, so the game looked like it opened twice: keep it off.
+  const end = () => {
+    if (dialog.matches(".modal > .dialog")) dialog.style.animation = "none";
+    dialog.classList.remove("rec-from-card");
+    if (dialog._recOpen === anim) dialog._recOpen = null;
+  };
   anim.onfinish = end;
   anim.oncancel = end;
 }
@@ -371,6 +377,7 @@ async function openGame(id, from) {
   if (!game) return;
   gmOpen = game;
   gmShot = 0;
+  $("gmDialog").classList.remove("gm-settled");
   drawGame();
   $("gmModal").hidden = false;
   $("gmDialog").scrollTop = 0;
@@ -381,7 +388,11 @@ async function openGame(id, from) {
   // Games posted before 2.17.0 don't have their trailers yet: read them from Steam now.
   if (!game.info.movies) {
     const res = await api("/api/games-refresh", { game: game.id }).catch(() => null);
-    if (res && res.ok && gmOpen && gmOpen.id === game.id) { gmReplace(res.game); gmShot = 0; drawGame(); loadGameComments(); }
+    if (res && res.ok && gmOpen && gmOpen.id === game.id) {
+      // (4.0) drawn again with the trailers, without its parts rising in a second time
+      $("gmDialog").classList.add("gm-settled");
+      gmReplace(res.game); gmShot = 0; drawGame(); loadGameComments();
+    }
   }
 }
 
@@ -390,6 +401,7 @@ function closeGame() {
   if (gmOpen && !$("gmModal").hidden) RecMo.closeInto($("gmDialog"), document.querySelector(`.gm-card[data-id="${CSS.escape(gmOpen.id)}"]`));
   gmOpen = null;
   gmStopTrailer();
+  $("gmDialog").style.animation = ""; // (its closing animation can play again)
   $("gmModal").hidden = true;
 }
 

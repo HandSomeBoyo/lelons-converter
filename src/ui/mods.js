@@ -95,7 +95,7 @@ function mpBanner(p) {
   const g = mpGame();
   const packs = g.packs || [];
   const busy = p && p.busy;
-  return `<div class="mp-banner" style="--gc:${gsColor(g.id || "")}">${mpImg(g.hero, "mp-hero")}<div class="mp-shade"></div>
+  return `<div class="mp-banner" data-game="${gsEsc(g.id || "")}" style="--gc:${gsColor(g.id || "")}">${mpImg(g.hero, "mp-hero")}<div class="mp-shade"></div>
     <div class="mp-btitle"><button type="button" class="mp-back" data-mp-back>${GS_I.back}Servers/Mods</button>
       <b>${gsEsc(g.name || "")}</b>
       <span>${p ? `<span class="mp-packname">${gsEsc(p.name)}</span> · ${p.mods} mod${p.mods === 1 ? "" : "s"}${p.code && !p.busy ? ` · ${p.synced ? `<i class="ok">Everyone has the same mods</i>` : "Changes not shared yet"}` : ""}` : "Loading..."}</span></div>
@@ -130,6 +130,17 @@ function mpNotes(p) {
 
 function mpDrawPack() {
   const page = $("serversTab");
+  if (window.gsmHold && gsmHold(() => {
+    if (MP.view !== "pack" || GS.side !== "mods" || page.hidden || !page.querySelector(".mp-banner")) return;
+    mpDrawPack();
+    // what came in while the banner grew rises in under the tabs
+    if (window.VHM && !VHM.calm() && MP.tab !== "browse") { // (browse results rise in on their own)
+      const parts = []; let el = page.querySelector(".gs-tabs");
+      while (el && (el = el.nextElementSibling)) parts.push(el);
+      VHM.stagger(parts, { y: 8, step: 30, dur: 380 });
+    }
+  })) return;
+  const oldBanner = page.querySelector(".mp-banner");
   const p = MP.pack;
   const n = p ? p.modList.filter((m) => !m.loader).length : 0;
   const ups = p ? p.modList.filter((m) => m.update).length : 0;
@@ -145,6 +156,15 @@ function mpDrawPack() {
   page.innerHTML = `${mpBanner(p)}${mpNotes(p)}
     <div class="gs-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" data-mp-tab="${k}" class="${MP.tab === k ? "on" : ""}">${l}${k === "installed" && ups ? ` <i class="mp-dot"></i>` : ""}</button>`).join("")}</div>
     ${body}`;
+  // (4.0) the same game's banner stays: its picture isn't loaded again and its motion isn't cut short
+  const newBanner = page.querySelector(".mp-banner");
+  if (oldBanner && newBanner && oldBanner.dataset.game === newBanner.dataset.game) {
+    for (const sel of [".mp-btitle", ".mp-bbtns"]) {
+      const a = oldBanner.querySelector(sel), b = newBanner.querySelector(sel);
+      if (a && b && a.innerHTML !== b.innerHTML) a.replaceChildren(...b.childNodes);
+    }
+    newBanner.replaceWith(oldBanner);
+  }
   // (3.22.0) a new view rises, a new tab slides, and new search results rise in one after another
   const how = gsmAfter(key, MP.tab, tabs.map((t) => t[0]));
   if (MP.tab === "browse") {
