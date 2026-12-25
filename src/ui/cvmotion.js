@@ -26,7 +26,7 @@ function cvFlow(tab, boxes) {
       if (box !== tab && !box.offsetHeight) continue;
       let n = 0;
       for (const el of box.children) {
-        if (el.matches(".cv-scene, .cv-ghost, .sub-tabs, .cv-pill, script, input[hidden]")) continue;
+        if (el.matches(".cv-ghost, .sub-tabs, .cv-pill, script, input[hidden]")) continue;
         if (++n > MAX) break;
         const w = el.offsetWidth, h = el.offsetHeight;
         if (!w || !h) continue;

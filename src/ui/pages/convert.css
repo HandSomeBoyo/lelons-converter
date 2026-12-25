@@ -131,7 +131,6 @@
 #videoTab .cv-opts .volume-check:has(input:checked) { color: var(--text); background: rgba(var(--accent-rgb), .13); }
 
 /* The link's preview, the copied-link offer and the playlist: soft cards */
-#videoTab .copied-offer { margin-top: 18px; border-radius: var(--r); }
 #videoTab .preview { margin-top: 18px; border-radius: var(--r); padding: 14px; gap: 16px; }
 #videoTab .preview .thumb { width: 136px; height: 76px; border-radius: var(--r-sm); }
 #videoTab .playlist { margin-top: 12px; border-radius: var(--r); }
@@ -302,6 +301,9 @@ html.no-gpu #imagesWork .image-row:hover { transform: none; box-shadow: none; }
 #cvLatest .queue-head { padding: 0 4px; margin-bottom: 10px; }
 #cvLatest .queue-head h2 { font: 700 13px var(--head); color: var(--text); }
 #cvLatest .job .msg { color: var(--muted); }
+#cvLatest .jobs { background: var(--panel); overflow: hidden; }
+#cvLatest .job { padding: 12px 16px; }
+#cvLatest .job:last-child { border-bottom: 0; }
 
 /* ---------------------------------------------------------------- 3.25: one box for links, files and pictures */
 
@@ -309,30 +311,41 @@ html.no-gpu #imagesWork .image-row:hover { transform: none; box-shadow: none; }
    so picking MP4 or GIF doesn't make the row jump. */
 
 
-/* The drop strip: the second half of the one box */
-#videoTab .cv-drop {
-  display: flex; align-items: center; gap: 14px; margin-top: 18px; padding: 12px 14px 12px 16px;
-  border: 1.5px dashed color-mix(in srgb, var(--text) 16%, transparent); border-radius: var(--r);
-  transition: border-color .25s var(--ease), background-color .25s var(--ease), transform .4s var(--spring);
-}
-#videoTab .cv-drop > svg {
-  width: 38px; height: 38px; padding: 10px; box-sizing: border-box; flex: none; border-radius: 50%;
-  background: rgba(var(--accent-rgb), .12); color: var(--accent); transition: transform .35s var(--spring);
-}
-#videoTab .cv-drop-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; font-size: 14px; }
-#videoTab .cv-drop-text strong { font-weight: 600; color: var(--text); }
-#videoTab .cv-drop-hint { font-size: 12.5px; color: var(--muted); }
-#videoTab .cv-drop-links { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+/* Files: three quiet buttons under the options, no box around them */
+#videoTab .cv-drop { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 26px; padding: 14px; border-radius: 22px; }
+#videoTab .cv-drop-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 #videoTab .cv-drop-links .link {
-  height: 32px; padding: 0 12px; border-radius: 9px; background: var(--panel); color: var(--text);
-  font: 600 12.5px var(--head); text-decoration: none; transition: background-color .2s var(--ease), transform .3s var(--spring);
+  display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px 0 13px; border-radius: 14px; color: var(--text);
+  background: color-mix(in srgb, var(--text) 9%, var(--bg)); font: 600 13px var(--head); text-decoration: none;
 }
-#videoTab .cv-drop-links .link:hover { background: color-mix(in srgb, var(--text) 9%, var(--panel)); }
-#videoTab .cv-drop-links .link:active { transform: scale(.96); }
-#videoTab .cv-drop-links .link[hidden] { display: none; }
-#videoTab .cv-drop:hover { border-color: color-mix(in srgb, var(--text) 26%, transparent); }
-.dragging #videoTab .cv-drop { border-color: var(--accent); background: rgba(var(--accent-rgb), .06); transform: scale(1.01); }
-.dragging #videoTab .cv-drop > svg { transform: translateY(-3px); }
+#videoTab .cv-drop-links .link svg { width: 16px; height: 16px; color: var(--muted); transition: color .2s, transform .35s var(--spring); }
+#videoTab .cv-drop-links .link:hover { background: color-mix(in srgb, var(--text) 15%, var(--bg)); }
+#videoTab .cv-drop-links .link:hover svg { color: var(--text); transform: translateY(-2px); }
+#videoTab .cv-drop-links .link:active { scale: .95; }
+#videoTab .cv-drop-text { font-size: 13px; color: color-mix(in srgb, var(--text) 72%, transparent); text-shadow: 0 1px 10px var(--bg); }
+#videoTab .cv-drop-links, #videoTab .cv-drop-text { transition: opacity .25s var(--ease), translate .35s var(--ease); }
+/* Dragging a file over the window: this spot becomes the place to let go */
+#videoTab .cv-drop::before { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 2px dashed var(--accent); background: rgba(var(--accent-rgb), .08); opacity: 0; scale: .97; pointer-events: none; transition: opacity .25s var(--ease), scale .4s var(--spring); }
+#videoTab .cv-drop-let { position: absolute; inset: 0; display: grid; place-items: center; font: 700 17px var(--head); opacity: 0; translate: 0 6px; pointer-events: none; transition: opacity .25s var(--ease), translate .4s var(--spring); }
+.dragging #videoTab .cv-drop::before { opacity: 1; scale: 1; }
+.dragging #videoTab .cv-drop-let { opacity: 1; translate: 0 0; }
+.dragging #videoTab :is(.cv-drop-links, .cv-drop-text) { opacity: 0; translate: 0 -6px; }
+
+/* The link you copied waits in the box itself: use it, wave it away, or just paste something else over it */
+#videoTab #form .input { position: relative; }
+#videoTab .copied-offer { position: absolute; inset: 6px; display: flex; align-items: center; gap: 14px; margin: 0; padding: 0 6px 0 6px; border: 0; border-radius: 17px;
+  background: color-mix(in srgb, var(--text) 9%, var(--bg)); cursor: text; animation: cv-offer .42s var(--ease-out); }
+#videoTab .copied-offer[hidden] { display: none; }
+#videoTab .copied-offer.leaving { animation: cv-pop-out .22s ease-out forwards; pointer-events: none; }
+#videoTab .copied-offer .thumb { width: 80px; height: 45px; border-radius: 12px; }
+#videoTab .copied-offer .copied-text { gap: 2px; text-align: left; }
+#videoTab .copied-offer .copied-text > span { font-size: 12px; }
+#videoTab .copied-offer .small-button { height: 38px; padding: 0 16px; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--text) 14%, var(--bg)); color: var(--text); font: 600 13px var(--head); }
+#videoTab .copied-offer .small-button:hover { background: color-mix(in srgb, var(--text) 22%, var(--bg)); }
+:root[data-theme="light"] #videoTab .copied-offer { background: var(--panel); }
+@keyframes cv-offer { from { opacity: 0; transform: translateY(8px); } }
+html.no-gpu #videoTab .copied-offer { animation: none; }
+html.no-gpu #videoTab .copied-offer.leaving { visibility: hidden; }
 
 /* What you dropped: its own list with a small title, right under the box */
 #videoTab .cv-work { margin-top: 30px; }
@@ -346,37 +359,24 @@ html.no-gpu #imagesWork .image-row:hover { transform: none; box-shadow: none; }
 @container page (max-width: 820px) {
   /* only two tabs here, so their icons fit */
   .sub-tabs[data-section="convert"] button svg { display: block; }
-  #videoTab .cv-drop { flex-wrap: wrap; }
-  #videoTab .cv-drop-links { flex-basis: 100%; justify-content: flex-start; padding-left: 52px; }
 }
 
 /* ---------------------------------------------------------------- 3.25: the dunes from Home, clean and centered */
 #videoTab { position: relative; }
-#videoTab > .cv-scene {
-  position: absolute; z-index: -1; pointer-events: none; box-sizing: content-box;
-}
-/* the picture is as big as the window and stays put while a long list scrolls over it */
-.cv-scene > .cv-view { position: sticky; top: 0; height: 100vh; background: url("../scene/dunes-dark.jpg") 50% 34% / cover no-repeat; }
-:root[data-theme="light"] .cv-scene > .cv-view { background-image: url("../scene/dunes-light.jpg"); }
-body:has(#videoTab:not([hidden])) .top { z-index: 2; }
 
 /* big centered title, one box in the middle */
-#videoTab > .headline { margin: 34px 0 30px; text-align: center; font: 760 clamp(32px, 4.8vw, 52px)/1.06 var(--head); letter-spacing: -.04em; text-wrap: balance; }
-#videoTab > .headline em { display: block; margin-top: 10px; font: 500 16px var(--head); letter-spacing: -.01em; color: color-mix(in srgb, var(--text) 82%, transparent); }
-#videoTab > :is(#form, .cv-opts, .cv-drop, .copied-offer, .preview, .playlist, .notice, .cv-work, #queue, #cvLatest) { max-width: 760px; margin-left: auto; margin-right: auto; }
+:is(#videoTab, #historyTab) > .headline { margin: 34px 0 30px; text-align: center; font: 760 clamp(32px, 4.8vw, 52px)/1.06 var(--head); letter-spacing: -.04em; text-wrap: balance; }
+:is(#videoTab, #historyTab) > .headline em { display: block; margin-top: 10px; font: 500 16px var(--head); letter-spacing: -.01em; color: color-mix(in srgb, var(--text) 82%, transparent); }
+#videoTab > :is(#form, .cv-opts, .cv-drop, .preview, .playlist, .notice, .cv-work, #queue, #cvLatest) { max-width: 760px; margin-left: auto; margin-right: auto; }
 #videoTab #form .input { height: 68px; border-radius: 22px; background: color-mix(in srgb, var(--text) 9%, var(--bg)); box-shadow: none; }
 #videoTab #form .input input { font-size: 17px; }
 #videoTab #form .convert { height: 68px; border-radius: 22px; }
 #videoTab .fmt-pop.cv-opts { justify-content: center; }
 #videoTab .cv-opts > .cv-fmt .cv-seg, #videoTab .cv-qbtn { background: color-mix(in srgb, var(--text) 9%, var(--bg)); }
-#videoTab .cv-drop { border-radius: 22px; background: color-mix(in srgb, var(--bg) 55%, transparent); border-color: color-mix(in srgb, var(--text) 20%, transparent); }
-#videoTab .cv-drop-links .link { background: color-mix(in srgb, var(--text) 9%, var(--bg)); }
-#videoTab .cv-drop-links .link:hover { background: color-mix(in srgb, var(--text) 15%, var(--bg)); }
 #videoTab :is(#queue, .cv-latest) { margin-top: 64px; }
 #videoTab #filesWork.has-images { margin-top: 64px; }
 #videoTab :is(#queue, #cvLatest) .jobs, #videoTab .cv-work :is(.file-list:not(:empty), .image-options) { border-radius: 22px; }
 :root[data-theme="light"] #videoTab :is(#form .input, .cv-fmt .cv-seg, .cv-qbtn, .cv-drop-links .link) { background-color: var(--panel); }
-:root[data-theme="light"] #videoTab .cv-drop { background: color-mix(in srgb, var(--panel) 70%, transparent); }
 
 /* ---------------------------------------------------------------- 3.25: quality in a small button, progress in Convert, drop feel */
 #videoTab .cv-opts .cv-q { position: relative; }
@@ -414,16 +414,11 @@ body:has(#videoTab:not([hidden])) .top { z-index: 2; }
 #videoTab #form #convertState { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* dragging a file over the window: the dunes light up and the strip says let go */
-#videoTab > .cv-scene { transition: filter .45s var(--ease); }
-.dragging #videoTab > .cv-scene { filter: brightness(1.45); }
-:root[data-theme="light"] .dragging #videoTab > .cv-scene { filter: brightness(1.06) saturate(1.2); }
-#videoTab .cv-drop-let { display: none; }
-.dragging #videoTab .cv-drop-text > strong:first-child, .dragging #videoTab .cv-drop-hint { display: none; }
-.dragging #videoTab .cv-drop-let { display: block; color: var(--accent); font-size: 16px; }
-html.no-gpu #videoTab > .cv-scene, html.no-gpu #videoTab #form .convert::before { transition: none; }
+.vh-dunes-view { transition: filter .45s var(--ease); }
+.dragging[data-dune-page="video"] .vh-dunes-view { filter: brightness(1.45); }
+:root[data-theme="light"] .dragging[data-dune-page="video"] .vh-dunes-view { filter: brightness(1.06) saturate(1.2); }
+html.no-gpu #videoTab #form .convert::before { transition: none; }
 #videoTab #form .convert { min-width: 162px; justify-content: center; } /* room for "Converting 99%" so the box never moves */
-#videoTab > .cv-scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-#videoTab > .cv-scene canvas[hidden] { display: none; }
 
 /* ---------------------------------------------------------------- 3.25: smooth everywhere (with cvmotion.js) */
 #videoTab, #historyTab { position: relative; }
@@ -433,7 +428,7 @@ html.no-gpu #videoTab > .cv-scene, html.no-gpu #videoTab #form .convert::before 
 .cv-ghost > * { max-width: none; width: 100%; }
 .cv-ghost, .cv-ghost * { animation: none !important; transition: none !important; }
 /* (cvmotion.js brings these in itself; the app-wide rise would play on top of it) */
-:is(#videoTab, #historyTab) :is(.job, .image-row, .image-options, .preview, .copied-offer, .playlist, .notice, .queue-head, .watch-box) { animation: none; }
+:is(#videoTab, #historyTab) :is(.job, .image-row, .image-options, .preview, .playlist, .notice, .queue-head, .watch-box) { animation: none; }
 /* The quality list and the History menu close as softly as they open */
 #videoTab .cv-qpop:not([hidden]) { animation: cv-pop-in .26s var(--ease-out); transform-origin: 50% 0; }
 #videoTab .cv-qpop.leaving, #historyTab .hist-menu.leaving { animation: cv-pop-out .22s ease-out forwards; pointer-events: none; }
@@ -442,7 +437,6 @@ html.no-gpu #videoTab > .cv-scene, html.no-gpu #videoTab #form .convert::before 
 /* Paste turns into the clear button, and the drop strip says "Let go" */
 #videoTab #form .url-tool:not([hidden]) { animation: cv-tool .32s var(--ease-out); }
 @keyframes cv-tool { from { opacity: 0; transform: scale(.85); } }
-.dragging #videoTab .cv-drop-let { animation: cv-rise .32s var(--ease-out); }
 /* Every button gives a little when you press it */
 :is(#videoTab, #historyTab) :is(.link, .small-button, .outline-button, .ghost-button, .icon-button, .icon-chip, .toggle-chip, .cv-seg button, .url-tool) {
   transition: color .2s var(--ease), background-color .2s var(--ease), border-color .2s var(--ease), box-shadow .2s var(--ease), opacity .2s var(--ease), transform .3s var(--spring), scale .3s var(--spring);
@@ -450,12 +444,26 @@ html.no-gpu #videoTab > .cv-scene, html.no-gpu #videoTab #form .convert::before 
 :is(#videoTab, #historyTab) :is(.small-button, .outline-button, .ghost-button, .icon-chip, .toggle-chip, .cv-seg button, .url-tool, .cv-work .link):active { scale: .95; }
 #videoTab .image-go .convert { transition: filter .2s, opacity .3s, background-color .3s, transform .35s var(--spring); }
 html.no-gpu :is(.cv-qpop, .hist-menu).leaving { visibility: hidden; }
-html.no-gpu :is(#videoTab, #historyTab) :is(.cv-qpop, .hist-menu, .url-tool, .cv-drop-let) { animation: none; }
+html.no-gpu :is(#videoTab, #historyTab) :is(.cv-qpop, .hist-menu, .url-tool) { animation: none; }
 html.no-gpu :is(#videoTab, #historyTab) :is(.link, .small-button, .outline-button, .ghost-button, .icon-button, .icon-chip, .toggle-chip, .cv-seg button, .url-tool) { transition: none; }
 @media (prefers-reduced-motion: reduce) {
-  :is(#videoTab, #historyTab) :is(.cv-qpop, .hist-menu, .url-tool, .cv-drop-let) { animation: none; }
+  :is(#videoTab, #historyTab) :is(.cv-qpop, .hist-menu, .url-tool) { animation: none; }
   :is(#videoTab, #historyTab) :is(.link, .small-button, .outline-button, .ghost-button, .icon-button, .icon-chip, .toggle-chip, .cv-seg button, .url-tool) { transition: none; }
 }
 /* The first and last row follow the round corners of their list, also while it closes up */
 #videoTab :is(#jobs, #fileList) > :first-child { border-top-left-radius: 22px; border-top-right-radius: 22px; }
 #videoTab :is(#jobs, #fileList) > :last-child { border-bottom-left-radius: 22px; border-bottom-right-radius: 22px; }
+
+/* ---------------------------------------------------------------- 3.25: History on the dunes, the same column as Convert */
+#historyTab > :is(.history-tools, .history-list, .history-empty, .nothing) { width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
+#historyTab .history-tools { gap: 10px; margin-bottom: 34px; }
+#historyTab .history-search { flex: 1 1 260px; height: 52px; border: 0; border-radius: 18px; background: color-mix(in srgb, var(--text) 9%, var(--bg)); box-shadow: none; }
+#historyTab .history-kinds { height: 52px; box-sizing: border-box; padding: 6px; border-radius: 18px; background: color-mix(in srgb, var(--text) 9%, var(--bg)); }
+#historyTab .history-kinds button { height: 40px; }
+#historyTab .cv-day { text-shadow: 0 1px 10px var(--bg); }
+#historyTab .history-list .cv-day + .job { border-top-left-radius: 22px; border-top-right-radius: 22px; }
+#historyTab .history-list .job:has(+ .cv-day), #historyTab .history-list .job:last-child { border-bottom-left-radius: 22px; border-bottom-right-radius: 22px; }
+/* (rows end on half pixels on some screens: without this a dark line shows between two of them) */
+#historyTab .history-list .job:not(:last-child):not(:has(+ .cv-day)) { box-shadow: 0 1px 0 var(--panel); }
+#historyTab .history-list .job .msg.gone { color: var(--muted); }
+:root[data-theme="light"] #historyTab :is(.history-search, .history-kinds) { background: var(--panel); }
