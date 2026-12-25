@@ -2615,7 +2615,10 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "clip-set":  # (3.25) copy and paste between your PCs (only while one controls the other)
                 text = str(data.get("text") or "")[:200000]
                 if text and text != windows.clipboard_text(200000):
-                    myvault.set_clipboard(text)
+                    if windows.IS_MAC:  # (myvault's one is Windows only)
+                        subprocess.run(["pbcopy"], input=text.encode("utf-8"), timeout=3, check=False)
+                    else:
+                        myvault.set_clipboard(text)
                 result = {}
             elif action == "power":  # (3.25) lock, sleep or restart, asked by one of your PCs (checked in remote.js)
                 result = remote.power(str(data.get("what") or ""))

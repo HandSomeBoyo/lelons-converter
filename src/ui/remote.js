@@ -106,6 +106,7 @@ async function rdHello(lite) {
     rd.after = Math.max(rd.after, s.id);
     if (s.kind === "bye" && rd.primed && /"wake"/.test(s.body || "")) rdPost("/api/remote-wake"); // (3.16)
     else if (s.kind === "bye" && rd.primed && /"power"/.test(s.body || "")) rdPowerIn(s); // (3.25)
+    else if (s.kind === "bye" && /"powerNo"/.test(s.body || "")) rdPowerNo(s);
     else if (rd.conn) rdConnSignal(s);
   }
   rd.primed = true; // (wakes from before this app started are old news)
@@ -115,6 +116,7 @@ async function rdHello(lite) {
 // "bye" (older versions ignore it) signed with this PC's key. The other PC only does it if that key is
 // one it allowed, the signature fits, it's fresh and never seen before, and controlling is on there.
 const RD_POWER = { lock: "Lock", sleep: "Sleep", restart: "Restart" };
+const rdNonce = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
 function rdPower(id, what) {
   const d = rd.devices.find((x) => x.id === id);
   if (!d || !RD_POWER[what]) return;
@@ -125,17 +127,49 @@ function rdPower(id, what) {
   const m = rdModal(`<h2>${RD_POWER[what]} ${name}?</h2><p>${text}</p>
     <div class="rd-acts"><button type="button" class="ghost-button" id="rdNo">Cancel</button><button type="button" class="convert" id="rdYes2">${RD_POWER[what]}</button></div>`);
   m.querySelector("#rdNo").addEventListener("click", rdModalClose);
-  m.querySelector("#rdYes2").addEventListener("click", async () => {
-    if (!rd.keys) rd.keys = await rdKeys("ctrl");
-    const nonce = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
-    const ts = Math.round(Date.now() / 1000);
-    const sig = await rdSign(rd.keys.priv, `power|${id}|${rd.info.device}|${what}|${nonce}|${ts}`);
-    const sent = await rdPost("/api/remote-signal", { to: id, kind: "bye", body: JSON.stringify({ power: what, key: rd.keys.pub, nonce, ts, sig }) });
-    rdModalClose();
-    rdInfoBox(RD_ICONS.bolt, sent.ok ? `Sent to ${name}` : "That didn't go through", sent.ok
-      ? `<p>It happens within about 10 seconds. If nothing happens, this PC isn't allowed there yet: connect to it once first.</p>`
-      : `<p>${rdEsc(sent.error === "slow" ? "Too many tries. Wait a minute." : "Can't reach the server right now. Try again.")}</p>`);
-  });
+  m.querySelector("#rdYes2").addEventListener("click", () => rdPowerSend(id, what));
+}
+// Sends it (with a password stamp when that PC asked for its password). The stamp is made for this one
+// message (its nonce), like the one for connecting, so it can't be used again or for anything else.
+async function rdPowerSend(id, what, pw, salt) {
+  const d = rd.devices.find((x) => x.id === id);
+  const name = rdEsc(d ? d.name : "it");
+  if (!rd.keys) rd.keys = await rdKeys("ctrl");
+  const nonce = rdNonce(), ts = Math.round(Date.now() / 1000);
+  const proof = pw && salt ? await rdPwProof(pw, salt, `power|${id}|${rd.info.device}|${what}|${nonce}`) : "";
+  const sig = await rdSign(rd.keys.priv, `power|${id}|${rd.info.device}|${what}|${nonce}|${ts}|${proof}`);
+  const sent = await rdPost("/api/remote-signal", { to: id, kind: "bye", body: JSON.stringify({ power: what, key: rd.keys.pub, nonce, ts, sig, proof }) });
+  if (!sent.ok) return rdInfoBox(RD_ICONS.bolt, "That didn't go through", `<p>${rdEsc(sent.error === "slow" ? "Too many tries. Wait a minute." : "Can't reach the server right now. Try again.")}</p>`);
+  rd.power = { id, what, nonce };
+  rdInfoBox(RD_ICONS.bolt, `Sent to ${name}`, `<p>It happens within about 10 seconds.</p>`);
+}
+// (the other PC said no: why, and for a password, ask for it here)
+function rdPowerNo(s) {
+  let body;
+  try { body = JSON.parse(s.body); } catch (e) { return; }
+  const p = rd.power;
+  if (!p || !body || body.nonce !== p.nonce || s.from !== p.id) return;
+  rd.power = null;
+  const d = rd.devices.find((x) => x.id === p.id);
+  const name = rdEsc(d ? d.name : "That PC");
+  const why = body.powerNo;
+  if ((why === "pin" || why === "pinBad") && /^[0-9a-f]{16,128}$/.test(String(body.salt || ""))) {
+    const note = why === "pinBad" ? (body.wait ? `Too many wrong tries. Wait ${Math.ceil(body.wait / 60)} min.` : `Wrong password.${body.left ? ` ${body.left} tries left.` : ""}`) : "";
+    const m = rdModal(`<div class="rd-big-ic">${RD_ICONS.lock}</div><h2>Password for ${name}</h2><p>${name} has a password, so it asks for it before it does that.</p>
+      <input id="rdPowPin" class="rd-pin-big" type="password" maxlength="64" autocomplete="off" spellcheck="false">
+      <p class="rd-error">${rdEsc(note)}</p>
+      <div class="rd-acts"><button type="button" class="ghost-button" id="rdNo">Cancel</button><button type="button" class="convert" id="rdPowGo">${RD_POWER[p.what]}</button></div>`);
+    const go = () => { const pw = $("rdPowPin").value; if (!pw) return $("rdPowPin").focus(); $("rdPowGo").disabled = true; rdPowerSend(p.id, p.what, pw, body.salt); };
+    m.querySelector("#rdNo").addEventListener("click", rdModalClose);
+    $("rdPowGo").addEventListener("click", go);
+    $("rdPowPin").addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+    $("rdPowPin").focus();
+    return;
+  }
+  const text = { notAllowed: `${name} hasn't allowed this PC yet. Connect to it once (and press Allow there), then try again.`,
+    off: `Controlling is off on ${name}, so it can't be locked, put to sleep or restarted from here.`,
+    cant: `${name} couldn't do that.` }[why] || `${name} said no.`;
+  rdInfoBox(RD_ICONS.bolt, "It didn't happen", `<p>${text}</p>`);
 }
 async function rdPowerIn(s) {
   let body;
@@ -143,12 +177,22 @@ async function rdPowerIn(s) {
   const now = Date.now() / 1000;
   if (!body || !RD_POWER[body.power] || typeof body.key !== "string" || typeof body.sig !== "string") return;
   if (typeof body.nonce !== "string" || body.nonce.length < 16 || !(Math.abs(now - Number(body.ts)) < 120)) return;
-  if (!rd.info || !rd.info.host) return;
-  const ok = await rdVerify(body.key, `power|${rd.info.device}|${s.from}|${body.power}|${body.nonce}|${body.ts}`, body.sig).catch(() => false);
+  const proof = typeof body.proof === "string" ? body.proof : "";
+  const ok = await rdVerify(body.key, `power|${rd.info.device}|${s.from}|${body.power}|${body.nonce}|${body.ts}|${proof}`, body.sig).catch(() => false);
   if (!ok) return;
-  if ((await rdPost("/api/remote-allowed", { key: body.key })).allowed !== true) return;
   if ((await rdPost("/api/remote-nonce", { nonce: body.nonce })).fresh !== true) return;
-  rdPost("/api/remote-power", { what: body.power });
+  const no = (why, more = {}) => rdPost("/api/remote-signal", { to: s.from, kind: "bye", body: JSON.stringify({ powerNo: why, nonce: body.nonce, ...more }) });
+  const info = await rdPost("/api/remote-info");
+  if (!info.ok || !info.host) return no("off");
+  if ((await rdPost("/api/remote-allowed", { key: body.key })).allowed !== true) return no("notAllowed");
+  // (a PC with a password asks for it here too, every time, with the same try limit as connecting)
+  if (info.pin) {
+    if (!proof) return no("pin", { salt: info.pinSalt });
+    const r = await rdPost("/api/remote-pin", { proof, bound: `power|${rd.info.device}|${s.from}|${body.power}|${body.nonce}`, newcomer: null });
+    if (!r.ok) return no("pinBad", { salt: info.pinSalt, left: r.left, wait: r.wait });
+  }
+  const r = await rdPost("/api/remote-power", { what: body.power });
+  if (!r.ok) no("cant");
 }
 
 // ---- the Remote page
