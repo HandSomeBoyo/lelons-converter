@@ -13,6 +13,7 @@ function drawSideHidden() {
   }
   drawSidePicks();
   if (typeof qkSideTitles === "function") qkSideTitles();
+  if (sideTopNow()) placeSideEnd();
   followTabLine();
 }
 function setSideHidden(key, hide) {
@@ -62,15 +63,14 @@ document.addEventListener("pointerdown", (e) => { if (!sideMenu.contains(e.targe
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !sideMenu.hidden) { e.stopPropagation(); closeSideMenu(); } }, true);
 window.addEventListener("blur", closeSideMenu);
 
-// ---- icons only: a group shows as one icon, and pointing at it (or clicking it) slides out a small list with its pages
+// ---- icons only, or the bar across the top: pointing at a group (or clicking it) slides out a small list with its pages
 const sideFly = Object.assign(document.createElement("div"), { className: "side-fly" });
 sideFly.setAttribute("role", "group");
 document.body.append(sideFly);
 let sideFlyHead = null, sideFlyTimer = 0;
-const sideIsSmall = () => document.documentElement.classList.contains("side-small");
 function openSideFly(head) {
   clearTimeout(sideFlyTimer);
-  if (!sideIsSmall() || head === sideFlyHead) return;
+  if (!sideHasLists() || head === sideFlyHead) return;
   const wasOpen = !!sideFlyHead;
   if (wasOpen) sideFlyHead.classList.remove("fly-open");
   sideFlyHead = head;
@@ -87,11 +87,18 @@ function openSideFly(head) {
   }
   sideFly.replaceChildren(list);
   sideFly.setAttribute("aria-label", name);
-  // It lines up with the icon, and stays inside the window. Going from one icon to the next, it glides along.
+  // Next to the icon, or centered under the name in the top bar, and always inside the window.
+  // Going from one group to the next, it glides along.
   if (!wasOpen) sideFly.style.transition = "none";
   const box = head.getBoundingClientRect();
-  sideFly.style.left = document.getElementById("sidebar").getBoundingClientRect().right + "px";
-  sideFly.style.top = Math.max(8, Math.min(box.top - 6, innerHeight - sideFly.offsetHeight - 8)) + "px";
+  const within = (at, size, all) => Math.max(8, Math.min(at, all - size - 8)) + "px";
+  if (sideTopNow()) {
+    sideFly.style.left = within(box.left + box.width / 2 - sideFly.offsetWidth / 2, sideFly.offsetWidth, innerWidth);
+    sideFly.style.top = box.bottom + "px";
+  } else {
+    sideFly.style.left = document.getElementById("sidebar").getBoundingClientRect().right + "px";
+    sideFly.style.top = within(box.top - 6, sideFly.offsetHeight, innerHeight);
+  }
   void sideFly.offsetWidth;
   sideFly.style.transition = "";
   sideFly.classList.add("open");
@@ -138,6 +145,68 @@ document.addEventListener("pointerdown", (e) => { if (sideFlyHead && !sideFly.co
 window.addEventListener("blur", closeSideFly);
 window.addEventListener("resize", closeSideFly);
 
+// ---- the menu's place: down the side, or a bar across the top (Settings > Appearance > Menu). Remembered.
+// The bar is the same side bar laid out flat. Its right end also takes Help, the bell and Search.
+const sideRight = Object.assign(document.createElement("div"), { className: "side-right" });
+const sideSpot = Object.assign(document.createElement("span"), { className: "side-spot" }); // (MyVault's place in the right end)
+const sideTopRight = document.querySelector(".top > .top-right"), sideSearch = document.getElementById("quickOpen"), sideFoot = document.querySelector(".side-foot");
+sideRight.append(sideSpot);
+// The buttons below the groups (MyVault) stay in the list so everything finds them, and are placed over their spot.
+function placeSideEnd() {
+  if (!sideTopNow()) return;
+  const end = sidePages().filter((b) => !b.classList.contains("in-group") && b.dataset.tab !== "home" && !b.hidden && !(b.classList.contains("side-hidden") && !b.classList.contains("active")));
+  const step = sideSpot.offsetHeight; // (as wide as the round buttons are)
+  sideSpot.style.width = end.length * step + "px";
+  const from = sideSpot.getBoundingClientRect().left - document.getElementById("tabs").getBoundingClientRect().left;
+  end.forEach((b, i) => { b.style.left = from + i * step + "px"; });
+}
+function drawMenuPlace() {
+  const top = sideTopNow(), bar = document.getElementById("sidebar");
+  document.documentElement.classList.toggle("side-top", top);
+  closeSideFly();
+  if (top && !sideRight.isConnected) {
+    sideRight.prepend(sideTopRight, sideSearch);
+    sideRight.append(sideFoot);
+    bar.append(sideRight);
+  } else if (!top && sideRight.isConnected) {
+    document.querySelector(".top").append(sideTopRight);
+    document.getElementById("tabs").before(sideSearch);
+    bar.append(sideFoot);
+    sideRight.remove();
+    for (const b of sidePages()) b.style.left = "";
+  }
+  for (const b of document.querySelectorAll("#menuPlace button")) {
+    const on = (b.dataset.place === "top") === top;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-pressed", String(on));
+  }
+  drawSideFold();
+  drawSideGroups();
+  placeSideEnd();
+  followTabLine();
+}
+document.getElementById("menuPlace").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-place]");
+  if (!b || (b.dataset.place === "top") === sideTopNow()) return;
+  savePref("menuPlace", b.dataset.place);
+  // The old and new menu fade into each other.
+  const html = document.documentElement;
+  const go = () => {
+    html.classList.add("side-moving");
+    drawMenuPlace();
+    window.dispatchEvent(new Event("resize")); // (the dunes and the highlight fit the new width at once)
+    requestAnimationFrame(() => requestAnimationFrame(() => html.classList.remove("side-moving")));
+  };
+  const soft = document.startViewTransition && !reduceMotion.matches && !html.classList.contains("no-gpu");
+  if (soft) document.startViewTransition(go); else go();
+});
+new ResizeObserver(() => { if (sideTopNow()) { placeSideEnd(); followTabLine(); } }).observe(sideRight);
+window.addEventListener("resize", placeSideEnd);
+// Pages scroll under the top bar: then the fade behind it gets stronger, so the names stay easy to read.
+const drawSideScrolled = () => document.documentElement.classList.toggle("side-scrolled", scrollY > 6);
+window.addEventListener("scroll", drawSideScrolled, { passive: true });
+
 // (Storage and Remote only turn up once you're logged in)
 new MutationObserver(drawSideHidden).observe(document.getElementById("tabs"), { subtree: true, attributes: true, attributeFilter: ["hidden"] });
+drawMenuPlace();
 drawSideHidden();
