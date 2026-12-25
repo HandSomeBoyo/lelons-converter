@@ -55,6 +55,9 @@ install_name_tool -id "@rpath/$(basename "$LIB")" "$LIB"
 clang -O2 -o "$APP/Contents/MacOS/VaultHub" "$ROOT/build/mac/launcher.c" \
   -I"$R/include/python$PY_MINOR" -L"$R/lib" -l"$(basename "$LIB" .dylib | sed 's/^lib//')" \
   -Wl,-rpath,@executable_path/../Resources/runtime/lib -mmacosx-version-min=12.0
+# The same look and behavior whichever Mac builds it (an app made with the macOS 26 tools gets other window styling).
+vtool -set-build-version macos 12.0 15.0 -replace -output "$APP/Contents/MacOS/VaultHub" "$APP/Contents/MacOS/VaultHub"
+vtool -show-build "$APP/Contents/MacOS/VaultHub"
 
 echo "==> The icon and Info.plist"
 ICONSET="$WORK/VaultHub.iconset" && mkdir -p "$ICONSET"
