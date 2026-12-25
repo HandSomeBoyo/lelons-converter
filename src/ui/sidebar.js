@@ -82,8 +82,19 @@ const sidePinButtons = () => sidePins.map((key) => sidePages().find((b) => sideK
 const sidePinAdd = Object.assign(document.createElement("button"), { type: "button", className: "side-pin-add", title: "Pin a page" });
 sidePinAdd.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg>';
 sidePinAdd.setAttribute("aria-label", "Pin a page");
-sidePinAdd.addEventListener("click", () => {
-  const box = sidePinAdd.getBoundingClientRect();
+// (with nothing pinned yet, all 4 places show; the first one is the real button, the others are only for the mouse)
+const sidePinEmpty = Array.from({ length: SIDE_PINS_MAX - 1 }, () => {
+  const el = sidePinAdd.cloneNode(true);
+  el.classList.add("more");
+  el.tabIndex = -1;
+  el.removeAttribute("aria-label");
+  el.setAttribute("aria-hidden", "true");
+  return el;
+});
+sidePinBox.addEventListener("click", (e) => {
+  const add = e.target.closest(".side-pin-add");
+  if (!add) return;
+  const box = add.getBoundingClientRect();
   openSideMenu(sidePages().filter((b) => !b.hidden && b.dataset.tab !== "home" && !sidePins.includes(sideKey(b)))
     .map((b) => sideMenuItem(sideName(b), () => addSidePin(sideKey(b)), b.querySelector("svg"))), box.left, box.bottom + 6);
 });
@@ -106,8 +117,7 @@ function drawSidePins() {
     setSideRun(tile, b.dataset.run);
     return tile;
   });
-  placeSidePins(tiles.length && tiles.length < SIDE_PINS_MAX ? [...tiles, sidePinAdd] : tiles);
-  sidePinBox.hidden = !tiles.length;
+  placeSidePins(!tiles.length ? [sidePinAdd, ...sidePinEmpty] : tiles.length < SIDE_PINS_MAX ? [...tiles, sidePinAdd] : tiles);
   drawSideGlide();
 }
 // Only touched when a tile came, went or moved. The others glide to their new place, a new one pops in.
@@ -209,7 +219,6 @@ document.addEventListener("pointermove", (e) => {
     sideDrag.row.classList.add("side-dragged");
     document.documentElement.classList.add("side-pinning");
     if (!reduceMotion.matches) chip.firstChild.animate([{ transform: "scale(.6)" }, { transform: "none" }], { duration: 200, easing: "cubic-bezier(.2, .8, .2, 1)" });
-    if (sidePinBox.hidden) { sidePinBox.hidden = false; placeSidePins([sidePinSlot]); }
   }
   sideDrag.chip.style.transform = `translate(${e.clientX - 21}px, ${e.clientY - 21}px)`;
   // Which place is it over?
@@ -221,7 +230,8 @@ document.addEventListener("pointermove", (e) => {
   tiles.forEach((t, i) => t.classList.toggle("giving-way", full && i === at));
   if (full) return;
   const now = [...tiles];
-  if (at >= 0) now.splice(at, 0, sidePinSlot); else now.push(tiles.length ? sidePinAdd : sidePinSlot);
+  if (at >= 0) now.splice(at, 0, sidePinSlot); else now.push(sidePinAdd);
+  if (!tiles.length) now.push(...sidePinEmpty);
   placeSidePins(now);
 });
 function endSideDrag(drop) {

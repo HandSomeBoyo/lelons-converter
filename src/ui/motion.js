@@ -193,7 +193,8 @@ function groupButtons(head) {
 // Pinned pages: up to 4 small tiles above the list (drawn in sidebar.js). A place goes by its section, because
 // data-tab changes to the last page used inside it.
 const sideKey = (b) => b.dataset.section || b.dataset.tab;
-let sidePins = Array.isArray(loadPref("sidePins")) ? loadPref("sidePins") : ["convert", "library", "projects", "live"];
+// Nothing is pinned to begin with: the row shows its empty places, each with a plus.
+let sidePins = Array.isArray(loadPref("sidePins")) ? loadPref("sidePins") : [];
 const sidePageNews = (b) => !b.hidden && !!b.querySelector(":is(.tab-badge, .tab-dot):not([hidden])");
 // (icons only, or the bar across the top: a group's pages are in a list that slides out, see sidebar.js)
 const sideHasLists = () => document.documentElement.matches(".side-small, .side-top");

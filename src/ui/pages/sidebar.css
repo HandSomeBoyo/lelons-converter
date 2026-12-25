@@ -82,13 +82,13 @@ body.chat-page #tabs :is(.tab-group.here, .tab-group.has-page, button.active) { 
 .side-pin:not(.on).dragging { background: var(--panel2); }
 .side-pin.news::after { content: ""; position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 .side-pin.on.news::after { background: var(--bg); }
-/* (the empty place only shows while you're at the side bar) */
-.side-pin-add { background: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 14%, transparent); opacity: 0; }
+/* (an empty place, with a plus: always there, so you can see that pages can be added) */
+.side-pin-add { background: none; color: color-mix(in srgb, var(--text) 55%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 16%, transparent); }
 .side-pin-add svg { width: 16px; height: 16px; }
-.sidebar:hover .side-pin-add, .side-pin-add:focus-visible { opacity: 1; }
+.side-pin-add:hover { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
 /* dragging a page up to the tiles */
 html.side-pinning, html.side-pinning * { cursor: grabbing !important; }
-html.side-pinning .side-pin-add { opacity: 1; }
+html.side-pinning .side-pin-add { color: var(--text); }
 .side-pin-slot { box-sizing: border-box; height: 42px; border-radius: 14px; background: color-mix(in srgb, var(--text) 5%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 30%, transparent); }
 .side-pin.giving-way { opacity: .35; box-shadow: inset 0 0 0 1.5px var(--text); }
 .sidebar .tabs > button.side-dragged { opacity: .4; }
@@ -250,6 +250,7 @@ html.side-top .tab-group.has-news.has-page:not([data-run])::after { background: 
 html.side-top .side-pins:not([hidden]) { position: absolute; left: 184px; top: calc(50% - 18px); display: grid; grid-template-columns: repeat(4, 36px); gap: 2px; margin: 0; }
 html.side-top .side-pins::before { content: ""; position: absolute; left: -11px; top: 9px; width: 1px; height: 18px; background: color-mix(in srgb, var(--text) 16%, transparent); }
 html.side-top :is(.side-pin, .side-pin-add, .side-pin-slot) { height: 36px; border-radius: 18px; }
+html.side-top .side-pin-add.more { display: none; } /* (one plus is enough up here) */
 html.side-top .side-pin-chip { border-radius: 50%; }
 html.side-top .side-pin:not(.on, .dragging) { background: none; }
 html.side-top .side-pin:not(.on, .dragging):hover { background: color-mix(in srgb, var(--text) 8%, transparent); }

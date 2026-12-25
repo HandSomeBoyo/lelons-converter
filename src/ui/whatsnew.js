@@ -4,7 +4,7 @@
 const CHANGES = [
   { version: "4.0.0", items: [
     "VaultHub has a whole new look. Moving sand dunes behind the pages, white instead of yellow, big clean titles and smooth animations everywhere. Switch between dark and light to see the sun set and rise.",
-    "New side bar: fewer things to look at, one group open at a time, and you can pin or hide pages with a right-click. Prefer a bar at the top? Settings, Appearance, Menu.",
+    "New side bar: fewer things to look at, and one group open at a time. Press a + at the top to pin the pages you use most, or right-click a page to pin or hide it. Prefer a bar at the top? Settings, Appearance, Menu.",
     "Switching pages and folding the side bar are smoother: no more blink between pages, and less lag.",
     "Click \"3 online\" at the top to see who's on, and send them a message.",
     "Customize on Home and the Live console is one calm panel: switch boxes on or off, pick a size, drag to change the order, and undo a mistake. Add a box from a gallery with a picture of each, and see where it lands first.",
