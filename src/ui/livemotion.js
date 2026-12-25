@@ -40,10 +40,17 @@ const LVMO = (() => {
       if (!now) { w.last = null; return; }
       if (!w.last || calm() || (o.skip && o.skip())) { w.last = now; return; }
       let fresh = 0;
+      // (4.0) Everything is read before anything is animated: reading after each new animation made the window work
+      // out the styles again for every part (Stats: 14 times, ~100 ms).
+      const busy = new Set(), at = new Map();
+      for (const [k, n] of now) {
+        if (!w.last.get(k)) { if (n.el.getAnimations().some((a) => a.playState === "running")) busy.add(n.el); }
+        else if (n.el._lvmGlide && n.el._lvmGlide.playState === "running") { const t = getComputedStyle(n.el).transform; at.set(n.el, new DOMMatrix(t === "none" ? undefined : t)); }
+      }
       for (const [k, n] of now) {
         const was = w.last.get(k);
         if (!was) {
-          if (n.el.getAnimations().some((a) => a.playState === "running")) continue;
+          if (busy.has(n.el)) continue;
           n.el.animate([{ opacity: 0, transform: `translateY(${o.rise ?? 8}px) scale(${o.scale ?? .985})` }, { opacity: 1, transform: "none" }],
             { duration: 460, delay: Math.min(fresh++, 10) * 34, easing: EASE, fill: "backwards" });
           continue;
@@ -52,8 +59,8 @@ const LVMO = (() => {
         if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
         // still gliding from the last change: start from where it is on screen right now
         const old = n.el._lvmGlide;
-        if (old && old.playState === "running") {
-          const m = new DOMMatrix(getComputedStyle(n.el).transform === "none" ? undefined : getComputedStyle(n.el).transform);
+        if (old && at.has(n.el)) {
+          const m = at.get(n.el);
           dx += m.e; dy += m.f;
           old.cancel();
         }
@@ -107,9 +114,15 @@ const LVMO = (() => {
   }
   // A number that counts up changes its text every frame, and each change made the whole page lay itself out
   // again (slow frames on Stats). Holding the box at its final size while it counts keeps that work inside it.
+  // (4.0) Numbers held in the same moment are all measured together, then all held (measuring one after holding the
+  // last laid the page out each time).
+  let holding = null;
   function hold(el, ms) {
     if (!el || calm()) return;
-    const r = el.getBoundingClientRect();
+    if (!holding) { holding = []; queueMicrotask(() => { const all = holding; holding = null; all.map(([e, t]) => [e, t, e.getBoundingClientRect()]).forEach(([e, t, r]) => holdAt(e, t, r)); }); }
+    holding.push([el, ms]);
+  }
+  function holdAt(el, ms, r) {
     if (!r.width) return;
     el._lvmHeld = true;
     Object.assign(el.style, { display: "inline-block", width: Math.ceil(r.width) + "px", height: Math.ceil(r.height) + "px", contain: "strict", whiteSpace: "nowrap" });

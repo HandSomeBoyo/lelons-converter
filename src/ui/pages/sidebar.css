@@ -99,12 +99,13 @@ html.side-pinning .side-pin-add { opacity: 1; }
 .side-pin-chip svg { width: 19px; height: 19px; }
 /* the highlight on its way between a tile and the list */
 .side-glide { position: absolute; left: 0; top: 0; z-index: 0; background: var(--text); pointer-events: none; opacity: 0; }
-html.side-gliding:not(.side-small) .side-glide { opacity: 1; }
-html.side-gliding:not(.side-small) .sidebar .tabs .tab-line { opacity: 0 !important; transition: none; }
-html.side-gliding .side-pin { transition: color .14s; } /* (the tile it leaves lets go of it at once) */
-html.side-gliding .side-pin.on { background: none; }
-html.side-gliding :is(.side-pin.on, .sidebar .tabs button.active, .sidebar .tabs button.active svg, .sidebar .tabs .tab-group.has-page) { transition: color .12s .16s !important; } /* (its name turns dark when the highlight gets there) */
-html.side-glided :is(.side-pin, .tab-line) { transition: none !important; }
+html:not(.side-small) #sidebar.side-gliding .side-glide { opacity: 1; }
+html:not(.side-small) #sidebar.side-gliding .tabs .tab-line { opacity: 0 !important; transition: none; }
+/* (4.0) on #sidebar, not <html>: a class on <html> made the window restyle every element of the app */
+#sidebar.side-gliding .side-pin { transition: color .14s; } /* (the tile it leaves lets go of it at once) */
+#sidebar.side-gliding .side-pin.on { background: none; }
+#sidebar.side-gliding :is(.side-pin.on, .tabs button.active, .tabs button.active svg, .tabs .tab-group.has-page) { transition: color .12s .16s !important; } /* (its name turns dark when the highlight gets there) */
+#sidebar.side-glided :is(.side-pin, .tab-line) { transition: none !important; }
 /* the open page is on a tile: its row in the list is just bold */
 html.side-on-pin:not(.side-small) .sidebar .tabs :is(button.active, button.active:hover, button.active svg, .tab-group.here, .tab-group.here:hover, .tab-group.has-page) { color: var(--text) !important; }
 

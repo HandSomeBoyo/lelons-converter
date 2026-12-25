@@ -1279,7 +1279,10 @@ function lvMotionIn(root) {
     { duration: 520, delay: 200 + (+c.dataset.h || 0) * 28, easing: VHM.SPRING, fill: "backwards" }));
   root.querySelectorAll(".lst-c.best").forEach((c) => c.animate([{ boxShadow: "0 0 0 0 rgba(169,112,255,.6)" }, { boxShadow: "0 0 0 10px rgba(169,112,255,0)" }],
     { duration: 1100, delay: 900, easing: "ease-out" }));
-  root.querySelectorAll(".lv-chart, .lts-chart").forEach((c) => { c.classList.remove("lv-reveal"); void c.offsetWidth; c.classList.add("lv-reveal"); });
+  // (4.0) one restart for all the charts, not a page layout per chart
+  const charts = [...root.querySelectorAll(".lv-chart, .lts-chart")];
+  charts.forEach((c) => c.classList.remove("lv-reveal"));
+  if (charts.length) { void charts[0].offsetWidth; charts.forEach((c) => c.classList.add("lv-reveal")); }
 }
 
 // (3.25) Best time to stream: when your streams started, by weekday and 2 hours, colored by how many watched

@@ -75,8 +75,10 @@
   // (Things that loop, like a live dot, keep going. Things that arrive later still come in as before.)
   function settle(page) {
     if (!page.getAnimations) return;
-    for (const a of page.getAnimations({ subtree: true }))
-      if (typeof CSSAnimation !== "undefined" && a instanceof CSSAnimation && a.animationName !== "mo-rise" && isFinite(a.effect.getTiming().iterations)) a.finish();
+    // (4.0) All looked at first, then all finished: finishing one and then looking at the next made the window work out
+    // the page's styles again for every one (14 times, 100+ ms, on the Library and Account).
+    const done = page.getAnimations({ subtree: true }).filter((a) => typeof CSSAnimation !== "undefined" && a instanceof CSSAnimation && a.animationName !== "mo-rise" && isFinite(a.effect.getTiming().iterations));
+    done.forEach((a) => a.finish());
   }
 
   // ---- the sliding pill in the bar at the top of a page
