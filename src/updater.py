@@ -21,6 +21,7 @@ import tempfile
 import urllib.request
 import zipfile
 
+import windows
 from settings import DATA_DIR
 from version import UPDATE_REPO, VERSION
 
@@ -73,7 +74,7 @@ def check():
     latest = release.get("tag_name", "")
     if not latest or parse_version(latest)[:3] <= parse_version(VERSION)[:3]:
         return None
-    wanted = ASSET.lower() if IS_MAC else "setup.exe"
+    wanted = ASSET.lower()  # (by its whole name: VaultServer's installer is in the same release)
     setup = next((a for a in release.get("assets", []) if a.get("name", "").lower().endswith(wanted)), None)
     if not setup:
         return None
@@ -93,7 +94,7 @@ def remove_old_setups():
     except OSError:
         return
     for name in names:
-        if name.startswith("VaultHub Setup ") and (name.endswith(SUFFIX) or name.endswith(SUFFIX + ".part")):
+        if name.startswith(f"{windows.APP['name']} Setup ") and (name.endswith(SUFFIX) or name.endswith(SUFFIX + ".part")):
             try:
                 os.remove(os.path.join(folder, name))
             except OSError:
@@ -102,7 +103,7 @@ def remove_old_setups():
 
 def download(url, version, on_progress, size=0):
     """Download the new installer. Returns its path; run it with run_installer once the app has closed."""
-    path = os.path.join(tempfile.gettempdir(), f"VaultHub Setup {version}{SUFFIX}")
+    path = os.path.join(tempfile.gettempdir(), f"{windows.APP['name']} Setup {version}{SUFFIX}")
     with _get(url, timeout=30) as response, open(path + ".part", "wb") as out:
         total = int(response.headers.get("Content-Length") or 0)
         done = 0
@@ -119,12 +120,12 @@ def download(url, version, on_progress, size=0):
     return path
 
 
-def run_installer(path):
+def run_installer(path, quiet=False):
     if IS_MAC:  # (Mac version) opens the new .dmg: drag VaultHub into Applications to replace the old one
         subprocess.Popen(["open", path], close_fds=True)
         return
     # /update makes the installer skip its welcome page.
-    subprocess.Popen([path, "/update"], close_fds=True)
+    subprocess.Popen([path, "/update", *(["/S"] if quiet else [])], close_fds=True)
 
 
 # ---------------------------------------------------------------- yt-dlp

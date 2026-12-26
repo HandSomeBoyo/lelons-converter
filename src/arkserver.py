@@ -582,6 +582,8 @@ class ArkServer(g.Server):
             proc = subprocess.Popen(self.command_line(), cwd=os.path.dirname(self.exe) if not FAKE else self.folder,
                                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                     creationflags=g.NO_WINDOW, startupinfo=_hidden())
+            if g.on_spawn:
+                g.on_spawn(proc)
         except Exception as e:  # noqa: BLE001
             self.state, self.error = "error", str(e) if isinstance(e, g.Error) else "The server didn't start."
             self.add_log(f"Start failed: {e}", "warn")

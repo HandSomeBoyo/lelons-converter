@@ -1857,22 +1857,22 @@
     <div class="bd-board" id="bdBoard" hidden></div>
   </section>
 
-  <!-- (3.25) Apps: our own apps that will install from here. Not made yet, so each one only says "Coming soon". -->
+  <!-- Apps: our own apps, installed from here. VaultServer's button and progress: apps.js. VaultAudio isn't made yet. -->
   <section class="tab-page" id="appsTab" hidden>
     <h1 class="headline">Apps. <em>More from VaultHub, in their own windows.</em></h1>
     <ul class="app-cards">
+      <li class="app-card" id="appServer">
+        <span class="app-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="7" rx="2.5"/><rect x="4" y="13" width="16" height="7" rx="2.5"/><path d="M8 7.5h.01M8 16.5h.01M12 7.5h4M12 16.5h4"/></svg></span>
+        <h2>VaultServer</h2>
+        <small>For your Server PC</small>
+        <p>Turns a PC into your server for shared files and game servers. Get it on the PC that should stay on.</p>
+        <div class="app-do" id="appServerDo"></div>
+      </li>
       <li class="app-card">
         <span class="app-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16M12 4v16M18 4v16"/><circle cx="6" cy="14" r="2" fill="currentColor"/><circle cx="12" cy="8" r="2" fill="currentColor"/><circle cx="18" cy="12" r="2" fill="currentColor"/></svg></span>
         <h2>VaultAudio</h2>
         <small>Mixer for every app and mic</small>
         <p>A volume for every app and mic, plus a volume pop-up by the clock.</p>
-        <span class="app-soon">Coming soon</span>
-      </li>
-      <li class="app-card">
-        <span class="app-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="7" rx="2.5"/><rect x="4" y="13" width="16" height="7" rx="2.5"/><path d="M8 7.5h.01M8 16.5h.01M12 7.5h4M12 16.5h4"/></svg></span>
-        <h2>VaultServer</h2>
-        <small>For your Server PC</small>
-        <p>Keeps your game servers and shared files running on the Server PC.</p>
         <span class="app-soon">Coming soon</span>
       </li>
     </ul>
@@ -3263,6 +3263,7 @@
 <script src="gs-ark.js"></script>
 <script src="storage.js"></script>
 <script src="stlanes.js"></script>
+<script src="apps.js"></script>
 <script src="stlink.js"></script>
 <script src="mods.js"></script>
 <script src="gsmotion.js"></script>

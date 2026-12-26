@@ -24,7 +24,7 @@ jobs:
           bash build/build.sh
           mv "dist/VaultHub Setup.exe" dist/VaultHub.Setup.exe
       - uses: actions/upload-artifact@v4
-        with: { name: setup, path: dist/VaultHub.Setup.exe }
+        with: { name: setup, path: dist/*.exe }
 
   windows:
     needs: build
@@ -90,6 +90,14 @@ jobs:
           if (Get-Process VaultHub -ErrorAction SilentlyContinue) { "CLOSE TEST: still running after 30 s"; Shot "0-after-close" } else { "CLOSE TEST: closed after $($i / 2) s" }
           "left running: $((Get-Process ffmpeg, deno, playit*, java -ErrorAction SilentlyContinue).Name)"; "port file left: $(Test-Path "$data\running.port")"
 
+      - name: VaultServer (install, run, crash, update, uninstall)
+        if: always()
+        shell: pwsh
+        run: |
+          $env:PYTHONIOENCODING = "utf-8"
+          python build\test\server_check.py dist\VaultServer-Installer.exe dist\shots 2>&1 | Tee-Object dist\server.log
+          exit 0
+
       - name: Install over it while it's open (an update), then uninstall
         if: always()
         shell: pwsh
@@ -121,4 +129,4 @@ jobs:
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
           done
           gh release create "windows-test-$GITHUB_RUN_ID" --draft --title "Windows test build" \
-            --notes "Windows test build from run $GITHUB_RUN_ID. Not published." dist/VaultHub.Setup.exe dist/shots.zip
+            --notes "Windows test build from run $GITHUB_RUN_ID. Not published." dist/VaultHub.Setup.exe dist/VaultServer-Installer.exe dist/shots.zip

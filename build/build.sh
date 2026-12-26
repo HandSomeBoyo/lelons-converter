@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds dist/VaultHub Setup.exe from a Linux machine.
+# Builds dist/VaultHub Setup.exe and dist/VaultServer-Installer.exe from a Linux machine.
 # Needs: curl, unzip, python3 with pip, and nsis (sudo apt install nsis)
 set -euo pipefail
 
@@ -69,22 +69,40 @@ echo "==> Making VaultHub.exe"
 # Changing the file breaks Python's signature on it, so that is taken off.
 RC="$WORK/rcedit-$RCEDIT_VERSION.exe"
 [ -f "$RC" ] || curl -sSL -o "$RC" "https://github.com/electron/rcedit/releases/download/v$RCEDIT_VERSION/rcedit-x64.exe"
-EXE="$STAGE/runtime/VaultHub.exe"
-"$PY" "$ROOT/build/unsign.py" "$STAGE/runtime/pythonw.exe" "$EXE"
-{ yes 2>/dev/null || true; } | WINEDEBUG=-all "$WINE" "$RC" "$EXE" \
-  --set-icon "$ROOT/assets/icon.ico" \
-  --set-file-version "$VERSION" --set-product-version "$VERSION" \
-  --set-version-string FileDescription "VaultHub" \
-  --set-version-string ProductName "VaultHub" \
-  --set-version-string CompanyName "Lelon" \
-  --set-version-string LegalCopyright "Lelon. Built on Python, by the Python Software Foundation." \
-  --set-version-string InternalName "VaultHub" \
-  --set-version-string OriginalFilename "VaultHub.exe" | cat
+make_exe() {  # <the stage's runtime folder> <name> <icon>
+  "$PY" "$ROOT/build/unsign.py" "$1/pythonw.exe" "$1/$2.exe"
+  { yes 2>/dev/null || true; } | WINEDEBUG=-all "$WINE" "$RC" "$1/$2.exe" \
+    --set-icon "$3" \
+    --set-file-version "$VERSION" --set-product-version "$VERSION" \
+    --set-version-string FileDescription "$2" \
+    --set-version-string ProductName "$2" \
+    --set-version-string CompanyName "Lelon" \
+    --set-version-string LegalCopyright "Lelon. Built on Python, by the Python Software Foundation." \
+    --set-version-string InternalName "$2" \
+    --set-version-string OriginalFilename "$2.exe" | cat
+}
+make_exe "$STAGE/runtime" VaultHub "$ROOT/assets/icon.ico"
 
 # (Python code is turned into its faster-loading form by the installer, on
 # the PC itself, which keeps the download smaller. See installer.nsi.)
 
 echo "==> Making the installer"
 (cd "$ROOT/installer" && makensis -V2 -DAPP_VERSION="$VERSION" -DSTAGE="$STAGE" -DOUTFILE="$ROOT/dist/VaultHub Setup.exe" installer.nsi)
+
+echo "==> VaultServer: the same runtime without the downloader, and only the pages it shows"
+SERVER="$WORK/server"
+rm -rf "$SERVER"
+mkdir -p "$SERVER/app/ui"
+cp -r "$STAGE/runtime" "$SERVER/runtime"
+rm "$SERVER/runtime/VaultHub.exe"
+find "$SERVER/runtime/Lib/site-packages" -mindepth 1 -maxdepth 1 \
+  ! -name "PIL" ! -name "pillow*" ! -name "certifi*" -exec rm -rf {} +
+cp "$ROOT"/src/*.py "$STAGE/app/WebView2Loader.dll" "$ROOT/assets/server.ico" "$SERVER/app/"
+(cd "$ROOT/src/ui" && cp -r vaultserver scene dunes.js remote-host.html remote-host.js remote-common.js stlanes.js stlink-host.js "$SERVER/app/ui/")
+mkdir "$SERVER/app/ui/fonts"
+cp "$ROOT/src/ui/fonts/intervariable.woff2" "$SERVER/app/ui/fonts/"
+make_exe "$SERVER/runtime" VaultServer "$ROOT/assets/server.ico"
+# (The name mustn't end in "Setup.exe": VaultHub 4.0.0 and older would take it for their own update.)
+(cd "$ROOT/installer" && makensis -V2 -DSERVER -DAPP_VERSION="$VERSION" -DSTAGE="$SERVER" -DOUTFILE="$ROOT/dist/VaultServer-Installer.exe" installer.nsi)
 
 ls -lh "$ROOT/dist"

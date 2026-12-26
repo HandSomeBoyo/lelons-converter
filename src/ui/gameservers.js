@@ -6,7 +6,7 @@
 
 const GS = { view: "list", list: [], lan: "", id: "", tab: "console", srv: null, log: [], since: 0, timer: 0, busy: false,
   form: null, versions: {}, mods: [], modQuery: "", modBusy: "", updates: null, stick: true, shared: [], sharedAt: 0, remote: false, tick: 0,
-  old: [], oldHere: false, oldPc: "", oldAt: 0, move: null,
+  app: {}, old: [], oldHere: false, oldPc: "", oldAt: 0, move: null,
   packs: null, packQuery: "", packBusy: "", gameQuery: "", players: null, world: null, worldSeed: "", worldType: "normal" };
 // The games VaultHub can make servers for (the New server page lets you search them; more can come later).
 const GS_GAMES = [{ id: "minecraft", name: "Minecraft: Java Edition", about: "Vanilla, Fabric and Forge mods, or Paper plugins", tags: "minecraft java mc mods" }];
@@ -129,7 +129,7 @@ async function gsLoadList() {
   GS.listing = true;
   const res = await gsCall("list").finally(() => { GS.listing = false; });
   if (!res.ok) return;
-  GS.list = res.servers; GS.lan = res.lan; GS.listed = true;
+  GS.list = res.servers; GS.lan = res.lan; GS.app = res.app || {}; GS.listed = true;
   if (GS.view === "list") gsDrawList();
   if (Date.now() - GS.sharedAt > 6000) gsLoadShared();
   if (Date.now() - GS.oldAt > 6000) gsLoadOld();
@@ -193,9 +193,10 @@ function gsPickIcon() {
 // First time on the page: how it works, in 3 steps
 function gsFirstSteps() {
   const steps = [
-    ["Make a server", "Press New server above and pick a game: Minecraft or ARK. Add mods if you like. VaultHub downloads everything it needs."],
+    ...(gsCanMake() ? [["Make a server", "Press New server above and pick a game: Minecraft or ARK. Add mods if you like. Everything it needs is downloaded for you."]]
+      : [["Get VaultServer", "It's in Apps, and turns a PC into a server. Use the PC that can stay on."], ["Make a server", "Press New server above and pick a game: Minecraft or ARK. Add mods if you like."]]),
     ["Get a free address", "Start the server and press Get a free address. Sign in to playit.gg (guest is fine, no card). You only do this once."],
-    ["Send it to your friends", "They paste it in the game (Minecraft: Multiplayer > Add Server). Your PC and VaultHub need to be on while they play."],
+    ["Send it to your friends", "They paste it in the game (Minecraft: Multiplayer > Add Server). The PC that runs it needs to be on while they play."],
   ];
   return `<div class="gs-card gs-first"><span class="gs-first-ico">${GS_I.cube}</span><b>No servers yet</b><small class="gs-muted">Your own server for you and your friends takes a few minutes. Here's how it works.</small>
     <ol>${steps.map(([h, p], i) => `<li><i>${i + 1}</i><div><b>${h}</b><span>${p}</span></div></li>`).join("")}</ol></div>`;
@@ -226,6 +227,7 @@ function gsDrawList() {
   const html = `<div class="mp-top"><h1 class="headline">Servers/Mods. <i class="beta-tag" title="Still being worked on">Beta</i><br><em>Your own game servers, and mods for your games.</em></h1></div>
     <div class="gsx-sec"><div><h3>Your servers</h3><small>Run a Minecraft or ARK server on your PC for you and your friends.</small></div>
       <button type="button" class="gs-btn ${none ? "go" : ""} vh-press" id="gsNew">${GS_I.plus}New server</button></div>
+    ${gsAppNote()}
     <div class="gs-list">${old ? `<p class="gs-sub">On your server PC <span class="gs-muted">${gsEsc(GS.oldPc || "Storage server")}</span></p>${old}${rows ? `<p class="gs-sub">On this PC</p>` : ""}` : ""}${rows || (none ? gsFirstSteps() : "")}
     ${shared ? `<p class="gs-sub">Shared with you <span class="gs-muted">You're a manager</span></p>${shared}` : ""}</div>
     ${typeof mpGamesHtml === "function" ? mpGamesHtml() : ""}`;
@@ -241,6 +243,32 @@ function gsDrawList() {
   GSM.cards = cards.length;
 }
 
+// ---------------------------------------------------------------- VaultServer (the app that runs them, see apps.js)
+
+// New servers only run in VaultServer: the one on this PC, or on your server PC.
+const gsCanMake = () => !!(GS.app.ready || GS.oldHere);
+
+function gsAppNote() {
+  const a = GS.app, note = (b, t, btn) => `<div class="vs-note"><div><b>${b}</b><small>${t}</small></div>${btn}</div>`;
+  if (!a.windows) return "";
+  if (a.installed && !a.ready) return note("VaultServer isn't running on this PC", "Your game servers live in there. Open it to see them here.", `<button type="button" class="gs-btn go" data-vs-open>Open VaultServer</button>`);
+  if (!a.left) return "";
+  return note(a.left === 1 ? "This server still runs in VaultHub" : `${a.left} servers still run in VaultHub`, "Move to VaultServer, and they keep running with VaultHub closed. Worlds and mods come along.",
+    a.ready ? `<button type="button" class="gs-btn go" data-vs-open>Move them in VaultServer</button>` : `<button type="button" class="gs-btn go" data-go-apps>Get VaultServer</button>`);
+}
+
+function gsDrawNeed() {
+  const a = GS.app, mac = GS.listed && !a.windows;
+  $("serversTab").innerHTML = `
+    <div class="gs-crumb"><button type="button" class="gs-btn icon" data-back title="Back">${GS_I.back}</button></div>
+    <h1 class="headline">New server.<br><em>First, a PC that runs it.</em></h1>
+    <div class="gs-wiz"><div class="gs-card gs-first"><span class="gs-first-ico">${GS_I.cube}</span><b>${a.installed ? "Open VaultServer first" : "Get VaultServer first"}</b>
+      <small class="gs-muted">${mac ? "Game servers run in VaultServer, on a Windows PC. Install VaultHub there, get VaultServer from its Apps page, and make servers from here."
+    : a.installed ? "It's on this PC, but it isn't running or its setup isn't finished." : "It's the app that turns a PC into a server. Your game servers run in there, also with VaultHub closed. You still make and run them from this page."}</small>
+      ${mac ? "" : `<div class="gs-foot"><button type="button" class="gs-btn go" ${a.installed ? "data-vs-open>Open VaultServer" : "data-go-apps>Get VaultServer"}</button></div>`}</div></div>`;
+  gsmAfter("new:need", "");
+}
+
 // ---------------------------------------------------------------- making a server
 
 async function gsVersions(kind) {
@@ -252,6 +280,10 @@ async function gsVersions(kind) {
 
 async function gsOpenNew() {
   GS.view = "new";
+  if (!GS.listed) await gsLoadList();
+  if (!gsCanMake()) await gsLoadOld(); // (the server PC may not have answered yet)
+  if (GS.view !== "new") return;
+  if (!gsCanMake()) return gsDrawNeed();
   GS.form = GS.form || { game: "", name: "", kind: "vanilla", mc: "", me: loadPref("gsMe") || "", eula: false, where: GS.oldHere ? "old" : "here" };
   gsDrawNew();
   if (GS.form.game !== "minecraft") return;
@@ -289,7 +321,7 @@ function gsDrawNew() {
     <div class="gs-wiz">
       <div class="gs-picked"><span class="gs-ico">${GS_I[f.game] || GS_I.cube}</span><b>${gsEsc((GS_GAMES.find((g) => g.id === f.game) || {}).name || "")}</b><button type="button" class="gs-link" data-game-change>Change</button></div>
       ${GS.oldHere ? `<div class="gs-step">Where it runs</div>
-      ${seg("where", [["old", "Server PC"], ["here", "This PC"]])}
+      ${GS.app.ready ? seg("where", [["old", "Server PC"], ["here", "This PC"]]) : ""}
       <small class="gs-muted">${f.where === "old" ? `Runs on ${gsEsc(GS.oldPc || "your server PC")}, so this PC stays free for games. You run it from here.` : "Runs on this PC while it's on."}</small>` : ""}
       ${f.game === "ark" ? gsArkNewForm(f, seg) : `<div class="gs-step">Name</div>
       <input class="gs-input" id="gsName" maxlength="40" placeholder="Like: Lelon SMP" value="${gsEsc(f.name)}">
@@ -875,9 +907,9 @@ function gsSettingsView(s) {
       ${s.remote ? row("Stop managing", `You won't see ${gsEsc(s.remote.owner)}'s server here any more.`, `<button type="button" class="gs-btn danger" data-leave>Leave</button>`) : `
       ${row("Pop-up when friends join", "A small pop-up at the top of your screen, even over a game.", sw("joinPopup"))}
       ${s.onOld ? "" : row("Server files", "Worlds, mods and settings, if you want to look.", `<button type="button" class="gs-btn" data-folder>${GS_I.folder}Open folder</button>`)}
-      ${!s.onOld && GS.oldHere ? row("Move to your server PC", GS.move && GS.move.id === s.id && GS.move.state === "going" ? `Moving... ${Math.floor(GS.move.done / GS.move.total * 100)}%` : "Runs it there instead, so this PC stays free. Friends get a new address.", `<button type="button" class="gs-btn" data-move-old ${GS.move && GS.move.state === "going" ? "disabled" : ""}>${GS_I.up || ""}Move</button>`) : ""}
+      ${GS.oldHere && (GS.list.find((x) => x.id === s.id) || {}).inHub ? row("Move to your server PC", GS.move && GS.move.id === s.id && GS.move.state === "going" ? `Moving... ${Math.floor(GS.move.done / GS.move.total * 100)}%` : "Runs it there instead, so this PC stays free. Friends get a new address.", `<button type="button" class="gs-btn" data-move-old ${GS.move && GS.move.state === "going" ? "disabled" : ""}>${GS_I.up || ""}Move</button>`) : ""}
       ${row("Delete server", "Removes the server, its world and its backups.", `<button type="button" class="gs-btn danger" data-delete>Delete</button>`)}`}
-      <small class="gs-muted gs-pad">Some changes need a restart to work. Closing VaultHub stops your servers safely.</small>
+      <small class="gs-muted gs-pad">Some changes need a restart to work.</small>
     </div>
     <div class="gs-side"><div class="gs-card"><p class="gs-cardh">Allowed players</p>
       <div class="gs-addp"><input class="gs-input small" id="gsAddName" maxlength="16" placeholder="Minecraft name"><button type="button" class="gs-btn" data-allow>Add</button></div>

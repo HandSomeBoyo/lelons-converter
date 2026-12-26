@@ -17,10 +17,11 @@ import threading
 import time
 from ctypes import wintypes
 
+import windows
 import macwindow  # noqa: E402  (Mac version: the same windows on a Mac)
 
 IS_MAC = sys.platform == "darwin"
-TITLE = "VaultHub"
+TITLE = windows.APP["name"]
 BACKGROUND = (0x14, 0x14, 0x14)  # the page's --bg, so opening it doesn't flash white
 SIZE = (960, 760)
 
@@ -69,6 +70,8 @@ _volpop = None  # (3.7.0) the volume pop-up by the clock (the Audio page), made 
 tray_keep = False  # (3.7.0) the volume pop-up is on: the icon is always by the clock, and closing the window only hides it
 start_hidden = False  # (3.7.0) started with Windows (--tray): the window starts hidden, by the clock
 tray_click = None  # (3.7.0) fn(): the icon by the clock was clicked; True when it opened the volume pop-up
+tray_note = "for your volume"  # why it stays by the clock when the window closes
+tray_menu = "Volume"  # what a click on the icon opens, in its menu
 tray_quit = None  # (3.7.0) fn(): "Quit VaultHub" in the icon's menu
 _close_guard = None  # (2.36.0) a function: a reason not to close right away (you're multistreaming), or ""
 
@@ -178,7 +181,7 @@ def toast(title, text, quiet=False, key=""):
     window = _window
     if not (window and window.alive and window.hwnd):
         return False
-    window.toast_next = (str(title or "VaultHub")[:63], str(text or "")[:255], bool(quiet))
+    window.toast_next = (str(title or TITLE)[:63], str(text or "")[:255], bool(quiet))
     window.toast_key = str(key or "")[:200]
     window.user32.PostMessageW(window.hwnd, WM_TOAST, 0, 0)
     return True
@@ -1345,11 +1348,11 @@ class Window:
         user32.TrackPopupMenu.argtypes = [wintypes.HANDLE, wintypes.UINT, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.HWND, ctypes.c_void_p]
         user32.DestroyMenu.argtypes = [wintypes.HANDLE]
         menu = user32.CreatePopupMenu()
-        user32.AppendMenuW(menu, 0, 1, "Open VaultHub")
-        if tray_keep:
-            user32.AppendMenuW(menu, 0, 2, "Volume")
+        user32.AppendMenuW(menu, 0, 1, "Open " + TITLE)
+        if tray_keep and tray_menu:
+            user32.AppendMenuW(menu, 0, 2, tray_menu)
         user32.AppendMenuW(menu, 0x800, 0, None)  # MF_SEPARATOR
-        user32.AppendMenuW(menu, 0, 3, "Quit VaultHub")
+        user32.AppendMenuW(menu, 0, 3, "Quit " + TITLE)
         pt = wintypes.POINT()
         user32.GetCursorPos(ctypes.byref(pt))
         user32.SetForegroundWindow(hwnd)
@@ -1519,7 +1522,7 @@ class Window:
             if not getattr(self, "told_tray", False):
                 self.told_tray = True
                 try:
-                    self._toast(hwnd, TITLE, "VaultHub is still running by the clock, for your volume. Right-click the icon to quit.", True)
+                    self._toast(hwnd, TITLE, f"{TITLE} is still running by the clock, {tray_note}. Right-click the icon to quit.", True)
                 except Exception:  # noqa: BLE001
                     pass
             return 0
