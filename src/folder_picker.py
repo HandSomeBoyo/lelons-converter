@@ -7,6 +7,8 @@ nothing extra installed.
 import ctypes
 import os
 import sys
+
+import windows
 from ctypes import POINTER, byref, c_void_p, c_wchar_p
 
 windll = getattr(ctypes, "windll", None)  # (Mac version) not there on a Mac: its own pickers are at the bottom
@@ -70,7 +72,7 @@ def release(obj):
 
 def find_app_window():
     """The app's own window, so the picker opens on top of it."""
-    return windll.user32.FindWindowW(None, "VaultHub") or None
+    return windll.user32.FindWindowW(None, windows.APP["name"]) or None
 
 
 def pick_folder(current, title="Where should files be saved?"):
