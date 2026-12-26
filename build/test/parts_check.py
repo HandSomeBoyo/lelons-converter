@@ -57,6 +57,32 @@ check("to GIF", lambda: (media.make_gif(vid, out("b.gif"), length=4, on_progress
 check("thumbnail", lambda: (media.thumbnail(vid, out("t.jpg")), os.path.getsize(out("t.jpg")))[1])
 check("secrets lock", lambda: settings.open_secret(settings.lock_secret("hei ø")) == "hei ø" or 1 / 0)
 check("folders", lambda: [windows.downloads_folder(), windows.videos_folder(), windows.pictures_folder()])
+
+
+def assets3d_check():  # (4.2) the 3D assets page: the real Poly Haven, one model, one texture and one sky, as files on this PC
+    import glb
+    import assets3d
+    assets3d.root = lambda: out("3D")
+    stl = out("part.stl")
+    with open(stl, "w") as f:
+        f.write("solid a\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 9 0 0\nvertex 0 9 0\nendloop\nendfacet\nendsolid a\n")
+    done = [os.path.getsize(glb.from_stl(stl, out("part.glb")))]
+    for kind, word in (("model", "camera"), ("texture", "plywood"), ("sky", "lilienstein")):
+        key = assets3d.search("ph", kind, word)["items"][0]["key"]
+        assets3d.get(key, "1K", "Test æ")
+        while assets3d.jobs()[key]["busy"]:
+            time.sleep(.2)
+        if assets3d.jobs()[key]["error"]:
+            raise RuntimeError(assets3d.jobs()[key]["error"])
+    for item in assets3d.library()["items"]:
+        assets3d.move(item["id"], "Other")
+        done.append((item["name"], item["bytes"], os.path.isfile(assets3d.main_path(item["id"]))))
+        assets3d.remove(item["id"])
+    return done if len(done) == 4 and not assets3d.library()["items"] else 1 / 0
+
+
+check("3D assets", assets3d_check)
+check("documents folder", windows.documents_folder)
 check("clipboard", lambda: repr(windows.clipboard_text())[:60])
 check("every part of the app loads", lambda: [__import__(f[:-3]).__name__ for f in sorted(os.listdir(".")) if f.endswith(".py") and f not in SKIP].__len__())
 import audiomix, cliprec, gameservers, snip, storage  # noqa: E402,E401

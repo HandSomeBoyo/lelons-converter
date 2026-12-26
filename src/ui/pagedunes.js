@@ -7,7 +7,7 @@
 // With your own picture behind the pages (Settings > Appearance) there are no dunes at all (html.has-page-bg).
 // pages/dunes-pages.css puts what you read on solid panels over it.
 const DUNE_PAGES = ["video", "history", "myvault", "channel", "comments", "titles", "copyright", "live", "lvboard", "lvalerts", "lvinput", "lvstats", "lvtwitch",
-  "servers", "projects", "resolve", "remote", "storage", "account", "apps", "home", "sfx", "docs", "boards", "games", "povs", "clips"];
+  "servers", "projects", "assets3d", "resolve", "remote", "storage", "account", "apps", "home", "sfx", "docs", "boards", "games", "povs", "clips"];
 
 const dunesScene = (() => {
   const scene = document.createElement("div");

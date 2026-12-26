@@ -59,6 +59,11 @@ def videos_folder():
     return _known_folder("{18989B1D-99B5-455B-841C-AB7C74E4DDFC}", "Videos")
 
 
+def documents_folder():
+    """The user's real Documents folder (the 3D assets page keeps its library in there)."""
+    return _known_folder("{FDD39AD0-238F-46AF-ADB4-6C85480369C7}", "Documents")
+
+
 def _known_folder(guid, name):
     fallback = os.path.join(os.path.expanduser("~"), name)
     if not IS_WINDOWS:

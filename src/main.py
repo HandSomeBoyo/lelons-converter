@@ -50,6 +50,7 @@ import clips  # noqa: E402
 import downloader  # noqa: E402
 import files  # noqa: E402
 import watchfolders  # noqa: E402
+import assets3d  # noqa: E402
 import findsounds  # noqa: E402
 import pagecache  # noqa: E402
 import boards  # noqa: E402
@@ -421,6 +422,11 @@ def drag_path(data):
         return item and item["out"]
     if kind == "image":
         return images.was_made(data.get("path")) and data["path"]
+    if kind == "a3":  # (4.2) a 3D model, a texture or a sky from the 3D assets page
+        try:
+            return assets3d.main_path(data.get("id"))
+        except assets3d.Error as e:
+            raise ValueError(str(e)) from None
     if kind == "clip":
         return clip_maker.path(data.get("key"))
     if kind == "replay":  # (3.4.0) a clip on the Clips page
@@ -872,6 +878,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_storage(url)
         if url.path in ("/api/stl-body", "/api/stl-out"):  # (3.23.0) Storage through your account (stlink.py)
             return self.send_stlink(url)
+        if url.path.startswith(("/a3-look/", "/a3-file/")):  # (4.2) 3D assets: a file for the viewer
+            bits = url.path.split("/")
+            try:
+                path = (assets3d.look_file if bits[1] == "a3-look" else assets3d.lib_file)(*bits[2:4]) if len(bits) == 4 else ""
+            except (assets3d.Error, assets3d.glb.Error, OSError, ValueError, KeyError):
+                path = ""
+            if not path or not os.path.isfile(path):
+                return self.send_error(404)
+            return self.send_media(path, "image/jpeg" if bits[3] != "main" else "application/octet-stream")
         if self.path.startswith("/clip-thumb/"):
             path = replays.thumb(self.path[len("/clip-thumb/"):].split("?")[0])
             return self.send_file(path) if path and os.path.isfile(path) else self.send_error(404)
@@ -2151,6 +2166,90 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": False, "error": str(e)})
         self.send_json({"ok": True, **vaultserver.status()})
 
+    def add_asset3d(self, length):
+        name = os.path.basename(urllib.parse.unquote(self.headers.get("X-File-Name") or "file"))
+        folder = urllib.parse.unquote(self.headers.get("X-Folder") or "")
+        if length > assets3d.MAX_BYTES:
+            return self.send_json({"ok": False, "error": "That file is too big."})
+        os.makedirs(assets3d.CACHE, exist_ok=True)
+        tmp = os.path.join(assets3d.CACHE, "drop-" + secrets.token_hex(8))
+        try:
+            left = length
+            with open(tmp, "wb") as f:
+                while left > 0 and (chunk := self.rfile.read(min(1024 * 1024, left))):
+                    f.write(chunk)
+                    left -= len(chunk)
+            self.send_json({"ok": True, "id": assets3d.add_own(tmp, name, folder)})
+        except assets3d.Error as e:
+            self.send_json({"ok": False, "error": str(e)})
+        finally:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+
+    def handle_assets3d(self, action, data):
+        """(4.2) The 3D assets page (ui/assets3d.js), see assets3d.py."""
+        uid = data.get("id")
+        try:
+            if action == "search":
+                result = assets3d.search(data.get("src"), data.get("kind"), data.get("query"), data.get("page") or 1, data.get("chip") or "")
+            elif action == "look":
+                result = assets3d.look(data.get("key"))
+            elif action == "get":
+                result = assets3d.get(data.get("key"), data.get("size"), data.get("folder"))
+            elif action == "jobs":
+                result = {"jobs": assets3d.jobs()}
+            elif action == "job-forget":
+                assets3d.forget_job(data.get("key"))
+                result = {}
+            elif action == "library":
+                result = assets3d.library()
+            elif action == "new-folder":
+                result = {"folder": assets3d.new_folder(data.get("name"))}
+            elif action == "move":
+                assets3d.move(uid, data.get("folder"))
+                result = {}
+            elif action == "remove":
+                assets3d.remove(uid)
+                result = {}
+            elif action == "thumb":
+                png = drag_image(data)
+                if png:
+                    assets3d.set_thumb(uid, png)
+                result = {}
+            elif action == "show":  # in File Explorer: one of them, or a project's folder
+                if uid:
+                    show_in_folder(assets3d.main_path(uid))
+                else:
+                    folder = data.get("folder")
+                    path = os.path.join(assets3d.root(), folder) if folder in [*assets3d.folders(), assets3d.LOOSE] else assets3d.root()
+                    open_folder(path)
+                result = {}
+            elif action == "pick":  # your own files, also what you got from Fab or CGTrader
+                if not windows.NATIVE_PICK:
+                    return self.send_json({"ok": False, "fallback": True})
+                import folder_picker
+                kinds = [("3D models and skies", ";".join("*" + e for e in assets3d.OWN))]
+                try:
+                    paths = folder_picker.pick_files("Pick files to add to My library", kinds)
+                except OSError:
+                    return self.send_json({"ok": False, "fallback": True})
+                result = {"ids": [assets3d.add_own(p, p, data.get("folder")) for p in paths[:50]]}
+            elif action == "key":
+                assets3d.set_key(data.get("src"), data.get("key"))
+                result = {}
+            elif action == "web":  # a page on one of the sites, in the browser
+                url = str(data.get("url") or "")
+                if re.match(r"^https://((www\.)?(sketchfab|thingiverse|cgtrader|polyhaven|fab)\.com|creativecommons\.org)/", url):
+                    webbrowser.open(url)
+                result = {}
+            else:
+                return self.send_error(404)
+        except assets3d.Error as e:
+            return self.send_json({"ok": False, "error": str(e), "need": e.need})
+        self.send_json({"ok": True, **result})
+
     def handle_clips(self, action, data):
         """(3.4.0) The Clips page (ui/clips.js) and its "Clipped!" pop-up (ui/clip-popup.js), see replays.py."""
         cid = str(data.get("id") or "")
@@ -2997,6 +3096,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": True, "account": sfx.library.set_picture(self.rfile.read(length))})
             except sfx.Error as e:
                 return self.send_json({"ok": False, "error": str(e), "loggedOut": isinstance(e, sfx.LoggedOut)})
+        if self.path == "/api/a3-add":  # (4.2) 3D assets: a file dropped on the page
+            return self.add_asset3d(length)
         if self.path == "/api/image-add":  # the body is the picture itself
             if length > images.MAX_BYTES:
                 return self.send_json({"ok": False, "error": "That file is too big."})
@@ -3253,6 +3354,8 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_storage(self.path[len("/api/st-"):], data)
         elif self.path.startswith("/api/mp-"):
             self.handle_modpacks(self.path[len("/api/mp-"):], data)
+        elif self.path.startswith("/api/a3-"):
+            self.handle_assets3d(self.path[len("/api/a3-"):], data)
         elif self.path.startswith("/api/clips-"):
             self.handle_clips(self.path[len("/api/clips-"):], data)
         elif self.path == "/api/cancel":
@@ -3943,6 +4046,7 @@ def run_app(server, started):
     def after_start():
         names.remove_all_leftovers(started, state.folder)
         updater.remove_old_setups()
+        assets3d.clean_cache()  # 3D models you only looked at
         sfx.clean_drag_copies()  # left behind if the app was killed last time (dragged ones are kept)
         resolve.uninstall()  # the old test buttons in Resolve's Scripts menu (the free Resolve 21 can't run them)
         updater.tidy_yt_dlp()  # before the update check can start downloading a new one
