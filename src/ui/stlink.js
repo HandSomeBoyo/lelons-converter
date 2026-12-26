@@ -109,7 +109,7 @@ async function slConnect(id, auto) {
   dc.onmessage = (m) => slMessage(c, m.data);
   dc.onclose = () => slDrop(c);
   pc.onconnectionstatechange = () => { if (["failed", "closed"].includes(pc.connectionState)) slDrop(c); };
-  c.giveUp = setTimeout(() => { if (c.state === "connecting") slFail(c, "Couldn't reach it. Is VaultHub open on it, and online?"); }, 25000);
+  c.giveUp = setTimeout(() => { if (c.state === "connecting") slFail(c, "Couldn't reach it. Is VaultServer open on it, and online?"); }, 25000);
   await rdSideOpen();
   await pc.setLocalDescription(await pc.createOffer());
   await rdGathered(pc);
@@ -305,7 +305,7 @@ function slDrop(c) {
   const wasUp = c.state === "up";
   slClose(c);
   if (!wasUp && c.auto) { SL.status = ""; slRedraw(); return; } // (slLook tries again)
-  if (!wasUp) { SL.status = "failed"; SL.error = SL.error || "Couldn't connect to it directly. Both PCs need internet, and VaultHub open."; slRedraw(); return; }
+  if (!wasUp) { SL.status = "failed"; SL.error = SL.error || "Couldn't connect to it directly. Both PCs need internet, and VaultServer open on the server PC."; slRedraw(); return; }
   SL.status = "";
   SL.again = true;
   SL.found.set(c.id, { id: c.id, name: c.name, at: Date.now() });

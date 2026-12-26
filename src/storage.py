@@ -34,6 +34,7 @@ import settings
 import sfx
 import stlink
 import version
+import windows
 
 PORT = 47821
 STATE_FILE = os.path.join(settings.DATA_DIR, "storage.json")
@@ -96,13 +97,17 @@ PC_DEFAULTS = {"sleep": "never", "screen": 5, "plan": "balanced", "restartWeekly
 PLANS = {"saver": "SCHEME_MAX", "balanced": "SCHEME_BALANCED", "fast": "SCHEME_MIN"}  # (Windows' own names, backwards as they are)
 
 
+set_startup = None  # server_main.py: turns VaultServer's own "start with Windows" on or off
+before_power = None  # server_main.py: game servers save their worlds before this PC restarts or shuts down
+
+
 def _startup_on():
     if os.name != "nt":
         return False
     try:
         import winreg
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run") as key:
-            winreg.QueryValueEx(key, "VaultHub")
+            winreg.QueryValueEx(key, windows.APP["name"])
         return True
     except OSError:
         return False
@@ -179,8 +184,11 @@ def pc_set(changes):
         cur["gsAutostart"] = bool(changes["gsAutostart"])
     if "startup" in changes:
         try:
-            import audiomix
-            audiomix.set_prefs({"startup": bool(changes["startup"])})
+            if set_startup:
+                set_startup(bool(changes["startup"]))
+            else:
+                import audiomix
+                audiomix.set_prefs({"startup": bool(changes["startup"])})
         except Exception:  # noqa: BLE001
             raise Error("Couldn't change that on the server PC.") from None
     if "name" in changes:
@@ -902,6 +910,8 @@ def gs_here(action, data):
         if action == "versions":
             return {"versions": gameservers.versions_for(data.get("kind"))}
         if action == "create":
+            if windows.APP["name"] != "VaultServer":  # (this PC became a server before VaultServer, and hasn't moved over)
+                raise Error("Get VaultServer on the server PC first. It's in Apps, in VaultHub there.")
             return {"server": gs.create(data)}
         if action == "retry":
             gs.retry_setup(sid)
@@ -920,7 +930,7 @@ def gs_here(action, data):
             return out
     except gameservers.Error as e:
         raise _gs_error(e) from None
-    raise Error("The server PC's VaultHub can't do that yet. Update it.")
+    raise Error("The server PC can't do that yet. Update it.")
 
 
 def gs_add_file(kind, sid, name, stream, length):
@@ -1144,10 +1154,12 @@ def _do(root, data):
         how = data.get("how")
         if how not in ("restart", "shutdown") or sys.platform != "win32":
             raise Error("That didn't work.")
-        where = "from VaultHub on this PC" if data.get("_here") else "asked from your other PC"
+        where = f"from {windows.APP['name']} on this PC" if data.get("_here") else "asked from your other PC"
         event("power", ("Restart" if how == "restart" else "Shut down") + f" ({where})")
-        subprocess.Popen(["shutdown", "/r" if how == "restart" else "/s", "/t", "15", "/c", "VaultHub: " + where],
-                         creationflags=NO_WINDOW)
+        subprocess.Popen(["shutdown", "/r" if how == "restart" else "/s", "/t", "45" if before_power else "15", "/c",
+                          f"{windows.APP['name']}: {where}"], creationflags=NO_WINDOW)
+        if before_power:
+            threading.Thread(target=before_power, daemon=True).start()
         return {}
     raise Error("That didn't work.")
 
@@ -1271,7 +1283,9 @@ class Server:
                     if _weekly_restart_due() and sys.platform == "win32":
                         _save(lastWeekly=time.time())
                         event("power", "Weekly restart")
-                        subprocess.Popen(["shutdown", "/r", "/t", "60", "/c", "VaultHub: the weekly restart"], creationflags=NO_WINDOW)
+                        subprocess.Popen(["shutdown", "/r", "/t", "60", "/c", f"{windows.APP['name']}: the weekly restart"], creationflags=NO_WINDOW)
+                        if before_power:
+                            before_power()
                 except Exception:
                     pass
 
@@ -1364,8 +1378,21 @@ def _probe(ip, port=PORT):
         return False
 
 
+def _vaultserver_here():
+    import vaultserver
+    return vaultserver.shares_files()
+
+
+def on_this_pc():
+    """Is the storage server that Storage shows this same PC (VaultServer runs here too)?"""
+    found = servers()
+    return bool(found and found[0].get("here"))
+
+
 def servers(fresh=False):
     """Your storage servers: Tailscale devices that answer as one."""
+    if not SERVER.settings()["on"] and _vaultserver_here():  # VaultServer on this same PC
+        return [{"name": pc_name(), "ip": "127.0.0.1", "port": PORT, "direct": True, "here": True}]
     if not fresh and time.time() - _found["at"] < 20:
         return _found["list"]
     ts = tailscale(fresh)

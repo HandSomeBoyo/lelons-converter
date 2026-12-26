@@ -2,6 +2,12 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "4.1.0", items: [
+    "VaultServer is here: a small app that turns a PC into your server. Get it from Apps, on the PC that should stay on.",
+    "It shares your files, runs your game servers and starts them again by itself after a restart, a crash or an update. You still use everything from Storage and Servers/Mods on your other PCs.",
+    "Making a PC a server now happens only in VaultServer. Do you have one already? It keeps working, and moves over when you set up VaultServer: your worlds, mods, files and allowed PCs come along.",
+    "\"Start VaultHub with Windows\" works again.",
+  ] },
   { version: "4.0.0", items: [
     "VaultHub has a whole new look. Moving sand dunes behind the pages, white instead of yellow, big clean titles and smooth animations everywhere. Switch between dark and light to see the sun set and rise.",
     "New side bar: fewer things to look at, and one group open at a time. Press a + at the top to pin the pages you use most, or right-click a page to pin or hide it. Prefer a bar at the top? Settings, Appearance, Menu.",

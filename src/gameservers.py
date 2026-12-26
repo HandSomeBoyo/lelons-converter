@@ -57,6 +57,7 @@ ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 EMPTY_STOP = 30 * 60  # "Stop when nobody plays": after this long with nobody on
 
 # For tests: a command that stands in for "java" (see tests), so no real Java or Minecraft is needed.
+on_spawn = None  # server_main.py: every program a server starts (so none is left running if the app stops)
 on_join = None  # main.py: on_join(server name, player) shows the "joined your server" pop-up
 FAKE_JAVA = os.environ.get("VH_GS_FAKE_JAVA", "")
 
@@ -595,6 +596,8 @@ class Server:
             self.proc = subprocess.Popen(args, cwd=self.folder, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                          stderr=subprocess.STDOUT, creationflags=NO_WINDOW, bufsize=1,
                                          text=True, encoding="utf-8", errors="replace")
+            if on_spawn:
+                on_spawn(self.proc)
             threading.Thread(target=self._read, args=(self.proc,), daemon=True).start()
 
     def _read(self, proc):
@@ -2357,6 +2360,8 @@ class Playit:
             self.proc = subprocess.Popen([exe, "--secret-path", self.secret_path, "--log-path", log, "--socket-path", pipe],
                                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                          creationflags=NO_WINDOW)
+            if on_spawn:
+                on_spawn(self.proc)
 
     def stop(self):
         with self.lock:
@@ -2833,6 +2838,28 @@ def has_servers():
         return any(os.path.isfile(os.path.join(ROOT, d, "server.json")) for d in os.listdir(ROOT) if not d.startswith("_"))
     except OSError:
         return False
+
+
+def release():
+    """VaultServer takes this PC's servers over: they save and stop, and this app lets go of their files.
+    Returns the ones that were running (they start again over there)."""
+    global _servers
+    was = [s.id for s in _servers.servers.values() if s.proc] if _servers is not None else []
+    shut_down()
+    with _lock:
+        _servers = None
+    return was
+
+
+def reload():
+    """New server folders came in (handover.py): put them in the list. The ones that run aren't touched."""
+    gs = servers()
+    for d in sorted(os.listdir(ROOT)):
+        if d.startswith("_") or d in gs.servers or not os.path.isfile(os.path.join(ROOT, d, "server.json")):
+            continue
+        s = _make(os.path.join(ROOT, d))
+        with gs.lock:
+            gs.servers[s.id] = s
 
 
 def shut_down():

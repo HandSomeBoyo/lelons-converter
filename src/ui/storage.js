@@ -584,8 +584,8 @@ function stSettings() {
     restarts: row("Restart once a week", "Keeps Windows fresh. It waits a minute first.", sw("restartWeekly", pc.restartWeekly))
       + (pc.restartWeekly ? row("When", "", `<span class="st-row"><select class="st-sel" data-pc-input="restartDay">${ST_DAYS.map((d, n) => `<option value="${n}"${pc.restartDay === n ? " selected" : ""}>${d}</option>`).join("")}</select><input class="st-sel" type="time" value="${stEsc(pc.restartAt)}" data-pc-input="restartAt"></span>`) : "")
       + (!st.here ? "" : row("Restart now", "Takes a couple of minutes", `<button type="button" class="st-btn sm" data-st-act="restart">${ST_ICONS.restart}Restart</button>`)),
-    startup: row("Start VaultHub with Windows", "So Storage is back by itself after a restart or a power cut", sw("startup", pc.startup))
-      + row("Start game servers too", "Every server on the server PC starts when VaultHub does", sw("gsAutostart", pc.gsAutostart))
+    startup: row(`Start ${st.here ? "VaultHub" : "the server"} with Windows`, "So Storage is back by itself after a restart or a power cut", sw("startup", pc.startup))
+      + row("Start game servers too", "Every server on the server PC starts by itself", sw("gsAutostart", pc.gsAutostart))
       + row("Turn back on after a power cut", "That's a setting in the PC's BIOS, often called “Restore on AC power loss”. Set it to On once.", ""),
     storage: row("Storage folder", stEsc((st.info && st.info.root) || ""), "")
       + row("Deleted files", `Kept for 30 days in case you need them back. ${stSize(pc.binBytes || 0)} now.`, `<button type="button" class="st-btn sm" data-st-act="empty-bin" ${pc.binBytes ? "" : "disabled"}>Empty</button>`),
@@ -596,7 +596,7 @@ function stSettings() {
     pc: row("Name", "What VaultHub calls it", `<span class="st-row"><input class="st-sel" id="stPcName" maxlength="40" value="${stEsc(pc.name)}"><button type="button" class="st-btn sm" data-st-act="pc-name">Save</button></span>`)
       + (!st.here ? row("Wake it up", "When it's asleep or off. Works when both PCs are at home, and its BIOS allows Wake-on-LAN.", `<button type="button" class="st-btn sm" data-st-act="wake">${ST_ICONS.power}Wake it up</button>`) : "")
       + (!st.here ? "" : row("Lock the screen", "Anyone sitting at the server PC needs your password", `<button type="button" class="st-btn sm" data-st-act="lock">${ST_X.lock}Lock now</button>`))
-      + row("Its VaultHub", `Version ${stEsc(pc.version)}`, "")
+      + row(st.here ? "VaultHub" : "Its app", `Version ${stEsc(pc.version)}`, "")
       + (!st.here ? "" : row("Shut down", "You'll need to press its power button, or use Wake it up", `<button type="button" class="st-btn sm red" data-st-act="shutdown">${ST_ICONS.power}Shut down</button>`)),
   };
   if (!st.here) return stSetPanel(pages);
@@ -617,7 +617,7 @@ function stSetNow(id) {
   return {
     power: pc.sleep === "never" ? "Never sleeps" : `Sleeps after ${Math.round(pc.sleep / 60)} h`,
     restarts: pc.restartWeekly ? `${ST_DAYS[pc.restartDay] || ""}s at ${pc.restartAt}` : "Only when you say so",
-    startup: pc.startup ? (pc.gsAutostart ? "VaultHub and game servers" : "VaultHub") : "Nothing by itself",
+    startup: pc.startup ? (pc.gsAutostart ? "With its game servers" : "By itself") : "Nothing by itself",
     storage: `${stSize(pc.binBytes || 0)} in the trash`,
     alerts: on ? `${on} of 4 on` : "All off", pc: pc.name,
   }[id];
@@ -662,9 +662,11 @@ function stHereTabs() {
 
 function stHereMain() {
   const head = `<div class="st-head"><h1 class="headline">Storage.<br><em>This PC is your server.</em></h1>${stHereTabs()}</div>`;
+  const app = st.status.app || {}; // (this PC was made a server before VaultServer: it goes on, and can move over)
+  const move = !app.windows ? "" : `<div class="vs-note"><div><b>Move this server to VaultServer</b><small>It has its own app now, and keeps running with VaultHub closed. Your files stay where they are, and your game servers and allowed PCs come along.</small></div>${app.installed ? `<button type="button" class="st-btn y" data-vs-open>Open VaultServer</button>` : `<button type="button" class="st-btn y" data-go-apps>Get VaultServer</button>`}</div>`;
   if (st.htab === "settings") return head + stSettings();
   if (st.htab === "gs") return head + stGsTab();
-  return head + stHereHome();
+  return head + move + stHereHome();
 }
 
 function stAgo(t) {
@@ -779,7 +781,7 @@ function stGsTab() {
     const right = on ? stGsPill(s) : off ? `<button type="button" class="st-btn sm y" data-st-gs="start" data-id="${stEsc(s.id)}">${ST_H.play}Start</button>` : stGsPill(s);
     return `<div class="sh-gsrow${g.id === s.id ? " on" : ""}" role="button" tabindex="0" data-st-gs-open="${stEsc(s.id)}">${stGsIcon(s, !on)}<div><b>${stEsc(s.name)}</b><small>${stEsc(sub)}</small></div>${right}</div>`;
   }).join("");
-  const add = `<button type="button" class="sh-new" data-st-act="gs-new">${ST_ICONS.plus}${st.here ? "New server here" : "New server on the server PC"}</button>`;
+  const add = `<button type="button" class="sh-new" data-st-act="gs-new">${ST_ICONS.plus}${st.here ? "New server" : "New server on the server PC"}</button>`;
   return `<div class="sh-gsl"><div>${rows}${add}</div>${g.list.length ? stGsConsole() : `<div class="sh-con sh-empty">No game servers here yet. Make a new one, or move one from your main PC in Servers/Mods > your server > Settings.</div>`}</div>`;
 }
 
@@ -836,8 +838,8 @@ async function stSeeScreen() {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   try {
     const res = await stPost("do", { what: "remote", on: true });
-    if (!res.ok) return callToast(res.error === "The server PC's VaultHub can't do that yet. Update it." || /didn't work/.test(res.error || "")
-      ? "Update VaultHub on your server PC first, then try again." : stErr(res.error));
+    if (!res.ok) return callToast(/didn't work|can't do that yet/.test(res.error || "")
+      ? "Update VaultServer (or VaultHub) on your server PC first, then try again." : stErr(res.error));
     if (res.busy) return callToast("Someone is already controlling your server PC.");
     if (!rd.info) rd.info = await rdPost("/api/remote-info");
     if (!rd.keys) rd.keys = await rdKeys("ctrl");
@@ -849,7 +851,7 @@ async function stSeeScreen() {
       if (dev && dev.online && dev.host) break;
       await wait(1500);
     }
-    if (!dev || !dev.online || !dev.host) return callToast("Your server PC's Remote didn't start. Make sure VaultHub there is signed in to your account, then try again.");
+    if (!dev || !dev.online || !dev.host) return callToast("Your server PC's Remote didn't start. Make sure it's signed in there to your account, then try again.");
     showTab("remote");
     rdConnect(res.device);
     const until = Date.now() + 45000;
@@ -911,10 +913,10 @@ function stSetup() {
   const rings = [0, 1.2, 2.4].map((d) => `<span class="r" style="animation-delay:${(d - t).toFixed(2)}s"></span>`).join("");
   const step = (n, title, text) => `<li><i>${n}</i><div><b>${title}</b><small>${text}</small></div></li>`;
   const title = found.length ? (found.length === 1 ? `Found ${stEsc(SL.found.get(found[0].id).name)}` : "Found your server PCs") : "Looking for your server PC…";
-  const sub = found.length ? "Press Connect to open your files." : "It shows up here as soon as VaultHub is open on it.";
+  const sub = found.length ? "Press Connect to open your files." : "It shows up here as soon as VaultServer is open on it.";
   const thisPc = srv.on
     ? `<div class="st-lf-foot">${srv.running ? `This PC is your storage server, sharing <span class="st-path">${stEsc(srv.root)}</span>` : srv.error === "port" ? "Something else on this PC is using VaultHub's storage port. Restart the PC." : "Starting the storage server…"} <button type="button" class="st-link" data-st-act="server-off">Stop</button></div>`
-    : `<div class="st-lf-foot">Is this the server PC? <button type="button" class="st-link" data-st-act="server-on">Use this PC as the server</button></div>`;
+    : `<div class="st-lf-foot">Is this the server PC? <button type="button" class="st-link" ${(s.app || {}).installed ? "data-vs-open>Open VaultServer" : "data-go-apps>Get VaultServer"}</button></div>`;
   return `<div class="st-head"><h1 class="headline">Storage.<br><em>Turn a spare PC into your own private storage server.</em></h1></div>
     <div class="st-lf${found.length ? " found" : ""}">
       <div class="st-lf-radar" aria-hidden="true">${found.length ? "" : rings}<div class="st-lf-core">${stTower(true)}</div></div>
@@ -922,8 +924,8 @@ function stSetup() {
       <small class="st-lf-s">${sub}</small>
       <div class="st-lf-btns">${!found.length && s.canWake ? `<button type="button" class="st-btn y" data-st-act="wake">${ST_ICONS.power}Wake it up</button>` : ""}<button type="button" class="st-btn" data-st-act="st-how" aria-expanded="${st.how ? "true" : "false"}">${ST_HELP}How to set it up</button></div>
       <div class="st-lf-how${st.how ? " open" : ""}"><div><ol>
-        ${step(1, "Open VaultHub on the server PC", `Signed in to the same account${who ? ` (${stEsc(who)})` : ""}`)}
-        ${step(2, "Storage › Use this PC as the server", `Your files go in <span class="st-path">${stEsc(srv.root || srv.suggest || "a VaultHub Storage folder")}</span>${srv.on ? "" : ` (<button type="button" class="st-link" data-st-act="pick-root">change</button>)`}. Leave VaultHub open there, it can sit in the tray.`)}
+        ${step(1, "Get VaultServer on the server PC", `It's in Apps, in VaultHub on that PC. Sign in to the same account${who ? ` (${stEsc(who)})` : ""}.`)}
+        ${step(2, "Press Start the server", "Pick the folder to share. After that it runs by itself, by the clock.")}
         ${step(3, "It shows up here by itself", "From any home, on any Wi-Fi. No Tailscale or router settings. Already use Tailscale? That still works.")}
       </ol></div></div>
       <div class="st-lf-chips">${chips}</div>
@@ -1133,17 +1135,6 @@ async function stAct(what, el) {
     const res = await stPost("do", { what: "forget-link", key: d.key });
     if (res.ok) { st.links = res.links; stDrawKeep(); }
     return;
-  }
-  if (what === "pick-root") {
-    const res = await stPost("pick-root");
-    if (res.ok && res.root) { st.status.server.root = res.root; stDraw(); }
-    return;
-  }
-  if (what === "server-on") {
-    el.disabled = true;
-    const res = await stPost("server-on", { root: st.status.server.root || st.status.server.suggest });
-    if (!res.ok) callToast(res.error || "That didn't work.");
-    return stRefresh(true);
   }
   if (what === "server-off") return recSure(el, "Stop the server?", async () => { await stPost("server-off"); stRefresh(true); });
   if (what === "view") return stView(d.p);

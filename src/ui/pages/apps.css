@@ -8,3 +8,16 @@
 .app-card p { grid-column: 1 / -1; margin: 16px 0 18px; font-size: 14px; line-height: 1.5; color: color-mix(in srgb, var(--text) 78%, transparent); }
 .app-soon { grid-column: 1 / -1; align-self: end; justify-self: start; padding: 6px 12px; border-radius: 999px; background: var(--panel2); font: 600 12.5px/1.3 var(--head); color: var(--muted); }
 @container page (max-width: 560px) { .app-cards { grid-template-columns: minmax(0, 1fr); } }
+
+/* VaultServer: Install, how far it is, and Open (apps.js) */
+.app-do { grid-column: 1 / -1; align-self: end; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-height: 36px; }
+.app-btn { padding: 9px 18px; border: 0; border-radius: 999px; background: var(--panel2); color: var(--text); font: 600 13.5px/1.3 var(--head); cursor: pointer; transition: transform .2s cubic-bezier(.22, 1, .36, 1), filter .2s; }
+.app-btn:hover { filter: brightness(1.12); } .app-btn:active { transform: scale(.97); }
+.app-btn.go { background: var(--accent); color: var(--ink); }
+.app-live { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.app-live i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); } .app-live.on i { background: #30d158; }
+.app-bar { flex: 1 1 100%; height: 6px; overflow: hidden; border-radius: 9px; background: var(--panel2); } .app-bar i { display: block; height: 100%; border-radius: 9px; background: var(--accent); transition: width .5s cubic-bezier(.22, 1, .36, 1); }
+.app-err { color: #ff6961; }
+/* the same offer on other pages: a line with a button to get or open VaultServer */
+.vs-note { display: flex; align-items: center; gap: 14px; margin: 0 0 16px; padding: 14px 18px; border-radius: 18px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.vs-note div { flex: 1; min-width: 0; } .vs-note b { display: block; font: 600 14.5px/1.4 var(--head); } .vs-note small { font-size: 13px; line-height: 1.45; color: var(--muted); }

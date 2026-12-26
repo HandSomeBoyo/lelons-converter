@@ -11,6 +11,17 @@ IS_MAC = sys.platform == "darwin"  # (Mac version) the Mac app: a WKWebView wind
 NATIVE_PICK = IS_WINDOWS or IS_MAC  # the system's own Open / Select Folder windows (folder_picker.py)
 _mutex = None
 
+# Which app this is. VaultServer (server_main.py) runs on the same code with its own name, folder and lock,
+# and changes these before it loads anything else.
+APP = {"name": "VaultHub", "data": "LelonsConverter", "mutex": "Local\\LelonsConverterRunning", "script": "main.py"}
+
+
+def data_dir(folder):
+    """Where an app keeps its own files (settings, sign-in, game servers)."""
+    if IS_MAC:  # (Mac version) where Mac apps keep their own files
+        return os.path.join(os.path.expanduser("~"), "Library", "Application Support", folder)
+    return os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), folder)
+
 
 def single_instance():
     """True if no other copy of the app is running (this one then counts as running until it exits).
@@ -25,11 +36,17 @@ def single_instance():
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.CreateMutexW.restype = wintypes.HANDLE
     if not _mutex:
-        _mutex = kernel32.CreateMutexW(None, False, "Local\\LelonsConverterRunning")
+        _mutex = kernel32.CreateMutexW(None, False, APP["mutex"])
         if not _mutex:
             return True  # can't tell: don't stop the app from starting
     # 0: got it; 0x80: the app that had it crashed, so it's ours now
     return kernel32.WaitForSingleObject(wintypes.HANDLE(_mutex), 0) in (0, 0x80)
+
+
+def let_others_in_front():
+    """Let the app started next show its window on top (Windows only allows that when the app in front says so)."""
+    if IS_WINDOWS:
+        ctypes.windll.user32.AllowSetForegroundWindow(-1)  # ASFW_ANY
 
 
 def downloads_folder():

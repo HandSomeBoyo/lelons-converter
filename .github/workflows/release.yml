@@ -54,9 +54,9 @@ jobs:
         run: |
           python3 build/release_notes.py "$TAG" > "$RUNNER_TEMP/notes.md"
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" "dist/VaultHub Setup.exe" --clobber
+            gh release upload "$TAG" "dist/VaultHub Setup.exe" dist/VaultServer-Installer.exe --clobber
           else
-            gh release create "$TAG" "dist/VaultHub Setup.exe" --target "$GITHUB_SHA" \
+            gh release create "$TAG" "dist/VaultHub Setup.exe" dist/VaultServer-Installer.exe --target "$GITHUB_SHA" \
               --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --latest
           fi
 

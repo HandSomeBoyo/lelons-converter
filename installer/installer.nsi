@@ -6,14 +6,29 @@ Unicode true
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
 
-!define APP_NAME "VaultHub"
+; The same file makes both installers: with -DSERVER it's VaultServer's (the app for a server PC).
+!ifdef SERVER
+  !define APP_NAME "VaultServer"
+  !define APP_MAIN "server_main.py"
+  !define APP_ICON "server.ico"
+  !define APP_ABOUT "Turns this PC into your server, for shared files and game servers you reach from VaultHub."
+!else
+  !define APP_NAME "VaultHub"
+  !define APP_MAIN "main.py"
+  !define APP_ICON "icon.ico"
+  !define APP_ABOUT "Turn YouTube links into MP3 or MP4, convert files and pictures, and share sounds with friends."
+!endif
 !define OLD_NAME "Lelons Converter"  ; its name before 1.30.0
 !define OLD_NAME2 "Ultimate Recording"  ; its name from 1.30.0 to 2.2.0
 !ifndef APP_VERSION
   !define APP_VERSION "0.0.0"  ; build.sh passes the real one from src/version.py
 !endif
 ; (The same key as before the rename, so Windows lists one app with the new name.)
-!define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\LelonsConverter"
+!ifdef SERVER
+  !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\VaultServer"
+!else
+  !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\LelonsConverter"
+!endif
 !define APP_PUBLISHER "Lelon"
 ; STAGE is passed in by build.sh: the folder holding app\ and runtime\.
 
@@ -21,8 +36,8 @@ Unicode true
 ; the app's name and icon (see build.sh), so Windows shows it as the app.
 ; -E and -s keep any Python the user installed themselves from interfering.
 !define RUN_EXE "$INSTDIR\runtime\${APP_NAME}.exe"
-!define RUN_ARGS '-E -s "$INSTDIR\app\main.py"'
-!define RUN_ICON "$INSTDIR\app\icon.ico"
+!define RUN_ARGS '-E -s "$INSTDIR\app\${APP_MAIN}"'
+!define RUN_ICON "$INSTDIR\app\${APP_ICON}"
 
 Name "${APP_NAME}"
 OutFile "${OUTFILE}"
@@ -43,8 +58,8 @@ VIAddVersionKey "FileDescription" "${APP_NAME} Setup"
 VIAddVersionKey "CompanyName" "${APP_PUBLISHER}"
 VIAddVersionKey "LegalCopyright" "${APP_PUBLISHER}"
 
-!define MUI_ICON "../assets/icon.ico"
-!define MUI_UNICON "../assets/icon.ico"
+!define MUI_ICON "../assets/${APP_ICON}"
+!define MUI_UNICON "../assets/${APP_ICON}"
 !define MUI_ABORTWARNING
 ; Clean look: our own dark art on the side and top, no long file list.
 !define MUI_WELCOMEFINISHPAGE_BITMAP "welcome.bmp"
@@ -53,7 +68,7 @@ VIAddVersionKey "LegalCopyright" "${APP_PUBLISHER}"
 !define MUI_HEADERIMAGE_BITMAP "header.bmp"
 !define MUI_HEADERIMAGE_RIGHT
 !define MUI_WELCOMEPAGE_TITLE "Welcome to ${APP_NAME}"
-!define MUI_WELCOMEPAGE_TEXT "Turn YouTube links into MP3 or MP4, convert files and pictures, and share sounds with friends.$\r$\n$\r$\nClick Next to install it."
+!define MUI_WELCOMEPAGE_TEXT "${APP_ABOUT}$\r$\n$\r$\nClick Next to install it."
 !define MUI_INSTFILESPAGE_FINISHHEADER_TEXT "All done"
 !define MUI_INSTFILESPAGE_FINISHHEADER_SUBTEXT "${APP_NAME} is installed."
 !define MUI_FINISHPAGE_TITLE "${APP_NAME} is ready"
@@ -102,6 +117,16 @@ FunctionEnd
   Pop $0
   Sleep 800
 !macroend
+; VaultServer first gets the time to save its game servers' worlds. $R5 is 0 when it was running.
+!macro StopServer
+  !ifdef SERVER
+    StrCpy $R5 1
+    IfFileExists "$INSTDIR\app\${APP_MAIN}" 0 stop_done
+    nsExec::Exec '"$INSTDIR\runtime\python.exe" -E -s "$INSTDIR\app\${APP_MAIN}" --stop'
+    Pop $R5
+    stop_done:
+  !endif
+!macroend
 !macro CloseRunningApp
   !insertmacro CloseAppIn "$INSTDIR"
 !macroend
@@ -136,11 +161,14 @@ FunctionEnd
 
 Section "Install"
   !insertmacro Status "Getting things ready..."
+  !insertmacro StopServer
   !insertmacro CloseRunningApp
+  !ifndef SERVER
   ; Moving from an old name: close and remove the old copy and its shortcuts. Settings, the login
   ; and history stay (they're kept in %LOCALAPPDATA%\LelonsConverter, which isn't renamed).
   !insertmacro MoveFromOld "${OLD_NAME}" a
   !insertmacro MoveFromOld "${OLD_NAME2}" b
+  !endif
   ; Clear out an older version first so no stale files are left behind.
   ; If something still holds a file (an app that's slow to close), close it again and wait a bit.
   StrCpy $1 0
@@ -188,10 +216,25 @@ Section "Install"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
+
+  !ifdef SERVER
+  ; Updated by itself (or over a running one): it goes on by the clock, without its window.
+  IfSilent 0 server_done
+  StrCmp $R5 "0" server_start
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/update" $1
+  IfErrors server_done
+  server_start:
+  Exec '"${RUN_EXE}" ${RUN_ARGS} --tray'
+  server_done:
+  !endif
 SectionEnd
 
 Section "Uninstall"
+  !insertmacro StopServer
   !insertmacro CloseRunningApp
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${APP_NAME}"  ; start with Windows
   Delete "$DESKTOP\${APP_NAME}.lnk"
   RMDir /r "$SMPROGRAMS\${APP_NAME}"
   RMDir /r "$INSTDIR"

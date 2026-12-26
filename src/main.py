@@ -96,6 +96,8 @@ import storage  # noqa: E402
 import stlink  # noqa: E402
 import http.client  # noqa: E402
 import gsshare  # noqa: E402
+import gslocal  # noqa: E402
+import vaultserver  # noqa: E402
 import modpacks  # noqa: E402
 import sharepick  # noqa: E402
 import sfx  # noqa: E402
@@ -1968,17 +1970,9 @@ class Handler(BaseHTTPRequestHandler):
                 found = storage.servers(bool(data.get("fresh")))
                 result = {"tailscale": {k: v for k, v in ts.items() if k != "peers"}, "server": storage.SERVER.status(),
                           "servers": found, "transfers": storage.TRANSFERS.list(), "test": storage.TEST,
-                          "canWake": not found and bool(storage._load().get("wakeMac"))}
-            elif action == "server-on":
-                result = {"server": storage.SERVER.turn_on(str(data.get("root") or ""))}
-                threading.Thread(target=start_remote_engine, daemon=True).start()  # (3.23.0) it answers your other PCs
+                          "app": {"windows": windows.IS_WINDOWS, "installed": vaultserver.installed(), "ready": vaultserver.ready()}, "canWake": not found and bool(storage._load().get("wakeMac"))}
             elif action == "server-off":
                 result = {"server": storage.SERVER.turn_off()}
-            elif action == "pick-root":
-                import folder_picker
-                folder = folder_picker.pick_folder(storage.SERVER.settings()["root"] or storage.SERVER.default_root(),
-                                                   "Which folder should be your storage?")
-                result = {"root": folder or ""}
             elif action == "info":
                 result = storage.remember_info(storage.call("GET", "/s/info"))
             elif action == "pc":  # (3.17.0) the server PC's own settings, and the alerts this PC shows about it
@@ -2061,40 +2055,30 @@ class Handler(BaseHTTPRequestHandler):
     def handle_servers(self, action, data):
         """(3.14.0) The Servers page (ui/gameservers.js): your own Minecraft servers, see gameservers.py and ui/gameservers.js."""
         try:
-            gs = gameservers.servers()
             sid = data.get("id")
-            if action == "list":
-                result = {"servers": gs.list(), "lan": gameservers.lan_ip()}
-            elif action == "versions":
-                result = {"versions": gameservers.versions_for(data.get("kind"))}
-            elif action == "playit-setup":  # the free address for friends: approve VaultHub on playit.gg (once)
-                result = {"playit": gameservers.PLAYIT.start_claim(open_link=not data.get("quiet"))}
-            elif action == "playit-reset":
-                gameservers.PLAYIT.reset()
-                result = {"playit": gameservers.PLAYIT.status()}
-            elif action == "create":
-                result = {"server": gs.create(data)}
+            if action == "list":  # this PC's: the ones in VaultServer, and any that haven't moved over from VaultHub yet
+                mine = gslocal.do("list", {}) if gameservers.has_servers() else {"servers": [], "lan": gameservers.lan_ip()}
+                here = {"windows": windows.IS_WINDOWS, "installed": vaultserver.installed(), "ready": vaultserver.ready(),
+                        "left": len(mine["servers"])}
+                for s in mine["servers"]:
+                    s["inHub"] = True
+                if here["ready"]:
+                    try:
+                        mine["servers"] = vaultserver.call("/api/gs-list").get("servers", []) + mine["servers"]
+                    except vaultserver.Error:  # (closed a moment ago)
+                        here["ready"] = False
+                result = {**mine, "app": here}
             elif action == "steam-join":  # (3.18.6) ARK: open Steam's server list (Favorites); +connect invites fail over playit
                 if windows.NATIVE_PICK:
                     windows.open_path("steam://open/servers")
                 result = {}
-            elif action == "retry":
-                gs.retry_setup(sid)
-                result = {}
-            elif action in gameservers.MANAGER_ACTIONS:
-                result = gameservers.do_action(gs, action, sid, data)
-                if action == "get":
-                    result["server"].update(gsshare.owner_info(gs.get(sid)))
-            elif action == "share-invite":  # managers: VaultHub friends who can run this server from their VaultHub
-                result = {"managers": gsshare.invite(gs.get(sid), str(data.get("name") or ""), True)}
-            elif action == "share-remove":
-                result = {"managers": gsshare.invite(gs.get(sid), str(data.get("name") or ""), False)}
             elif action == "old-list":  # (3.17.0) servers on your server PC (Storage), run from here
                 if not storage.is_owner():
                     result = {"servers": [], "here": False}
                 else:
                     try:
-                        result = {**storage.gs("list", timeout=8), "here": True}
+                        # (the server PC can be this one: its servers are in the list already)
+                        result = {"servers": [], "here": False} if storage.on_this_pc() else {**storage.gs("list", timeout=8), "here": True}
                     except storage.Error:
                         result = {"servers": [], "here": False}
             elif action == "old":
@@ -2110,14 +2094,14 @@ class Handler(BaseHTTPRequestHandler):
                     if what == "playit-setup" and url.startswith("https://playit.gg/claim/"):
                         webbrowser.open(url)
                 except storage.Error as e:
-                    raise gameservers.Error("Your server PC didn't answer. Is it on, with VaultHub open?" if str(e) == "offline" else str(e)) from None
+                    raise gameservers.Error("Your server PC didn't answer. Is it on, with VaultServer open?" if str(e) == "offline" else str(e)) from None
             elif action == "old-move":  # move one of this PC's servers to the server PC
                 if not storage.is_owner():
                     raise gameservers.Error("Only the owner can do that.")
                 try:
                     result = {"move": storage.gs_move(str(sid or ""))}
                 except storage.Error as e:
-                    raise gameservers.Error("Your server PC didn't answer. Is it on, with VaultHub open?" if str(e) == "offline" else str(e)) from None
+                    raise gameservers.Error("Your server PC didn't answer. Is it on, with VaultServer open?" if str(e) == "offline" else str(e)) from None
             elif action == "old-move-status":
                 result = {"move": storage.MOVES.get(str(sid or ""))}
             elif action == "remote-list":  # servers your friends made you a manager of
@@ -2129,30 +2113,43 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "remote-leave":
                 gsshare.remote_leave(str(sid or ""))
                 result = {}
-            elif action == "world-download":  # (the owner's PC: into Downloads)
-                path = gs.get(sid).download_world(os.path.join(os.path.expanduser("~"), "Downloads"))
-                show_in_folder(path)
-                result = {"path": path}
-            elif action == "world-use":  # one of your own singleplayer worlds
-                gs.get(sid).use_singleplayer(data.get("folder"))
-                result = {}
-            elif action == "modpack":
-                path = gs.get(sid).modpack(os.path.join(os.path.expanduser("~"), "Downloads"))
-                show_in_folder(path)
-                result = {"path": path}
-            elif action == "open-folder":
-                open_folder(gs.get(sid).folder)
-                result = {}
-            elif action == "delete":
-                gs.delete(sid)
-                result = {}
+            elif action == "create" or (action != "versions" and not self.gs_in_vaulthub(sid) and (sid or vaultserver.ready())):
+                # In VaultServer (a new one always is).
+                if not vaultserver.ready():
+                    raise gameservers.Error(vaultserver.AWAY if vaultserver.installed() else vaultserver.NEED)
+                return self.send_json(vaultserver.call("/api/gs-" + action, data, timeout=180))
             else:
-                return self.send_json({"ok": False, "error": "Unknown action."})
-        except (gameservers.Error, sfx.Error) as e:
+                result = gslocal.do(action, data)
+                if result is None:
+                    return self.send_json({"ok": False, "error": "Unknown action."})
+        except (gameservers.Error, sfx.Error, vaultserver.Error) as e:
             return self.send_json({"ok": False, "error": str(e)})
         except (TypeError, ValueError):
             return self.send_json({"ok": False, "error": "Something about that wasn't right. Try again."})
         self.send_json({"ok": True, **result})
+
+    @staticmethod
+    def gs_in_vaulthub(sid):
+        """A game server made in VaultHub before VaultServer, that hasn't moved over yet: it still runs here."""
+        return gameservers.has_servers() and str(sid or "") in gameservers.servers().servers
+
+    def handle_vaultserver(self, action):
+        """The Apps page's VaultServer card (ui/apps.js), and VaultServer itself taking over from VaultHub ("release")."""
+        try:
+            if action == "install":
+                vaultserver.install()
+            elif action == "open":
+                vaultserver.open_app()
+            elif action == "release":  # (VaultServer, handover.py) stop being a server here, so it can take everything over
+                storage.SERVER.turn_off()
+                was = gameservers.release()
+                threading.Thread(target=start_remote_engine, daemon=True).start()
+                return self.send_json({"ok": True, "running": was})
+            elif action != "status":
+                return self.send_json({"ok": False, "error": "Unknown action."})
+        except vaultserver.Error as e:
+            return self.send_json({"ok": False, "error": str(e)})
+        self.send_json({"ok": True, **vaultserver.status()})
 
     def handle_clips(self, action, data):
         """(3.4.0) The Clips page (ui/clips.js) and its "Clipped!" pop-up (ui/clip-popup.js), see replays.py."""
@@ -2846,20 +2843,15 @@ class Handler(BaseHTTPRequestHandler):
             except storage.Error as e:
                 self.close_connection = True
                 return self.send_json({"ok": False, "error": str(e)})
-        if self.path in ("/api/gs-mod-file", "/api/gs-pack-file", "/api/gs-world-file"):  # (3.14.0) a mod/plugin or resource pack file for a server; the body is the file
+        if self.path in gslocal.FILES:  # (3.14.0) a mod/plugin, resource pack or world for a server; the body is the file
+            sid = self.headers.get("X-Server-Id") or ""
+            if self.gs_in_vaulthub(sid) or not vaultserver.ready():
+                return self.send_json(gslocal.add_file(self.path, sid, self.headers.get("X-File-Name") or "", self.rfile, length))
             try:
-                s = gameservers.servers().get(self.headers.get("X-Server-Id") or "")
-            except gameservers.Error as e:
-                gameservers._drain(self.rfile, length)
+                return self.send_json(vaultserver.send_file(self.path, self.headers, self.rfile, length))
+            except vaultserver.Error as e:
+                self.close_connection = True
                 return self.send_json({"ok": False, "error": str(e)})
-            try:
-                add = {"/api/gs-pack-file": s.add_pack_file, "/api/gs-world-file": s.add_world_file}.get(self.path, s.add_mod_file)
-                return self.send_json({"ok": True, "title": add(
-                    urllib.parse.unquote(self.headers.get("X-File-Name") or ""), self.rfile, length)})
-            except gameservers.Error as e:
-                return self.send_json({"ok": False, "error": str(e)})
-            except OSError:
-                return self.send_json({"ok": False, "error": "Couldn't save that file."})
         if self.path == "/api/live-ov-file":  # (3.0) your own sound or picture for a stream alert; the body is the file
             import streamoverlay
             try:
@@ -3255,6 +3247,8 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_snip(self.path[len("/api/snip-"):], data)
         elif self.path.startswith("/api/gs-"):
             self.handle_servers(self.path[len("/api/gs-"):], data)
+        elif self.path.startswith("/api/vs-"):
+            self.handle_vaultserver(self.path[len("/api/vs-"):])
         elif self.path.startswith("/api/st-"):
             self.handle_storage(self.path[len("/api/st-"):], data)
         elif self.path.startswith("/api/mp-"):
@@ -3959,6 +3953,8 @@ def run_app(server, started):
         if state.auto_update:
             start_background(check_for_updates)
         warm_up()
+        import audiomix
+        audiomix.fix_startup()
         multistream.start_at_launch()  # (2.36.0) multistreaming was on: listen for OBS again
     start_background(after_start)
 

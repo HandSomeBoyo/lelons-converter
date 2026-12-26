@@ -879,6 +879,20 @@ def toggle(target):
     return a["name"], not a["muted"]
 
 
+def fix_startup():
+    """Until 4.0.0 "Start VaultHub with Windows" was saved without main.py, so nothing started: write it again."""
+    if os.name != "nt":
+        return
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run") as key:
+            cmd = winreg.QueryValueEx(key, "VaultHub")[0]
+        if "main.py" not in cmd:
+            set_startup(True)
+    except OSError:
+        pass  # (it's off)
+
+
 def set_startup(on):
     """Start VaultHub with Windows (quietly, by the clock), for the volume pop-up."""
     if os.name != "nt":
@@ -888,13 +902,9 @@ def set_startup(on):
     path = r"Software\Microsoft\Windows\CurrentVersion\Run"
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path, 0, winreg.KEY_SET_VALUE) as key:
         if on:
-            exe = sys.executable
-            if exe.lower().endswith(("python.exe", "pythonw.exe")):  # (testing from the source)
-                main = os.path.join(os.path.dirname(os.path.abspath(__file__)), "main.py")
-                cmd = f'"{exe}" "{main}" --tray'
-            else:
-                cmd = f'"{exe}" --tray'
-            winreg.SetValueEx(key, "VaultHub", 0, winreg.REG_SZ, cmd)
+            # (VaultHub.exe is Python itself, so it needs to be told what to run, like the shortcut does)
+            main = os.path.join(os.path.dirname(os.path.abspath(__file__)), "main.py")
+            winreg.SetValueEx(key, "VaultHub", 0, winreg.REG_SZ, f'"{sys.executable}" -E -s "{main}" --tray')
         else:
             try:
                 winreg.DeleteValue(key, "VaultHub")
