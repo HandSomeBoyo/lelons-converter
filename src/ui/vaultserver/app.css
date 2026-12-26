@@ -108,7 +108,7 @@ select option { background: #1c1c1e; }
 .ask { display: flex; align-items: center; gap: 18px; border: 1.5px solid var(--sand); margin-bottom: 14px; }
 .ask .t { flex: 1; min-width: 0; } .ask .t b { display: block; font: 700 17px var(--head); } .ask .t small { font-size: 13.5px; color: var(--soft); }
 .code { font: 800 32px var(--head); letter-spacing: .1em; color: var(--sand); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.note { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; padding: 16px 22px; } .note .t { flex: 1; } .note b { display: block; font-size: 14.5px; } .note small { color: var(--soft); font-size: 13px; }
+.note { background: var(--pan); border: 1px solid rgba(255, 255, 255, .08); display: flex; align-items: center; gap: 14px; margin-bottom: 14px; padding: 16px 22px; } .note .t { flex: 1; } .note b { display: block; font-size: 14.5px; } .note small { color: var(--soft); font-size: 13px; }
 
 /* settings */
 .set { display: grid; grid-template-columns: 280px minmax(0, 1fr); padding: 12px; }
