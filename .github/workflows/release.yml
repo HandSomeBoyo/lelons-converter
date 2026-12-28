@@ -60,6 +60,21 @@ jobs:
               --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --latest
           fi
 
+  # VaultAudio (apps/audio), added to the same release: VaultHub's Apps page installs it from there.
+  audio:
+    needs: release
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./apps/audio/build.ps1
+      - run: |
+          $v = (Select-String -Path src/version.py -Pattern '^VERSION = "(.+?)"').Matches[0].Groups[1].Value
+          gh release upload "v$v" VaultAudio-Installer.exe --clobber
+
   # (Mac version) The Mac app, added to the same release once the Windows one is out.
   mac:
     needs: release

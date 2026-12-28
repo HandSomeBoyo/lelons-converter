@@ -2,6 +2,11 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "4.2.0", items: [
+    "VaultAudio is here: our app for your voice and your volumes. Get it from Apps (Windows only).",
+    "It cleans up your mic, has an EQ and 27 voice effects, and gives every app its own volume. Pick VaultAudio Mic in Discord and OBS, and your friends and viewers hear the result.",
+    "It's the first version, so try it before you go live. It comes with VB-CABLE, a free sound driver by VB-Audio, and Windows asks for permission when you install it.",
+  ] },
   { version: "4.1.0", items: [
     "VaultServer is here: a small app that turns a PC into your server. Get it from Apps, on the PC that should stay on.",
     "It shares your files, runs your game servers and starts them again by itself after a restart, a crash or an update. You still use everything from Storage and Servers/Mods on your other PCs.",

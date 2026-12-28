@@ -1,0 +1,14 @@
+VaultAudio comes with work from other people. Thank you!
+
+VB-CABLE, the virtual audio cable
+  By VB-Audio Software (Vincent Burel), www.vb-cable.com. Donationware: free to use, and you can support VB-Audio on
+  their website if you like it. It is included as it is, in the vb-cable folder, with its own readme.
+
+nnnoiseless, the noise removal (based on RNNoise by Jean-Marc Valin and Xiph.Org)
+  BSD 3-Clause licence. https://github.com/jneem/nnnoiseless
+
+Rust libraries: wry, tao, tray-icon, muda (Tauri), windows (Microsoft), rustfft, serde, png, base64
+  MIT or Apache 2.0 licences.
+
+Inter, the letters
+  By Rasmus Andersson, SIL Open Font License 1.1. https://rsms.me/inter

@@ -15,4 +15,5 @@ print("\n**Windows:** download **VaultHub.Setup.exe** below and run it.")
 print("\n**Mac (Apple silicon, M1 or newer):** download **VaultHub-Mac.dmg**, open it and drag VaultHub into Applications. "
       "The first time, the Mac says it \"could not verify\" VaultHub, since it isn't signed by Apple: click Done, then "
       "go to System Settings > Privacy & Security, scroll down and click Open Anyway. The Mac file shows up here a few minutes after the Windows one.")
+print("\nVaultServer and VaultAudio are easiest to get inside VaultHub, on the Apps page.")
 print("\nThe app also updates itself.")
