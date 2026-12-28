@@ -101,8 +101,6 @@ jobs:
         if: always()
         run: |
           $env:VAULTAUDIO_DATA = "$env:RUNNER_TEMP\va2"
-          Get-Process VaultAudio -ErrorAction SilentlyContinue | ForEach-Object { $null = $_.CloseMainWindow() }; Start-Sleep 4
-          node apps/audio/test/click.js use 'window closed again' 6
           Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000} -MaxEvents 3 -ErrorAction SilentlyContinue | Format-List Message
           Start-Process 'C:\Program Files\VaultAudio\uninstall.exe' -ArgumentList '/S' -Wait; Start-Sleep 4
           "left behind: $(Test-Path 'C:\Program Files\VaultAudio')"

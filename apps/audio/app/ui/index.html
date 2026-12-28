@@ -24,14 +24,15 @@ nav .gap{flex:1}
 main{padding:34px 40px 40px;display:flex;justify-content:center}
 section{width:100%;max-width:1060px;display:none;flex-direction:column}
 section.on{display:flex;animation:in .45s var(--ease)}
-@keyframes in{from{opacity:0;transform:translateY(12px)}}
+@keyframes in{from{opacity:0}}@keyframes up{from{opacity:0;transform:translateY(12px)}}
 header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;min-height:46px}
 h1{margin:0;font-size:32px;line-height:1.1;font-weight:700;letter-spacing:-.03em}
 .seg{display:flex;flex-wrap:wrap;gap:2px;background:var(--glass);border-radius:23px;padding:4px}
 .seg button{height:38px;padding:0 17px;border-radius:19px;color:var(--soft);font-size:14px;font-weight:500;white-space:nowrap;transition:background .2s,color .2s}
 .seg button:hover{color:var(--ink)}
 .seg button[aria-pressed=true]{background:var(--ink);color:#111}
-.glass{background:var(--glass);border-radius:28px;backdrop-filter:blur(22px)}
+/* (the blur is in the picture: doing it live would cost the graphics card for nothing) */
+.glass,.vs button{background:linear-gradient(var(--glass),var(--glass)) fixed,url(dunes-soft.jpg) 50% 34%/cover fixed no-repeat}.glass{border-radius:28px}
 .ai{width:100%;height:100%}
 
 /* one slider, used everywhere */
@@ -53,13 +54,13 @@ h1{margin:0;font-size:32px;line-height:1.1;font-weight:700;letter-spacing:-.03em
 .outs{display:flex;flex:none}#pop .outs{margin:0 0 12px}#pop .outs button{flex:1}#mMain .outs button{height:38px;padding:0 15px}
 .dv .ic{width:42px;height:42px;flex:none}.dv .t{flex:1}.b2{height:42px;padding:0 18px;border-radius:21px;background:var(--lift);font-size:14px;font-weight:500;white-space:nowrap;transition:background .2s}.b2:hover{background:rgba(255,255,255,.15)}.b2.sure{background:#e5484d}.two2{display:flex;gap:8px}.ok{color:#4cc38a}#setup .ln{min-height:74px}#setup .tab .panel{margin-top:26px}.gh{color:var(--soft);font-size:13px;font-weight:600;padding:18px 0 4px}
 .sh{font-size:20px;letter-spacing:-.025em;margin:26px 4px 0}.sh+.panel{margin-top:12px}#drv .ic{width:42px;height:42px;flex:none}#drv .t{flex:1}.use{color:var(--soft);font-size:14px}.nb{background-image:none!important;padding:0 18px!important}
-#mSame{color:#fff;font-weight:600;margin-left:6px;text-decoration:underline;text-underline-offset:3px}#mSame[hidden]{display:none}.vs .new{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.22);background:none}
+#mSame{color:#fff;font-weight:600;margin-left:6px;text-decoration:underline;text-underline-offset:3px}#mSame[hidden]{display:none}.vs .new{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.22)}
 #mApps{margin-top:14px;padding:18px 26px 8px}#mApps .top{margin-bottom:2px;min-height:32px}.cap{color:var(--soft);font-size:13px}
 #desk .ln{min-height:62px;padding:8px 0;gap:18px}#desk .ln:first-child{border-top:0}#desk .ic{width:42px;height:42px;flex:none;transition:opacity .25s}
 #desk .t{flex:none;width:170px}#desk .h{flex:1;transition:opacity .25s}.num{width:52px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 .mu{width:40px;height:40px;border-radius:20px;display:grid;place-items:center;flex:none;color:var(--soft);transition:background .2s,color .2s}.mu:hover{background:var(--lift);color:#fff}.mu svg{width:20px;height:20px}.mu .x{display:none}.mute .mu{color:#fff;background:var(--lift)}.mute .mu .x{display:inline}.mute .mu .w{display:none}
 .mute .h,.mute .ic{opacity:.35}.mute .num{color:var(--soft);font-weight:500;font-size:14px}
-#mixer .s.side b i{background:rgba(255,255,255,.45)}#mixer .s.side b u{height:100%;width:calc(var(--l)*1%);background:#fff}
+#mixer .s.side b i{background:rgba(255,255,255,.45)}#mixer .s.side b u{height:100%;width:100%;transform-origin:0 0;transform:scaleX(calc(var(--l)/100));background:#fff}
 #mMain .num{width:auto;min-width:34px}#mMain .hv{margin:0 0 0 12px}#mMain .ic{transition:opacity .25s}
 .hint{margin:18px 4px 0;color:var(--soft);font-size:14px;text-align:center}
 
@@ -72,8 +73,8 @@ h1{margin:0;font-size:32px;line-height:1.1;font-weight:700;letter-spacing:-.03em
 .go i{position:absolute;inset:0 auto 0 0;width:0;background:#f5b83d}.go span{position:relative}
 .go.run i{width:100%;transition:width 3s linear}
 .vs{display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,1fr));gap:12px;margin-top:14px}
-.vs button{display:flex;flex-direction:column;padding:18px 20px;border-radius:24px;text-align:left;background:var(--glass);backdrop-filter:blur(22px);transition:background .25s,color .25s,transform .25s var(--ease)}
-.vs button:hover{transform:translateY(-3px)}
+.vs button{display:flex;flex-direction:column;padding:18px 20px;border-radius:24px;text-align:left;transition:box-shadow .2s}
+.vs button:hover{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.28)}
 .vs strong{display:block;font-size:18px;letter-spacing:-.02em}.vs small{display:block;margin-top:3px;font-size:13px;line-height:1.35;color:var(--soft)}
 .vs button[aria-pressed=true]{background:var(--ink);color:#111}.vs button[aria-pressed=true] small{color:#4c4c4a}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
@@ -133,7 +134,7 @@ h1{margin:0;font-size:32px;line-height:1.1;font-weight:700;letter-spacing:-.03em
 
 .vs .find{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.4)}
 dialog{border:0;padding:0;color:inherit;background:#141416;border-radius:32px;width:min(680px,calc(100vw - 32px));box-shadow:0 40px 120px rgba(0,0,0,.7)}
-dialog[open]{animation:in .4s var(--ease)}dialog::backdrop{background:rgba(0,0,0,.6);backdrop-filter:blur(10px)}
+dialog[open]{animation:up .4s var(--ease)}dialog::backdrop{background:rgba(0,0,0,.78)}
 .fv{padding:30px 36px 32px;min-height:440px;display:flex;flex-direction:column}
 .fv .bar{display:flex;gap:6px;align-items:center;margin-bottom:34px}.fv .bar i{height:5px;flex:1;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}.fv .bar i:after{content:"";display:block;height:100%;width:0;background:var(--ink);border-radius:3px}
 .fv .bar i.done:after{width:100%}.fv .bar i.now:after{width:100%;transition:width var(--t) linear}
@@ -188,6 +189,9 @@ main{padding:14px 16px 32px}#mApps{padding:16px 18px 6px}#desk .ln{flex-wrap:wra
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 
 /* the real app */
+*{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.22) transparent}.fxs{overflow-x:hidden}
+@media(min-width:901px) and (max-width:1180px){.app{grid-template-columns:196px minmax(0,1fr)}nav{padding:24px 12px 18px}main{padding:26px 22px 30px}.strip{gap:14px;padding:16px 18px}.strip .t{width:auto;flex:1}.strip canvas{flex:1.2}.go{min-width:150px;padding:0 16px}#mMain{flex-wrap:wrap}#mMain .hv{order:5;flex:1 1 100%;margin:0}
+.vs{grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:8px}.vs button{padding:15px 14px}.vs strong{font-size:16px}#desk .t{width:140px}.fxs{grid-template-columns:repeat(2,minmax(0,1fr))}.fxs kbd{display:none}nav button{white-space:nowrap;padding:0 13px}.lib{grid-template-columns:repeat(2,minmax(0,1fr))}.cats button{padding:0 10px}.vside .top{flex-wrap:wrap;gap:8px}.fine .tools{order:3;margin:0;flex-wrap:wrap}.det{gap:14px;grid-template-columns:auto repeat(3,minmax(0,1fr))}}
 body{user-select:none;-webkit-user-select:none}input{user-select:text;-webkit-user-select:text}
 #desk .empty{color:var(--soft);padding:26px 0 28px;text-align:center}
 .lt{width:100%;height:100%;border-radius:27%;display:grid;place-items:center;background:#38383d;font-weight:700;font-size:18px}.pop .lt{font-size:12px}img.ai{object-fit:contain}
@@ -246,7 +250,7 @@ body{user-select:none;-webkit-user-select:none}input{user-select:text;-webkit-us
 <script>
 const send=(t,o={})=>window.ipc&&ipc.postMessage(JSON.stringify({t,...o})),POP=location.search==='?pop';let H={};
 window.va=m=>{if(m.t==='init')return boot(m);const f=H[m.t];if(f)f(m)};
-function boot(I){{
+let up=false;function boot(I){if(up)return;up=true;{
 const U=I.ui&&I.ui.v===1?I.ui:null;if(POP)document.body.classList.add('popw');
 const $=i=>document.getElementById(i), calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const line=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -333,7 +337,7 @@ const DL={Low:'Your friends hear you a bit sooner. Best on a fast PC',Normal:'Wo
 const flash=(b,t,ms=1500)=>{const o=b.dataset.o||(b.dataset.o=b.textContent);b.textContent=t;clearTimeout(b.tm);b.tm=setTimeout(()=>{b.textContent=o;b.classList.remove('sure')},ms)};
 document.querySelectorAll('[data-test]').forEach(b=>b.onclick=()=>{const k=b.dataset.test;if(k==='mic'){rec();return}flash(b,'Playing…',1200);send('beep',{id:want[k],sides:false})});
 let testing=0;const rec=()=>{if(!testing)send('test')};H.test=m=>{const b=$('test'),t=b.lastChild,o=document.querySelector('[data-test=mic]');clearTimeout(testing);testing=0;b.classList.remove('run');if(m.s==='done'){t.textContent='Record a test';o.textContent='Test mic';return}void b.offsetWidth;b.classList.add('run');t.textContent=m.s==='rec'?'Say something…':'Playing it back…';o.textContent=t.textContent;testing=setTimeout(()=>H.test({s:'done'}),6000)};
-const swi=(b,on)=>b.setAttribute('aria-checked',!!on),swOn=b=>b.getAttribute('aria-checked')==='true';swi($('sRun'),I.startup);$('sRun').addEventListener('click',()=>send('startup',{on:swOn($('sRun'))}));
+const swi=(b,on)=>b.setAttribute('aria-checked',!!on),swOn=b=>b.getAttribute('aria-checked')==='true';swi($('sRun'),I.startup);$('sRun').addEventListener('click',()=>setTimeout(()=>send('startup',{on:swOn($('sRun'))})));
 $('sSave').onclick=()=>{sync();send('save')};H.saved=m=>toast(m.ok?'Saved in your Documents folder: VaultAudio backup':'Couldn\'t save the file');$('sLoad').onclick=()=>$('sFile').click();$('sFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{send('load',{file:JSON.parse(await f.text())})}catch{toast('That isn\'t a VaultAudio backup')}};H.loaded=()=>toast('That isn\'t a VaultAudio backup');
 $('sReset').onclick=()=>{const b=$('sReset');if(b.classList.contains('sure')){lock=true;send('reset')}else{b.classList.add('sure');flash(b,'Are you sure?',3000)}};
 const cab=(w,x)=>{$('drvS').className='';$('drvS').textContent=x;send('cable',{what:w})};$('drvR').onclick=()=>cab('install',DV.cable?'Repairing…':'Installing…');$('drvX').onclick=()=>{const b=$('drvX');if(b.classList.contains('sure')){b.classList.remove('sure');flash(b,'Removing…');cab('remove','Removing…')}else{b.classList.add('sure');flash(b,'Are you sure?',3000)}};$('drvD').onclick=()=>send('open',{what:'cable'});$('drvW').onclick=()=>send('open',{what:'sound'});

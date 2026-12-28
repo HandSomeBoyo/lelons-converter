@@ -36,4 +36,5 @@ if(require.main===module)(async()=>{const mode=process.argv[2],out='shots/';fs.m
  const press=k=>ps(`Add-Type -AssemblyName System.Windows.Forms;[System.Windows.Forms.SendKeys]::SendWait('{${k}}')`);
  press('F9');await wait(1300);ok('F9 mutes the mic',saved().engine.muted===true);press('F9');await wait(1300);ok('F9 again brings it back',saved().engine.muted===false);
  press('F8');await wait(2500);const pop=page().find(p=>p.url().includes('?pop'));ok('F8 opens the pop-up',!!pop);if(pop){await pop.screenshot({path:out+'10 pop-up.png'}).catch(()=>{})}
- console.log('page errors',errs);process.exit(bad||errs.length?1:0)})().catch(e=>{console.log('FAIL',e.message);process.exit(1)});
+ if(pop){await pop.evaluate(()=>send('close')).catch(()=>{});await wait(800)}ok('only one menu',await p.locator('nav button').count()===5);
+ console.log('page errors',errs);ps("(Get-Process VaultAudio|select -First 1).CloseMainWindow()");await new Promise(r=>setTimeout(r,4000));use('window closed again',8);process.exit(bad||errs.length?1:0)})().catch(e=>{console.log('FAIL',e.message);process.exit(1)});

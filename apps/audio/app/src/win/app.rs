@@ -240,6 +240,7 @@ fn page(pop: bool, px: EventLoopProxy<Msg>, win: Window) -> Option<View> {
             let (kind, body): (&str, Cow<'static, [u8]>) = match r.uri().path() {
                 "/" | "/index.html" => ("text/html; charset=utf-8", Cow::Borrowed(include_bytes!("../../ui/index.html"))),
                 "/dunes.jpg" => ("image/jpeg", Cow::Borrowed(include_bytes!("../../ui/dunes.jpg"))),
+                "/dunes-soft.jpg" => ("image/jpeg", Cow::Borrowed(include_bytes!("../../ui/dunes-soft.jpg"))),
                 "/inter.woff2" => ("font/woff2", Cow::Borrowed(include_bytes!("../../ui/inter.woff2"))),
                 _ => return wry::http::Response::builder().status(404).body(Cow::Borrowed(&[][..])).unwrap(),
             };
@@ -482,7 +483,10 @@ impl App {
                                   "volume": self.st.engine.voice.volume, "sound": self.st.ui.is_object().then_some(&self.st.engine.voice.clean), "delay": self.st.engine.delay, "apo": apo::there(),
                                   "startup": reg_read(HKEY_CURRENT_USER, RUN, "VaultAudio").is_some(),
                                   "obs": reg_read(HKEY_LOCAL_MACHINE, "SOFTWARE\\OBS Studio", "").is_some()});
-                self.tell(init);
+                // (only to the page that asked: the other one is already running)
+                if let Some(v) = if pop { &self.pop } else { &self.main } {
+                    let _ = v.web.evaluate_script(&format!("va({init})"));
+                }
                 let l = self.live();
                 self.tell(l);
                 let _ = self.mix.send(M::Devices);

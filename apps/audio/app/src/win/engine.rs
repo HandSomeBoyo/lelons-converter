@@ -150,9 +150,9 @@ impl Drop for Mic {
 /// (never more than 0.4 %, you can't hear it) to keep the same small amount waiting.
 pub struct Out {
     id: String,
-    client: IAudioClient,
+    pub client: IAudioClient,
     render: IAudioRenderClient,
-    size: u32,
+    pub size: u32,
     keep: f32,
     fill: f32,
     at: f32,
@@ -170,7 +170,7 @@ impl Out {
         }
     }
 
-    fn write(&self, n: u32, mut f: impl FnMut(usize) -> [f32; 2]) -> Res<()> {
+    pub fn write(&self, n: u32, mut f: impl FnMut(usize) -> [f32; 2]) -> Res<()> {
         unsafe {
             let n = n.min(self.size - self.client.GetCurrentPadding()?);
             if n > 0 {

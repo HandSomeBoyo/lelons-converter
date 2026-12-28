@@ -2,7 +2,6 @@
 //! measures the delay and the holes. probe <seconds> <"play" device text> <"listen" device text> [out.wav]
 #[cfg(windows)]
 fn main() {
-    use std::sync::atomic::Ordering::Relaxed;
     use std::time::{Duration, Instant};
     use va::win::{engine, sound};
     use windows::Win32::Media::Audio::*;
@@ -18,9 +17,8 @@ fn main() {
     }
     let secs: f32 = a[1].parse().unwrap();
     let find = |f, t: &str| sound::list(f).into_iter().find(|d| d.name.contains(t)).map(|d| sound::open(&d.id).unwrap()).unwrap_or_else(|| panic!("no {t}"));
-    let mut out = engine::Out::open(&find(eRender, &a[2]), 30.0).unwrap();
+    let out = engine::Out::open(&find(eRender, &a[2]), 30.0).unwrap();
     let ear = engine::Mic::open(&find(eCapture, &a[3])).unwrap();
-    let st = engine::Stats::default();
     // Speech-like noise that never repeats, so there's only one place where it fits.
     let mut seed = 77u32;
     let mut low = 0f32;
@@ -32,15 +30,19 @@ fn main() {
         low * 0.6 * (0.55 + 0.45 * (i as f32 / 48000.0 * 21.0).sin())
     }).collect();
     let mut got = vec![];
-    let t = Instant::now();
     let mut sent = 0;
     let mut began = None;
+    let room = |o: &engine::Out| (o.size - unsafe { o.client.GetCurrentPadding().unwrap() }) as usize;
+    let mut fill = |o: &engine::Out| {
+        let n = room(o).min(x.len() - sent);
+        o.write(n as u32, |i| [x[sent + i]; 2]).unwrap();
+        sent += n;
+    };
+    fill(&out);
+    let t = Instant::now();
+    unsafe { out.client.Start().unwrap() };
     while t.elapsed().as_secs_f32() < secs - 0.5 {
-        let due = (t.elapsed().as_secs_f32() * 100.0) as usize;
-        while sent < due {
-            out.push(&x[sent * 480..][..480], &st).unwrap();
-            sent += 1;
-        }
+        fill(&out);
         let n = got.len();
         ear.read(&mut got).unwrap();
         if began.is_none() && got.len() > n {
@@ -49,20 +51,20 @@ fn main() {
         std::thread::sleep(Duration::from_millis(2));
     }
     let start = began.unwrap_or(0);
-    println!("heard {} samples, loudness {:.4}, holes while talking {}", got.len(), va::dsp::basic::rms(&got), st.gaps.load(Relaxed));
+    println!("heard {} samples, loudness {:.4}", got.len(), va::dsp::basic::rms(&got));
     // Where does a piece of what we said come back?
     let mut last = None;
     for at in (2..secs as usize - 1).map(|s| s * 48000) {
-        let piece = &x[at..at + 4800];
+        let piece = &x[at..at + 1440];
         let (mut best, mut lag) = (0f32, 0i64);
         for l in 0..24000i64 {
             let s = at as i64 + l - start;
-            if s < 0 || s as usize + 4800 > got.len() {
+            if s < 0 || s as usize + 1440 > got.len() {
                 continue;
             }
-            let y = &got[s as usize..][..4800];
+            let y = &got[s as usize..][..1440];
             let (mut c, mut e) = (0f32, 1e-9f32);
-            for i in (0..4800).step_by(3) {
+            for i in (0..1440).step_by(2) {
                 c += piece[i] * y[i];
                 e += y[i] * y[i];
             }
@@ -71,7 +73,7 @@ fn main() {
                 (best, lag) = (c, l);
             }
         }
-        let p = piece.iter().step_by(3).map(|s| s * s).sum::<f32>().sqrt();
+        let p = piece.iter().step_by(2).map(|s| s * s).sum::<f32>().sqrt();
         println!("second {:2}: {:6.1} ms, match {:.2}{}", at / 48000, lag as f32 / 48.0, best / p, last.map(|l: i64| format!(", moved {:+.1} ms", (lag - l) as f32 / 48.0)).unwrap_or_default());
         last = Some(lag);
     }
