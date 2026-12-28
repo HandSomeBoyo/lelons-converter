@@ -72,6 +72,8 @@ jobs:
         continue-on-error: true
         run: |
           $probe = "$pwd\apps\audio\app\target\release\examples\probe.exe"
+          & $probe 48k; & $probe
+          'The VaultAudio cable by itself:'; & $probe 6 'VaultAudio (' 'VaultAudio Mic'
           'The pretend mic by itself:'; mkdir -Force shots | Out-Null; & $probe 6 'Hi-Fi' 'Hi-Fi' shots/direct
           $env:VAULTAUDIO_DATA = "$env:RUNNER_TEMP\va1"; mkdir $env:VAULTAUDIO_DATA | Out-Null
           Start-Process 'C:\Program Files\VaultAudio\VaultAudio.exe' '--hidden'; Start-Sleep 4

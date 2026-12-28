@@ -70,6 +70,7 @@ fn name(mic: &str, line: &str, line16: &str) -> i32 {
     let mut bad = 0;
     for f in [eCapture, eRender] {
         for d in sound::cables(&e, f) {
+            sound::to_48k(&sound::id_of(&d));
             let now = sound::prop(&d, &sound::NAME);
             let n = if f == eCapture { mic } else if now.contains("16") { line16 } else { line };
             if now != n {

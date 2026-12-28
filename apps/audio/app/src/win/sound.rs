@@ -29,9 +29,9 @@ pub const CABLE: &str = "VB-Audio Virtual Cable";
 #[interface("f8679f50-850a-41cf-9c72-430f290290c8")]
 unsafe trait IPolicyConfig: windows::core::IUnknown {
     fn r3(&self) -> HRESULT;
-    fn r4(&self) -> HRESULT;
+    fn device_format(&self, id: PCWSTR, factory: i32, out: *mut *mut WAVEFORMATEX) -> HRESULT;
     fn r5(&self) -> HRESULT;
-    fn r6(&self) -> HRESULT;
+    fn set_device_format(&self, id: PCWSTR, dev: *const WAVEFORMATEX, mix: *const WAVEFORMATEX) -> HRESULT;
     fn r7(&self) -> HRESULT;
     fn r8(&self) -> HRESULT;
     fn r9(&self) -> HRESULT;
@@ -137,6 +137,41 @@ pub fn set_default(id: &str) -> bool {
         let Ok(p) = CoCreateInstance::<_, IPolicyConfig>(&POLICY, None, CLSCTX_ALL) else { return false };
         // Games and music, and also calls.
         [0u32, 1, 2].iter().all(|r| p.set_default(PCWSTR(w.as_ptr()), *r).is_ok())
+    }
+}
+
+/// How many samples a second a device runs at.
+pub fn rate(id: &str) -> u32 {
+    let w = wide(id);
+    unsafe {
+        let Ok(p) = CoCreateInstance::<_, IPolicyConfig>(&POLICY, None, CLSCTX_ALL) else { return 0 };
+        let mut f = std::ptr::null_mut();
+        if p.device_format(PCWSTR(w.as_ptr()), 0, &mut f).is_err() || f.is_null() {
+            return 0;
+        }
+        let r = (*f).nSamplesPerSec;
+        CoTaskMemFree(Some(f as _));
+        r
+    }
+}
+
+/// Both ends of the cable at 48 kHz, like the voice itself: nothing has to be converted on the way.
+pub fn to_48k(id: &str) -> bool {
+    let w = wide(id);
+    unsafe {
+        let Ok(p) = CoCreateInstance::<_, IPolicyConfig>(&POLICY, None, CLSCTX_ALL) else { return false };
+        let mut f = std::ptr::null_mut();
+        if p.device_format(PCWSTR(w.as_ptr()), 0, &mut f).is_err() || f.is_null() {
+            return false;
+        }
+        let mut ok = true;
+        if (*f).nSamplesPerSec != 48000 {
+            (*f).nSamplesPerSec = 48000;
+            (*f).nAvgBytesPerSec = 48000 * (*f).nBlockAlign as u32;
+            ok = p.set_device_format(PCWSTR(w.as_ptr()), f, f).is_ok();
+        }
+        CoTaskMemFree(Some(f as _));
+        ok
     }
 }
 

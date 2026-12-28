@@ -10,7 +10,10 @@ fn main() {
     if a.len() < 4 {
         for f in [eRender, eCapture] {
             for d in sound::list(f) {
-                println!("{} {:?} default={}", if f == eRender { "out" } else { "in " }, d.name, d.default);
+                println!("{} {:?} default={} at {} Hz", if f == eRender { "out" } else { "in " }, d.name, d.default, sound::rate(&d.id));
+                if a.get(1).is_some_and(|a| a == "48k") {
+                    println!("    to 48 kHz: {}", sound::to_48k(&d.id));
+                }
             }
         }
         return;
