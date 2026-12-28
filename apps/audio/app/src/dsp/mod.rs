@@ -3,25 +3,29 @@
 
 pub mod basic;
 pub mod clean;
+pub mod find;
 pub mod fx;
 pub mod pitch;
 
 use basic::{db, Biquad, Limiter};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 pub const SR: f32 = 48000.0;
 pub const BLOCK: usize = 480;
 
-#[derive(Deserialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Point {
     pub t: String,
     pub f: f32,
     #[serde(default)]
     pub g: f32,
     pub q: f32,
+    /// Which easy slider this point belongs to (only the page uses it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub s: Option<u8>,
 }
 
-#[derive(Deserialize, Clone, Debug, Default, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(default)]
 pub struct Clean {
     pub noise: f32,
@@ -33,7 +37,7 @@ pub struct Clean {
     pub max: bool,
 }
 
-#[derive(Deserialize, Clone, Debug, Default, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(default)]
 pub struct Fx {
     pub name: String,
@@ -42,7 +46,7 @@ pub struct Fx {
     pub p: std::collections::BTreeMap<String, serde_json::Value>,
 }
 
-#[derive(Deserialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct Voice {
     pub volume: f32,

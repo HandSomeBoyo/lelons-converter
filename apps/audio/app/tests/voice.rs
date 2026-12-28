@@ -1,5 +1,5 @@
 use std::f32::consts::PI;
-use vadsp::{basic::*, fx, pitch, Chain, Clean, Fx, Point, Voice, BLOCK, SR};
+use va::dsp::{basic::*, find, fx, pitch, Chain, Clean, Fx, Point, Voice, BLOCK, SR};
 
 /// Something like a voice: a buzz with a mouth shape, wobbling a little, in words of 0.7 s with 0.3 s pauses.
 fn voice(hz: f32, secs: f32) -> Vec<f32> {
@@ -126,7 +126,7 @@ fn clean_up_works() {
 fn eq_matches_the_drawing() {
     for (t, f, g, at, want) in [("bell", 1000.0, 6.0, 1000.0, 6.0), ("low", 500.0, -6.0, 130.0, -5.9), ("high", 5000.0, 4.0, 14000.0, 4.0), ("hp", 800.0, 0.0, 200.0, -24.0)] {
         let mut c = Chain::new();
-        c.set(Voice { eq: vec![Point { t: t.into(), f, g, q: 0.71 }], ..Voice::default() });
+        c.set(Voice { eq: vec![Point { t: t.into(), f, g, q: 0.71, s: None }], ..Voice::default() });
         let x: Vec<f32> = (0..96000).map(|i| (2.0 * PI * at * i as f32 / SR).sin() * 0.1).collect();
         let d = to_db(rms(&run(&mut c, &x)[48000..])) - to_db(0.1 / 2f32.sqrt());
         assert!((d - want).abs() < 0.8, "{t}: {d} instead of {want}");
@@ -155,4 +155,18 @@ fn how_heavy() {
         run(&mut c, &x);
         println!("{n}: {:.2}% of one core", t.elapsed().as_secs_f32() / 10.0 * 100.0);
     }
+}
+
+#[test]
+fn find_my_voice() {
+    let mut n = Noise::new(3);
+    let quiet: Vec<f32> = (0..144000).map(|_| n.next() * 0.004).collect();
+    let said = voice(125.0, 8.0);
+    let mut boom = Chain::new();
+    boom.set(Voice { eq: vec![Point { t: "low".into(), f: 200.0, g: 14.0, q: 0.71, s: None }], ..Voice::default() });
+    let boomy = run(&mut boom, &said);
+    let (a, b) = (find::find(&quiet, &said).unwrap(), find::find(&quiet, &boomy).unwrap());
+    println!("{:?}\n{:?}", a, b);
+    assert!(b.eq[1].g < a.eq[1].g - 2.0, "a boomy voice gets less low end");
+    assert!(find::find(&quiet, &quiet).is_none(), "silence isn't a voice");
 }
