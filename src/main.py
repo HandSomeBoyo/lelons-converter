@@ -75,6 +75,7 @@ import povs  # noqa: E402
 import replays  # noqa: E402
 import snip  # noqa: E402
 import remote  # noqa: E402
+import remotefiles  # noqa: E402
 remote.cursor_restore_on_start()  # (3.4.1) arrows back if the app closed during a session
 atexit.register(lambda: remote.cursor_hide(False))
 import project  # noqa: E402
@@ -2652,6 +2653,24 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "cursor":  # (3.4.1) instant mouse on/off (off in Game mode: games want their own)
                 remote.cursor_hide(bool(data.get("hide")) and bool(remote.info().get("session")))
                 result = {"cur": remote.cursor_shape()}
+            elif action.startswith("file-"):  # (4.3) files between your PCs (see remotefiles.py)
+                what = action[len("file-"):]
+                if what == "begin":
+                    result = remotefiles.begin(data.get("name"), data.get("size"), data.get("sub") or "", data.get("batch") or "")
+                elif what == "finish":
+                    result = remotefiles.finish(data.get("id"))
+                elif what == "cancel":
+                    result = remotefiles.cancel(data.get("id"))
+                elif what == "show":
+                    result = remotefiles.show(data.get("path"))
+                elif what == "peek":
+                    result = remotefiles.peek()
+                elif what == "copied":
+                    result = remotefiles.copied()
+                elif what == "done":
+                    result = remotefiles.done(data.get("tok"))
+                else:
+                    raise remote.Error("That didn't work.")
             elif action == "screen":  # show another screen: the sender starts again on it
                 remote.end("screen")
                 threading.Thread(target=start_remote_engine, args=(int(data.get("screen") or 0),), daemon=True).start()
@@ -2660,8 +2679,10 @@ class Handler(BaseHTTPRequestHandler):
                 raise remote.Error("That didn't work.")
         except sfx.LoggedOut:
             return self.send_json({"ok": False, "error": "login"})
-        except (remote.Error, sfx.Error) as e:
+        except (remote.Error, remotefiles.Error, sfx.Error) as e:
             return self.send_json({"ok": False, "error": str(e)})
+        except OSError:
+            return self.send_json({"ok": False, "error": "Couldn't reach that file. Is the drive full or gone?"})
         self.send_json({"ok": True, **result})
 
     def handle_trash(self, action, data):
@@ -2899,6 +2920,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": False, "error": str(e)})
             except OSError:
                 return self.send_json({"ok": False, "error": "Couldn't save the download. Is the drive full or gone?"})
+        if self.path == "/api/remote-file-write":  # (4.3) a piece of a file your other PC is sending (Remote)
+            try:
+                return self.send_json({"ok": True, **remotefiles.write(self.headers.get("X-File") or "", int(self.headers.get("X-At") or 0), self.rfile, length)})
+            except remotefiles.Error as e:
+                return self.send_json({"ok": False, "error": str(e)})
+            except OSError:
+                return self.send_json({"ok": False, "error": "Couldn't save it. Is the drive full?"})
         if self.path == "/api/pj-write":  # (Projects, 2.41.0) a piece of a file a friend is sending
             try:
                 return self.send_json({"ok": True, **projectsync.sync.write(self.headers.get("X-File") or "", int(self.headers.get("X-At") or 0), self.rfile, length)})
@@ -3024,6 +3052,11 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             data = {}
 
+        if self.path == "/api/remote-file-read":  # (4.3) a piece of a file you copied, for your other PC (Remote)
+            try:
+                return self.send_body(remotefiles.read(data.get("tok"), data.get("at") or 0, data.get("n") or 0), "application/octet-stream")
+            except (remotefiles.Error, OSError, ValueError, TypeError):
+                return self.send_error(404)
         if self.path == "/api/clipboard-text":  # (3.0) the Link page's Paste button, and "Use the link you copied?"
             if not windows.NATIVE_PICK:
                 return self.send_json({"ok": False, "fallback": True})

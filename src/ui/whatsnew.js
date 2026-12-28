@@ -2,6 +2,9 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "4.3.0", items: [
+    "Remote: copy files and folders between your PCs while you're connected. Press Files at the top, or drop them on the picture. Press Ctrl+C on files on the other PC to get them here. Update VaultHub on both PCs first.",
+  ] },
   { version: "4.2.0", items: [
     "VaultAudio is here: our app for your voice and your volumes. Get it from Apps (Windows only).",
     "It cleans up your mic, has an EQ and 27 voice effects, and gives every app its own volume. Pick VaultAudio Mic in Discord and OBS, and your friends and viewers hear the result.",

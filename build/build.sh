@@ -98,7 +98,7 @@ rm "$SERVER/runtime/VaultHub.exe"
 find "$SERVER/runtime/Lib/site-packages" -mindepth 1 -maxdepth 1 \
   ! -name "PIL" ! -name "pillow*" ! -name "certifi*" -exec rm -rf {} +
 cp "$ROOT"/src/*.py "$STAGE/app/WebView2Loader.dll" "$ROOT/assets/server.ico" "$SERVER/app/"
-(cd "$ROOT/src/ui" && cp -r vaultserver scene dunes.js remote-host.html remote-host.js remote-common.js stlanes.js stlink-host.js "$SERVER/app/ui/")
+(cd "$ROOT/src/ui" && cp -r vaultserver scene dunes.js remote-host.html remote-host.js remote-common.js remotefiles.js stlanes.js stlink-host.js "$SERVER/app/ui/")
 mkdir "$SERVER/app/ui/fonts"
 cp "$ROOT/src/ui/fonts/intervariable.woff2" "$SERVER/app/ui/fonts/"
 make_exe "$SERVER/runtime" VaultServer "$ROOT/assets/server.ico"

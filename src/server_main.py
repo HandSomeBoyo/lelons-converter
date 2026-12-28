@@ -142,7 +142,7 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
          ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".woff2": "font/woff2"}
 # The only files the window may load.
 FILES = re.compile(r"/(vaultserver/[a-z]+\.(html|css|js)|fonts/[a-z]+\.woff2|scene/[a-z-]+\.(jpg|png)|dunes\.js"
-                   r"|remote-common\.js|remote-host\.js|stlanes\.js|stlink-host\.js)")
+                   r"|remote-common\.js|remotefiles\.js|remote-host\.js|stlanes\.js|stlink-host\.js)")
 
 app = {"quit": False, "installer": None, "keep": False, "user": None, "asked": 0.0, "update": None, "checked": 0.0,
        "updating": False, "progress": 0, "note": "", "moving": False, "returning": False}
