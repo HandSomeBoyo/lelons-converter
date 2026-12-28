@@ -88,7 +88,7 @@ fn format(ch: u16) -> WAVEFORMATEX {
 const CONVERT: u32 = 0x8000_0000 | 0x0800_0000; // AUTOCONVERTPCM | SRC_DEFAULT_QUALITY
 const EVENTS: u32 = 0x0004_0000;
 
-struct Mic {
+pub struct Mic {
     id: String,
     client: IAudioClient,
     cap: IAudioCaptureClient,
@@ -97,7 +97,7 @@ struct Mic {
 }
 
 impl Mic {
-    fn open(d: &IMMDevice) -> Res<Self> {
+    pub fn open(d: &IMMDevice) -> Res<Self> {
         unsafe {
             let client: IAudioClient = d.Activate(CLSCTX_ALL, None)?;
             let mix = client.GetMixFormat()?;
@@ -112,7 +112,7 @@ impl Mic {
         }
     }
 
-    fn read(&self, into: &mut Vec<f32>) -> Res<()> {
+    pub fn read(&self, into: &mut Vec<f32>) -> Res<()> {
         unsafe {
             while self.cap.GetNextPacketSize()? > 0 {
                 let (mut p, mut n, mut flags) = (std::ptr::null_mut(), 0, 0);
@@ -148,7 +148,7 @@ impl Drop for Mic {
 
 /// A device we play on. The mic and this device each have their own clock, so the sound is stretched by a hair
 /// (never more than 0.4 %, you can't hear it) to keep the same small amount waiting.
-struct Out {
+pub struct Out {
     id: String,
     client: IAudioClient,
     render: IAudioRenderClient,
@@ -161,7 +161,7 @@ struct Out {
 }
 
 impl Out {
-    fn open(d: &IMMDevice, keep_ms: f32) -> Res<Self> {
+    pub fn open(d: &IMMDevice, keep_ms: f32) -> Res<Self> {
         unsafe {
             let client: IAudioClient = d.Activate(CLSCTX_ALL, None)?;
             client.Initialize(AUDCLNT_SHAREMODE_SHARED, CONVERT, 2_500_000, 0, &format(2), None)?;
@@ -184,7 +184,7 @@ impl Out {
         Ok(())
     }
 
-    fn push(&mut self, x: &[f32], st: &Stats) -> Res<()> {
+    pub fn push(&mut self, x: &[f32], st: &Stats) -> Res<()> {
         let wait = unsafe { self.client.GetCurrentPadding()? } as f32;
         if self.fresh || wait < 1.0 {
             if !self.fresh {

@@ -469,7 +469,7 @@ impl App {
                     self.st.speakers = l.iter().find(|d| d.id != self.st.phones).map(|d| d.id.clone()).unwrap_or_default();
                 }
                 let init = json!({"t": "init", "v": VERSION, "ui": self.st.ui, "ready": self.st.ready, "mic": self.st.engine.mic, "phones": self.st.phones, "speakers": self.st.speakers,
-                                  "volume": self.st.engine.voice.volume, "delay": self.st.engine.delay, "apo": apo::there(),
+                                  "volume": self.st.engine.voice.volume, "sound": self.st.ui.is_object().then_some(&self.st.engine.voice.clean), "delay": self.st.engine.delay, "apo": apo::there(),
                                   "startup": reg_read(HKEY_CURRENT_USER, RUN, "VaultAudio").is_some(),
                                   "obs": reg_read(HKEY_LOCAL_MACHINE, "SOFTWARE\\OBS Studio", "").is_some()});
                 self.tell(init);
@@ -477,6 +477,9 @@ impl App {
                 self.tell(l);
                 let _ = self.mix.send(M::Devices);
                 let _ = self.mix.send(M::Watch(true));
+            }
+            "devices" => {
+                let _ = self.mix.send(M::Devices);
             }
             "size" => {
                 self.place(m["h"].as_f64().unwrap_or(420.0));

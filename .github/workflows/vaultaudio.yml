@@ -1,0 +1,119 @@
+# VaultAudio (apps/audio): builds the test installer and tries it on real Windows. Never publishes anything:
+# the result goes in a private draft release.
+name: VaultAudio test
+on:
+  push:
+    branches: ["claude/project-thread-mhq7pj"]
+    paths: ["apps/audio/**", ".github/workflows/vaultaudio.yml"]
+  workflow_dispatch:
+concurrency: { group: vaultaudio, cancel-in-progress: true }
+permissions:
+  contents: write  # only for the private draft release below
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            apps/audio/app/target
+          key: vaultaudio-${{ hashFiles('apps/audio/app/Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: vaultaudio-${{ hashFiles('apps/audio/app/Cargo.lock') }}
+      - name: Build
+        working-directory: apps/audio/app
+        run: |
+          cargo build --release --locked --bins --examples
+          if ($LASTEXITCODE) { exit 1 }
+          Get-Item target/release/VaultAudio.exe | Select-Object Name, Length
+      - name: Test the voice engine
+        working-directory: apps/audio/app
+        run: cargo test --release --locked --test voice -- --nocapture
+      - name: Get VB-CABLE from VB-Audio
+        run: |
+          mkdir dl | Out-Null
+          curl.exe -fsSL --retry 3 -o dl/cable.zip https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip
+          if ($LASTEXITCODE) { exit 1 }
+          Get-FileHash dl/cable.zip
+          Expand-Archive dl/cable.zip dl/vb-cable
+          Get-ChildItem dl/vb-cable | Select-Object Name, Length
+          Get-Content dl/vb-cable/readme.txt | Select-Object -First 60
+          Get-AuthenticodeSignature dl/vb-cable/*.exe, dl/vb-cable/*.cat | Select-Object Status, @{n='By';e={$_.SignerCertificate.Subject}}, Path | Format-List
+          # A second cable, only for this check: it plays the part of a microphone.
+          curl.exe -fsSL --retry 3 -o dl/hifi.zip https://download.vb-audio.com/Download_CABLE/HiFiCableAsioBridgeSetup_v1007.zip
+          Expand-Archive dl/hifi.zip dl/hifi; Get-ChildItem dl/hifi -Recurse | Select-Object Name, Length
+      - name: Make the installer
+        run: |
+          if (-not (Test-Path 'C:\Program Files (x86)\NSIS\makensis.exe')) { choco install nsis -y --no-progress | Select-Object -Last 3 }
+          $v = (Select-String -Path apps/audio/app/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          & 'C:\Program Files (x86)\NSIS\makensis.exe' /V2 "/DVERSION=$v" "/DEXE=$pwd\apps\audio\app\target\release\VaultAudio.exe" "/DCABLE=$pwd\dl\vb-cable" "/DOUTFILE=$pwd\VaultAudio-Installer.exe" apps\audio\installer\vaultaudio.nsi
+          if ($LASTEXITCODE) { exit 1 }
+          Get-Item VaultAudio-Installer.exe | Select-Object Name, Length
+      - name: Install it
+        run: |
+          Set-Service Audiosrv -StartupType Automatic; Start-Service AudioEndpointBuilder, Audiosrv
+          # Nobody can press "yes, trust VB-Audio" here, so trust its certificate first (only on this machine).
+          $s = New-Object System.Security.Cryptography.X509Certificates.X509Store('TrustedPublisher', 'LocalMachine'); $s.Open('ReadWrite')
+          Get-ChildItem dl -Recurse -Include *.cat, *.sys | ForEach-Object { $c = (Get-AuthenticodeSignature $_).SignerCertificate; if ($c) { $s.Add($c) } }; $s.Close()
+          $t = Get-Date
+          $p = Start-Process .\VaultAudio-Installer.exe -ArgumentList '/S' -PassThru
+          if (-not $p.WaitForExit(120000)) { 'the installer is stuck'; Get-Process | Where-Object MainWindowTitle | Select-Object Name, MainWindowTitle; exit 1 }
+          "installer finished with $($p.ExitCode) after $([int]((Get-Date) - $t).TotalSeconds) s"
+          Get-ChildItem 'C:\Program Files\VaultAudio'
+          .\apps\audio\app\target\release\examples\probe.exe
+          $h = Get-ChildItem dl/hifi -Recurse -Filter *Setup*.exe | Select-Object -First 1
+          if ($h) { $q = Start-Process $h.FullName -ArgumentList '-i', '-h' -WorkingDirectory $h.DirectoryName -PassThru; $null = $q.WaitForExit(60000); Start-Sleep 5; 'with the pretend mic:'; .\apps\audio\app\target\release\examples\probe.exe }
+      - name: The sound, for real
+        continue-on-error: true
+        run: |
+          $probe = "$pwd\apps\audio\app\target\release\examples\probe.exe"
+          'The pretend mic by itself:'; & $probe 6 'Hi-Fi' 'Hi-Fi'
+          $env:VAULTAUDIO_DATA = "$env:RUNNER_TEMP\va1"; mkdir $env:VAULTAUDIO_DATA | Out-Null
+          Start-Process 'C:\Program Files\VaultAudio\VaultAudio.exe' '--hidden'; Start-Sleep 4
+          node apps/audio/test/click.js use 'hidden, nobody listening' 10
+          'Through VaultAudio, normal delay:'; & $probe 14 'Hi-Fi' 'VaultAudio Mic'
+          $j = Start-Process $probe -ArgumentList '16', '"Hi-Fi"', '"VaultAudio Mic"' -PassThru -WindowStyle Hidden; Start-Sleep 3
+          node apps/audio/test/click.js use 'hidden, voice going to Discord' 10; $j.WaitForExit()
+          Stop-Process -Name VaultAudio -Force
+          foreach ($d in 'Low', 'Safe') {
+            Set-Content "$env:VAULTAUDIO_DATA\settings.json" "{`"engine`":{`"delay`":`"$d`"}}"
+            Start-Process 'C:\Program Files\VaultAudio\VaultAudio.exe' '--hidden'; Start-Sleep 3
+            "Through VaultAudio, $d delay:"; & $probe 8 'Hi-Fi' 'VaultAudio Mic'; Stop-Process -Name VaultAudio -Force
+          }
+      - name: Every page and button
+        run: |
+          npm i --no-audit --no-fund --silent playwright@1.56 --prefix $env:RUNNER_TEMP/pw; $env:NODE_PATH = "$env:RUNNER_TEMP/pw/node_modules"
+          $env:VAULTAUDIO_DATA = "$env:RUNNER_TEMP\va2"; mkdir $env:VAULTAUDIO_DATA | Out-Null
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
+          $probe = "$pwd\apps\audio\app\target\release\examples\probe.exe"
+          Start-Process $probe -ArgumentList '100', '"Hi-Fi"', '"Hi-Fi"' -WindowStyle Hidden
+          $w = "$env:WINDIR\Media\Alarm01.wav"; Start-Process powershell -ArgumentList '-Command', "`$p=New-Object Media.SoundPlayer '$w';`$p.PlayLooping();Start-Sleep 150" -WindowStyle Hidden
+          Start-Sleep 2; Start-Process 'C:\Program Files\VaultAudio\VaultAudio.exe'
+          node apps/audio/test/click.js; $code = $LASTEXITCODE
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object Drawing.Bitmap $b.Width, $b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size); $i.Save("$pwd\shots\0 desktop.png")
+          exit $code
+      - name: Closed again, and uninstall
+        if: always()
+        run: |
+          $env:VAULTAUDIO_DATA = "$env:RUNNER_TEMP\va2"
+          Get-Process VaultAudio -ErrorAction SilentlyContinue | ForEach-Object { $null = $_.CloseMainWindow() }; Start-Sleep 4
+          node apps/audio/test/click.js use 'window closed again' 6
+          Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000} -MaxEvents 3 -ErrorAction SilentlyContinue | Format-List Message
+          Start-Process 'C:\Program Files\VaultAudio\uninstall.exe' -ArgumentList '/S' -Wait; Start-Sleep 4
+          "left behind: $(Test-Path 'C:\Program Files\VaultAudio')"
+      - name: Keep it in a draft release (private)
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f VaultAudio-Installer.exe ] || exit 0
+          7z a -tzip shots.zip ./shots >/dev/null || true
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" --jq '.[] | select(.draft and .name == "VaultAudio test build") | .id'); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+          done
+          gh release create "vaultaudio-test-$GITHUB_RUN_ID" --draft --title "VaultAudio test build" --notes "Test build from run $GITHUB_RUN_ID. Not published." VaultAudio-Installer.exe $([ -f shots.zip ] && echo shots.zip)
