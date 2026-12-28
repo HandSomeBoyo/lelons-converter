@@ -132,8 +132,8 @@ struct Echo {
     scratch: Vec<Complex<f32>>,
 }
 
-const N: usize = 1024;
-const HOP: usize = 256;
+const N: usize = 512; // (short on purpose: this is how much delay it adds)
+const HOP: usize = 128;
 
 impl Echo {
     fn new() -> Self {
@@ -141,7 +141,7 @@ impl Echo {
         let (f, b) = (p.plan_fft_forward(N), p.plan_fft_inverse(N));
         let scratch = vec![Complex::default(); f.get_inplace_scratch_len().max(b.get_inplace_scratch_len())];
         Echo { f, b, win: (0..N).map(|i| (0.5 - 0.5 * (2.0 * std::f32::consts::PI * i as f32 / N as f32).cos()).sqrt()).collect(), input: vec![0.0; N],
-               out: vec![0.0; N], ready: std::iter::repeat_n(0.0, BLOCK).collect(), fill: 0, past: vec![[0.0; N / 2 + 1]; 8], at: 0, gain: [1.0; N / 2 + 1],
+               out: vec![0.0; N], ready: std::iter::repeat_n(0.0, HOP - 1).collect(), fill: 0, past: vec![[0.0; N / 2 + 1]; 16], at: 0, gain: [1.0; N / 2 + 1],
                work: vec![Complex::default(); N], scratch }
     }
 
@@ -164,16 +164,16 @@ impl Echo {
         }
         self.f.process_with_scratch(&mut self.work, &mut self.scratch);
         let len = self.past.len();
-        // A room of about 0.6 s: 60 dB down in 0.6 s, and the late part starts after about 40 ms (8 steps back).
+        // A room of about 0.6 s: 60 dB down in 0.6 s, and the late part starts after about 40 ms (16 steps back).
         let fall = 10f32.powf(-6.0 * (len * HOP) as f32 / super::SR / 0.6);
         for k in 0..=N / 2 {
             let p = self.work[k].norm_sqr();
             let old = self.past[self.at][k];
             let late = old * fall * 1.6;
             let g = (1.0 - amount * (late / (p + 1e-9)).min(1.0)).max(1.0 - 0.88 * amount);
-            self.gain[k] += (g - self.gain[k]) * if g > self.gain[k] { 0.7 } else { 0.35 };
+            self.gain[k] += (g - self.gain[k]) * if g > self.gain[k] { 0.45 } else { 0.2 };
             let before = self.past[(self.at + len - 1) % len][k];
-            self.past[self.at][k] = (before * 0.55 + p * 0.45).max(p * 0.45);
+            self.past[self.at][k] = (before * 0.74 + p * 0.26).max(p * 0.26);
             self.work[k] *= self.gain[k];
             if k > 0 && k < N / 2 {
                 self.work[N - k] = self.work[k].conj();
