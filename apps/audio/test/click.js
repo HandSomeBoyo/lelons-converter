@@ -37,4 +37,7 @@ if(require.main===module)(async()=>{const mode=process.argv[2],out='shots/';fs.m
  press('F9');await wait(1300);ok('F9 mutes the mic',saved().engine.muted===true);press('F9');await wait(1300);ok('F9 again brings it back',saved().engine.muted===false);
  press('F8');await wait(2500);const pop=page().find(p=>p.url().includes('?pop'));ok('F8 opens the pop-up',!!pop);if(pop){await pop.screenshot({path:out+'10 pop-up.png'}).catch(()=>{})}
  if(pop){await pop.evaluate(()=>send('close')).catch(()=>{});await wait(800)}ok('only one menu',await p.locator('nav button').count()===5);
+ const f=(process.env.USERPROFILE||'')+'/Documents/VaultAudio backup.json';await p.click('nav button:nth-child(3)');await p.click('#vTabs button:nth-child(1)');await p.locator('#vPre button').nth(4).click();await wait(1200);const was=saved().ui.vp;
+ await p.click('nav button:last-child');await p.click('#sTabs button:nth-child(3)');await p.setInputFiles('#sFile',f);await wait(2500);ok('backup loads: '+was+' -> '+saved().ui.vp,was==='Warm'&&saved().ui.vp==='Radio');
+ await p.click('nav button:last-child');await p.click('#sTabs button:nth-child(3)');await p.click('#sReset');await p.click('#sReset');await wait(2500);ok('start over shows the guide again',await p.locator('#hi[open]').count()===1&&!saved().ready);
  console.log('page errors',errs);ps("(Get-Process VaultAudio|select -First 1).CloseMainWindow()");await new Promise(r=>setTimeout(r,4000));use('window closed again',8);process.exit(bad||errs.length?1:0)})().catch(e=>{console.log('FAIL',e.message);process.exit(1)});

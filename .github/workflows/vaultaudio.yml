@@ -59,13 +59,14 @@ jobs:
           $s = New-Object System.Security.Cryptography.X509Certificates.X509Store('TrustedPublisher', 'LocalMachine'); $s.Open('ReadWrite')
           Get-ChildItem dl -Recurse -Include *.cat, *.sys | ForEach-Object { $c = (Get-AuthenticodeSignature $_).SignerCertificate; if ($c) { $s.Add($c) } }; $s.Close()
           foreach ($r in 'HKLM:', 'HKCU:') { foreach ($k in 'microphone', 'microphone\NonPackaged') { $q = "$r\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\$k"; New-Item $q -Force | Out-Null; Set-ItemProperty $q Value Allow } }
+          # (first the pretend mic, so there's a main device that has to stay the main one)
+          $h = Get-ChildItem dl/hifi -Recurse -Filter *Setup*.exe | Select-Object -First 1
           $t = Get-Date
           $p = Start-Process .\VaultAudio-Installer.exe -ArgumentList '/S' -PassThru
           if (-not $p.WaitForExit(120000)) { 'the installer is stuck'; Get-Process | Where-Object MainWindowTitle | Select-Object Name, MainWindowTitle; exit 1 }
           "installer finished with $($p.ExitCode) after $([int]((Get-Date) - $t).TotalSeconds) s"
           Get-ChildItem 'C:\Program Files\VaultAudio'
           .\apps\audio\app\target\release\examples\probe.exe
-          $h = Get-ChildItem dl/hifi -Recurse -Filter *Setup*.exe | Select-Object -First 1
           if ($h) { $q = Start-Process $h.FullName -ArgumentList '-i', '-h' -WorkingDirectory $h.DirectoryName -PassThru; $null = $q.WaitForExit(60000); Start-Sleep 5; 'with the pretend mic:'; .\apps\audio\app\target\release\examples\probe.exe }
       - name: The sound, for real
         continue-on-error: true

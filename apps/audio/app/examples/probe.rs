@@ -54,10 +54,10 @@ fn main() {
     println!("heard {} samples, loudness {:.4}", got.len(), va::dsp::basic::rms(&got));
     // Where does a piece of what we said come back?
     let mut last = None;
-    for at in (2..secs as usize - 1).map(|s| s * 48000) {
+    for at in (2..secs as usize - 2).map(|s| s * 48000) {
         let piece = &x[at..at + 1440];
         let (mut best, mut lag) = (0f32, 0i64);
-        for l in 0..24000i64 {
+        for l in (-9600..72000i64).filter(|_| at / 48000 % 2 == 0) {
             let s = at as i64 + l - start;
             if s < 0 || s as usize + 1440 > got.len() {
                 continue;
@@ -72,6 +72,9 @@ fn main() {
             if c > best {
                 (best, lag) = (c, l);
             }
+        }
+        if best == 0.0 {
+            continue;
         }
         let p = piece.iter().step_by(2).map(|s| s * s).sum::<f32>().sqrt();
         println!("second {:2}: {:6.1} ms, match {:.2}{}", at / 48000, lag as f32 / 48.0, best / p, last.map(|l: i64| format!(", moved {:+.1} ms", (lag - l) as f32 / 48.0)).unwrap_or_default());
