@@ -202,6 +202,11 @@ impl Out {
             return Ok(());
         } else {
             self.fill += (wait - self.fill) * 0.01;
+            if self.fill > self.keep + 0.012 * SR && x.iter().all(|s| s.abs() < 0.001) {
+                // A pause between words is the moment to catch up, nobody hears it.
+                self.fill -= x.len() as f32;
+                return Ok(());
+            }
         }
         let step = 1.0 + ((self.fill - self.keep) / self.keep * 0.004).clamp(-0.004, 0.004);
         let mut out = Vec::with_capacity(x.len() + 8);
@@ -469,6 +474,9 @@ impl Engine {
         let mut checked = Instant::now();
         let mut idle = Instant::now();
         let mut heard = Instant::now();
+        let mut fresh = true;
+        let mut noted = Instant::now();
+        let log = std::env::var_os("VAULTAUDIO_LOG");
         let mut levels: Vec<[f32; 2]> = vec![];
         let mut look = Look::new();
         loop {
@@ -500,6 +508,12 @@ impl Engine {
             }
             unsafe { WaitForSingleObject(mic.ready, 100) };
             mic.read(&mut inbox)?;
+            // Sound that piled up while things were starting (or the PC was stuck) would stay behind as extra delay.
+            let most = if fresh { BLOCK } else { (keep * SR / 1000.0) as usize + BLOCK };
+            if inbox.len() > most {
+                inbox.drain(..inbox.len() - BLOCK);
+                self.st.skips.fetch_add(1, Relaxed);
+            }
             if inbox.is_empty() {
                 if heard.elapsed() > Duration::from_secs(3) {
                     return Err(windows::core::Error::new(HRESULT(-1), "The mic went quiet"));
@@ -507,6 +521,7 @@ impl Engine {
                 continue;
             }
             heard = Instant::now();
+            fresh = false;
             let whole = inbox.len() / BLOCK * BLOCK;
             for i in (0..whole).step_by(BLOCK) {
                 let t = Instant::now();
@@ -581,6 +596,11 @@ impl Engine {
                 self.st.worst_us.fetch_max(us, Relaxed);
             }
             inbox.drain(..whole);
+            if let (Some(f), true) = (&log, noted.elapsed() > Duration::from_secs(2)) {
+                noted = Instant::now();
+                note(f, &format!("waiting {:.1} ms (wanted {keep}), gaps {}, skips {}, slowest block {} us", cable.as_ref().map_or(0.0, |c| c.fill / SR * 1000.0),
+                                 self.st.gaps.load(Relaxed), self.st.skips.load(Relaxed), self.st.worst_us.load(Relaxed)));
+            }
             if levels.len() >= 4 {
                 let n = |v: f32| ((basic::to_db(v) + 60.0) / 54.0 * 100.0).clamp(0.0, 100.0) as i32;
                 let l: Vec<[i32; 2]> = levels.drain(..).map(|l| [n(l[0]), n(l[1])]).collect();
@@ -591,6 +611,14 @@ impl Engine {
                 (self.tell)(m);
             }
         }
+    }
+}
+
+/// Only for the checks.
+fn note(to: &std::ffi::OsStr, s: &str) {
+    use std::io::Write;
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(to) {
+        let _ = writeln!(f, "{s}");
     }
 }
 

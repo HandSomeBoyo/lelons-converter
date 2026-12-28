@@ -74,18 +74,18 @@ jobs:
           $probe = "$pwd\apps\audio\app\target\release\examples\probe.exe"
           & $probe 48k; & $probe
           'The VaultAudio cable by itself:'; & $probe 6 'VaultAudio (' 'VaultAudio Mic'
-          'The pretend mic by itself:'; mkdir -Force shots | Out-Null; & $probe 6 'Hi-Fi' 'Hi-Fi' shots/direct
-          $env:VAULTAUDIO_DATA = "$env:RUNNER_TEMP\va1"; mkdir $env:VAULTAUDIO_DATA | Out-Null
+          'The pretend mic by itself:'; mkdir -Force shots | Out-Null; & $probe 6 'Hi-Fi' 'Hi-Fi'
+          $env:VAULTAUDIO_DATA = "$env:RUNNER_TEMP\va1"; mkdir $env:VAULTAUDIO_DATA | Out-Null; $env:VAULTAUDIO_LOG = "$env:RUNNER_TEMP\va.log"
           Start-Process 'C:\Program Files\VaultAudio\VaultAudio.exe' '--hidden'; Start-Sleep 4
           node apps/audio/test/click.js use 'hidden, nobody listening' 10
-          'Through VaultAudio, normal delay:'; & $probe 12 'Hi-Fi' 'VaultAudio Mic' shots/through
+          'Through VaultAudio, normal delay:'; & $probe 12 'Hi-Fi' 'VaultAudio Mic'; Get-Content $env:VAULTAUDIO_LOG; Remove-Item $env:VAULTAUDIO_LOG
           $j = Start-Process $probe -ArgumentList '16', '"Hi-Fi"', '"VaultAudio Mic"' -PassThru -WindowStyle Hidden; Start-Sleep 3
           node apps/audio/test/click.js use 'hidden, voice going to Discord' 10; $j.WaitForExit()
           Stop-Process -Name VaultAudio -Force
           foreach ($d in 'Low', 'Safe') {
             Set-Content "$env:VAULTAUDIO_DATA\settings.json" "{`"engine`":{`"delay`":`"$d`"}}"
             Start-Process 'C:\Program Files\VaultAudio\VaultAudio.exe' '--hidden'; Start-Sleep 3
-            "Through VaultAudio, $d delay:"; & $probe 8 'Hi-Fi' 'VaultAudio Mic'; Stop-Process -Name VaultAudio -Force
+            "Through VaultAudio, $d delay:"; & $probe 8 'Hi-Fi' 'VaultAudio Mic'; Stop-Process -Name VaultAudio -Force; Get-Content $env:VAULTAUDIO_LOG; Remove-Item $env:VAULTAUDIO_LOG
           }
       - name: Every page and button
         run: |
