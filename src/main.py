@@ -97,6 +97,7 @@ import stlink  # noqa: E402
 import http.client  # noqa: E402
 import gsshare  # noqa: E402
 import gslocal  # noqa: E402
+import vaultaudio  # noqa: E402
 import vaultserver  # noqa: E402
 import modpacks  # noqa: E402
 import sharepick  # noqa: E402
@@ -2151,6 +2152,19 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": False, "error": str(e)})
         self.send_json({"ok": True, **vaultserver.status()})
 
+    def handle_vaultaudio(self, action):
+        """The Apps page's VaultAudio card (ui/apps.js)."""
+        try:
+            if action == "install":
+                vaultaudio.install()
+            elif action == "open":
+                vaultaudio.open_app()
+            elif action != "status":
+                return self.send_json({"ok": False, "error": "Unknown action."})
+        except vaultaudio.Error as e:
+            return self.send_json({"ok": False, "error": str(e)})
+        self.send_json({"ok": True, **vaultaudio.status()})
+
     def handle_clips(self, action, data):
         """(3.4.0) The Clips page (ui/clips.js) and its "Clipped!" pop-up (ui/clip-popup.js), see replays.py."""
         cid = str(data.get("id") or "")
@@ -3249,6 +3263,8 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_servers(self.path[len("/api/gs-"):], data)
         elif self.path.startswith("/api/vs-"):
             self.handle_vaultserver(self.path[len("/api/vs-"):])
+        elif self.path.startswith("/api/va-"):
+            self.handle_vaultaudio(self.path[len("/api/va-"):])
         elif self.path.startswith("/api/st-"):
             self.handle_storage(self.path[len("/api/st-"):], data)
         elif self.path.startswith("/api/mp-"):

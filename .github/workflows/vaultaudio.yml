@@ -4,7 +4,7 @@ name: VaultAudio test
 on:
   push:
     branches: ["claude/project-thread-mhq7pj"]
-    paths: ["apps/audio/**", ".github/workflows/vaultaudio.yml"]
+    paths: ["apps/audio/**", "src/vaultaudio.py", ".github/workflows/vaultaudio.yml"]
   workflow_dispatch:
 concurrency: { group: vaultaudio, cancel-in-progress: true }
 permissions:
@@ -23,35 +23,17 @@ jobs:
             apps/audio/app/target
           key: vaultaudio-${{ hashFiles('apps/audio/app/Cargo.lock') }}-${{ github.run_id }}
           restore-keys: vaultaudio-${{ hashFiles('apps/audio/app/Cargo.lock') }}
-      - name: Build
-        working-directory: apps/audio/app
-        run: |
-          cargo build --release --locked --bins --examples
-          if ($LASTEXITCODE) { exit 1 }
-          Get-Item target/release/VaultAudio.exe | Select-Object Name, Length
+      - name: Build the installer
+        run: ./apps/audio/build.ps1
       - name: Test the voice engine
         working-directory: apps/audio/app
         run: cargo test --release --locked --test voice -- --nocapture
-      - name: Get VB-CABLE from VB-Audio
+      - name: Look at VB-CABLE, and get the pretend mic
         run: |
-          mkdir dl | Out-Null
-          curl.exe -fsSL --retry 3 -o dl/cable.zip https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip
-          if ($LASTEXITCODE) { exit 1 }
-          Get-FileHash dl/cable.zip
-          Expand-Archive dl/cable.zip dl/vb-cable
-          Get-ChildItem dl/vb-cable | Select-Object Name, Length
-          Get-Content dl/vb-cable/readme.txt | Select-Object -First 60
           Get-AuthenticodeSignature dl/vb-cable/*.exe, dl/vb-cable/*.cat | Select-Object Status, @{n='By';e={$_.SignerCertificate.Subject}}, Path | Format-List
           # A second cable, only for this check: it plays the part of a microphone.
           curl.exe -fsSL --retry 3 -o dl/hifi.zip https://download.vb-audio.com/Download_CABLE/HiFiCableAsioBridgeSetup_v1007.zip
-          Expand-Archive dl/hifi.zip dl/hifi; Get-ChildItem dl/hifi -Recurse | Select-Object Name, Length
-      - name: Make the installer
-        run: |
-          if (-not (Test-Path 'C:\Program Files (x86)\NSIS\makensis.exe')) { choco install nsis -y --no-progress | Select-Object -Last 3 }
-          $v = (Select-String -Path apps/audio/app/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
-          & 'C:\Program Files (x86)\NSIS\makensis.exe' /V2 "/DVERSION=$v" "/DEXE=$pwd\apps\audio\app\target\release\VaultAudio.exe" "/DCABLE=$pwd\dl\vb-cable" "/DOUTFILE=$pwd\VaultAudio-Installer.exe" apps\audio\installer\vaultaudio.nsi
-          if ($LASTEXITCODE) { exit 1 }
-          Get-Item VaultAudio-Installer.exe | Select-Object Name, Length
+          Expand-Archive dl/hifi.zip dl/hifi
       - name: Install it
         run: |
           Set-Service Audiosrv -StartupType Automatic; Start-Service AudioEndpointBuilder, Audiosrv
@@ -69,6 +51,11 @@ jobs:
           Get-ChildItem 'C:\Program Files\VaultAudio'
           'after the installer:'; $l = .\apps\audio\app\target\release\examples\probe.exe; $l
           if (($l | Select-String 'Hi-Fi.*default=true').Count -ne 2) { 'FAIL: the main devices changed' } else { 'ok   the main devices stayed the same' }
+      - name: VaultHub sees it, and updates it
+        run: |
+          cd src
+          python -c "import vaultaudio as v; n=v.installed(); print('ok   VaultHub sees', n) if n==v.VERSION else print('FAIL: installed', n); print('status', v.status()); v._download=lambda d: __import__('shutil').copy('../VaultAudio-Installer.exe', '../update.exe'); v._install(); s=v.status(); print('ok   update from VaultHub' if s['installed'] and not s['job']['error'] else 'FAIL: '+str(s))"
+          Start-Sleep 3; "open after the update: $((Get-Process VaultAudio -ErrorAction SilentlyContinue).Count)"; Stop-Process -Name VaultAudio -Force -ErrorAction SilentlyContinue
       - name: The sound, for real
         continue-on-error: true
         run: |
