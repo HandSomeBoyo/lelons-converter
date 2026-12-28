@@ -52,6 +52,12 @@ fn main() {
     }
     let start = began.unwrap_or(0);
     println!("heard {} samples, loudness {:.4}", got.len(), va::dsp::basic::rms(&got));
+    if let Some(f) = a.get(4) {
+        let raw = |v: &[f32]| v.iter().flat_map(|s| ((s * 32767.0) as i16).to_le_bytes()).collect::<Vec<u8>>();
+        std::fs::write(format!("{f}.heard.raw"), raw(&got)).unwrap();
+        std::fs::write(format!("{f}.said.raw"), raw(&x)).unwrap();
+        println!("started at {start}");
+    }
     // Where does a piece of what we said come back?
     let mut last = None;
     for at in (2..secs as usize - 2).map(|s| s * 48000) {

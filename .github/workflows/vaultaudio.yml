@@ -72,11 +72,11 @@ jobs:
         continue-on-error: true
         run: |
           $probe = "$pwd\apps\audio\app\target\release\examples\probe.exe"
-          'The pretend mic by itself:'; & $probe 6 'Hi-Fi' 'Hi-Fi'
+          'The pretend mic by itself:'; mkdir -Force shots | Out-Null; & $probe 6 'Hi-Fi' 'Hi-Fi' shots/direct
           $env:VAULTAUDIO_DATA = "$env:RUNNER_TEMP\va1"; mkdir $env:VAULTAUDIO_DATA | Out-Null
           Start-Process 'C:\Program Files\VaultAudio\VaultAudio.exe' '--hidden'; Start-Sleep 4
           node apps/audio/test/click.js use 'hidden, nobody listening' 10
-          'Through VaultAudio, normal delay:'; & $probe 14 'Hi-Fi' 'VaultAudio Mic'
+          'Through VaultAudio, normal delay:'; & $probe 12 'Hi-Fi' 'VaultAudio Mic' shots/through
           $j = Start-Process $probe -ArgumentList '16', '"Hi-Fi"', '"VaultAudio Mic"' -PassThru -WindowStyle Hidden; Start-Sleep 3
           node apps/audio/test/click.js use 'hidden, voice going to Discord' 10; $j.WaitForExit()
           Stop-Process -Name VaultAudio -Force

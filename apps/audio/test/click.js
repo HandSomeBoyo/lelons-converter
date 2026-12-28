@@ -9,7 +9,7 @@ module.exports={use,ps};
 if(require.main===module)(async()=>{const mode=process.argv[2],out='shots/';fs.mkdirSync(out,{recursive:true});
  if(mode==='use')return use(process.argv[3],+process.argv[4]||10);
  const {chromium}=require('playwright');let b;for(let i=0;i<30&&!b;i++)b=await chromium.connectOverCDP('http://127.0.0.1:9222').catch(()=>new Promise(r=>setTimeout(r,500)));if(!b){console.log('FAIL no window');process.exit(1)}
- let bad=0;const ok=(n,c)=>{if(!c)bad++;console.log(c?'ok  ':'FAIL',n)},page=()=>b.contexts().flatMap(c=>c.pages());const p=page().find(p=>!p.url().includes('?pop'));p.setDefaultTimeout(5000);const errs=[];p.on('pageerror',e=>errs.push(e.message));
+ let bad=0;const ok=(n,c)=>{if(!c)bad++;console.log(c?'ok  ':'FAIL',n)},page=()=>b.contexts().flatMap(c=>c.pages());let p;for(let i=0;i<30&&!p;i++){p=page().find(p=>p.url().includes('va.localhost')&&!p.url().includes('?pop'));if(!p)await new Promise(r=>setTimeout(r,300))}p.setDefaultTimeout(5000);const errs=[];p.on('pageerror',e=>errs.push(e.message));
  const sh=n=>p.screenshot({path:out+n+'.png'}).catch(e=>console.log('no picture',n)),wait=ms=>p.waitForTimeout(ms),saved=()=>JSON.parse(fs.readFileSync(process.env.VAULTAUDIO_DATA+'/settings.json'));
  await wait(1500);
  if(await p.locator('#hi[open]').count()){await sh('1 first time');await p.click('#hiN');await wait(500);await sh('2 devices');console.log('devices',await p.locator('#hi select').evaluateAll(e=>e.map(e=>[...e.options].map(o=>o.text))));await p.click('#hiN');await wait(300);await sh('3 apps');await p.click('#hiF');await wait(1200);ok('guide is remembered',saved().ready)}
