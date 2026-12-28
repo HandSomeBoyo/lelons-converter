@@ -1,5 +1,5 @@
 // The Windows check: clicks through the real VaultAudio window (over its debugging port) and measures CPU and memory.
-const {chromium}=require('playwright'),{execSync}=require('child_process'),fs=require('fs');
+const {execSync}=require('child_process'),fs=require('fs');
 const ps=c=>execSync('powershell -NoProfile -Command -',{input:c+'\n',encoding:'utf8'}).trim();
 // CPU of VaultAudio and its web part together, as a share of the whole PC, and the memory only they use.
 const use=(name,secs)=>{const t=()=>JSON.parse(ps(`$p=Get-CimInstance Win32_Process;$m=($p|?{$_.Name -eq 'VaultAudio.exe'}).ProcessId;$k=@($m);do{$n=$k.Count;$k+=@($p|?{$k -contains $_.ParentProcessId -and $k -notcontains $_.ProcessId}|%{$_.ProcessId})}while($k.Count -gt $n);$q=$k|%{Get-Process -Id $_ -ErrorAction SilentlyContinue};@{cpu=($q|Measure-Object -Property CPU -Sum).Sum;mem=($q|Measure-Object -Property PrivateMemorySize64 -Sum).Sum/1MB;ws=(Get-Process -Id $m).WorkingSet64/1MB;n=$q.Count;h=(Get-Process -Id $m).HandleCount;at=(Get-Date).Ticks/1e7}|ConvertTo-Json -Compress`));
@@ -8,7 +8,7 @@ const use=(name,secs)=>{const t=()=>JSON.parse(ps(`$p=Get-CimInstance Win32_Proc
 module.exports={use,ps};
 if(require.main===module)(async()=>{const mode=process.argv[2],out='shots/';fs.mkdirSync(out,{recursive:true});
  if(mode==='use')return use(process.argv[3],+process.argv[4]||10);
- let b;for(let i=0;i<30&&!b;i++)b=await chromium.connectOverCDP('http://127.0.0.1:9222').catch(()=>new Promise(r=>setTimeout(r,500)));if(!b){console.log('FAIL no window');process.exit(1)}
+ const {chromium}=require('playwright');let b;for(let i=0;i<30&&!b;i++)b=await chromium.connectOverCDP('http://127.0.0.1:9222').catch(()=>new Promise(r=>setTimeout(r,500)));if(!b){console.log('FAIL no window');process.exit(1)}
  let bad=0;const ok=(n,c)=>{if(!c)bad++;console.log(c?'ok  ':'FAIL',n)},page=()=>b.contexts().flatMap(c=>c.pages());const p=page().find(p=>!p.url().includes('?pop'));p.setDefaultTimeout(5000);const errs=[];p.on('pageerror',e=>errs.push(e.message));
  const sh=n=>p.screenshot({path:out+n+'.png'}).catch(e=>console.log('no picture',n)),wait=ms=>p.waitForTimeout(ms),saved=()=>JSON.parse(fs.readFileSync(process.env.VAULTAUDIO_DATA+'/settings.json'));
  await wait(1500);

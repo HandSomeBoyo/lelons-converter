@@ -12,6 +12,7 @@ use windows::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_NOCLOSEPROCESS, SHELLE
 
 pub const MIC: &str = "VaultAudio Mic";
 pub const LINE: &str = "VaultAudio (don't pick this one)";
+const LINE16: &str = "VaultAudio 16 (don't pick this one)";
 
 fn setup() -> PathBuf {
     std::env::current_exe().unwrap_or_default().parent().map(|p| p.join("vb-cable").join("VBCABLE_Setup_x64.exe")).unwrap_or_default()
@@ -50,11 +51,7 @@ pub fn work(what: &str) -> i32 {
         }
         "label" => label(),
         "remove" => {
-            for (f, n) in [(eCapture, "CABLE Output"), (eRender, "CABLE Input")] {
-                if let Some(d) = sound::cable(f) {
-                    let _ = sound::rename(&d, n);
-                }
-            }
+            name("CABLE Output", "CABLE Input", "CABLE In 16 Ch");
             run("-u").map(|_| 0).unwrap_or(2)
         }
         _ => 1,
@@ -62,17 +59,25 @@ pub fn work(what: &str) -> i32 {
 }
 
 fn label() -> i32 {
+    if !there() {
+        return 3;
+    }
+    name(MIC, LINE, LINE16)
+}
+
+fn name(mic: &str, line: &str, line16: &str) -> i32 {
+    let Ok(e) = sound::devices() else { return 4 };
     let mut bad = 0;
-    for (f, n) in [(eCapture, MIC), (eRender, LINE)] {
-        match sound::cable(f) {
-            Some(d) if sound::prop(&d, &sound::NAME) != n => {
+    for f in [eCapture, eRender] {
+        for d in sound::cables(&e, f) {
+            let now = sound::prop(&d, &sound::NAME);
+            let n = if f == eCapture { mic } else if now.contains("16") { line16 } else { line };
+            if now != n {
                 if let Err(e) = sound::rename(&d, n) {
                     eprintln!("couldn't label it: {e}");
                     bad = 4;
                 }
             }
-            Some(_) => {}
-            None => bad = 3,
         }
     }
     bad

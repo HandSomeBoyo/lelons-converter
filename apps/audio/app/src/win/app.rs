@@ -249,6 +249,8 @@ fn page(pop: bool, px: EventLoopProxy<Msg>, win: Window) -> Option<View> {
             let _ = px.send_event(Msg::Page(pop, r.into_body()));
         })
         .with_navigation_handler(|u| u.starts_with("http://va.localhost") || u.starts_with("va:"))
+        .with_additional_browser_args(format!("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection{}",
+                                              std::env::var("VAULTAUDIO_DEBUG").map(|p| format!(" --remote-debugging-port={p}")).unwrap_or_default())) // (for the Windows check)
         .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
         .with_background_color((12, 12, 14, 255))
         .with_hotkeys_zoom(false)
@@ -264,6 +266,15 @@ fn page(pop: bool, px: EventLoopProxy<Msg>, win: Window) -> Option<View> {
             None
         }
     }
+}
+
+/// The main screen without the taskbar.
+fn work_area() -> RECT {
+    let mut r = RECT::default();
+    unsafe {
+        let _ = SystemParametersInfoW(SPI_GETWORKAREA, 0, Some(&mut r as *mut _ as _), Default::default());
+    }
+    r
 }
 
 fn front(w: &Window) {
@@ -302,6 +313,8 @@ impl App {
             .with_visible(false)
             .build(t);
         if let Ok(win) = win {
+            let (r, s) = (work_area(), win.outer_size());
+            win.set_outer_position(PhysicalPosition::new((r.left + r.right - s.width as i32) / 2, ((r.top + r.bottom - s.height as i32) / 2).max(r.top)));
             self.main = page(false, self.px.clone(), win);
             if let Some(v) = &self.main {
                 front(&v.win);
@@ -337,10 +350,7 @@ impl App {
     /// The pop-up sits in the corner by the clock, as tall as what's in it.
     fn place(&self, height: f64) {
         let Some(v) = &self.pop else { return };
-        let mut r = RECT::default();
-        unsafe {
-            let _ = SystemParametersInfoW(SPI_GETWORKAREA, 0, Some(&mut r as *mut _ as _), Default::default());
-        }
+        let r = work_area();
         let k = v.win.scale_factor();
         let (w, h) = ((380.0 * k) as i32, ((height * k) as i32).min(r.bottom - r.top - 24));
         v.win.set_inner_size(PhysicalSize::new(w, h));
@@ -593,6 +603,7 @@ impl App {
                     "cable" => "https://vb-audio.com/Cable/",
                     "apo" => "https://sourceforge.net/projects/equalizerapo/",
                     "sound" => "ms-settings:sound",
+                    "privacy" => "ms-settings:privacy-microphone",
                     _ => return,
                 };
                 let u = wide(url);

@@ -123,7 +123,12 @@ pub fn open(id: &str) -> Res<IMMDevice> {
 /// VB-CABLE's side for us (Render: we play the voice into it) or for Discord (Capture: it listens there).
 pub fn cable(flow: EDataFlow) -> Option<IMMDevice> {
     let e = devices().ok()?;
-    all(&e, flow).into_iter().find(|d| prop(d, &MAKER).contains(CABLE))
+    // (its newest version has two speaker sides, one of them for 16 channels: the normal one comes first)
+    cables(&e, flow).into_iter().min_by_key(|d| prop(d, &NAME).contains("16"))
+}
+
+pub fn cables(e: &IMMDeviceEnumerator, flow: EDataFlow) -> Vec<IMMDevice> {
+    all(e, flow).into_iter().filter(|d| prop(d, &MAKER).contains(CABLE)).collect()
 }
 
 pub fn set_default(id: &str) -> bool {

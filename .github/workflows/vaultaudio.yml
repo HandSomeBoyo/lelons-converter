@@ -58,6 +58,7 @@ jobs:
           # Nobody can press "yes, trust VB-Audio" here, so trust its certificate first (only on this machine).
           $s = New-Object System.Security.Cryptography.X509Certificates.X509Store('TrustedPublisher', 'LocalMachine'); $s.Open('ReadWrite')
           Get-ChildItem dl -Recurse -Include *.cat, *.sys | ForEach-Object { $c = (Get-AuthenticodeSignature $_).SignerCertificate; if ($c) { $s.Add($c) } }; $s.Close()
+          foreach ($r in 'HKLM:', 'HKCU:') { foreach ($k in 'microphone', 'microphone\NonPackaged') { $q = "$r\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\$k"; New-Item $q -Force | Out-Null; Set-ItemProperty $q Value Allow } }
           $t = Get-Date
           $p = Start-Process .\VaultAudio-Installer.exe -ArgumentList '/S' -PassThru
           if (-not $p.WaitForExit(120000)) { 'the installer is stuck'; Get-Process | Where-Object MainWindowTitle | Select-Object Name, MainWindowTitle; exit 1 }
@@ -87,7 +88,7 @@ jobs:
         run: |
           npm i --no-audit --no-fund --silent playwright@1.56 --prefix $env:RUNNER_TEMP/pw; $env:NODE_PATH = "$env:RUNNER_TEMP/pw/node_modules"
           $env:VAULTAUDIO_DATA = "$env:RUNNER_TEMP\va2"; mkdir $env:VAULTAUDIO_DATA | Out-Null
-          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
+          $env:VAULTAUDIO_DEBUG = '9222'
           $probe = "$pwd\apps\audio\app\target\release\examples\probe.exe"
           Start-Process $probe -ArgumentList '100', '"Hi-Fi"', '"Hi-Fi"' -WindowStyle Hidden
           $w = "$env:WINDIR\Media\Alarm01.wav"; Start-Process powershell -ArgumentList '-Command', "`$p=New-Object Media.SoundPlayer '$w';`$p.PlayLooping();Start-Sleep 150" -WindowStyle Hidden

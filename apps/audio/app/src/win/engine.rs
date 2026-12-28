@@ -367,16 +367,20 @@ impl Engine {
                 self.st.running.store(0, Relaxed);
                 continue;
             }
+            let blocked;
             let r = self.live();
             asked = Instant::now() - Duration::from_secs(9);
             let why = match r {
                 Ok(()) => return,
                 Err(e) if e.code() == SILENT => continue,
-                Err(e) => e.to_string(),
+                Err(e) => {
+                    blocked = e.code().0 as u32 == 0x8007_0005; // (Windows' own privacy switch for the mic is off)
+                    e.to_string()
+                }
             };
             // The mic was pulled out, or another app keeps it for itself: say so once and try again.
             if why != told {
-                (self.tell)(json!({"t": "mic", "ok": false, "why": why}));
+                (self.tell)(json!({"t": "mic", "ok": false, "why": why, "blocked": blocked}));
                 told = why;
             }
             std::thread::sleep(Duration::from_millis(600));
