@@ -245,3 +245,24 @@ html.no-gpu #remoteTab *, html.no-gpu .rd-step .c, html.no-gpu .rd-step .c svg {
 #remoteTab .rd-power svg { width: 14px; height: 14px; }
 .rd-ghost { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: blur(6px) brightness(.55); transform: scale(1.02); pointer-events: none; transition: opacity .5s ease; }
 .rd-ghost.gone { opacity: 0; }
+/* (4.3) Files between your PCs (remotefilesui.js) */
+.rd-session .rx-pop { width: 330px; box-sizing: border-box; gap: 10px; }
+.rx-acts { display: flex; flex-direction: column; gap: 4px; }
+.rx-act { all: unset; cursor: pointer; padding: 9px 11px; border-radius: 11px; display: flex; flex-direction: column; gap: 2px; transition: background .15s; }
+.rx-act:hover, .rx-act:focus-visible { background: var(--panel2); }
+.rx-act b { font-size: 13.5px; font-weight: 600; }
+.rx-act span, .rx-t span { font-size: 12px; color: var(--muted); }
+.rx-old { margin: 4px; font-size: 13px; }
+.rx-list:empty { display: none; }
+.rx-list { border-top: 1px solid var(--line); padding-top: 6px; }
+.rx-row { display: flex; align-items: center; gap: 10px; padding: 7px 11px; }
+.rx-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.rx-t b { font-size: 13px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rx-row.err .rx-t span { color: var(--red); }
+.rx-bar { height: 4px; border-radius: 4px; background: var(--panel2); overflow: hidden; margin-top: 2px; }
+.rx-bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width .2s linear; }
+.rx-chip { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 46; display: flex; align-items: center; gap: 14px; max-width: calc(100% - 32px); box-sizing: border-box;
+  padding: 9px 9px 9px 16px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line2); box-shadow: 0 14px 40px rgba(0, 0, 0, .45); font-size: 13.5px; }
+.rx-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rx-chip .convert { flex: none; width: auto; margin: 0; height: 34px; padding: 0 14px; font-size: 13px; }
+.rx-drop { position: absolute; inset: 14px; z-index: 45; display: grid; place-items: center; border-radius: 20px; border: 2px dashed var(--accent); background: rgba(0, 0, 0, .6); color: #fff; font: 650 20px var(--head); pointer-events: none; }

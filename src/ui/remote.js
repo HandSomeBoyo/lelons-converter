@@ -721,6 +721,7 @@ async function rdConnect(id, screen = 0, mode = loadPref("rdMode") || "auto", sw
   const nonce = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
   const c = rd.conn = { id, dev, pc, ctl, mv, nonce, screen, mode, phase: "calling", stream: new MediaStream(), held: new Set(), t: [0],
     bytes: 0, since: Date.now(), rtt: 0, fps: 0, height: 0, w: 0, h: 0, volume: loadPref("rdVolume") ?? 80, muted: false, tries: 0, switching };
+  if (!dev.help) rxStart(c); // (4.3) files, only between your own PCs
   rdSession();
   if (switching) rdPhase(`Switching to screen ${screen + 1}…`);
   else rdShowSteps(c);
@@ -856,6 +857,7 @@ function rdCtl(c, data) {
     while (c.t.length < 4) rdStepDone(c);
     c.phase = "on"; c.w = msg.w; c.h = msg.h; c.screens = msg.screens || 1; c.audio = msg.audio;
     c.sound = msg.sound || (msg.audio ? "screen" : "none"); c.soundWhy = msg.soundWhy || "";
+    c.canFiles = !!msg.files; // (4.3) an older VaultHub there can't
     rdPhase("");
     rdToolbar();
     rdHint(true);
@@ -873,6 +875,7 @@ function rdCtl(c, data) {
   }
   // (3.25) What was copied on that PC (after Ctrl+C there): now it's on this PC's clipboard too.
   if (typeof msg.clip === "string") { c.clipSent = msg.clip; rdPost("/api/remote-clip-set", { text: msg.clip }); return; }
+  if (msg.copied) return rxOn(c) && rxCopiedThere(c, msg.copied); // (4.3) files were copied there
   // (3.25) The window in front on that PC runs as admin: Windows doesn't let Remote's clicks and keys in.
   if (typeof msg.admin === "boolean") {
     if (msg.admin) rdGameHint(`That window runs as admin (like Task Manager), so Windows blocks clicks and keys in it. Click another window, or run VaultHub as admin on ${c.dev.name}.`);
@@ -946,12 +949,13 @@ function rdSession() {
   }
   rdToolbar();
   rdInputs();
+  rxDrops(s);
   // (3.16) The bar shows while the mouse is near the top (or a pop-up of it is open), and hides after.
   const tool = $("rdTool");
   const hide = () => {
     clearTimeout(rdSession.t);
     rdSession.t = setTimeout(() => {
-      const open = $("rdPop") || ($("rdVolPop") && !$("rdVolPop").hidden) || ($("rdResPop") && !$("rdResPop").hidden);
+      const open = $("rdPop") || $("rdFilesPop") || ($("rdVolPop") && !$("rdVolPop").hidden) || ($("rdResPop") && !$("rdResPop").hidden);
       if (rd.conn && rd.conn.phase === "on" && !open && !tool.matches(":hover")) tool.classList.add("away");
     }, 1600);
   };
@@ -1029,12 +1033,20 @@ function rdToolbar() {
       <div class="rd-vol-pop" id="rdVolPop" hidden><input type="range" id="rdVol" min="0" max="100" value="${c.volume}" title="Volume"><button type="button" class="rd-link" id="rdMuteBtn">${c.muted ? "Turn sound on" : "Mute"}</button></div></div>
     ${c.res && c.res.list && c.res.list.length > 1 ? `<div class="rd-vol-wrap rd-res-wrap"><button type="button" class="rd-tb" id="rdResBtn" title="Screen size on ${rdEsc(c.dev.name)}">${RD_ICONS.size}${c.res.now[0]}×${c.res.now[1]}</button>
       <div class="rd-vol-pop rd-res-pop" id="rdResPop" hidden></div></div>` : ""}
+    ${rxOn(c) ? `<button type="button" class="rd-tb" id="rdFilesBtn" title="Copy files between the PCs">${RD_ICONS.files}${rxLabel(c)}</button>` : ""}
     <button type="button" class="rd-tb" id="rdMenuBtn" title="Picture, screens and keys">${RD_ICONS.gear}${c.screens > 1 ? `Screen ${c.screen + 1}` : ""}</button>
     <button type="button" class="rd-tb${c.game ? " on" : ""}" id="rdGame" title="Game mode: full screen, your mouse stays in the game">${RD_ICONS.game}</button>
     <button type="button" class="rd-tb" id="rdFull" title="Full screen">${RD_ICONS.full}</button>
     <i class="sep"></i>
     <button type="button" class="rd-tb end" id="rdStop" title="Disconnect">${RD_ICONS.x}End</button>`;
-  $("rdStop").onclick = () => rdEnd("");
+  $("rdStop").onclick = () => {
+    if (rxBusy(c).length && !(Date.now() - (c.endAsked || 0) < 6000)) { // (4.3) ending also stops the files
+      c.endAsked = Date.now();
+      return rdGameHint("Files are still copying. Click End again to stop them.");
+    }
+    rdEnd("");
+  };
+  if ($("rdFilesBtn")) $("rdFilesBtn").onclick = () => rxOpen(!$("rdFilesPop"));
   $("rdFull").onclick = rdFullscreen;
   $("rdGame").onclick = () => rdGame(!c.game);
   $("rdMenuBtn").onclick = () => rdMenu();
@@ -1270,6 +1282,7 @@ function rdInputs() {
     // Ctrl+V pastes it there), and after Ctrl+C or Ctrl+X there, what was copied comes back here.
     if (down && !e.repeat && (e.code === "ControlLeft" || e.code === "ControlRight")) rdClipSend(rd.conn);
     if (!down && (e.code === "KeyC" || e.code === "KeyX") && e.ctrlKey) { const c = rd.conn; setTimeout(() => { if (rd.conn === c) rdSend(c, { clipAsk: 1 }); }, 350); }
+    if (down && !e.repeat && e.code === "KeyV" && e.ctrlKey) rxPasted(rd.conn); // (4.3)
     rdSend(rd.conn, { e: [{ t: down ? "kd" : "ku", code: e.code }] });
   };
   area.addEventListener("keydown", key(true));
@@ -1328,6 +1341,7 @@ function rdEnd(why, quiet) {
   rd.conn = null;
   if (c.dev.help && !c.switchingNow) { rdPost("/api/remote-help-end", { id: c.dev.help }); rd.helpDev = null; }
   clearInterval(c.wait); clearTimeout(c.giveUp);
+  if (c.files) c.files.close();
   if (c.held.size) rdSend(c, { e: [...c.held].map((code) => ({ t: "ku", code })) });
   rdSend(c, { bye: true });
   if (c.phase === "calling" || c.phase === "joining") rdPost("/api/remote-signal", { to: c.id, kind: "bye", body: JSON.stringify({ nonce: c.nonce }) });
@@ -1346,6 +1360,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && $("rdResPop") && !$("rdResPop").hidden) $("rdResPop").hidden = true;
   else if (e.key === "Escape" && $("rdVolPop") && !$("rdVolPop").hidden) $("rdVolPop").hidden = true;
   else if (e.key === "Escape" && $("rdPop")) $("rdPop").remove();
+  else if (e.key === "Escape" && $("rdFilesPop")) rxOpen(false);
   else if (e.key === "Escape" && $("rdModal") && !$("rdModal").querySelector("#rdYes")) rdModalClose();
 });
 // (2.38.2) When the app opens on the Remote page, the page was picked before this file loaded, so it

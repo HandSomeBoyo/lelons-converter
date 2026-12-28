@@ -134,6 +134,7 @@ async function rhOffer(s, body, release) {
   sess.timer = setInterval(() => rhWatch(sess), 700);
   pc.ondatachannel = (ev) => {
     const ch = ev.channel;
+    if (ch.label === "files") { if (!sess.help && !sess.files) rhFiles(sess, ch); return; }
     if (ch.label === "ctl") { sess.ctl = ch; ch.onopen = () => rhReady(sess); if (ch.readyState === "open") rhReady(sess); }
     ch.onmessage = (m) => rhMessage(sess, m.data);
   };
@@ -169,6 +170,26 @@ async function rhOffer(s, body, release) {
     if (!sess.approved) return rhEnd("declined");
     rhReady(sess);
   }
+}
+
+// (4.3) Files between your own PCs (remotefiles.js). Nothing is taken or given before you're really in
+// (allowed, password typed, session started), and never while a friend helps you.
+function rhFiles(sess, ch) {
+  const may = () => rh.sess === sess && sess.approved && sess.pinOk && sess.started && !sess.help;
+  sess.files = rxLink(ch, {
+    may,
+    onNote: async (msg) => {
+      if (!may()) return;
+      if (msg.f === "show") rdPost("/api/remote-file-show", { path: String(msg.path || "") });
+      if (msg.f === "ask") { // only what was copied (Ctrl+C) on this PC
+        const r = await rxCopied();
+        if (!may()) return;
+        sess.files.say({ f: "list", n: r.files.length, error: r.error || "" });
+        if (r.files.length) sess.files.send(r.files);
+      }
+    },
+  });
+  ch.addEventListener("message", () => { sess.last = Date.now(); });
 }
 
 function rhSend(sess, msg) {
@@ -217,7 +238,7 @@ async function rhGo(sess) {
   }
   await rhMode(sess, sess.mode);
   const set = video.getSettings();
-  rhSend(sess, { ready: true, w: set.width, h: set.height, audio: !!audio, screens: rh.me.screens, screen: sess.screen,
+  rhSend(sess, { ready: true, w: set.width, h: set.height, audio: !!audio, screens: rh.me.screens, screen: sess.screen, files: !sess.help,
     sound: audio ? sess.soundHow || "pc" : "none", soundWhy: sess.soundWhy || "" });
   rhSay("Sending to " + sess.name);
 }
@@ -302,6 +323,10 @@ async function rhMessage(sess, data) {
   if (msg.clipAsk) {
     const r = await rdPost("/api/clipboard-text", { limit: 60000 });
     if (rh.sess === sess && r.ok && typeof r.text === "string" && r.text && r.text !== sess.clip) { sess.clip = r.text; rhSend(sess, { clip: r.text }); }
+    if (!sess.help) { // (4.3) files copied there: offered on the other PC
+      const f = await rdPost("/api/remote-file-peek");
+      if (rh.sess === sess && f.ok) rhSend(sess, { copied: { n: f.n, name: f.name } });
+    }
   }
   // (3.4.1) Screen size: the sizes this screen can use, or change it for now (back at the end).
   if (msg.res === "list") { const r = await rdPost("/api/remote-resolutions"); if (r.ok) rhSend(sess, { resList: r }); }
@@ -397,6 +422,7 @@ function rhEnd(why, tell = true) {
   rh.sess = null;
   clearInterval(sess.timer);
   if (tell) rhSend(sess, { bye: why });
+  if (sess.files) sess.files.close();
   setTimeout(() => {
     try { sess.pc.close(); } catch (e) { /* gone */ }
   }, 300);
