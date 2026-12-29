@@ -54,6 +54,8 @@ jobs:
       - name: Sets up Equalizer APO (headphone EQ and Boost)
         timeout-minutes: 4
         run: |
+          curl.exe -fsSL --retry 3 -o "$env:RUNNER_TEMP\apo-try.exe" -w "download: %{http_code} %{size_download} bytes from %{url_effective}`n" 'https://sourceforge.net/projects/equalizerapo/files/1.4.2/EqualizerAPO-x64-1.4.2.exe/download'
+          "curl said $LASTEXITCODE, hash $((Get-FileHash "$env:RUNNER_TEMP\apo-try.exe" -ErrorAction SilentlyContinue).Hash)"
           $t = Get-Date
           $p = Start-Process 'C:\Program Files\VaultAudio\VaultAudio.exe' -ArgumentList '--cable', 'apo' -PassThru
           if (-not $p.WaitForExit(180000)) { 'FAIL: stuck'; exit 1 }
