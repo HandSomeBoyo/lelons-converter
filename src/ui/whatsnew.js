@@ -2,6 +2,10 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "4.4.0", items: [
+    "Remote: new Admin rights switch (Remote > This PC). Turn it on and your other PCs can use admin windows there too, like Task Manager and installers, and open admin programs from the gear menu. Windows asks you once when you turn it on.",
+    "Remote: made someone an admin? They now get the Remote page within a few minutes, no need to log out and in again.",
+  ] },
   { version: "4.3.0", items: [
     "Remote: copy files and folders between your PCs while you're connected. Press Files at the top, or drop them on the picture. Press Ctrl+C on files on the other PC to get them here. Update VaultHub on both PCs first.",
   ] },

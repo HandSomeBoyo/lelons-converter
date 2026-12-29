@@ -91,7 +91,7 @@ async function loadAccount() {
     $("sfxNotSetUp").textContent = (res && res.error) || "Couldn't reach the library. Check your internet connection.";
     return false;
   }
-  const was = sfxUser() && sfxUser().id;
+  const was = sfxUser() && sfxUser().id, wasRole = sfxUser() && sfxUser().role;
   sfxAccount = res.account;
   sfxFromCache = false;
   if (was && (!sfxUser() || sfxUser().id !== was)) { // not who was shown from last time
@@ -100,8 +100,33 @@ async function loadAccount() {
     if (typeof homeAccountChanged === "function") homeAccountChanged(true);
   }
   drawSfxAccount();
+  sfxRoleMaybeChanged(wasRole);
   return true;
 }
+
+// (4.4) The owner made you an admin (or took it away) after you logged in: the Remote and Storage
+// buttons only looked at the role from the log in (and the copy kept from last time), so an admin
+// never got Remote. Now they're told whenever the role turns out different.
+function sfxRoleMaybeChanged(wasRole) {
+  const role = sfxUser() && sfxUser().role;
+  if (role === wasRole) return;
+  if (typeof remoteAccountChanged === "function") remoteAccountChanged();
+  if (typeof storageAccountChanged === "function") storageAccountChanged();
+  if (typeof chatAccountChanged === "function") chatAccountChanged();
+}
+
+// (4.4) ...and looked at again now and then, so it shows up without logging out and in.
+setInterval(async () => {
+  if (document.hidden || !sfxUser()) return;
+  const wasRole = sfxUser().role, id = sfxUser().id;
+  const res = await api("/api/sfx-account", {}).catch(() => null);
+  if (!res || !res.ok || !res.account || !res.account.user || res.account.user.id !== id) return; // (a log out is handled elsewhere)
+  if (res.account.user.role === wasRole) return;
+  sfxAccount = res.account;
+  sfxFromCache = false;
+  drawSfxAccount();
+  sfxRoleMaybeChanged(wasRole);
+}, 3 * 60 * 1000);
 
 async function openSfx() {
   sfxPeaksFailed.clear();
