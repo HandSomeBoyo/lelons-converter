@@ -30,6 +30,8 @@ pub struct State {
     pub vol: [Option<f32>; 2],
     pub heq: Vec<Point>,
     pub heq_on: bool,
+    /// Headphone Boost in dB (0 is off): louder than Windows' 100%, like the BEACN app's.
+    pub boost: f32,
     /// The first-time guide is done.
     pub ready: bool,
 }

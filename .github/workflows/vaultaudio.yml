@@ -3,7 +3,7 @@
 name: VaultAudio test
 on:
   push:
-    branches: ["claude/project-thread-mhq7pj"]
+    branches: ["claude/project-thread-mhq7pj", "claude/project-thread-0sopij"]
     paths: ["apps/audio/**", "src/vaultaudio.py", ".github/workflows/vaultaudio.yml"]
   workflow_dispatch:
 concurrency: { group: vaultaudio, cancel-in-progress: true }
@@ -51,6 +51,16 @@ jobs:
           Get-ChildItem 'C:\Program Files\VaultAudio'
           'after the installer:'; $l = .\apps\audio\app\target\release\examples\probe.exe; $l
           if (($l | Select-String 'Hi-Fi.*default=true').Count -ne 2) { 'FAIL: the main devices changed' } else { 'ok   the main devices stayed the same' }
+      - name: Sets up Equalizer APO (headphone EQ and Boost)
+        timeout-minutes: 4
+        run: |
+          $t = Get-Date
+          $p = Start-Process 'C:\Program Files\VaultAudio\VaultAudio.exe' -ArgumentList '--cable', 'apo' -PassThru
+          if (-not $p.WaitForExit(180000)) { 'FAIL: stuck'; exit 1 }
+          "answer $($p.ExitCode) after $([int]((Get-Date) - $t).TotalSeconds) s"
+          "config folder: $((Get-ItemProperty HKLM:\SOFTWARE\EqualizerAPO -ErrorAction SilentlyContinue).ConfigPath)"
+          $sel = Get-Process DeviceSelector, Configurator -ErrorAction SilentlyContinue; "its device list open: $(($sel | Measure-Object).Count)"; $sel | Stop-Process -Force
+          if ($p.ExitCode -ne 0) { exit 1 }
       - name: VaultHub sees it, and updates it
         timeout-minutes: 3
         run: |

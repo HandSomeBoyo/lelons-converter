@@ -50,6 +50,7 @@ pub fn work(what: &str) -> i32 {
             label()
         }
         "label" => label(),
+        "apo" => super::apo::install(),
         "remove" => {
             name("CABLE Output", "CABLE Input", "CABLE In 16 Ch");
             run("-u").map(|_| 0).unwrap_or(2)

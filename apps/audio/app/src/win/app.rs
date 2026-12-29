@@ -149,7 +149,14 @@ fn run(hidden: bool, wake: usize) {
                 Msg::CableDone(what, code) => {
                     let _ = app.mix.send(mixer::Do::Devices);
                     let _ = app.voice.tx.send(engine::Do::Wake);
-                    app.tell(json!({"t": "cable", "what": what, "code": code, "there": cable::there()}));
+                    if what == "apo" {
+                        if code == 0 {
+                            apo::set(app.st.heq_on.then_some(&app.st.heq[..]), app.st.boost);
+                        }
+                        app.tell(json!({"t": "apo_done", "code": code, "there": apo::there()}));
+                    } else {
+                        app.tell(json!({"t": "cable", "what": what, "code": code, "there": cable::there()}));
+                    }
                 }
                 Msg::Quit => {
                     if app.dirty.is_some() {
@@ -480,7 +487,7 @@ impl App {
                     self.st.speakers = l.iter().find(|d| d.id != self.st.phones).map(|d| d.id.clone()).unwrap_or_default();
                 }
                 let init = json!({"t": "init", "v": VERSION, "ui": self.st.ui, "ready": self.st.ready, "mic": self.st.engine.mic, "phones": self.st.phones, "speakers": self.st.speakers,
-                                  "volume": self.st.engine.voice.volume, "sound": self.st.ui.is_object().then_some(&self.st.engine.voice.clean), "delay": self.st.engine.delay, "apo": apo::there(),
+                                  "volume": self.st.engine.voice.volume, "sound": self.st.ui.is_object().then_some(&self.st.engine.voice.clean), "delay": self.st.engine.delay, "apo": apo::there(), "boost": self.st.boost,
                                   "startup": reg_read(HKEY_CURRENT_USER, RUN, "VaultAudio").is_some(),
                                   "obs": reg_read(HKEY_LOCAL_MACHINE, "SOFTWARE\\OBS Studio", "").is_some()});
                 // (only to the page that asked: the other one is already running)
@@ -530,10 +537,12 @@ impl App {
                 }
                 let heq: Vec<Point> = serde_json::from_value(get("heq")).unwrap_or_default();
                 let heq_on = on("heq_on");
-                if heq != self.st.heq || heq_on != self.st.heq_on {
+                let boost = (m["boost"].as_f64().unwrap_or(0.0) as f32).clamp(0.0, apo::MAX_BOOST);
+                if heq != self.st.heq || heq_on != self.st.heq_on || boost != self.st.boost {
                     self.st.heq = heq;
                     self.st.heq_on = heq_on;
-                    if apo::there() && !apo::set(heq_on.then_some(&self.st.heq[..])) {
+                    self.st.boost = boost;
+                    if apo::there() && !apo::set(heq_on.then_some(&self.st.heq[..]), boost) {
                         self.tell(json!({"t": "apo", "ok": false}));
                     }
                 }
@@ -646,7 +655,7 @@ impl App {
         self.st.engine.me = None;
         self.set_keys();
         if apo::there() {
-            apo::set(self.st.heq_on.then_some(&self.st.heq[..]));
+            apo::set(self.st.heq_on.then_some(&self.st.heq[..]), self.st.boost);
         }
         self.changed();
         if let Some(v) = &mut self.main {
