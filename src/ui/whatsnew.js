@@ -2,6 +2,9 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "4.3.1", items: [
+    "Calls connect much faster: no more long wait on \"Connecting...\" when you join or answer a call.",
+  ] },
   { version: "4.3.0", items: [
     "Remote: copy files and folders between your PCs while you're connected. Press Files at the top, or drop them on the picture. Press Ctrl+C on files on the other PC to get them here. Update VaultHub on both PCs first.",
   ] },

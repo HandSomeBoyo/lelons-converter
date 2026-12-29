@@ -81,9 +81,20 @@ async function checkCalls() {
     if (res && res.ok && res.move && typeof srvMovedTo === "function") srvMovedTo(res.move.channel, res.move.by);
   } finally {
     callBusy = false;
-    // (3.25.0) 6 s while VaultHub is hidden or minimized (was 3 s all day): keeps the online part on Supabase's free plan.
-    pollCalls(callIsLive() && call.phase !== "incoming" ? 1500 : document.hidden ? 6000 : 3000);
+    pollCalls(callPollDelay());
   }
+}
+
+// How soon to check again. (3.25.0) 6 s while VaultHub is hidden or minimized (was 3 s all day): keeps the online
+// part on Supabase's free plan. (4.3.1) While a connection is being made, every 0.4 s, so the offer and the answer
+// get across in a moment instead of waiting 1.5 s each way. Only for those few seconds, so it costs next to nothing.
+function callPollDelay() {
+  if (!callIsLive() || call.phase === "incoming") return document.hidden ? 6000 : 3000;
+  const now = Date.now();
+  const connecting = now < (call.fastUntil || 0) || [...callPeers.values()].some((p) => !p.connected && now - p.made < 20000);
+  if (connecting) return 400;
+  const ringingOut = !callPeers.size && (call.people || []).some((p) => p.state === "ringing" && lower(p.username) !== lower(callMe()));
+  return ringingOut ? 1000 : 1500; // (ringing them: notice they answered sooner)
 }
 
 const CALL_ENDED = {
@@ -201,7 +212,8 @@ function callEntered(res) {
   callRedrawRoom();
   callPttRun();
   callLinesRun();
-  pollCalls(800);
+  call.fastUntil = Date.now() + 8000; // (the offer from whoever is already in comes right away)
+  pollCalls(200);
 }
 
 function callIncoming(r) {
@@ -613,7 +625,7 @@ function callPeopleChanged(people) {
   inside.delete(me);
   if (inside.size) call.everTalked = true;
   if (call.heard) {
-    if ([...inside].some((n) => !call.heard.has(n))) callSound("join");
+    if ([...inside].some((n) => !call.heard.has(n))) { callSound("join"); call.fastUntil = Date.now() + 8000; }
     else if ([...call.heard].some((n) => !inside.has(n))) callSound("leave");
   }
   call.heard = new Set(inside);
@@ -639,7 +651,7 @@ function callPeer(name) {
   audio.autoplay = true;
   audio.muted = callDeafened;
   callSetSpeaker(audio);
-  const p = { name, pc, audio, video: null, cam: null, dc: null, sharing: false, camera: false, muted: false, deafened: false, connected: false };
+  const p = { name, pc, made: Date.now(), audio, video: null, cam: null, dc: null, sharing: false, camera: false, muted: false, deafened: false, connected: false };
   callPeers.set(key, p);
   pc.ontrack = (e) => {
     if (callPeers.get(key) !== p) return;
@@ -753,14 +765,29 @@ async function callSignal(s) {
   if (callScreen) callShareBitrate(p);
 }
 
-// Wait until the app knows all the ways it can be reached (at most 4 seconds), so one offer or answer is enough.
+// Wait until the app knows the ways it can be reached, so one offer or answer is enough. (4.3.1) Not for every last
+// one: as soon as the internet address from the STUN server is in (plus a moment for the rest), it goes. Waiting for
+// "complete" often took the full time, because extra network cards (VPN, Tailscale, Hyper-V) never answer. At most 2.5 s.
 function callGathered(pc) {
   if (pc.iceGatheringState === "complete") return Promise.resolve();
   return new Promise((done) => {
-    const check = () => { if (pc.iceGatheringState === "complete") finish(); };
-    const finish = () => { pc.removeEventListener("icegatheringstatechange", check); clearTimeout(timer); done(); };
-    const timer = setTimeout(finish, 4000);
+    let soon = null;
+    const check = () => {
+      if (pc.iceGatheringState === "complete") return finish();
+      const sdp = (pc.localDescription && pc.localDescription.sdp) || "";
+      if (!soon && /typ (srflx|relay)/.test(sdp)) soon = setTimeout(finish, 250);
+    };
+    const finish = () => {
+      pc.removeEventListener("icegatheringstatechange", check);
+      pc.removeEventListener("icecandidate", check);
+      clearTimeout(timer);
+      clearTimeout(soon);
+      done();
+    };
+    const timer = setTimeout(finish, 2500);
     pc.addEventListener("icegatheringstatechange", check);
+    pc.addEventListener("icecandidate", check);
+    check();
   });
 }
 
