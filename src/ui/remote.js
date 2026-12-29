@@ -412,6 +412,7 @@ function rdSettingsHtml(me) {
   const row = (id, label, small, on) => `<div class="rd-row"><span>${label}${small ? `<small>${small}</small>` : ""}</span>${sw(id, on)}</div>`;
   return `<div class="rd-set">
       ${row("host", "Let my other PCs control this one", `Only PCs logged in to your account${me.windows ? "" : " (Windows only)"}`, me.host)}
+      ${me.windows && me.host ? `<div class="rd-row"><span>Admin rights<small>${me.adminRights ? "On. Your PCs can use admin windows here (Task Manager, installers) and open admin programs" : "Lets your PCs use admin windows here too. Windows asks you once"}</small></span><button type="button" class="rd-sw${me.adminRights ? " on" : ""}" id="rdAdminSw" role="switch" aria-checked="${!!me.adminRights}"></button></div>` : ""}
       <div class="rd-row rd-pw-row"><span>Password<small>${me.pin ? "On. A new PC can type it instead of someone pressing Allow" : "Connect from anywhere by typing it, no one needs to press Allow"}</small></span>
         <input id="rdPin" class="rd-pin-in" type="password" autocomplete="new-password" maxlength="64" spellcheck="false" placeholder="${me.pin ? "New password" : "Set a password"}"><button type="button" class="ghost-button rd-small" id="rdPinSave">${me.pin ? "Change" : "Save"}</button>${me.pin ? '<button type="button" class="ghost-button rd-small" id="rdPinOff">Remove</button>' : ""}</div>
     </div>
@@ -443,6 +444,15 @@ function rdSettingsBind(root) {
     rd.info = res; rdDraw();
   };
   root.querySelectorAll("[data-opt]").forEach((b) => b.addEventListener("click", () => save({ [b.dataset.opt]: !me[b.dataset.opt] })));
+  // (4.4) Admin rights: Windows' own "Allow" question pops up on this PC, to set it up (or take it away)
+  if ($("rdAdminSw")) $("rdAdminSw").addEventListener("click", async () => {
+    const sw = $("rdAdminSw");
+    if (sw.disabled) return;
+    sw.disabled = true; err("Press Yes on the Windows question…");
+    const res = await rdPost("/api/remote-admin-rights", { on: !me.adminRights });
+    if (!res.ok) { sw.disabled = false; return err(res.error); }
+    rd.info = res; rdDraw();
+  });
   root.querySelectorAll("[data-remove]").forEach((b) => b.addEventListener("click", () => save({ forget: b.dataset.remove })));
   // (3.0) An empty box used to save "no PIN", so pressing Change without typing took the PIN off.
   $("rdPinSave").addEventListener("click", () => {
@@ -877,8 +887,11 @@ function rdCtl(c, data) {
   if (typeof msg.clip === "string") { c.clipSent = msg.clip; rdPost("/api/remote-clip-set", { text: msg.clip }); return; }
   if (msg.copied) return rxOn(c) && rxCopiedThere(c, msg.copied); // (4.3) files were copied there
   // (3.25) The window in front on that PC runs as admin: Windows doesn't let Remote's clicks and keys in.
-  if (typeof msg.admin === "boolean") {
-    if (msg.admin) rdGameHint(`That window runs as admin (like Task Manager), so Windows blocks clicks and keys in it. Click another window, or run VaultHub as admin on ${c.dev.name}.`);
+  if (typeof msg.admin === "boolean" || typeof msg.secure === "boolean" || typeof msg.elev === "boolean") {
+    if (typeof msg.elev === "boolean" && msg.elev !== !!c.elev) { c.elev = msg.elev; if ($("rdPop")) { $("rdPop").remove(); rdMenu(); } }
+    // (4.4) The Allow question, the lock screen or Ctrl+Alt+Del: Windows hides those from every app.
+    if (msg.secure) rdGameHint(`${c.dev.name} is showing a Windows "Allow" question or the lock screen. Windows hides those from Remote apps, so it has to be answered on that PC.${c.elev ? " Tip: open admin programs from the gear menu instead, they skip the question." : ""}`);
+    else if (msg.admin) rdGameHint(`That window runs as admin (like Task Manager), so Windows blocks clicks and keys in it. Turn on Admin rights on ${c.dev.name}'s Remote page (This PC) to use it.`);
     return;
   }
   if (msg.resList) {
@@ -1171,6 +1184,9 @@ function rdFullscreen() {
   }).catch(() => {});
 }
 
+// (4.4) With Admin rights on there: these open as admin, without Windows' Allow question.
+const RD_ADMIN_APPS = { cmd: "Command Prompt", powershell: "PowerShell", taskmgr: "Task Manager", regedit: "Registry Editor", devmgmt: "Device Manager", services: "Services" };
+
 function rdMenu() {
   const old = $("rdPop");
   if (old) { old.remove(); return; }
@@ -1193,7 +1209,8 @@ function rdMenu() {
     <div><h4>Mouse and keys</h4>
       <div class="rd-row"><span>Instant mouse<small>Your own arrow, with no delay. Off: the arrow from the picture</small></span><button type="button" class="rd-sw${rdInstant() ? " on" : ""}" id="rdInstantSw"></button></div>
       <div class="rd-row"><span>Send Alt+Tab and the Windows key<small>In full screen. Off: they stay on this PC</small></span><button type="button" class="rd-sw${loadPref("rdSystemKeys") ? " on" : ""}" id="rdSysKeys"></button></div>
-      <div class="rd-keys"><button type="button" data-keys="win">Windows key</button><button type="button" data-keys="alttab">Alt Tab</button><button type="button" data-keys="altf4">Alt F4</button><button type="button" data-keys="taskmgr">Task Manager</button><button type="button" data-keys="lock">Lock that PC</button></div></div>`;
+      <div class="rd-keys"><button type="button" data-keys="win">Windows key</button><button type="button" data-keys="alttab">Alt Tab</button><button type="button" data-keys="altf4">Alt F4</button><button type="button" data-keys="taskmgr">Task Manager</button><button type="button" data-keys="lock">Lock that PC</button></div></div>
+    ${c.elev ? `<div><h4>Open as admin</h4><div class="rd-keys">${Object.entries(RD_ADMIN_APPS).map(([k, v]) => `<button type="button" data-admin-open="${k}">${v}</button>`).join("")}</div></div>` : ""}`;
   $("rdSession").appendChild(p);
   const btn = $("rdMenuBtn").getBoundingClientRect();
   p.style.top = btn.bottom + 6 + "px";
@@ -1203,6 +1220,7 @@ function rdMenu() {
   }));
   p.querySelectorAll("[data-screen]").forEach((b) => b.addEventListener("click", () => { p.remove(); rdSend(c, { screen: Number(b.dataset.screen) }); }));
   p.querySelectorAll("[data-keys]").forEach((b) => b.addEventListener("click", () => rdSend(c, { keys: b.dataset.keys })));
+  p.querySelectorAll("[data-admin-open]").forEach((b) => b.addEventListener("click", () => { rdSend(c, { adminOpen: b.dataset.adminOpen }); p.remove(); }));
   $("rdInstantSw").addEventListener("click", () => { savePref("rdInstantMouse", !rdInstant()); rdCursorMode(); p.remove(); rdMenu(); });
   $("rdSysKeys").addEventListener("click", () => { savePref("rdSystemKeys", !loadPref("rdSystemKeys")); p.remove(); rdMenu(); });
 }

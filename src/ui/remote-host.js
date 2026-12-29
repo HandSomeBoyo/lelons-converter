@@ -308,6 +308,7 @@ async function rhMessage(sess, data) {
     rdPost("/api/remote-screen", { screen: msg.screen }); // the hidden window starts again on that screen
   }
   if (msg.keys) rhKeys(sess, msg.keys);
+  if (!sess.help && typeof msg.adminOpen === "string") rdPost("/api/remote-admin-open", { what: msg.adminOpen }); // (4.4)
   // (4.0) A friend helping you points at something: a yellow dot on this screen for a moment.
   if (sess.help && Array.isArray(msg.point) && msg.point.length === 2) rdPost("/api/remote-help-point", { x: Number(msg.point[0]), y: Number(msg.point[1]) });
   // (4.0) A friend who may only look: no clipboard and no screen size either (keys and mouse are stopped in remote.py).
@@ -357,22 +358,25 @@ async function rhFlush(sess) {
   sess.sending = false;
   if (r && r.stop) return rhEnd("stopped");
   rhCursor(sess, r && r.cur);
-  rhAdmin(sess, r && r.admin);
+  rhAdmin(sess, r);
   // The app under the mouse picks its arrow a moment after the move: look again shortly after.
   clearTimeout(sess.curTimer);
   sess.curTimer = setTimeout(async () => {
     if (rh.sess !== sess) return;
     const st = await rdPost("/api/remote-host-state");
-    rhCursor(sess, st.cur); rhAdmin(sess, st.admin);
+    rhCursor(sess, st.cur); rhAdmin(sess, st);
   }, 60);
   if (sess.queue.length) rhFlush(sess);
 }
 
 // (3.25) Tell the other PC when the window in front runs as admin (Windows blocks clicks and keys there).
-function rhAdmin(sess, admin) {
-  if (typeof admin !== "boolean" || admin === !!sess.admin) return;
-  sess.admin = admin;
-  rhSend(sess, { admin });
+// (4.4) Also: Windows' secure screen is up (an Allow question, the lock screen), and admin rights are on.
+function rhAdmin(sess, st) {
+  if (!st || typeof st.admin !== "boolean") return;
+  const now = { admin: st.admin, secure: !!st.secure, elev: !!st.elev };
+  if (now.admin === !!sess.admin && now.secure === !!sess.secure && now.elev === !!sess.elev) return;
+  Object.assign(sess, now);
+  rhSend(sess, now);
 }
 
 // (3.4.1) Tell the other PC which arrow to show (the instant mouse), only when it changed.
@@ -410,7 +414,7 @@ async function rhWatch(sess) {
     } catch (e) { /* closed */ }
   }
   const st = await rdPost("/api/remote-host-state");
-  if (st.ok) { sess.battery = st.battery; rhCursor(sess, st.cur); }
+  if (st.ok) { sess.battery = st.battery; rhCursor(sess, st.cur); if (sess.started) rhAdmin(sess, st); }
   // (4.0) Tell the friend helping when "only look" was switched on or off here.
   if (sess.help && rh.me.help && rh.me.help.control !== sess.helpCtl) { sess.helpCtl = rh.me.help.control; rhSend(sess, { helpControl: sess.helpCtl }); }
   if (st.ok && st.stop) rhEnd("stopped");

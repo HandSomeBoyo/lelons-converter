@@ -75,6 +75,7 @@ import povs  # noqa: E402
 import replays  # noqa: E402
 import snip  # noqa: E402
 import remote  # noqa: E402
+import remote_admin  # noqa: E402
 import remotefiles  # noqa: E402
 remote.cursor_restore_on_start()  # (3.4.1) arrows back if the app closed during a session
 atexit.register(lambda: remote.cursor_hide(False))
@@ -2646,6 +2647,11 @@ class Handler(BaseHTTPRequestHandler):
                 result = {}
             elif action == "power":  # (3.25) lock, sleep or restart, asked by one of your PCs (checked in remote.js)
                 result = remote.power(str(data.get("what") or ""))
+            elif action == "admin-rights":  # (4.4) admin rights on this PC: one Windows "Allow" to set up or remove
+                (remote_admin.turn_on if data.get("on") else remote_admin.turn_off)()
+                result = remote.info()
+            elif action == "admin-open":  # (4.4) open an admin program, asked by the PC controlling this one
+                result = remote.admin_open(data.get("what"))
             elif action == "resolutions":  # (3.4.1) sizes the controlled screen can use
                 result = remote.resolutions()
             elif action == "resolution":
@@ -2679,7 +2685,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise remote.Error("That didn't work.")
         except sfx.LoggedOut:
             return self.send_json({"ok": False, "error": "login"})
-        except (remote.Error, remotefiles.Error, sfx.Error) as e:
+        except (remote.Error, remote_admin.Error, remotefiles.Error, sfx.Error) as e:
             return self.send_json({"ok": False, "error": str(e)})
         except OSError:
             return self.send_json({"ok": False, "error": "Couldn't reach that file. Is the drive full or gone?"})
