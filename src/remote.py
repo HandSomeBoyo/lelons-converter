@@ -25,6 +25,7 @@ import threading
 import time
 import uuid
 
+import remote_admin
 import settings
 
 STORE = "remote.json"
@@ -166,7 +167,7 @@ def info():
             "lockOnEnd": bool(data.get("lockOnEnd")), "keepAwake": data.get("keepAwake", True) is not False,
             "hosts": data.get("hosts") or {}, "screens": len(monitors()) or 1,
             "session": dict(session) if session else None, "asking": _asking_public(),
-            "windows": os.name == "nt", "help": help_public()}
+            "windows": os.name == "nt", "help": help_public(), "adminRights": remote_admin.is_on()}
 
 
 def _asking_public():
@@ -467,10 +468,12 @@ def start(peer_key, peer_name, screen=0):
         _state["stop"] = False
         need()
     if _state["session"].get("help"):
+        remote_admin.close()  # (4.4) never with admin rights for a friend
         _lock_vault()
         _overlay_show(_state["session"]["peer"], helping=True)
     else:
         _overlay_show(_state["session"]["peer"])
+        threading.Thread(target=remote_admin.connect, args=(lambda: bool(_state["session"]),), daemon=True).start()  # (4.4) admin rights, if on for this PC
     threading.Thread(target=_full_speed_while_used, daemon=True).start()
     cursor_hide(True)
     return True
@@ -490,6 +493,8 @@ def end(reason=""):
             else:
                 _state["help"] = None  # (4.0) one time only
     _let_go()
+    if reason not in ("again", "screen"):
+        remote_admin.close()
     _overlay_hide()
     cursor_hide(False)
     if reason != "screen":
@@ -517,7 +522,7 @@ def stop_now():
 def host_state():
     """For the sender page, a few times a second while connected."""
     return {"stop": _state["stop"], "session": bool(_state["session"]), "battery": on_battery(), "cur": cursor_shape(),
-            "admin": admin_window()}
+            "admin": admin_window(), "secure": remote_admin.secure_screen(), "elev": remote_admin.connected()}
 
 
 # (3.25) Lock, sleep or restart this PC, when one of your PCs asks (remote.js checks it's signed by a PC
@@ -563,7 +568,7 @@ def _elevated(handle):
 
 def admin_window():
     """True when the window in front runs as admin and VaultHub doesn't (so Remote's clicks can't reach it)."""
-    if os.name != "nt":
+    if os.name != "nt" or remote_admin.connected():  # (4.4) admin rights on: the helper reaches those too
         return False
     try:
         user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
@@ -1099,6 +1104,26 @@ def _send(items):
     ctypes.windll.user32.SendInput(len(items), ctypes.byref(arr), ctypes.sizeof(INPUT))
 
 
+def _send_any(items):
+    """(4.4) Through the admin helper when it's on for this session (admin windows work then), else ourselves."""
+    if not items:
+        return
+    if remote_admin.connected() and remote_admin.send(items):
+        return
+    try:
+        _send(items)
+    except OSError:
+        pass
+
+
+def admin_open(what):
+    """(4.4) Open an admin program on this PC, asked by the PC controlling it (only your own PCs)."""
+    s = _state["session"]
+    if not s or s.get("help"):
+        raise Error("Only while one of your own PCs controls this PC.")
+    return remote_admin.open_program(str(what or ""))
+
+
 def _virtual_desk():
     u = ctypes.windll.user32
     return u.GetSystemMetrics(76), u.GetSystemMetrics(77), u.GetSystemMetrics(78), u.GetSystemMetrics(79)
@@ -1172,10 +1197,7 @@ def input_events(events):
                 ctypes.windll.user32.LockWorkStation()
         except (KeyError, TypeError, ValueError, OSError):
             continue
-    try:
-        _send(items)
-    except OSError:
-        pass
+    _send_any(items)
     return host_state()
 
 
@@ -1190,10 +1212,7 @@ def _let_go():
         items.append((0, {"flags": BUTTONS[b][1]}))
     _held_keys.clear()
     _held_buttons.clear()
-    try:
-        _send(items)
-    except OSError:
-        pass
+    _send_any(items)
 
 
 # ---- the yellow frame and bar on this PC while it's controlled (Windows), and Ctrl+Alt+End

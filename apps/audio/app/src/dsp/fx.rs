@@ -53,6 +53,7 @@ struct Parts {
     room: Option<(f32, f32, f32, f32, f32)>, // seconds, size, dark, ms before, how much
     start: u8,             // 1 ding, 2 squeal
     end: bool,             // beep when you stop
+    intense: f32,          // "Intensity" 0 to 1: every part pushed further past normal, less of your own voice under it
 }
 
 fn parts(f: &Fx) -> Parts {
@@ -208,8 +209,59 @@ fn parts(f: &Fx) -> Parts {
         }
         _ => {}
     }
+    let more = pc("Intensity", 0.0);
+    if more > 0.0 {
+        push(&mut p, more);
+    }
     p.voices.retain(|v| v.2 > 0.01);
     p
+}
+
+/// "Intensity": the same effect, pushed further the more it's turned up (t = 0 to 1), for the funny voices.
+fn push(p: &mut Parts, t: f32) {
+    let go = |v: f32, to: f32| v + (to - v) * t;
+    let up = |v: f32| if v > 0.0 { go(v, (v * 1.8 + 0.25).min(1.0)) } else { 0.0 };
+    p.intense = t;
+    if let Some((_, scale, speed, keep)) = &mut p.tune {
+        // snaps faster, less wobble left, and from halfway only to the 3 notes of the chord, so it jumps a lot
+        if t >= 0.5 {
+            *scale = format!("{scale} chord");
+        }
+        *speed = go(*speed, 1.0);
+        *keep *= 1.0 - t;
+    } else {
+        for v in p.voices.iter_mut() {
+            v.0 = (v.0 * (1.0 + 0.8 * t)).clamp(-18.0, 18.0);
+            v.1 = (1.0 + (v.1 - 1.0) * (1.0 + 0.8 * t)).clamp(0.5, 1.9);
+        }
+    }
+    for v in p.voices.iter_mut().skip(1) {
+        v.2 = (v.2 * (1.0 + 0.4 * t)).min(1.0);
+    }
+    if p.flat > 0.0 {
+        p.flat = go(p.flat, 1.0);
+    }
+    p.detune *= 1.0 + t;
+    p.roll.1 *= 1.0 + 1.5 * t;
+    p.lag = up(p.lag);
+    p.ring.1 = up(p.ring.1);
+    p.chop.1 = up(p.chop.1);
+    for v in [&mut p.growl, &mut p.whisper, &mut p.horn, &mut p.drive, &mut p.crush, &mut p.hiss, &mut p.crackle, &mut p.hum, &mut p.wind, &mut p.bubbles,
+              &mut p.drops, &mut p.crowd, &mut p.fade, &mut p.gaps] {
+        *v = up(*v);
+    }
+    if p.band.1 > 0.0 {
+        let lo = p.band.0 * (1.0 + 0.5 * t);
+        p.band = (lo, (p.band.1 * (1.0 - 0.35 * t)).max(lo + 200.0));
+    }
+    p.stutter.1 = up(p.stutter.1);
+    if p.echo.1 > 0.0 {
+        p.echo.1 = go(p.echo.1, (p.echo.1 * 1.6 + 0.15).min(0.92));
+    }
+    if let Some(r) = &mut p.room {
+        r.0 = (r.0 * (1.0 + 0.6 * t)).min(12.0);
+        r.4 = go(r.4, (r.4 * 1.5).min(1.0));
+    }
 }
 
 pub struct Effect {
@@ -362,6 +414,7 @@ impl Effect {
         }
         let late = if self.voices.is_empty() { 0 } else { 1536 };
         let wet = (self.fx.strength / 100.0).clamp(0.0, 1.0);
+        let wet = wet + (1.0 - wet) * p.intense;
         let (up, down) = (ease(8.0), ease(120.0));
         for i in 0..BLOCK {
             let mut s = x[i];

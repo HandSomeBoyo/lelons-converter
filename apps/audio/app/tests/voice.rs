@@ -170,3 +170,37 @@ fn find_my_voice() {
     assert!(b.eq[1].g < a.eq[1].g - 2.0, "a boomy voice gets less low end");
     assert!(find::find(&quiet, &quiet).is_none(), "silence isn't a voice");
 }
+
+#[test]
+fn super_intense_is_safe_and_stronger() {
+    let x = voice(130.0, 4.0);
+    let plain = run(&mut Chain::new(), &x);
+    let away = |y: &[f32]| y.iter().zip(&plain).map(|(a, b)| (a - b).abs()).sum::<f32>() / y.len() as f32;
+    for (name, how) in fx::NAMES.iter().flat_map(|n| [(n, 50), (n, 100)]) {
+        let mut c = Chain::new();
+        c.set(with(name, &[("Intensity", how.into())]));
+        let y = run(&mut c, &x);
+        assert!(y.iter().all(|s| s.is_finite()), "{name}: broken numbers");
+        assert!(peak(&y) <= 1.0, "{name}: too loud");
+        let d = to_db(rms(&y[48000..])) - to_db(rms(&plain[48000..]));
+        println!("{name:14} {how:3}% {d:+.1} dB, peak {:.2}", peak(&y));
+        assert!(d.abs() < 6.0, "{name}: {d} dB away from the plain voice");
+        let mut n = Chain::new();
+        n.set(with(name, &[]));
+        let normal = run(&mut n, &x);
+        assert!(away(&y) >= away(&normal) * 0.9, "{name}: intense isn't stronger");
+    }
+}
+
+#[test]
+fn super_intense_autotune_jumps_to_the_chord() {
+    // C minor chord is C, D#, G. 200 Hz (between G and G#) and 226 Hz (near A#) both land on G.
+    for (hz, want) in [(200.0, 196.0), (226.0, 196.0), (150.0, 155.56)] {
+        let mut c = Chain::new();
+        let mut v = with("Autotune", &[("Intensity", 100.into()), ("Key", "C".into()), ("Scale", "Minor".into())]);
+        v.fx.as_mut().unwrap().strength = 20.0; // full intensity ignores a low strength
+        c.set(v);
+        let n = note(&run(&mut c, &voice(hz, 3.0)));
+        assert!((pitch::midi(n) - pitch::midi(want)).abs() < 0.3, "{hz}: {n} instead of {want}");
+    }
+}

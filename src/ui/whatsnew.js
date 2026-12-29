@@ -2,6 +2,13 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "4.4.0", items: [
+    "Calls connect much faster: no more long wait on \"Connecting...\" when you join or answer a call.",
+    "Remote: new Admin rights switch (Remote > This PC). Turn it on and your other PCs can use admin windows there too, like Task Manager and installers, and open admin programs from the gear menu. Windows asks you once when you turn it on.",
+    "Remote: made someone an admin? They now get the Remote page within a few minutes, no need to log out and in again.",
+    "Making the window bigger or smaller is much smoother now: everything snaps along with the edge instead of sliding behind it.",
+    "VaultAudio 1.1: headphone EQ is set up in one click (Headphones, Set it up for me), turning up Bass no longer makes everything quieter, and the new Boost makes your headphones louder than Windows' 100%. Every voice effect also has a new Intensity slider: drag it right for way over the top, funny voices. Update it from Apps.",
+  ] },
   { version: "4.3.0", items: [
     "Remote: copy files and folders between your PCs while you're connected. Press Files at the top, or drop them on the picture. Press Ctrl+C on files on the other PC to get them here. Update VaultHub on both PCs first.",
   ] },

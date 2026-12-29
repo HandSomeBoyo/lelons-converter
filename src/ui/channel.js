@@ -427,7 +427,7 @@ document.querySelectorAll("#chChartPick button").forEach((b) => b.addEventListen
 }));
 let chResizeTimer = null;
 window.addEventListener("resize", () => {
-  drawChRange();
+  if (!vhHiddenIn($("chRange"))) drawChRange(); // (4.3.1) not while the page is closed
   clearTimeout(chResizeTimer);
   chResizeTimer = setTimeout(() => { if (chData && chData.mode !== "none" && !$("channelTab").hidden) { chChartW = $("chChart").clientWidth || chChartW; $("channelTab").classList.add("stats-calm"); drawChChart(chData); const a = chCmpVideo(0), b = chCmpVideo(1); if (a && b) drawChCmpFirst(a, b, !a.partial && !b.partial); } }, 150);
 });

@@ -17,3 +17,8 @@ html.no-gpu .vh-lift:hover { transform: none; }
   .vh-press, .vh-lift { transition: none !important; }
   .vh-press:active, .vh-lift:hover { transform: none !important; }
 }
+
+/* (4.3.1) While the window is being sized (theme.js), nothing glides after its edge: pills, Home's boxes, bars and
+   panels snap to where they belong at once. Gliding behind the edge looked like lag, and each glide had the window
+   lay things out again every frame on top of sizing it. Animations (WAAPI, keyframes) are left alone. */
+html.vh-resizing *, html.vh-resizing *::before, html.vh-resizing *::after { transition: none !important; }
