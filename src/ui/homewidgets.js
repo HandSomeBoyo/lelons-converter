@@ -207,11 +207,15 @@ $("homeStart").addEventListener("pointerleave", () => hwPuff(null));
 let hwPos = new Map(), hwCols = 3, hwColW = 0, hwList = [];
 function hwRender(list = hwShown()) {
   const grid = $("homeWidgets");
-  const width = grid.clientWidth;
   hwList = list;
-  if (!width || $("homeTab").hidden) return;
-  hwCols = width >= 760 ? 3 : width >= 460 ? 2 : 1;
+  if ($("homeTab").hidden) return; // (4.3.1) looked at first: measuring a closed Home cost a layout every step of sizing the window
+  const width = grid.clientWidth;
+  if (!width) return;
+  const cols = width >= 760 ? 3 : width >= 460 ? 2 : 1;
+  if (hwQuick(cols, width)) return;
+  hwCols = cols;
   hwColW = (width - HW_GAP * (hwCols - 1)) / hwCols;
+  hwFullAt = performance.now();
   const scene = hwHasScene(list);
   $("homeTab").classList.toggle("hm-hero", scene); // (first: it changes how tall things are)
   let visible = list.filter((it) => { const el = hwSlot(it.id); return el && !el.hidden && getComputedStyle(el).display !== "none"; });
@@ -254,6 +258,25 @@ function hwRender(list = hwShown()) {
   grid.style.height = hwPos.height + "px";
   if (!grid.classList.contains("hw-ready")) requestAnimationFrame(() => grid.classList.add("hw-ready")); // glide from now on
 }
+// (4.3.1) While the window is being sized the boxes only stretch and slide with it (no measuring, so the window doesn't
+// lay out Home three or four times a frame): a full placing a few times a second, and once more when you let go.
+let hwFullAt = 0;
+function hwQuick(cols, width) {
+  if (typeof vhResizing !== "function" || !vhResizing() || hwEditing || hwDrag || cols !== hwCols || !hwPos.size) return false;
+  if (performance.now() - hwFullAt > 250) return false;
+  const colW = (width - HW_GAP * (cols - 1)) / cols;
+  if (Math.abs(colW - hwColW) < .5) return true;
+  hwColW = colW;
+  for (const [id, p] of hwPos) {
+    const el = hwSlot(id);
+    if (!el || !p) continue;
+    const span = Math.min(cols, p.span || 1);
+    el.style.width = span * colW + (span - 1) * HW_GAP + "px";
+    el.style.transform = `translate3d(${p.x * (colW + HW_GAP)}px, ${p.top}px, 0)`;
+  }
+  return true;
+}
+addEventListener("vh-resized", () => hwRelayout());
 // Something got taller or shorter (new messages, a picture loaded, the window changed): place them again.
 let hwRenderSoon = 0;
 function hwRelayout() {

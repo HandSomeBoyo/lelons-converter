@@ -24,6 +24,23 @@ function sideSmallNow() { return !sideTopNow() && (loadPref("sideSmall") === tru
 document.documentElement.classList.toggle("side-top", sideTopNow());
 document.documentElement.classList.toggle("side-small", sideSmallNow());
 
+// (4.3.1) While the window is being sized (and a moment after), html has .vh-resizing: nothing glides after the
+// window's edge (pills, Home's boxes and the like snapped at once instead of springing behind it every frame), and
+// heavy work can wait for "vh-resized", sent once you let go. vhResizing() says if it's going on.
+let vhResizeEnd = 0;
+function vhResizing() { return !!vhResizeEnd; }
+addEventListener("resize", () => {
+  if (vhResizeEnd) clearTimeout(vhResizeEnd);
+  else document.documentElement.classList.add("vh-resizing");
+  vhResizeEnd = setTimeout(() => {
+    vhResizeEnd = 0;
+    document.documentElement.classList.remove("vh-resizing");
+    dispatchEvent(new Event("vh-resized"));
+  }, 200);
+});
+// (only reads the page, never its layout: true when el sits on a page or panel that is hidden)
+function vhHiddenIn(el) { return !el || !!el.closest("[hidden]"); }
+
 // No real graphics card (a virtual PC, or Hardware acceleration off): the glass blur and the looping
 // animations are drawn by the CPU there, so the app uses flat panels instead. Real PCs keep the look.
 (function () {

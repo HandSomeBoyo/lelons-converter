@@ -518,7 +518,7 @@ function moveDocsPill() {
   pill.style.width = active.offsetWidth + "px";
   pill.style.transform = `translateX(${active.offsetLeft}px)`;
 }
-window.addEventListener("resize", moveDocsPill);
+window.addEventListener("resize", () => { if (!vhHiddenIn($("docsSwitch"))) moveDocsPill(); });
 
 function timeAgo(when) {
   const seconds = Math.max(0, Date.now() / 1000 - when);

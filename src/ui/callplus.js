@@ -625,7 +625,7 @@ callZoomBox.addEventListener("pointermove", (e) => {
 const callZoomDrop = () => { if (callZoom.drag) { callZoom.drag = null; callZoomApply(); } };
 callZoomBox.addEventListener("pointerup", callZoomDrop);
 callZoomBox.addEventListener("pointercancel", callZoomDrop);
-window.addEventListener("resize", () => { callZoomClamp(); callZoomApply(); });
+window.addEventListener("resize", () => { if (callZoom.z > 1) { callZoomClamp(); callZoomApply(); } }); // (4.3.1) only when zoomed in (it measures the call)
 document.addEventListener("keydown", (e) => {
   if ($("callStage").hidden || $("callVideo").hidden || e.ctrlKey || e.altKey || e.metaKey) return;
   const t = e.target;
