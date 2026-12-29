@@ -88,7 +88,9 @@ pub fn install() -> i32 {
         if !got.is_ok_and(|s| s.success()) || !f.is_file() {
             return 6;
         }
-        let hash = quiet(std::process::Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", "(Get-FileHash -Algorithm SHA256 -LiteralPath $args[0]).Hash"]).arg(&f)).output();
+        // (the path goes inside the command: words after -Command are glued onto it, they don't become $args)
+        let ps = format!("(Get-FileHash -Algorithm SHA256 -LiteralPath '{}').Hash", f.display().to_string().replace('\'', "''"));
+        let hash = quiet(std::process::Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", &ps])).output();
         if !hash.is_ok_and(|o| String::from_utf8_lossy(&o.stdout).trim().eq_ignore_ascii_case(SHA256)) {
             let _ = std::fs::remove_file(&f);
             return 7;
