@@ -56,6 +56,8 @@ jobs:
         run: |
           curl.exe -fsSL --retry 3 -o "$env:RUNNER_TEMP\apo-try.exe" -w "download: %{http_code} %{size_download} bytes from %{url_effective}`n" 'https://sourceforge.net/projects/equalizerapo/files/1.4.2/EqualizerAPO-x64-1.4.2.exe/download'
           "curl said $LASTEXITCODE, hash $((Get-FileHash "$env:RUNNER_TEMP\apo-try.exe" -ErrorAction SilentlyContinue).Hash)"
+          # Nobody can tick a device here: close its device list when it opens (like a person pressing OK).
+          $k = Start-Job { for ($i = 0; $i -lt 200; $i++) { if (Get-Process DeviceSelector, Configurator -ErrorAction SilentlyContinue) { Start-Sleep 3; Get-Process DeviceSelector, Configurator -ErrorAction SilentlyContinue | Stop-Process -Force; 'closed its device list' }; Start-Sleep 1 } }
           $t = Get-Date
           $p = Start-Process 'C:\Program Files\VaultAudio\VaultAudio.exe' -ArgumentList '--cable', 'apo' -PassThru
           if (-not $p.WaitForExit(180000)) { 'FAIL: stuck'; exit 1 }
@@ -63,7 +65,8 @@ jobs:
           Get-Content "$env:TEMP\VaultAudio-apo.log" -ErrorAction SilentlyContinue
           "config folder: $((Get-ItemProperty HKLM:\SOFTWARE\EqualizerAPO -ErrorAction SilentlyContinue).ConfigPath)"
           $sel = Get-Process DeviceSelector, Configurator -ErrorAction SilentlyContinue; "its device list open: $(($sel | Measure-Object).Count)"; $sel | Stop-Process -Force
-          if ($p.ExitCode -ne 0) { exit 1 }
+          Stop-Job $k; Receive-Job $k | Select-Object -First 3
+          if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 8) { exit 1 }
       - name: VaultHub sees it, and updates it
         timeout-minutes: 3
         run: |

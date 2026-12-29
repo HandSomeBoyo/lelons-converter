@@ -78,8 +78,8 @@ fn running(exe: &str) -> bool {
     out.map(|o| String::from_utf8_lossy(&o.stdout).to_lowercase().contains(&exe.to_lowercase())).unwrap_or(false)
 }
 
-/// Runs in the administrator copy (`VaultAudio.exe --cable apo`). 0: installed, and its device list is open so you
-/// can tick your headphones. 6: couldn't download it, 7: the download wasn't the right file, 2/3: the install failed.
+/// Runs in the administrator copy (`VaultAudio.exe --cable apo`). 0: installed, and you went through its device list.
+/// 8: it's there and its device list is open now, so you can tick your headphones. 6: couldn't download it, 7: the download wasn't the right file, 2/3: the install failed.
 pub fn install() -> i32 {
     if !there() {
         let f = std::env::temp_dir().join("VaultAudio-EqualizerAPO-1.4.2.exe");
@@ -96,11 +96,18 @@ pub fn install() -> i32 {
             let _ = std::fs::remove_file(&f);
             return 7;
         }
-        let ran = std::process::Command::new(&f).arg("/S").status();
-        let _ = std::fs::remove_file(&f);
-        if ran.is_err() {
-            return 2;
+        // Its installer opens its own list of devices near the end and waits there until you press OK.
+        let Ok(mut run) = std::process::Command::new(&f).arg("/S").spawn() else { return 2 };
+        let mut shown = false;
+        loop {
+            match run.try_wait() {
+                Ok(Some(_)) => break,
+                Ok(None) => shown = shown || running("DeviceSelector.exe") || running("Configurator.exe"),
+                Err(_) => break,
+            }
+            std::thread::sleep(std::time::Duration::from_millis(700));
         }
+        let _ = std::fs::remove_file(&f);
         let t = std::time::Instant::now();
         while !there() {
             if t.elapsed() > std::time::Duration::from_secs(20) {
@@ -108,16 +115,17 @@ pub fn install() -> i32 {
             }
             std::thread::sleep(std::time::Duration::from_millis(300));
         }
+        if shown {
+            return 0; // (you already ticked your headphones in it)
+        }
     }
-    // Its own list of devices, where you tick your headphones. Opened here if the installer didn't already.
-    std::thread::sleep(std::time::Duration::from_millis(1500));
+    // Its list of devices, where you tick your headphones, when the installer didn't show it (or it was already there).
     if !running("DeviceSelector.exe") && !running("Configurator.exe") {
         if let Some(home) = folder().and_then(|c| c.parent().map(|p| p.to_path_buf())) {
-            let pick = ["DeviceSelector.exe", "Configurator.exe"].iter().map(|n| home.join(n)).find(|p| p.is_file());
-            if let Some(p) = pick {
+            if let Some(p) = ["DeviceSelector.exe", "Configurator.exe"].iter().map(|n| home.join(n)).find(|p| p.is_file()) {
                 let _ = std::process::Command::new(p).spawn();
             }
         }
     }
-    0
+    8
 }

@@ -150,7 +150,7 @@ fn run(hidden: bool, wake: usize) {
                     let _ = app.mix.send(mixer::Do::Devices);
                     let _ = app.voice.tx.send(engine::Do::Wake);
                     if what == "apo" {
-                        if code == 0 {
+                        if code == 0 || code == 8 {
                             apo::set(app.st.heq_on.then_some(&app.st.heq[..]), app.st.boost);
                         }
                         app.tell(json!({"t": "apo_done", "code": code, "there": apo::there()}));
