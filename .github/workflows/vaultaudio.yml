@@ -60,6 +60,7 @@ jobs:
           $p = Start-Process 'C:\Program Files\VaultAudio\VaultAudio.exe' -ArgumentList '--cable', 'apo' -PassThru
           if (-not $p.WaitForExit(180000)) { 'FAIL: stuck'; exit 1 }
           "answer $($p.ExitCode) after $([int]((Get-Date) - $t).TotalSeconds) s"
+          Get-Content "$env:TEMP\VaultAudio-apo.log" -ErrorAction SilentlyContinue
           "config folder: $((Get-ItemProperty HKLM:\SOFTWARE\EqualizerAPO -ErrorAction SilentlyContinue).ConfigPath)"
           $sel = Get-Process DeviceSelector, Configurator -ErrorAction SilentlyContinue; "its device list open: $(($sel | Measure-Object).Count)"; $sel | Stop-Process -Force
           if ($p.ExitCode -ne 0) { exit 1 }

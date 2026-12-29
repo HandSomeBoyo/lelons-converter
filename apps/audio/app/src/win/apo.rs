@@ -88,10 +88,11 @@ pub fn install() -> i32 {
         if !got.is_ok_and(|s| s.success()) || !f.is_file() {
             return 6;
         }
-        // (the path goes inside the command: words after -Command are glued onto it, they don't become $args)
-        let ps = format!("(Get-FileHash -Algorithm SHA256 -LiteralPath '{}').Hash", f.display().to_string().replace('\'', "''"));
-        let hash = quiet(std::process::Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", &ps])).output();
-        if !hash.is_ok_and(|o| String::from_utf8_lossy(&o.stdout).trim().eq_ignore_ascii_case(SHA256)) {
+        // Windows' own certutil gives the fingerprint (on some lines, sometimes with spaces in it).
+        let hash = quiet(std::process::Command::new("certutil.exe").args(["-hashfile"]).arg(&f).arg("SHA256")).output();
+        let said = hash.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
+        let _ = std::fs::write(std::env::temp_dir().join("VaultAudio-apo.log"), &said);
+        if !said.to_uppercase().replace(' ', "").contains(SHA256) {
             let _ = std::fs::remove_file(&f);
             return 7;
         }
