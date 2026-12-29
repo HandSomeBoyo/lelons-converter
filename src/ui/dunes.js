@@ -131,7 +131,17 @@ void main() {
     // (4.0) The scene's size is kept from a ResizeObserver: reading it every frame made the window lay out the page
     // there and then, every frame (7-10 ms each on a real PC while a page was opening).
     let sceneW = scene.clientWidth, sceneH = scene.clientHeight, spotFor = null;
-    new ResizeObserver(([e]) => { sceneW = Math.round(e.contentRect.width); sceneH = Math.round(e.contentRect.height); }).observe(scene);
+    // (4.3.1) While the window is being sized the picture keeps the size it has and just stretches with it: making
+    // a new picture of the new size every step was work for the graphics card on every frame. It takes the new
+    // size once you let go (or at once when the page opens or closes, or is far off).
+    let sizeLater = 0;
+    new ResizeObserver(([e]) => {
+      const w = Math.round(e.contentRect.width), h = Math.round(e.contentRect.height);
+      clearTimeout(sizeLater);
+      const near = sceneW && sceneH && w && h && Math.abs(w / sceneW - 1) < .5 && Math.abs(h / sceneH - 1) < .5;
+      if (near && typeof vhResizing === "function" && vhResizing()) { sizeLater = setTimeout(() => { sceneW = w; sceneH = h; wake(); }, 220); return; }
+      sceneW = w; sceneH = h;
+    }).observe(scene);
     const wanted = () => !calm() && !document.hidden && document.hasFocus() && sceneW > 0 && !covered();
 
     async function start() {

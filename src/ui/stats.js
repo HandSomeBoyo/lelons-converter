@@ -450,4 +450,4 @@ document.querySelectorAll("#statsRange button").forEach((b) => b.addEventListene
   statsDays = days;
   loadStats();
 }));
-window.addEventListener("resize", drawStatsRange);
+window.addEventListener("resize", () => { if (!vhHiddenIn($("statsRange"))) drawStatsRange(); }); // (4.3.1) not while the page is closed

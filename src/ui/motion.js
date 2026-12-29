@@ -123,9 +123,16 @@ function snapTabLine() {
   moveTabLine(true);
   void tabLine.offsetWidth;
 }
+// (4.3.1) Looked at once the frame is drawn (and once per frame at most): reading it in the resize itself made the
+// window lay the whole page out there and then, on every step of sizing the window, and once more after.
+let tabLineResize = 0;
 window.addEventListener("resize", () => {
-  snapTabLine();
-  if (!following) requestAnimationFrame(() => tabLine.classList.add("ready"));
+  if (tabLineResize) return;
+  tabLineResize = requestAnimationFrame(() => setTimeout(() => {
+    tabLineResize = 0;
+    snapTabLine();
+    if (!following) requestAnimationFrame(() => tabLine.classList.add("ready"));
+  }, 0));
 });
 // (3.12.3) The font coming in moves the buttons a little: the highlight snaps along, it doesn't slide in from above.
 document.fonts && document.fonts.ready.then(() => { snapTabLine(); if (!following) requestAnimationFrame(() => tabLine.classList.add("ready")); });
@@ -140,8 +147,8 @@ function drawSideFold() {
   const small = sideSmallNow(), html = document.documentElement;
   const set = () => {
     html.classList.toggle("side-small", small);
-    const fold = document.getElementById("sideFold");
-    fold.title = small ? "Show the side bar" : "Make the side bar smaller";
+    const fold = document.getElementById("sideFold"), title = small ? "Show the side bar" : "Make the side bar smaller";
+    if (fold.title !== title) fold.title = title; // (not set again on every step of sizing the window)
     fold.classList.toggle("folded", small);
   };
   // (switching to or from the top bar has its own fade)

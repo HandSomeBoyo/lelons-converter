@@ -462,7 +462,7 @@ function placeCatsPill() {
   pill.style.transform = `translate(${active.offsetLeft}px, ${active.offsetTop}px)`;
   markCatsOverflow();
 }
-window.addEventListener("resize", moveCatsPill);
+window.addEventListener("resize", () => { if (!vhHiddenIn($("sfxCats"))) moveCatsPill(); });
 document.fonts && document.fonts.ready.then(moveCatsPill); // (the pills get their real width once the font is in)
 
 // In a small window the pills don't all fit: they scroll sideways (the mouse wheel works too),
@@ -481,7 +481,7 @@ $("sfxCats").addEventListener("wheel", (e) => {
   e.preventDefault();
   box.scrollLeft += e.deltaY;
 }, { passive: false });
-window.addEventListener("resize", markCatsOverflow);
+window.addEventListener("resize", () => { if (!vhHiddenIn($("sfxCats"))) markCatsOverflow(); });
 
 const peoplePop = $("sfxPeoplePop");
 smoothHidden(peoplePop);
