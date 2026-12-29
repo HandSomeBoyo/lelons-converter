@@ -230,6 +230,8 @@ pub fn nearest(note: f32, key: &str, scale: &str) -> f32 {
     let steps: &[i32] = match scale {
         "Minor" => &[0, 2, 3, 5, 7, 8, 10],
         "Major" => &[0, 2, 4, 5, 7, 9, 11],
+        "Minor chord" => &[0, 3, 7],
+        "Major chord" | "All notes chord" => &[0, 4, 7],
         _ => &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
     };
     let k = KEYS.iter().position(|n| *n == key).unwrap_or(0) as i32;
