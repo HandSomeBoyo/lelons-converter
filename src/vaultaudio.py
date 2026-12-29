@@ -15,7 +15,7 @@ import updater
 import version
 import windows
 
-VERSION = "1.0.0"  # the VaultAudio that comes with this VaultHub (the same as in apps/audio/app/Cargo.toml)
+VERSION = "1.1.0"  # the VaultAudio that comes with this VaultHub (the same as in apps/audio/app/Cargo.toml)
 ASSET = "VaultAudio-Installer.exe"  # (not "...Setup.exe": VaultHub 4.0.0 and older would take it for their own update)
 EXE = os.path.join(os.environ.get("ProgramW6432") or os.environ.get("ProgramFiles", ""), "VaultAudio", "VaultAudio.exe")
 KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\VaultAudio"

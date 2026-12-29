@@ -2,6 +2,9 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "4.4.0", items: [
+    "VaultAudio 1.1: headphone EQ is set up in one click (Headphones, Set it up for me), turning up Bass no longer makes everything quieter, and the new Boost makes your headphones louder than Windows' 100%. Update it from Apps.",
+  ] },
   { version: "4.3.0", items: [
     "Remote: copy files and folders between your PCs while you're connected. Press Files at the top, or drop them on the picture. Press Ctrl+C on files on the other PC to get them here. Update VaultHub on both PCs first.",
   ] },
