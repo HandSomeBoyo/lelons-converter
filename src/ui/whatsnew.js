@@ -2,6 +2,9 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "4.3.1", items: [
+    "Making the window bigger or smaller is much smoother now: everything snaps along with the edge instead of sliding behind it.",
+  ] },
   { version: "4.3.0", items: [
     "Remote: copy files and folders between your PCs while you're connected. Press Files at the top, or drop them on the picture. Press Ctrl+C on files on the other PC to get them here. Update VaultHub on both PCs first.",
   ] },
