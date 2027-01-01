@@ -2,6 +2,9 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "4.4.1", items: [
+    "Remote: fixed VaultHub crashing on the controlled PC when you connected to it a second time (the PC then showed as offline).",
+  ] },
   { version: "4.4.0", items: [
     "Calls connect much faster: no more long wait on \"Connecting...\" when you join or answer a call.",
     "Remote: new Admin rights switch (Remote > This PC). Turn it on and your other PCs can use admin windows there too, like Task Manager and installers, and open admin programs from the gear menu. Windows asks you once when you turn it on.",
