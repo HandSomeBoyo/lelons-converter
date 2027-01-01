@@ -3,10 +3,8 @@
 
 const CHANGES = [
   { version: "4.4.1", items: [
-  { version: "4.4.1", items: [
     "Remote: fixed VaultHub crashing on the controlled PC when you connected to it a second time (the PC then showed as offline).",
     "Remote: Game mode now really locks your mouse into the game when you control from a Mac, so you can turn all the way round in games like Red Dead. If the lock ever fails, you'll see a short message telling you to click the picture.",
-  ] },
   ] },
   { version: "4.4.0", items: [
     "Calls connect much faster: no more long wait on \"Connecting...\" when you join or answer a call.",
