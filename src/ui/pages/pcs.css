@@ -266,3 +266,6 @@ html.no-gpu #remoteTab *, html.no-gpu .rd-step .c, html.no-gpu .rd-step .c svg {
 .rx-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rx-chip .convert { flex: none; width: auto; margin: 0; height: 34px; padding: 0 14px; font-size: 13px; }
 .rx-drop { position: absolute; inset: 14px; z-index: 45; display: grid; place-items: center; border-radius: 20px; border: 2px dashed var(--accent); background: rgba(0, 0, 0, .6); color: #fff; font: 650 20px var(--head); pointer-events: none; }
+#remoteTab .rd-sens, .rd-pop .rd-sens { display: flex; align-items: center; gap: 8px; flex: none; }
+.rd-pop .rd-sens input { width: 110px; }
+.rd-pop .rd-sens b { min-width: 34px; text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }

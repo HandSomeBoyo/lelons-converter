@@ -1144,6 +1144,8 @@ async function rdGame(on) {
 // so the other PC hides its arrow and this one shows its own, the same kind (text, hand...), with no
 // delay at all. Not in Game mode (games show their own, and the mouse is locked there).
 const rdInstant = () => loadPref("rdInstantMouse") !== false;
+// (4.4.3) Game mode mouse speed: 0.25x to 4x (a MacBook trackpad moves much less than a gaming mouse).
+const rdSens = () => { const v = Number(loadPref("rdGameSens")); return v > 0 ? Math.min(4, Math.max(0.25, v)) : 1; };
 function rdCursorMode() {
   const c = rd.conn;
   if (!c || c.phase !== "on") return;
@@ -1225,6 +1227,7 @@ function rdMenu() {
     ${c.screens > 1 ? `<div><h4>Screen</h4><div class="rd-mons">${Array.from({ length: c.screens }, (_, i) => `<button type="button" class="${i === c.screen ? "on" : ""}" data-screen="${i}">${i + 1}${i === 0 ? " · Main" : ""}</button>`).join("")}</div></div>` : ""}
     <div><h4>Mouse and keys</h4>
       <div class="rd-row"><span>Instant mouse<small>Your own arrow, with no delay. Off: the arrow from the picture</small></span><button type="button" class="rd-sw${rdInstant() ? " on" : ""}" id="rdInstantSw"></button></div>
+      <div class="rd-row"><span>Game mode mouse speed<small>How far a game turns when you move your mouse</small></span><span class="rd-sens"><input type="range" id="rdSens" min="-20" max="20" step="1" value="${Math.round(Math.log2(rdSens()) * 10)}"><b id="rdSensVal">${rdSens().toFixed(1)}x</b></span></div>
       <div class="rd-row"><span>Send Alt+Tab and the Windows key<small>In full screen. Off: they stay on this PC</small></span><button type="button" class="rd-sw${loadPref("rdSystemKeys") ? " on" : ""}" id="rdSysKeys"></button></div>
       <div class="rd-keys"><button type="button" data-keys="win">Windows key</button><button type="button" data-keys="alttab">Alt Tab</button><button type="button" data-keys="altf4">Alt F4</button><button type="button" data-keys="taskmgr">Task Manager</button><button type="button" data-keys="lock">Lock that PC</button></div></div>
     ${c.elev ? `<div><h4>Open as admin</h4><div class="rd-keys">${Object.entries(RD_ADMIN_APPS).map(([k, v]) => `<button type="button" data-admin-open="${k}">${v}</button>`).join("")}</div></div>` : ""}`;
@@ -1239,6 +1242,7 @@ function rdMenu() {
   p.querySelectorAll("[data-keys]").forEach((b) => b.addEventListener("click", () => rdSend(c, { keys: b.dataset.keys })));
   p.querySelectorAll("[data-admin-open]").forEach((b) => b.addEventListener("click", () => { rdSend(c, { adminOpen: b.dataset.adminOpen }); p.remove(); }));
   $("rdInstantSw").addEventListener("click", () => { savePref("rdInstantMouse", !rdInstant()); rdCursorMode(); p.remove(); rdMenu(); });
+  $("rdSens").addEventListener("input", (e) => { const v = Math.pow(2, Number(e.target.value) / 10); savePref("rdGameSens", v); $("rdSensVal").textContent = v.toFixed(1) + "x"; });
   $("rdSysKeys").addEventListener("click", () => { savePref("rdSystemKeys", !loadPref("rdSystemKeys")); p.remove(); rdMenu(); });
 }
 
@@ -1257,11 +1261,17 @@ function rdInputs() {
   const live = () => rd.conn && rd.conn.phase === "on";
   let pending = null;
   let rel = null; // (3.1.2) Game mode: how far the mouse moved since the last frame
+  const carry = { x: 0, y: 0 };
   const flushMove = () => {
     rdInputs.frame = 0;
     const c = rd.conn;
     if (!live()) return;
-    if (rel && (rel.dx || rel.dy) && c.mv.readyState === "open") c.mv.send(JSON.stringify({ e: [{ t: "r", dx: Math.round(rel.dx), dy: Math.round(rel.dy) }] }));
+    if (rel && (rel.dx || rel.dy) && c.mv.readyState === "open") {
+      // Speed applied here; the part smaller than a pixel is kept for next time so slow moves aren't lost.
+      const k = rdSens(), x = rel.dx * k + carry.x, y = rel.dy * k + carry.y, dx = Math.round(x), dy = Math.round(y);
+      carry.x = x - dx; carry.y = y - dy;
+      if (dx || dy) c.mv.send(JSON.stringify({ e: [{ t: "r", dx, dy }] }));
+    }
     rel = null;
     if (pending && c.mv.readyState === "open") c.mv.send(JSON.stringify({ e: [{ t: "m", ...pending }] }));
     pending = null;

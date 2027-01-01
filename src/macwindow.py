@@ -120,15 +120,17 @@ def _allow_pointer_lock():
         for cls in (b"NSObject", delegate.__name__.encode()):
             objc.registerMetaDataForSelector(cls, sel, block)
 
-        class BrowserDelegate(objc.Category(delegate)):
-            @objc.signature(b"v@:@@?")
-            def _webViewDidRequestPointerLock_completionHandler_(self, webview, done):
-                try:
-                    url = webview.URL()
-                    ok = url is not None and str(url.host()) in ("127.0.0.1", "localhost")
-                except Exception:  # noqa: BLE001
-                    ok = False
-                done(bool(ok))
+        def lock_asked(self, webview, done):
+            try:
+                url = webview.URL()
+                ok = url is not None and str(url.host()) in ("127.0.0.1", "localhost")
+            except Exception:  # noqa: BLE001
+                ok = False
+            done(bool(ok))
+
+        # (4.4.3) The selector is given by hand: made from the Python name (as in 4.4.1), the leading "_"
+        # became ":", so the web view never saw the answer and kept saying no.
+        objc.classAddMethods(delegate, [objc.selector(lock_asked, selector=sel, signature=b"v@:@@?")])
     except Exception as e:  # noqa: BLE001 (older Mac or pywebview: Game mode keeps the pointer free)
         print("Pointer lock helper not added:", e, flush=True)
 
