@@ -1332,18 +1332,34 @@ def _overlay_run():
             return 3  # MA_NOACTIVATE
         return user32.DefWindowProcW(hwnd, msg, wp, lp)
 
-    wndproc = WNDPROC(proc)
-
-    class WNDCLASSW(ctypes.Structure):
-        _fields_ = [("style", wintypes.UINT), ("lpfnWndProc", WNDPROC), ("cbClsExtra", ctypes.c_int),
-                    ("cbWndExtra", ctypes.c_int), ("hInstance", wintypes.HINSTANCE), ("hIcon", wintypes.HANDLE),
-                    ("hCursor", wintypes.HANDLE), ("hbrBackground", wintypes.HANDLE),
-                    ("lpszMenuName", wintypes.LPCWSTR), ("lpszClassName", wintypes.LPCWSTR)]
-
+    # (4.4.1) Windows keeps the window class (and the window procedure it points to) until VaultHub closes,
+    # but this function's own procedure was freed when the session ended. So the next session's windows
+    # called freed memory and VaultHub crashed (0xc0000005). Now one procedure is made once and kept for
+    # good, and it hands each message to this session's proc.
+    _overlay["proc"] = proc
     inst = kernel32.GetModuleHandleW(None)
-    user32.LoadCursorW.restype = wintypes.HANDLE
-    user32.RegisterClassW(ctypes.byref(WNDCLASSW(0, wndproc, 0, 0, inst, None, user32.LoadCursorW(None, ctypes.c_void_p(32649)),
-                                                 yellow, None, "VaultHubRemoteBar")))
+    if not _overlay.get("wndproc"):
+        def route(hwnd, msg, wp, lp):
+            p = _overlay.get("proc")
+            if p:
+                try:
+                    return p(hwnd, msg, wp, lp)
+                except Exception:  # noqa: BLE001 (never let a window message take the app down)
+                    pass
+            return user32.DefWindowProcW(hwnd, msg, wp, lp)
+
+        class WNDCLASSW(ctypes.Structure):
+            _fields_ = [("style", wintypes.UINT), ("lpfnWndProc", WNDPROC), ("cbClsExtra", ctypes.c_int),
+                        ("cbWndExtra", ctypes.c_int), ("hInstance", wintypes.HINSTANCE), ("hIcon", wintypes.HANDLE),
+                        ("hCursor", wintypes.HANDLE), ("hbrBackground", wintypes.HANDLE),
+                        ("lpszMenuName", wintypes.LPCWSTR), ("lpszClassName", wintypes.LPCWSTR)]
+
+        wndproc = WNDPROC(route)
+        user32.LoadCursorW.restype = wintypes.HANDLE
+        if user32.RegisterClassW(ctypes.byref(WNDCLASSW(0, wndproc, 0, 0, inst, None,
+                                                        user32.LoadCursorW(None, ctypes.c_void_p(32649)),
+                                                        yellow, None, "VaultHubRemoteBar"))):
+            _overlay["wndproc"] = wndproc  # kept for as long as VaultHub runs
 
     # WS_EX_TOPMOST | TOOLWINDOW | NOACTIVATE (+ LAYERED | TRANSPARENT for the frame, so clicks go through it)
     def make(x, y, w, h, through):
@@ -1439,6 +1455,7 @@ def _overlay_run():
         user32.UnhookWindowsHookEx(mouse_hook)
     for hwnd in hwnds:
         user32.DestroyWindow(hwnd)
+    _overlay["proc"] = None
     _overlay["hwnds"] = []
     _overlay["tid"] = 0
     _overlay["thread"] = None
