@@ -1161,10 +1161,14 @@ function rdGameLock() {
   area.focus();
   // Raw moves (no mouse speed-up) where that's offered. (4.4.1) The plain lock is asked for in the same
   // click when the raw kind isn't known (Mac), not later in a .catch, where the click no longer counts.
+  // (4.4.2) Apple's web view turns the raw kind down unless a separate mouse is plugged in (a MacBook's
+  // trackpad doesn't count), and its "no" comes after the click, so the plain lock then needed a click too.
+  // On the Mac only the plain lock is asked for.
+  const mac = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Edg\//.test(navigator.userAgent);
   let p = null;
-  try { p = area.requestPointerLock({ unadjustedMovement: true }); } catch (e) { p = null; }
-  if (p && p.catch) p.catch(() => { if (document.pointerLockElement !== area) { const q = area.requestPointerLock(); if (q && q.catch) q.catch(() => {}); } });
-  else if (document.pointerLockElement !== area) { try { area.requestPointerLock(); } catch (e) { /* refused */ } }
+  try { p = mac ? area.requestPointerLock() : area.requestPointerLock({ unadjustedMovement: true }); } catch (e) { p = null; }
+  if (p && p.catch) p.catch(() => { if (!mac && document.pointerLockElement !== area) { const q = area.requestPointerLock(); if (q && q.catch) q.catch(() => {}); } });
+  else if (!mac && document.pointerLockElement !== area) { try { area.requestPointerLock(); } catch (e) { /* refused */ } }
 }
 function rdGameHint(text) {
   const h = $("rdHint");
