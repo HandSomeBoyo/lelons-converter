@@ -2,6 +2,9 @@
 // Add the new version at the top of CHANGES with each release.
 
 const CHANGES = [
+  { version: "4.4.2", items: [
+    "Remote: Game mode on a Mac now locks the mouse for real, also with just the trackpad.",
+  ] },
   { version: "4.4.1", items: [
     "Remote: fixed VaultHub crashing on the controlled PC when you connected to it a second time (the PC then showed as offline).",
     "Remote: Game mode now really locks your mouse into the game when you control from a Mac, so you can turn all the way round in games like Red Dead. If the lock ever fails, you'll see a short message telling you to click the picture.",
