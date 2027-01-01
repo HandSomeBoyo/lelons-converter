@@ -1159,8 +1159,12 @@ function rdGameLock() {
   const area = $("rdInput");
   if (!area || document.pointerLockElement === area) return;
   area.focus();
-  const p = area.requestPointerLock({ unadjustedMovement: true }); // raw moves, no Windows mouse speed-up
-  if (p && p.catch) p.catch(() => { const q = area.requestPointerLock(); if (q && q.catch) q.catch(() => {}); });
+  // Raw moves (no mouse speed-up) where that's offered. (4.4.1) The plain lock is asked for in the same
+  // click when the raw kind isn't known (Mac), not later in a .catch, where the click no longer counts.
+  let p = null;
+  try { p = area.requestPointerLock({ unadjustedMovement: true }); } catch (e) { p = null; }
+  if (p && p.catch) p.catch(() => { if (document.pointerLockElement !== area) { const q = area.requestPointerLock(); if (q && q.catch) q.catch(() => {}); } });
+  else if (document.pointerLockElement !== area) { try { area.requestPointerLock(); } catch (e) { /* refused */ } }
 }
 function rdGameHint(text) {
   const h = $("rdHint");
@@ -1172,6 +1176,15 @@ function rdGameHint(text) {
 document.addEventListener("pointerlockchange", () => {
   const c = rd.conn;
   if (c && c.game && !document.pointerLockElement) rdGameHint("Mouse is free. Click the picture to go back into the game, or turn Game mode off.");
+});
+// (4.4.1) The lock was refused (or dropped when the window went full screen): say so, don't fail quietly.
+document.addEventListener("pointerlockerror", () => {
+  const c = rd.conn;
+  if (c && c.game) setTimeout(() => { if (rd.conn === c && c.game && !document.pointerLockElement) rdGameHint("Couldn't lock the mouse to the game. Click the picture to try again."); }, 400);
+});
+document.addEventListener("fullscreenchange", () => {
+  const c = rd.conn;
+  if (c && c.game && document.fullscreenElement && !document.pointerLockElement) rdGameLock();
 });
 
 function rdFullscreen() {

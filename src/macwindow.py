@@ -31,6 +31,7 @@ def run(url, on_closed, placement=None):
     _window.events.closed += _closed
     _window.events.shown += lambda: _ready.set()
     _allow_mic()
+    _allow_pointer_lock()
     _quit_is_close()
     # private_mode=False: the page's saved choices (localStorage) stay between starts.
     webview.start(private_mode=False)
@@ -103,6 +104,33 @@ def _allow_mic():
                 decide(1 if str(origin.host()) in ("127.0.0.1", "localhost") else 2)  # Grant / Deny
     except Exception as e:  # noqa: BLE001 (older Mac or pywebview: WebKit asks instead)
         print("Mic permission helper not added:", e, flush=True)
+
+
+def _allow_pointer_lock():
+    """(4.4.1) Remote's Game mode locks the mouse to the picture, so it can turn all the way round in a
+    game. Apple's web view says no to that lock unless the app answers a (private) question about it, so
+    the pointer stayed on screen and stopped at the edge. Say yes for the app's own pages only."""
+    try:
+        import objc
+        from webview.platforms import cocoa
+        delegate = cocoa.BrowserView.BrowserDelegate
+        sel = b"_webViewDidRequestPointerLock:completionHandler:"
+        block = {"arguments": {3: {"callable": {"retval": {"type": b"v"},
+                                                "arguments": {0: {"type": b"^v"}, 1: {"type": b"Z"}}}}}}
+        for cls in (b"NSObject", delegate.__name__.encode()):
+            objc.registerMetaDataForSelector(cls, sel, block)
+
+        class BrowserDelegate(objc.Category(delegate)):
+            @objc.signature(b"v@:@@?")
+            def _webViewDidRequestPointerLock_completionHandler_(self, webview, done):
+                try:
+                    url = webview.URL()
+                    ok = url is not None and str(url.host()) in ("127.0.0.1", "localhost")
+                except Exception:  # noqa: BLE001
+                    ok = False
+                done(bool(ok))
+    except Exception as e:  # noqa: BLE001 (older Mac or pywebview: Game mode keeps the pointer free)
+        print("Pointer lock helper not added:", e, flush=True)
 
 
 def _placement(saved):
